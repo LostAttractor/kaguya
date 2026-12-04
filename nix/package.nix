@@ -97,7 +97,7 @@ buildGo127Module (finalAttrs: {
       CLANG=${llvmPackages_latest.clang-unwrapped}/bin/clang \
       STRIP=${llvmPackages_latest.llvm}/bin/llvm-strip \
       SURGE_RUNTIME=${surgeRuntime} \
-      VERSION=${finalAttrs.version}
+      VERSION=${finalAttrs.version} ${lib.escapeShellArgs (finalAttrs.buildFlags or [])}
     runHook postBuild
   '';
 

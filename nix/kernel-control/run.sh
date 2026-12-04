@@ -64,14 +64,21 @@ run_suite() {
     return "$failed"
 }
 
-control_extra='HostIdentityPrecedesBusinessMaps|UDPRelayDoesNotCreateInboundConntrack'
-control_extra+='|TCPProxyTupleKeepsAcceptedSocket|TCPSocketIndexLifecycle|UDPConnStateReleasesRetiredGeneration'
-control_extra+='|RemoveIncompatiblePinnedMaps|SocketOwnerStorageIsReusedAcrossLoads|RedirectTrackDistributedLRUCrossCPU'
-control_extra+='|ExplicitAPIAddressLifecycle|ClientExport.*|SendUDPv[46]RawDirect'
-control_extra+='|AnyfromBackpressureDeadlineAndClose|DNSUpstreamSocketDropsAreNotUploaded|TCPFlowSurvivesRealIngressRelayClose'
 failed=0
-run_suite control.test "^Test(.*(BPF|Kernel|Integration|TCX|TCFilters).*|NativeTCP.*|TCPMonitor.*|TCPWriteCounter.*|TCPIdleTimeout.*|$control_extra)$" || failed=1
-run_suite daemon.test '^Test.*Kernel$' || failed=1
-run_suite clientset.test '^TestKernel' || failed=1
-run_suite apiserver.test '^TestLANListenerBridgePortPreparationKeepsOldListener$' || failed=1
+case ${1:-} in
+    control)
+        control_extra='HostIdentityPrecedesBusinessMaps|UDPRelayDoesNotCreateInboundConntrack'
+        control_extra+='|TCPProxyTupleKeepsAcceptedSocket|TCPSocketIndexLifecycle|UDPConnStateReleasesRetiredGeneration'
+        control_extra+='|RemoveIncompatiblePinnedMaps|SocketOwnerStorageIsReusedAcrossLoads|RedirectTrackDistributedLRUCrossCPU'
+        control_extra+='|ExplicitAPIAddressLifecycle|ClientExport.*|SendUDPv[46]RawDirect'
+        control_extra+='|AnyfromBackpressureDeadlineAndClose|DNSUpstreamSocketDropsAreNotUploaded|TCPFlowSurvivesRealIngressRelayClose'
+        run_suite control.test "^Test(.*(BPF|Kernel|Integration|TCX|TCFilters).*|NativeTCP.*|TCPMonitor.*|TCPWriteCounter.*|TCPIdleTimeout.*|$control_extra)$" || failed=1
+        ;;
+    daemon)
+        run_suite daemon.test '^Test.*Kernel$' || failed=1
+        run_suite clientset.test '^TestKernel' || failed=1
+        run_suite apiserver.test '^TestLANListenerBridgePortPreparationKeepsOldListener$' || failed=1
+        ;;
+    *) echo "Expected suite group: control or daemon" >&2; exit 2 ;;
+esac
 exit "$failed"

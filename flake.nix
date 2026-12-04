@@ -35,7 +35,11 @@
         let
           pkgs = nixpkgs.legacyPackages.${system};
           inherit (pkgs.testers) runNixOSTest;
-          control = kernelPackages: runNixOSTest (import ./nix/kernel-control-test.nix self kernelPackages);
+          control = kernelPackages: import ./nix/kernel-control-test.nix {
+            inherit pkgs;
+            inherit (kernelPackages) kernel;
+            inherit (self.packages.${system}) kaguya;
+          };
         in
         {
           nixos = runNixOSTest (import ./nix/test.nix self);
