@@ -1,90 +1,19 @@
-# API 鉴权与访问控制
+# API 访问控制与浏览器安全模型
 
-## 职责与信任边界
+[English](../../en/design/api-access-control.md) | [简体中文](./api-access-control.md)
 
-API 同时承担两类独立职责：面向本地客户端与浏览器的管理操作，以及面向已认证 LAN 设备的本机自助功能。管理权限与设备身份彼此独立——管理员可以调整全局配置，但设备自助接口只能作用于当前连接识别出的设备。
+## 信任边界与身份裁决顺序
 
-| 组件 | 职责 |
-| --- | --- |
-| `internal/daemon` | 组装 API 依赖与鉴权配置，协调监听器和控制面的发布及重载 |
-| `internal/apiserver` | 监听入口、HTTP 请求约束、管理鉴权、浏览器会话与端点授权 |
-| `control` | 将连接端点关联到当前数据路径的入口证据，提供设备身份与管理操作 |
-| eBPF LAN hook | 观察 API 连接的入口、链路类型和源 MAC，维护当前配置代的连接证据 |
-| `web` | 展示服务端确认的访问模式与操作结果（服务端独立校验每个请求） |
-| `api` / `api/client` | 公开数据契约与 TCP/Unix 客户端接口 |
+所有管理接口请求在进入业务 Handler 之前，先按严格不降级的顺序完成唯一身份裁决：
 
-### 内核直通与本机地址跟踪
+1. **本地 Unix 套接字（`/var/run/kaguya.sock`）**：连接建立时校验内核 `SO_PEERCRED` 对端凭据，授予本地 `admin` 权限，且拒绝携带反向代理头的请求。
+2. **HTTPS 显式 `Authorization: Bearer <key>`**：以常量时间比对 `api.admin_key`（`admin`）或 `api.user_key`（`user`）。若提供了错误的 Bearer 密钥，直接返回 `401`，**绝不回退**尝试 Cookie 或局域网免密权限。
+3. **HTTPS 签名会话 Cookie（`__Host-kaguya-session`）**：仅能通过 `PUT /api/session` 提交原始密钥换取；载荷 `kaguya1.<role>.<exp>.<nonce>` 使用对应角色密钥对 `"kaguya-session\x00" + Host + "\x00" + payload` 计算 HMAC-SHA256，因此轮换密钥即可令该角色的所有旧会话立即失效（返回 `X-Kaguya-Session-Invalid: 1`）。
+4. **局域网直连免密（`allow_lan_anonymous: true`）**：仅在无 `X-Kaguya-Proxy` / `Forwarded` / `X-Forwarded-*` 头且经内核邻居/桥接表核实为直连 LAN 设备时授予无会话 `user` 权限。
 
-- API 流量按监听端点的精确目的 IP 和 TCP 端口在内核直通：显式 IP 仅在本机持有该地址时豁免；wildcard 跟踪与 Go `tcp` 实际监听地址族一致的本机地址集合（`0.0.0.0` 可能创建双栈 socket）。
-- 路由谓词与设备路由豁免读取同一个独立 LPM 地址槽，TCP 端口由监听配置固定。共享主机网络监视器跟踪所有本机地址（含无默认路由的接口），地址变化时唤醒 daemon 的串行循环：预建新集合、在路由锁内原子替换内核槽、再发布用户态集合；失败保留旧集合并重试。
-- 纯地址变更不重建控制面、不刷新外部资源、不替换 MITM 服务、不计入配置重载，也不触发出站连通性探测。
-- 裸端口模式下，内核直通与设备豁免均要求目的为本机地址、TCP 端口匹配且逻辑 LAN 入口上已有活动监听 socket（目的地址不必属于该入口接口）。热插拔遇到端口临时被占时自动退避重试，无需新的接口事件。
-- LAN hook 仅记录身份证据，不为鉴权扩大透明代理或 MITM 捕获范围。
+## 浏览器同源校验、CSRF 防护与反代收权
 
-**鉴权前协议识别限额**：TCP 监听的 HTTP/TLS 协议识别最多同时保留 **128** 条待识别连接、单来源 IP 至多 **16** 条，等待首字节最多 **5 秒**。识别完成、读失败或监听关闭时释放额度，来源计数归零即删；这些限额早于 API 鉴权生效。
-
-## 权限模型
-
-### 监听模式
-
-- **Unix socket**：`/var/run/dae.sock`（权限 `0600`）始终可用，不要求 API key。
-- **`api.listen` 留空**：关闭 TCP 监听。
-- **裸端口（如 `'9080'`）**：必须配置 `global.lan_interface`，动态绑定匹配接口并拒绝从接口（因本机 TCP 交付给 master；这类拓扑应保留入口身份配置并改用显式 `IP:port`，仅当 master 所有端口都属于受信任 LAN 范围时才绑 master）。pattern 暂无匹配时允许启动，绝不回退到监听全部地址。
-- **显式 IP / wildcard**：显式 IP 限定目的地址；wildcard 按系统能力监听。
-- **协议与地址形态**：TCP 同一端口同时提供 HTTP 与 HTTPS，HTTPS 始终使用 daemon 持久化 CA（与 MITM 是否启用无关）。原生 API 只接受实际监听 IP 字面地址，域名需经 HTTPS 反向代理提供。
-
-| 权限 | 授权方式 | 功能 |
-| --- | --- | --- |
-| 普通用户 | HTTPS `user_key` / `admin_key` 或其会话 Cookie；开启 `allow_lan_anonymous` 后的已验证直连 LAN | 全局 status、metrics、selector 读取、CA 下载与信任验证；已识别设备的自身设置、状态与 MITM 验证 |
-| 管理员 | HTTPS `admin_key` 或其会话 Cookie；受文件权限保护的 Unix socket | 包含全部普通权限，以及节点切换、探测、脚本、重载、资源刷新、跨设备管理、规则解释、路由影响预览与 pprof |
-
-访问规则与默认项：
-
-- **状态裁剪**：普通用户的 `/api/status` 保留统计与插件通用状态，但省略所有 `plugins[].details`；完整插件报告与脚本通知仅管理员可读。过滤基于同一份运行时快照，不改动统计源或共享状态。
-- **密钥隔离**：`user_key` 与 `admin_key` 必须不同。未配置 `admin_key` 时远程管理不可用；LAN 免 key 永远只授予普通权限。两类 key 均不证明设备身份——`/api/device...` 仍校验当前 LAN 连接且 MAC 操作要求真实以太网身份；远程管理员与 Unix 客户端通过显式 MAC 接口管理其他设备。
-- **HTTPS 强制要求**：经 TCP 访问管理接口、metrics 和 pprof 一律要求 HTTPS（含匿名 LAN）。开启 `allow_lan_anonymous` 后，已验证直连 LAN 仅可用 HTTP 读取 CA 信息、下载证书和创建信任挑战（证明仍须 HTTPS；HTTP 安装页不发凭据、不加载管理控件）。否则应从 Unix socket 导出 CA 后经可信渠道安装。
-- **`web_origins`**：API 与 monitoring 共用的浏览器精确来源白名单，适用于匿名、key 与 Cookie 请求，默认仅同源。配置与请求共用主机大小写、默认端口和 IPv6 文本规范化，不改写原配置。无 `Origin` 的 CLI、SDK、Prometheus 请求不受浏览器来源检查约束，但须独立鉴权。
-- **会话机制**：仅 HTTPS 原始 key 可登录——已有会话、LAN 匿名和 Unix 隐式管理员都不能签发或续期。响应 JSON 仅含 `role` 与 `expires_at`；`Set-Cookie` 写入 `__Host-dae-session`（`Secure; HttpOnly; SameSite=Strict; Path=/`，无 `Domain`），校验签名与七天绝对有效期。`DELETE` 清除 Cookie（含已过期会话）；无逐会话吊销表，复制件在到期或对应 key 轮换前有效。
-- **功能开关**：`api.web` 默认 `true`（`make WEBUI=n` 不编入页面，独立部署见 [API 与独立客户端](../configuration/api-client.md)）。`/metrics` 始终作为普通用户 API 提供；`api.pprof` 默认 `false`，开启后 `/debug/pprof/` 需管理员权限。
-
-## LAN 与设备身份
-
-- **入口证据**：控制面按当前 TCP 四元组查 eBPF 入口记录。记录须在 30 秒内且对应 LAN hook 仍在挂载；HTTP keep-alive 的后续数据会刷新证据，每个数据路径代维护自己的记录表。
-- **以太网校验**：以太网入口还要求回程直连路由及 ARP/NDP 邻居与所观察的源 MAC 一致（按实际入口校验 IPv6 zone、VLAN、网桥和 bond）。纯 IP LAN 接口无以太网设备身份，开启免 key 后可授普通权限，但不可做依赖 MAC 的设备自助操作。
-- **信任范围**：`lan_interface` 划定受信任入口；纯 IP 隧道入口的授权包含从该接口进入的来源及后方路由子网，但接口声明本身不提供加密或用户认证。私网地址与转发头都不能替代当前入口证据。
-- **自助绑定**：设备自助端点始终解析当前连接的 LAN 身份并要求有效以太网单播 MAC，管理员 key 不能代为指定自身设备身份。配置与端点权限见[页面/API](../configuration/api.md)。
-
-## 浏览器请求与会话
-
-- **请求校验**：TCP `Host` 必须是实际连接的 IP 与端口，防 DNS rebinding。带 `Origin` 的管理请求须同源或精确命中 `web_origins`；允许来源的成功与错误响应均带精确 ACAO、credentials 和 `Vary: Origin`。预检只检来源、方法和请求头，不要求 Cookie 或 LAN 身份也不授业务权限，实际请求重新鉴权。JSON 修改请求须带 `X-Dae-API: 1`；无 `Origin` 的 Cookie 请求须带 `Sec-Fetch-Site: same-origin`；标记为 `cross-site` 的管理请求一律拒绝，无法通过扩展白名单放行。
-- **同源与同站**：同源要求协议、主机、端口全相同；同站按浏览器规则判断、可跨端口。原生 API 使用 IP 字面地址，同站跨源直连通常指同一 IP 的两个 HTTPS 端口，而非任意两个 LAN 地址。页面只支持同站直连或同源反代。无凭据的挑战证明 GET 使用独立的挑战 Origin 绑定，不套用管理请求的跨站禁令。
-- **签名与优先级**：会话签名绑定 `role`、`Host` 与端口并使用该角色自己的 key，轮换单个 key 只失效该角色会话。管理请求用 `credentials: include`，HTTP 安装页与证明 GET 用 `credentials: omit`。Cookie 不按端口隔离（同主机所有 HTTPS 服务须可信，建议专用管理主机名），标签页共享登录状态。显式 `Authorization` 优先：错 key 不回退 Cookie，错 Cookie 不回退匿名权限，正确原始 key 可替换过期 Cookie。`web_origins` 不是认证或防火墙。
-- **部署目标与 CSP**：浏览器在每次页面加载时从同源 `/dae-web.json` 读取一次 `api_origin`。默认产物使用同源 `/api/`，部署者可以指定规范化的 HTTPS origin。daemon 读取同一文件，将 API 与证明端点加入 CSP。配置缺失或非法会阻止页面启动。开发服务器根据环境变量提供该文件。客户端不在 Web Storage 中保存凭据。
-
-## 反向代理的能力边界
-
-- **部署契约**：浏览器到代理、代理到 dae 两段均走 HTTPS。代理校验 dae CA，将 `Host` 改写为实际 API `IP:port`，保留页面 `Origin`（需在 `web_origins` 放行），对每个上游请求无条件覆写 `X-Dae-Proxy: 1`，且不注入长期 key。拒绝 HTTP 或 Unix 上游，防止把 Unix 隐式管理员权限借给浏览器。
-- **能力裁剪**：只要出现 `X-Dae-Proxy`、`Forwarded`、`X-Forwarded-*` 或 `X-Real-IP`（含空值），就只缩减能力、绝不授予身份：
-  - **代理后禁用**：匿名 LAN、全部自身设备/自身诊断接口，以及浏览器 CA/MITM 验证（含公开证明 GET）。
-  - **代理后保留**：key/Cookie 管理、显式 MAC 管理与 CA 下载。
-  - 普通 TCP 无法可靠识别未标记的代理，正确设置 `X-Dae-Proxy: 1` 属于支持的部署契约。
-- **前端表现**：浏览器与代理同源既不证明设备身份，也不证明浏览器信任 dae CA（代理握手只证代理侧信任）。直连能力被拒时前端显示 unavailable，管理请求继续独立刷新。示例见[同源 HTTPS 反向代理](../configuration/api-client.md#同源-https-反向代理)。
-- **监控锁释放**：监控请求在持有控制面锁时完成鉴权，随后释放锁再跑 metrics/pprof handler，避免长时间 profile 阻塞重载或拖住已关闭的控制面。控制面排空期间，Unix 监控与操作查询仍可用。
-
-## 页面访问状态
-
-- 页面以受保护 Selectors 响应中的 `auth_mode` 作为访问状态来源，`admin_enabled` 区分管理员控件。登录成功后仍须完成该查询才解锁管理界面。
-- `401` 和 `403` 清除对应管理状态；其他错误仅提示操作失败，不改写授权状态。
-- 并发刷新按请求代次生效，旧请求的拒绝不能覆盖新请求已确认的权限。
-- 设备自助状态独立加载与校验。Guest 页面持续轮询，另一标签页登录后可自动恢复，未登录期间不反复弹出错误。
-
-## 证书生命周期与验证边界
-
-- **CA 所有权与重载**：`component/ca` 负责加载、原子初始化、公开导出与叶证书签发。daemon 持有不可变 CA 身份供 API 和 MITM 借用（`mitm` 不读路径、不建 CA）。顶层 `certificate` 显式路径仅加载、缺席不回退；默认托管目录不存在时初始化自签名根 CA（供 Unix API 导出），损坏或不完整目录不自动换身份。重载先备好候选证书与服务，发布成功才切 daemon 身份：同指纹复用原身份与叶缓存，换指纹时 API 与 MITM 同步切换。
-- **TLS 身份退役**：协议识别属于 `internal/apiserver` 通用监听层；API 服务持有自己的叶证书和握手代次。关监听器、关 HTTPS 或换 TLS 身份时，须等旧身份签发与落盘完成再把存储目录交给后继；已拿到旧 TLS 配置但尚未签发的握手直接拒绝。仅排空 HTTP 请求不退役 TLS 身份。
-- **API CA 信任挑战**：普通元数据读取可能复用旧连接，不能证明 CA 信任。API 管理叶证书按 CA 指纹与路由器 IP 持久化复用（握手代次恒为 `0`，到期更新不能充当证明）。`POST /api/certificate/tests` 签发临时叶证书与新密钥（不落盘、不入 MITM 缓存），创建绑定源 IP、路由器 IP、页面 Origin 与签发代次的短期挑战：
-  - TLS 握手早于 HTTP 路径，监听器按真实 `(源 IP, 本地 IP)` 选该地址对最新未过期挑战证书，无挑战则用管理证书。共享源 IP 的客户端无法按标签页隔离；其他源 IP 仍用管理证书。
-  - HTTPS 证明 GET 仅在连接使用本次或更新挑战证书时返回证明并消费挑战；用管理证书或更早挑战的连接返回 `409` 并关闭（前端有界重试）。并发挑战互不作废、完成顺序不限。禁用 TLS session ticket，防止旧握手经会话恢复冒充新证明。
-  - **限额与边界**：每源 IP 最多 **8** 个、全局最多 **64** 个（超限返回 `429`）；有效期 **1 分钟**，与 MAC 或 MITM 代次无关（X.509 额外留 5 分钟时钟偏差，不超过 CA 到期）。握手与挑战请求触发过期清理；daemon 重启丢弃挑战。对管理证书放行的浏览器例外不放行临时挑战证书（挑战期内依赖例外的新 HTTPS 可能失败，HTTP 安装页仍可用）。API 测试不改变持久化管理证书、CA 或共享 MITM 缓存。
-- **透明 MITM 验证**：`component/mitm/verify` 单独维护短期挑战，绑定设备、Origin、虚拟目标与运行代次——每已验证 MAC 最多 **8** 条、全局最多 **256** 条（超限返回 `503`），**1 分钟**过期。需浏览器拿到匹配 proof 且经鉴权查询确认捕获才通过。CA 变化清空两类结果，设备或 MITM 代次变化只清拦截结果。
-- **浏览器任务共享**：自动与手动验证仅在 CA、设备、MITM 代次和访问上下文都有效时共享进行中任务；已完成任务不缓存，再次手动测试新建挑战。登录或访问状态变化使未完成结果失效，但不抹掉已完成的 CA 信任或已确认的直连拒绝；旧任务不能覆盖新结果或撤掉更新的任务。
+- **Origin 白名单与 Fetch Metadata**：携带 `Origin` 或 `Sec-Fetch-*` 的浏览器请求必须命中同源或 `api.web_origins` 中的精确 HTTPS 源；`Sec-Fetch-Site: cross-site` 跨站管理请求一律拒绝。
+- **自定义请求头门禁**：所有非 `GET` 的 `/api/*` 修改操作强制要求 `X-Kaguya-API: 1`；设备 MITM 开关变更额外要求 `X-Kaguya-MITM` 携带当前根 CA 的 SHA-256 指纹。
+- **反向代理单向收权**：检测到 `X-Kaguya-Proxy: 1` 或任何转发头时仅作减权处理——禁用隐式本设备识别与浏览器 CA/MITM 挑战验证，同时保留显式登录与指定 MAC 的管理能力。
+- **严格 CSP 策略**：内嵌 Web 面板强制执行 `style-src 'self'`、`script-src 'self'`，并依据 `/kaguya-web.json` 收敛 `connect-src`。

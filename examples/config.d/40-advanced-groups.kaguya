@@ -1,0 +1,30 @@
+# Manual selector, priority failover, multiplexing, and multi-hop proxy chains.
+# Docs: docs/en/configuration/routing.md, docs/en/proxy-protocols.md
+
+node {
+  entry_hop: 'socks5://192.0.2.10:1080'
+  jp_mux: 'ss://2022-blake3-aes-128-gcm:secret@198.51.100.20:8388#JP-Mux' [multiplex: smux, multiplex_max_connections: 8]
+  us_yamux: 'vless://00000000-0000-0000-0000-000000000000@us.example.com:443?security=tls#US' [multiplex: yamux]
+}
+
+group {
+  # Policyless group acts as a reusable first-hop path fragment.
+  relay_entry {
+    filter: name(entry_hop)
+  }
+
+  # Manual node selector persisted in /var/lib/kaguya/runtime-state.json.
+  manual_select {
+    filter: name(jp_mux, us_yamux)
+    policy: selector(0)
+  }
+
+  # Multi-hop chain (client -> relay_entry -> exit) with event-driven failover.
+  chained_failover {
+    group(relay_entry) -> filter: name(jp_mux, us_yamux)
+    policy: failover
+    failure_recovery: 30s
+    probe_timeout: 3s
+    selection_timeout: 15s
+  }
+}

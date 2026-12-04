@@ -5,8 +5,8 @@ The built-in `surge` plugin runs Surge scripts, focusing on HTTP request/respons
 User-facing guides and contracts:
 
 - [Configuration guide](../../docs/en/configuration/surge-module.md)
-- [Supported features (Chinese)](../../docs/zh/configuration/surge-module-support.md)
-- [Script compatibility boundaries (Chinese)](../../docs/zh/development/surge-compatibility.md) (execution ownership, kernel passthrough, rule/event limits)
+- [Supported features](../../docs/en/configuration/surge-module-support.md)
+- [Script compatibility boundaries](../../docs/en/development/surge-compatibility.md) (execution ownership, kernel passthrough, rule/event limits)
 - [Common plugin contract](../../component/plugin/README.md)
 
 ## Code layout

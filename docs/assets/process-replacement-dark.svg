@@ -1,0 +1,150 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 522" width="1240" height="522" role="img" aria-labelledby="process-replacement-dark-title process-replacement-dark-desc" id="process-replacement-dark-root">
+  <title id="process-replacement-dark-title">Kaguya Zero-Downtime Same-PID Binary Process Replacement</title>
+  <desc id="process-replacement-dark-desc">Shows four ordered handover phases across execve (candidate preflight with sealed memfd inputs, BPF guard pinning and FD preservation, same-PID execve replacement, and deterministic replay with atomic BPF link swap) plus the eBPF crash-safety guard.</desc>
+  <defs>
+    <marker id="process-replacement-dark-arr-default" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#94a3b8"/></marker>
+    <marker id="process-replacement-dark-arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#60a5fa"/></marker>
+    <marker id="process-replacement-dark-arr-violet" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#a78bfa"/></marker>
+    <marker id="process-replacement-dark-arr-emerald" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#34d399"/></marker>
+    <marker id="process-replacement-dark-arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#fbbf24"/></marker>
+    <marker id="process-replacement-dark-arr-cyan" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#22d3ee"/></marker>
+    <marker id="process-replacement-dark-arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#fb7185"/></marker>
+    <marker id="process-replacement-dark-arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#64748b"/></marker>
+  </defs>
+  <!-- Zones -->
+  <rect x="16" y="16" width="1208" height="326" rx="10" fill="#3b82f6" fill-opacity="0.065" stroke="#60a5fa" stroke-opacity="0.48" stroke-width="1.15"/>
+  <circle cx="30" cy="32" r="3" fill="#60a5fa"/>
+  <text x="39" y="35.5" fill="#93c5fd" font-size="10" font-weight="700" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" letter-spacing="0.07em">SAME-PID ZERO-DROP BINARY REPLACEMENT (kaguya reload)</text>
+  <text x="1212" y="35.5" fill="#94a3b8" font-size="9.5" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" text-anchor="end">preserves PID · systemd supervision · active flows</text>
+  <rect x="16" y="368" width="1208" height="102" rx="10" fill="#f43f5e" fill-opacity="0.065" stroke="#fb7185" stroke-opacity="0.48" stroke-width="1.15" stroke-dasharray="5,4"/>
+  <circle cx="30" cy="384" r="3" fill="#fb7185"/>
+  <text x="39" y="387.5" fill="#fda4af" font-size="10" font-weight="700" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" letter-spacing="0.07em">CRASH SAFETY GUARD (unexpected_exit_behavior)</text>
+  <text x="1212" y="387.5" fill="#94a3b8" font-size="9.5" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" text-anchor="end">eBPF exit tracepoint · protects against SIGKILL</text>
+  <!-- Edges -->
+  <path d="M 304,188 H 334" fill="none" stroke="#fbbf24" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#process-replacement-dark-arr-amber)"/>
+  <path d="M 606,188 H 636" fill="none" stroke="#60a5fa" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#process-replacement-dark-arr-blue)"/>
+  <path d="M 908,188 H 938" fill="none" stroke="#34d399" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#process-replacement-dark-arr-emerald)"/>
+  <path d="M 592,428 H 636" fill="none" stroke="#fb7185" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#process-replacement-dark-arr-rose)"/>
+  <path d="M 900,428 H 946" fill="none" stroke="#fb7185" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5,4"/>
+  <path d="M 470,322 V 400" fill="none" stroke="#fb7185" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5,4" marker-end="url(#process-replacement-dark-arr-rose)"/>
+  <!-- Nodes -->
+  <rect x="32" y="54" width="272" height="268" rx="8" fill="#161b22"/>
+  <rect x="32" y="54" width="272" height="268" rx="8" fill="#94a3b8" fill-opacity="0.075" stroke="#334155" stroke-width="1.1"/>
+  <g aria-hidden="true" transform="translate(44,64.5) scale(0.68)" fill="none" stroke="#cbd5e1" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.2l2.3 2.3l4.7 -4.8"/></g>
+  <text x="65" y="77" fill="#f1f5f9" font-size="12.2" font-weight="650" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">01 · Candidate Preflight</text>
+  <rect x="226.2" y="64" width="67.8" height="17" rx="4" fill="#94a3b8" fill-opacity="0.16"/>
+  <text x="260.1" y="75.5" fill="#94a3b8" font-size="8.8" font-weight="600" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" text-anchor="middle">PREFLIGHT</text>
+  <line x1="44" y1="87" x2="292" y2="87" stroke="#334155" stroke-opacity="0.55" stroke-width="0.8"/>
+  <text x="44" y="103" fill="#cbd5e1" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Spawns target ELF as short-lived</text>
+  <text x="44" y="118" fill="#cbd5e1" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">preflight child (KAGUYA_PREFLIGHT_FD)</text>
+  <line x1="44" y1="126" x2="292" y2="126" stroke="#334155" stroke-opacity="0.45" stroke-width="0.8" stroke-dasharray="3,3"/>
+  <text x="44" y="139" fill="#cbd5e1" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Validates config.kaguya &amp; check-kernel</text>
+  <text x="44" y="154" fill="#cbd5e1" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Runs Configured.Preflight &amp;</text>
+  <text x="44" y="169" fill="#cbd5e1" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">LoadResources on candidate binary</text>
+  <line x1="44" y1="177" x2="292" y2="177" stroke="#334155" stroke-opacity="0.45" stroke-width="0.8" stroke-dasharray="3,3"/>
+  <text x="44" y="190" fill="#cbd5e1" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Seals all raw config / sub / module</text>
+  <text x="44" y="205" fill="#cbd5e1" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">bytes into read-only memfd:</text>
+  <text x="44" y="220" fill="#94a3b8" font-size="9.6" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace">kaguya-prepared-inputs</text>
+  <line x1="44" y1="228" x2="292" y2="228" stroke="#334155" stroke-opacity="0.45" stroke-width="0.8" stroke-dasharray="3,3"/>
+  <text x="44" y="241" fill="#cbd5e1" font-size="10" font-weight="650" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace">Failure → aborts cleanly, live</text>
+  <text x="44" y="256" fill="#cbd5e1" font-size="10" font-weight="650" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace">traffic untouched</text>
+  <rect x="334" y="54" width="272" height="268" rx="8" fill="#161b22"/>
+  <rect x="334" y="54" width="272" height="268" rx="8" fill="#f59e0b" fill-opacity="0.12" stroke="#fbbf24" stroke-width="1.35"/>
+  <rect x="334.8" y="64" width="3.2" height="248" rx="1.6" fill="#fbbf24"/>
+  <g aria-hidden="true" transform="translate(348,64.5) scale(0.68)" fill="none" stroke="#fcd34d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11v-4a4 4 0 0 1 8 0v4"/><circle cx="12" cy="16" r="1"/></g>
+  <text x="369" y="77" fill="#f1f5f9" font-size="12.2" font-weight="650" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">02 · Guard Pin &amp; Freeze</text>
+  <rect x="509.6" y="64" width="86.4" height="17" rx="4" fill="#f59e0b" fill-opacity="0.20"/>
+  <text x="552.8" y="75.5" fill="#fcd34d" font-size="8.8" font-weight="600" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" text-anchor="middle">PIN &amp; FREEZE</text>
+  <line x1="346" y1="87" x2="594" y2="87" stroke="#334155" stroke-opacity="0.55" stroke-width="0.8"/>
+  <text x="348" y="103" fill="#cbd5e1" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Pins live BPF links (TCX, SK_LOOKUP,</text>
+  <text x="348" y="118" fill="#cbd5e1" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">cgroup hooks) &amp; netns descriptors:</text>
+  <text x="348" y="133" fill="#94a3b8" font-size="9.6" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace">/sys/fs/bpf/kaguya/guards/</text>
+  <text x="348" y="148" fill="#cbd5e1" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Writes replacement_pending marker</text>
+  <line x1="348" y1="156" x2="594" y2="156" stroke="#334155" stroke-opacity="0.45" stroke-width="0.8" stroke-dasharray="3,3"/>
+  <text x="348" y="169" fill="#cbd5e1" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Clears FD_CLOEXEC selectively on:</text>
+  <text x="348" y="184" fill="#94a3b8" font-size="9.6" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace">/var/run/kaguya.lock · API sock</text>
+  <text x="348" y="199" fill="#94a3b8" font-size="9.6" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace">kaguyans FD · sealed memfd</text>
+  <text x="348" y="214" fill="#94a3b8" font-size="9.6" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace">KAGUYA_EXEC_FD handoff state</text>
+  <line x1="348" y1="222" x2="594" y2="222" stroke="#334155" stroke-opacity="0.45" stroke-width="0.8" stroke-dasharray="3,3"/>
+  <text x="348" y="235" fill="#cbd5e1" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Active flows keep forwarding in</text>
+  <text x="348" y="250" fill="#cbd5e1" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">kernel during control freeze</text>
+  <rect x="636" y="54" width="272" height="268" rx="8" fill="#161b22"/>
+  <rect x="636" y="54" width="272" height="268" rx="8" fill="#3b82f6" fill-opacity="0.13" stroke="#60a5fa" stroke-width="1.35"/>
+  <rect x="636.8" y="64" width="3.2" height="248" rx="1.6" fill="#60a5fa"/>
+  <g aria-hidden="true" transform="translate(650,64.5) scale(0.68)" fill="none" stroke="#93c5fd" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0 -14.5 -3.5M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.5 3.5M20 20v-4h-4"/></g>
+  <text x="671" y="77" fill="#f1f5f9" font-size="12.2" font-weight="650" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">03 · Same-PID execve</text>
+  <rect x="848.8" y="64" width="49.2" height="17" rx="4" fill="#3b82f6" fill-opacity="0.22"/>
+  <text x="873.4" y="75.5" fill="#93c5fd" font-size="8.8" font-weight="600" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" text-anchor="middle">EXECVE</text>
+  <line x1="648" y1="87" x2="896" y2="87" stroke="#334155" stroke-opacity="0.55" stroke-width="0.8"/>
+  <text x="650" y="103" fill="#cbd5e1" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Replaces process image in place on</text>
+  <text x="650" y="118" fill="#cbd5e1" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">the verified binary descriptor</text>
+  <line x1="650" y1="126" x2="896" y2="126" stroke="#334155" stroke-opacity="0.45" stroke-width="0.8" stroke-dasharray="3,3"/>
+  <text x="650" y="139" fill="#f1f5f9" font-size="10.6" font-weight="600" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Preserved seamlessly:</text>
+  <text x="650" y="154" fill="#cbd5e1" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">· Exact PID &amp; cgroup placement</text>
+  <text x="650" y="169" fill="#cbd5e1" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">· systemd NOTIFY_SOCKET state</text>
+  <text x="650" y="184" fill="#cbd5e1" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">· Inherited lock &amp; API sockets</text>
+  <text x="650" y="199" fill="#cbd5e1" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">· Attached kernel eBPF programs</text>
+  <line x1="650" y1="207" x2="896" y2="207" stroke="#334155" stroke-opacity="0.45" stroke-width="0.8" stroke-dasharray="3,3"/>
+  <text x="650" y="220" fill="#93c5fd" font-size="10" font-weight="650" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace">Zero detach window — packets</text>
+  <text x="650" y="235" fill="#93c5fd" font-size="10" font-weight="650" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace">neither leak direct nor drop</text>
+  <rect x="938" y="54" width="272" height="268" rx="8" fill="#161b22"/>
+  <rect x="938" y="54" width="272" height="268" rx="8" fill="#10b981" fill-opacity="0.13" stroke="#34d399" stroke-width="1.35"/>
+  <rect x="938.8" y="64" width="3.2" height="248" rx="1.6" fill="#34d399"/>
+  <g aria-hidden="true" transform="translate(952,64.5) scale(0.68)" fill="none" stroke="#6ee7b7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3v7h6l-8 11v-7h-6l8 -11z"/></g>
+  <text x="973" y="77" fill="#f1f5f9" font-size="12.2" font-weight="650" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">04 · Replay &amp; Link Swap</text>
+  <rect x="1119.8" y="64" width="80.2" height="17" rx="4" fill="#10b981" fill-opacity="0.22"/>
+  <text x="1159.9" y="75.5" fill="#6ee7b7" font-size="8.8" font-weight="600" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" text-anchor="middle">ATOMIC SWAP</text>
+  <line x1="950" y1="87" x2="1198" y2="87" stroke="#334155" stroke-opacity="0.55" stroke-width="0.8"/>
+  <text x="952" y="103" fill="#cbd5e1" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Replays sealed memfd inputs</text>
+  <text x="952" y="118" fill="#cbd5e1" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">deterministically (zero network I/O;</text>
+  <text x="952" y="133" fill="#cbd5e1" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">ErrInputReplay aborts safely)</text>
+  <line x1="952" y1="141" x2="1198" y2="141" stroke="#334155" stroke-opacity="0.45" stroke-width="0.8" stroke-dasharray="3,3"/>
+  <text x="952" y="154" fill="#cbd5e1" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Compiles new eBPF bytecode &amp;</text>
+  <text x="952" y="169" fill="#cbd5e1" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">rebuilds userspace control plane</text>
+  <line x1="952" y1="177" x2="1198" y2="177" stroke="#334155" stroke-opacity="0.45" stroke-width="0.8" stroke-dasharray="3,3"/>
+  <text x="952" y="190" fill="#cbd5e1" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Atomically updates pinned BPF</text>
+  <text x="952" y="205" fill="#cbd5e1" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">links to new programs, then unpins</text>
+  <text x="952" y="220" fill="#94a3b8" font-size="9.6" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace">/sys/fs/bpf/kaguya/guards/</text>
+  <line x1="952" y1="228" x2="1198" y2="228" stroke="#334155" stroke-opacity="0.45" stroke-width="0.8" stroke-dasharray="3,3"/>
+  <text x="952" y="241" fill="#6ee7b7" font-size="10" font-weight="650" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace">Moon capture &amp; keylog preserved</text>
+  <rect x="32" y="400" width="560" height="56" rx="8" fill="#161b22"/>
+  <rect x="32" y="400" width="560" height="56" rx="8" fill="#f43f5e" fill-opacity="0.13" stroke="#fb7185" stroke-width="1.3"/>
+  <rect x="32.8" y="408" width="3.2" height="40" rx="1.6" fill="#fb7185"/>
+  <g aria-hidden="true" transform="translate(46,420.0) scale(0.68)" fill="none" stroke="#fda4af" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9 16h-18z"/><path d="M12 9v4M12 16.5v.5"/></g>
+  <text x="68" y="426.0" fill="#f1f5f9" font-size="11.5" font-weight="650" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Kernel Exit Tracepoint Monitor</text>
+  <text x="68" y="440.0" fill="#94a3b8" font-size="9.4" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace">Watches daemon PID termination while BPF programs remain attached</text>
+  <rect x="636" y="400" width="264" height="56" rx="8" fill="#161b22"/>
+  <rect x="636" y="400" width="264" height="56" rx="8" fill="#10b981" fill-opacity="0.13" stroke="#34d399" stroke-width="1.3"/>
+  <rect x="636.8" y="408" width="3.2" height="40" rx="1.6" fill="#34d399"/>
+  <g aria-hidden="true" transform="translate(650,420.0) scale(0.68)" fill="none" stroke="#6ee7b7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8"/><path d="M11.5 3a17 17 0 0 0 0 18M12.5 3a17 17 0 0 1 0 18"/></g>
+  <text x="672" y="426.0" fill="#f1f5f9" font-size="11.5" font-weight="650" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">bypass (Fail-Open)</text>
+  <text x="672" y="440.0" fill="#94a3b8" font-size="9.4" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace">Switches managed traffic to direct</text>
+  <rect x="946" y="400" width="264" height="56" rx="8" fill="#161b22"/>
+  <rect x="946" y="400" width="264" height="56" rx="8" fill="#f43f5e" fill-opacity="0.13" stroke="#fb7185" stroke-width="1.3"/>
+  <rect x="946.8" y="408" width="3.2" height="40" rx="1.6" fill="#fb7185"/>
+  <g aria-hidden="true" transform="translate(960,420.0) scale(0.68)" fill="none" stroke="#fda4af" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M5.7 5.7l12.6 12.6"/></g>
+  <text x="982" y="426.0" fill="#f1f5f9" font-size="11.5" font-weight="650" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">block (Fail-Closed)</text>
+  <text x="982" y="440.0" fill="#94a3b8" font-size="9.4" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace">Drops managed outbound traffic</text>
+  <!-- Edge Labels -->
+  <rect x="910.3" y="419.0" width="25.4" height="18" rx="9" fill="#0d1117" fill-opacity="0.96" stroke="#fb7185" stroke-opacity="0.42" stroke-width="0.9"/>
+  <text x="923.0" y="431.2" fill="#fda4af" font-size="9" font-weight="650" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" text-anchor="middle">OR</text>
+  <rect x="403.1" y="346.0" width="133.7" height="18" rx="9" fill="#0d1117" fill-opacity="0.96" stroke="#fb7185" stroke-opacity="0.42" stroke-width="0.9"/>
+  <text x="470.0" y="358.2" fill="#fda4af" font-size="9" font-weight="650" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" text-anchor="middle">ON UNEXPECTED SIGKILL</text>
+  <!-- Legend -->
+  <line x1="18" y1="488" x2="1222" y2="488" stroke="#334155" stroke-opacity="0.55" stroke-width="1"/>
+  <rect x="22.0" y="498" width="14" height="12" rx="3" fill="#161b22"/>
+  <rect x="22.0" y="498" width="14" height="12" rx="3" fill="#94a3b8" fill-opacity="0.075" stroke="#64748b" stroke-width="1.3"/>
+  <text x="42.0" y="507.5" fill="#94a3b8" font-size="10.2" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Preflight validation</text>
+  <rect x="188.0" y="498" width="14" height="12" rx="3" fill="#161b22"/>
+  <rect x="188.0" y="498" width="14" height="12" rx="3" fill="#f59e0b" fill-opacity="0.12" stroke="#fbbf24" stroke-width="1.3"/>
+  <text x="208.0" y="507.5" fill="#94a3b8" font-size="10.2" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Pinned BPF guards &amp; FDs</text>
+  <rect x="372.0" y="498" width="14" height="12" rx="3" fill="#161b22"/>
+  <rect x="372.0" y="498" width="14" height="12" rx="3" fill="#3b82f6" fill-opacity="0.13" stroke="#60a5fa" stroke-width="1.3"/>
+  <text x="392.0" y="507.5" fill="#94a3b8" font-size="10.2" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">In-place same-PID execve</text>
+  <rect x="562.0" y="498" width="14" height="12" rx="3" fill="#161b22"/>
+  <rect x="562.0" y="498" width="14" height="12" rx="3" fill="#10b981" fill-opacity="0.13" stroke="#34d399" stroke-width="1.3"/>
+  <text x="582.0" y="507.5" fill="#94a3b8" font-size="10.2" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Atomic BPF link swap</text>
+  <line x1="728.0" y1="504" x2="750.0" y2="504" stroke="#fb7185" stroke-width="1.6" stroke-dasharray="4,3"/>
+  <text x="756.0" y="507.5" fill="#94a3b8" font-size="10.2" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">SIGKILL fail-open / fail-closed guard</text>
+</svg>

@@ -1,0 +1,223 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 594" width="1240" height="594" role="img" aria-labelledby="mitm-plugin-chain-title mitm-plugin-chain-desc" id="mitm-plugin-chain-root">
+  <title id="mitm-plugin-chain-title">Kaguya Transparent HTTP/1.1, HTTP/2 &amp; HTTP/3 MITM Plugin Pipeline</title>
+  <desc id="mitm-plugin-chain-desc">Shows three-gate admission, on-demand single-host ECDSA leaf signing, unified H1/H2/H3 Exchange demux, ordered bidirectional Go and Surge plugin execution, shared membuffer.Budget, Moon L7 inspection, and independently verified upstream pools.</desc>
+  <defs>
+    <marker id="mitm-plugin-chain-arr-default" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#475569"/></marker>
+    <marker id="mitm-plugin-chain-arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#2563eb"/></marker>
+    <marker id="mitm-plugin-chain-arr-violet" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#7c3aed"/></marker>
+    <marker id="mitm-plugin-chain-arr-emerald" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#059669"/></marker>
+    <marker id="mitm-plugin-chain-arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#d97706"/></marker>
+    <marker id="mitm-plugin-chain-arr-cyan" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#0891b2"/></marker>
+    <marker id="mitm-plugin-chain-arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#e11d48"/></marker>
+    <marker id="mitm-plugin-chain-arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#64748b"/></marker>
+  </defs>
+  <!-- Zones -->
+  <rect x="16" y="16" width="246" height="526" rx="10" fill="#2563eb" fill-opacity="0.032" stroke="#2563eb" stroke-opacity="0.38" stroke-width="1.15"/>
+  <circle cx="30" cy="32" r="3" fill="#2563eb"/>
+  <text x="39" y="35.5" fill="#1d4ed8" font-size="10" font-weight="700" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" letter-spacing="0.07em">THREE-GATE ADMISSION</text>
+  <rect x="288" y="16" width="248" height="526" rx="10" fill="#7c3aed" fill-opacity="0.032" stroke="#7c3aed" stroke-opacity="0.38" stroke-width="1.15"/>
+  <circle cx="302" cy="32" r="3" fill="#7c3aed"/>
+  <text x="311" y="35.5" fill="#6d28d9" font-size="10" font-weight="700" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" letter-spacing="0.07em">TLS / QUIC &amp; H1–H3 DEMUX</text>
+  <rect x="580" y="16" width="404" height="526" rx="10" fill="#7c3aed" fill-opacity="0.032" stroke="#7c3aed" stroke-opacity="0.38" stroke-width="1.15"/>
+  <circle cx="594" cy="32" r="3" fill="#7c3aed"/>
+  <text x="603" y="35.5" fill="#6d28d9" font-size="10" font-weight="700" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" letter-spacing="0.07em">PLUGIN PIPELINE &amp; SHARED BUDGET</text>
+  <rect x="1012" y="16" width="212" height="526" rx="10" fill="#059669" fill-opacity="0.032" stroke="#059669" stroke-opacity="0.38" stroke-width="1.15"/>
+  <circle cx="1026" cy="32" r="3" fill="#059669"/>
+  <text x="1035" y="35.5" fill="#047857" font-size="10" font-weight="700" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" letter-spacing="0.07em">VERIFIED UPSTREAM</text>
+  <!-- Edges -->
+  <path d="M 139,276 V 356" fill="none" stroke="#059669" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mitm-plugin-chain-arr-emerald)"/>
+  <path d="M 248,144 H 302" fill="none" stroke="#2563eb" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mitm-plugin-chain-arr-blue)"/>
+  <path d="M 412,236 V 276" fill="none" stroke="#7c3aed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mitm-plugin-chain-arr-violet)"/>
+  <path d="M 522,332 H 544 Q 550,332 550,326 V 138 Q 550,132 556,132 H 594" fill="none" stroke="#7c3aed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mitm-plugin-chain-arr-violet)"/>
+  <path d="M 594,232 H 574 Q 568,232 568,238 V 386 Q 568,392 562,392 H 522" fill="none" stroke="#2563eb" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mitm-plugin-chain-arr-blue)"/>
+  <path d="M 970,132 H 1026" fill="none" stroke="#059669" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mitm-plugin-chain-arr-emerald)"/>
+  <path d="M 1026,196 H 970" fill="none" stroke="#7c3aed" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mitm-plugin-chain-arr-violet)"/>
+  <path d="M 970,264 H 992 Q 998,264 998,270 V 405 Q 998,411 1004,411 H 1026" fill="none" stroke="#475569" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5,4" marker-end="url(#mitm-plugin-chain-arr-default)"/>
+  <path d="M 685,296 V 344" fill="none" stroke="#d97706" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5,4" marker-start="url(#mitm-plugin-chain-arr-amber)" marker-end="url(#mitm-plugin-chain-arr-amber)"/>
+  <path d="M 879,296 V 344" fill="none" stroke="#0891b2" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5,4" marker-end="url(#mitm-plugin-chain-arr-cyan)"/>
+  <!-- Nodes -->
+  <rect x="30" y="52" width="218" height="224" rx="8" fill="#ffffff"/>
+  <rect x="30" y="52" width="218" height="224" rx="8" fill="#2563eb" fill-opacity="0.055" stroke="#2563eb" stroke-width="1.35"/>
+  <rect x="30.8" y="62" width="3.2" height="204" rx="1.6" fill="#2563eb"/>
+  <g aria-hidden="true" transform="translate(44,62.5) scale(0.68)" fill="none" stroke="#1d4ed8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16l-6 7v6l-4 -2v-4l-6 -7z"/></g>
+  <text x="65" y="75" fill="#0f172a" font-size="12.2" font-weight="650" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Admission Gates</text>
+  <rect x="188.8" y="62" width="49.2" height="17" rx="4" fill="#2563eb" fill-opacity="0.11"/>
+  <text x="213.4" y="73.5" fill="#1d4ed8" font-size="8.8" font-weight="600" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" text-anchor="middle">OPT-IN</text>
+  <line x1="42" y1="85" x2="236" y2="85" stroke="#cbd5e1" stroke-opacity="0.55" stroke-width="0.8"/>
+  <text x="44" y="101" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">All three gates must match:</text>
+  <line x1="44" y1="110" x2="236" y2="110" stroke="#cbd5e1" stroke-opacity="0.45" stroke-width="0.8" stroke-dasharray="3,3"/>
+  <text x="44" y="123" fill="#0f172a" font-size="10.6" font-weight="600" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">1. Global CA Active</text>
+  <text x="44" y="139" fill="#64748b" font-size="9.6" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace">mitm.enabled + valid Root CA</text>
+  <text x="44" y="155" fill="#0f172a" font-size="10.6" font-weight="600" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">2. Client Admitted</text>
+  <text x="44" y="171" fill="#64748b" font-size="9.6" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace">client_source_address / override</text>
+  <text x="44" y="187" fill="#0f172a" font-size="10.6" font-weight="600" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">3. Target Host &amp; Port</text>
+  <text x="44" y="203" fill="#64748b" font-size="9.6" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace">Plugin HTTPScope / observe inspect</text>
+  <rect x="44.0" y="251" width="97.5" height="17" rx="4" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="0.8"/>
+  <text x="92.8" y="262.5" fill="#334155" font-size="8.8" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" text-anchor="middle">explicit opt-in</text>
+  <rect x="30" y="356" width="218" height="166" rx="8" fill="#ffffff"/>
+  <rect x="30" y="356" width="218" height="166" rx="8" fill="#059669" fill-opacity="0.06" stroke="#059669" stroke-width="1.35"/>
+  <rect x="30.8" y="366" width="3.2" height="146" rx="1.6" fill="#059669"/>
+  <g aria-hidden="true" transform="translate(44,366.5) scale(0.68)" fill="none" stroke="#047857" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.2l2.3 2.3l4.7 -4.8"/></g>
+  <text x="65" y="379" fill="#0f172a" font-size="12.2" font-weight="650" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Unmatched Bypass</text>
+  <rect x="188.8" y="366" width="49.2" height="17" rx="4" fill="#059669" fill-opacity="0.12"/>
+  <text x="213.4" y="377.5" fill="#047857" font-size="8.8" font-weight="600" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" text-anchor="middle">BYPASS</text>
+  <line x1="42" y1="389" x2="236" y2="389" stroke="#cbd5e1" stroke-opacity="0.55" stroke-width="0.8"/>
+  <text x="44" y="405" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Non-admitted hosts, ports,</text>
+  <text x="44" y="421" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">or LAN devices skip TLS</text>
+  <text x="44" y="437" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">termination completely</text>
+  <line x1="44" y1="446" x2="236" y2="446" stroke="#cbd5e1" stroke-opacity="0.45" stroke-width="0.8" stroke-dasharray="3,3"/>
+  <text x="44" y="459" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Stays on kernel direct or</text>
+  <text x="44" y="475" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">transparent L4 stream relay</text>
+  <rect x="44.0" y="497" width="91.8" height="17" rx="4" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="0.8"/>
+  <text x="89.9" y="508.5" fill="#334155" font-size="8.8" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" text-anchor="middle">zero TLS touch</text>
+  <rect x="302" y="52" width="220" height="184" rx="8" fill="#ffffff"/>
+  <rect x="302" y="52" width="220" height="184" rx="8" fill="#7c3aed" fill-opacity="0.055" stroke="#7c3aed" stroke-width="1.35"/>
+  <rect x="302.8" y="62" width="3.2" height="164" rx="1.6" fill="#7c3aed"/>
+  <g aria-hidden="true" transform="translate(316,62.5) scale(0.68)" fill="none" stroke="#6d28d9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="M11 12l8.5 -8.5M16 7l2.5 2.5M18 5l2.5 2.5"/></g>
+  <text x="337" y="75" fill="#0f172a" font-size="12.2" font-weight="650" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Single-Host Leaf CA</text>
+  <rect x="480.0" y="62" width="32.0" height="17" rx="4" fill="#7c3aed" fill-opacity="0.11"/>
+  <text x="496.0" y="73.5" fill="#6d28d9" font-size="8.8" font-weight="600" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" text-anchor="middle">PKI</text>
+  <line x1="314" y1="85" x2="510" y2="85" stroke="#cbd5e1" stroke-opacity="0.55" stroke-width="0.8"/>
+  <text x="316" y="101" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">On-demand ECDSA leaf (≤24h)</text>
+  <text x="316" y="117" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">256-entry LRU in component/ca</text>
+  <line x1="316" y1="126" x2="510" y2="126" stroke="#cbd5e1" stroke-opacity="0.45" stroke-width="0.8" stroke-dasharray="3,3"/>
+  <text x="316" y="139" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Single SNI/IP only — never probes</text>
+  <text x="316" y="155" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">upstream to mirror multi-SANs</text>
+  <text x="316" y="171" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">No downstream 0-RTT / Tickets</text>
+  <rect x="316.0" y="211" width="80.4" height="17" rx="4" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="0.8"/>
+  <text x="356.2" y="222.5" fill="#334155" font-size="8.8" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" text-anchor="middle">strict scope</text>
+  <rect x="302" y="276" width="220" height="246" rx="8" fill="#ffffff"/>
+  <rect x="302" y="276" width="220" height="246" rx="8" fill="#2563eb" fill-opacity="0.055" stroke="#2563eb" stroke-width="1.35"/>
+  <rect x="302.8" y="286" width="3.2" height="226" rx="1.6" fill="#2563eb"/>
+  <g aria-hidden="true" transform="translate(316,286.5) scale(0.68)" fill="none" stroke="#1d4ed8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4l9 4.5l-9 4.5l-9 -4.5z"/><path d="M3 13l9 4.5l9 -4.5"/><path d="M3 17.5l9 4.5l9 -4.5"/></g>
+  <text x="337" y="299" fill="#0f172a" font-size="12.2" font-weight="650" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Exchange &amp; Demux</text>
+  <rect x="469.0" y="286" width="43.0" height="17" rx="4" fill="#2563eb" fill-opacity="0.11"/>
+  <text x="490.5" y="297.5" fill="#1d4ed8" font-size="8.8" font-weight="600" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" text-anchor="middle">H1–H3</text>
+  <line x1="314" y1="309" x2="510" y2="309" stroke="#cbd5e1" stroke-opacity="0.55" stroke-width="0.8"/>
+  <text x="316" y="325" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">HTTP/1.1 · HTTP/2 · HTTP/3</text>
+  <text x="316" y="341" fill="#64748b" font-size="9.6" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace">quic-go TryReadEOF (H3)</text>
+  <line x1="316" y1="350" x2="510" y2="350" stroke="#cbd5e1" stroke-opacity="0.45" stroke-width="0.8" stroke-dasharray="3,3"/>
+  <text x="316" y="363" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Preserves Content-Length: 0 &amp;</text>
+  <text x="316" y="379" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">immediate streaming uploads</text>
+  <line x1="316" y1="388" x2="510" y2="388" stroke="#cbd5e1" stroke-opacity="0.45" stroke-width="0.8" stroke-dasharray="3,3"/>
+  <text x="316" y="401" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Coalesced H2/H3: up to 32</text>
+  <text x="316" y="417" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">per-authority chains/conn</text>
+  <text x="316" y="433" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Cross-host H1 → 421 Reject</text>
+  <rect x="316.0" y="497" width="86.1" height="17" rx="4" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="0.8"/>
+  <text x="359.1" y="508.5" fill="#334155" font-size="8.8" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" text-anchor="middle">per-authority</text>
+  <rect x="594" y="52" width="376" height="244" rx="8" fill="#ffffff"/>
+  <rect x="594" y="52" width="376" height="244" rx="8" fill="#7c3aed" fill-opacity="0.055" stroke="#7c3aed" stroke-width="1.35"/>
+  <rect x="594.8" y="62" width="3.2" height="224" rx="1.6" fill="#7c3aed"/>
+  <g aria-hidden="true" transform="translate(608,62.5) scale(0.68)" fill="none" stroke="#6d28d9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 9l-4 3l4 3M16 9l4 3l-4 3M13.5 6l-3 12"/></g>
+  <text x="629" y="75" fill="#0f172a" font-size="12.2" font-weight="650" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Ordered Plugin Middleware Chain</text>
+  <rect x="910.8" y="62" width="49.2" height="17" rx="4" fill="#7c3aed" fill-opacity="0.11"/>
+  <text x="935.4" y="73.5" fill="#6d28d9" font-size="8.8" font-weight="600" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" text-anchor="middle">L7 SDK</text>
+  <line x1="606" y1="85" x2="958" y2="85" stroke="#cbd5e1" stroke-opacity="0.55" stroke-width="0.8"/>
+  <text x="608" y="101" fill="#0f172a" font-size="10.6" font-weight="600" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Request:  top → bottom  (A → B → Upstream)</text>
+  <text x="608" y="117" fill="#0f172a" font-size="10.6" font-weight="600" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Response: bottom → top  (Upstream → B → A)</text>
+  <line x1="608" y1="126" x2="958" y2="126" stroke="#cbd5e1" stroke-opacity="0.45" stroke-width="0.8" stroke-dasharray="3,3"/>
+  <text x="608" y="139" fill="#0f172a" font-size="10.6" font-weight="600" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Native Go SDK (component/plugin):</text>
+  <text x="608" y="155" fill="#64748b" font-size="9.6" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace">Snapshot · Replace · Transform · codec</text>
+  <text x="608" y="171" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">e.g. kaguya-mitm-youtube, kaguya-mitm-bilijump</text>
+  <line x1="608" y1="180" x2="958" y2="180" stroke="#cbd5e1" stroke-opacity="0.45" stroke-width="0.8" stroke-dasharray="3,3"/>
+  <text x="608" y="193" fill="#0f172a" font-size="10.6" font-weight="600" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Surge .sgmodule Runtime:</text>
+  <text x="608" y="209" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">URL/Header rewrite · Map Local · JS scripts</text>
+  <text x="608" y="225" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">QuickJS VM or cgroup-bounded Node.js worker</text>
+  <text x="608" y="241" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Per-LAN-device isolated $persistentStore</text>
+  <rect x="608.0" y="271" width="108.9" height="17" rx="4" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="0.8"/>
+  <text x="662.5" y="282.5" fill="#334155" font-size="8.8" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" text-anchor="middle">declaration order</text>
+  <rect x="722.9" y="271" width="86.1" height="17" rx="4" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="0.8"/>
+  <text x="765.9" y="282.5" fill="#334155" font-size="8.8" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" text-anchor="middle">PreserveRoute</text>
+  <rect x="594" y="344" width="182" height="178" rx="8" fill="#ffffff"/>
+  <rect x="594" y="344" width="182" height="178" rx="8" fill="#d97706" fill-opacity="0.06" stroke="#d97706" stroke-width="1.35"/>
+  <rect x="594.8" y="354" width="3.2" height="158" rx="1.6" fill="#d97706"/>
+  <g aria-hidden="true" transform="translate(608,354.5) scale(0.68)" fill="none" stroke="#b45309" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.66 3.13 3 7 3s7 -1.34 7 -3v-6"/><path d="M5 12v6c0 1.66 3.13 3 7 3s7 -1.34 7 -3v-6"/></g>
+  <text x="629" y="367" fill="#0f172a" font-size="12.2" font-weight="650" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">membuffer.Budget</text>
+  <line x1="606" y1="377" x2="764" y2="377" stroke="#cbd5e1" stroke-opacity="0.55" stroke-width="0.8"/>
+  <text x="608" y="393" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Shared cap across all</text>
+  <text x="608" y="409" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">buffered HTTP &amp; gRPC</text>
+  <text x="608" y="425" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">bodies &amp; codecs</text>
+  <line x1="608" y1="434" x2="764" y2="434" stroke="#cbd5e1" stroke-opacity="0.45" stroke-width="0.8" stroke-dasharray="3,3"/>
+  <text x="608" y="447" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Reserve before alloc</text>
+  <text x="608" y="463" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Refcounted Close()</text>
+  <text x="608" y="479" fill="#64748b" font-size="9.6" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace">default 256 MiB</text>
+  <rect x="608.0" y="497" width="57.6" height="17" rx="4" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="0.8"/>
+  <text x="636.8" y="508.5" fill="#334155" font-size="8.8" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" text-anchor="middle">OOM-safe</text>
+  <rect x="788" y="344" width="182" height="178" rx="8" fill="#ffffff"/>
+  <rect x="788" y="344" width="182" height="178" rx="8" fill="#0891b2" fill-opacity="0.06" stroke="#0891b2" stroke-width="1.35"/>
+  <rect x="788.8" y="354" width="3.2" height="158" rx="1.6" fill="#0891b2"/>
+  <g aria-hidden="true" transform="translate(802,354.5) scale(0.68)" fill="none" stroke="#0e7490" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5 -6 10 -6s10 6 10 6s-3.5 6 -10 6s-10 -6 -10 -6z"/><circle cx="12" cy="12" r="2.5"/></g>
+  <text x="823" y="367" fill="#0f172a" font-size="12.2" font-weight="650" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Moon L7 Inspect</text>
+  <line x1="800" y1="377" x2="958" y2="377" stroke="#cbd5e1" stroke-opacity="0.55" stroke-width="0.8"/>
+  <text x="802" y="393" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Dynamic on-demand</text>
+  <text x="802" y="409" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">header &amp; body tap</text>
+  <text x="802" y="425" fill="#64748b" font-size="9.6" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace">PreserveRoute: true</text>
+  <line x1="802" y1="434" x2="958" y2="434" stroke="#cbd5e1" stroke-opacity="0.45" stroke-width="0.8" stroke-dasharray="3,3"/>
+  <text x="802" y="447" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Redacts Auth / Cookie</text>
+  <text x="802" y="463" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">HAR · CSV · JSONL</text>
+  <text x="802" y="479" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Zero-disk TLS keylog</text>
+  <rect x="802.0" y="497" width="97.5" height="17" rx="4" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="0.8"/>
+  <text x="850.8" y="508.5" fill="#334155" font-size="8.8" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" text-anchor="middle">observe inspect</text>
+  <rect x="1026" y="52" width="184" height="244" rx="8" fill="#ffffff"/>
+  <rect x="1026" y="52" width="184" height="244" rx="8" fill="#059669" fill-opacity="0.06" stroke="#059669" stroke-width="1.35"/>
+  <rect x="1026.8" y="62" width="3.2" height="224" rx="1.6" fill="#059669"/>
+  <g aria-hidden="true" transform="translate(1040,62.5) scale(0.68)" fill="none" stroke="#047857" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11v-4a4 4 0 0 1 8 0v4"/><circle cx="12" cy="16" r="1"/></g>
+  <text x="1061" y="75" fill="#0f172a" font-size="12.2" font-weight="650" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Verified Upstream</text>
+  <line x1="1038" y1="85" x2="1198" y2="85" stroke="#cbd5e1" stroke-opacity="0.55" stroke-width="0.8"/>
+  <text x="1040" y="101" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Independent TLS / QUIC</text>
+  <text x="1040" y="117" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">server cert validation</text>
+  <text x="1040" y="133" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Never trusts Flow.Host</text>
+  <line x1="1040" y1="142" x2="1198" y2="142" stroke="#cbd5e1" stroke-opacity="0.45" stroke-width="0.8" stroke-dasharray="3,3"/>
+  <text x="1040" y="155" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Per-client isolated pools</text>
+  <text x="1040" y="171" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">keyed by full dial plan</text>
+  <line x1="1040" y1="180" x2="1198" y2="180" stroke="#cbd5e1" stroke-opacity="0.45" stroke-width="0.8" stroke-dasharray="3,3"/>
+  <text x="1040" y="193" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Safe retry via snapshot</text>
+  <text x="1040" y="209" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">or 64 KiB prefix buffer</text>
+  <rect x="1040.0" y="271" width="108.9" height="17" rx="4" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="0.8"/>
+  <text x="1094.5" y="282.5" fill="#334155" font-size="8.8" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" text-anchor="middle">TLS / H3 verified</text>
+  <rect x="1026" y="344" width="184" height="134" rx="8" fill="#ffffff"/>
+  <rect x="1026" y="344" width="184" height="134" rx="8" fill="#64748b" fill-opacity="0.035" stroke="#cbd5e1" stroke-width="1.1"/>
+  <g aria-hidden="true" transform="translate(1038,354.5) scale(0.68)" fill="none" stroke="#334155" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3v7h6l-8 11v-7h-6l8 -11z"/></g>
+  <text x="1059" y="367" fill="#0f172a" font-size="12.2" font-weight="650" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Synthetic Response</text>
+  <line x1="1038" y1="377" x2="1198" y2="377" stroke="#cbd5e1" stroke-opacity="0.55" stroke-width="0.8"/>
+  <text x="1038" y="393" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Map Local or plugin</text>
+  <text x="1038" y="409" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">generated response</text>
+  <text x="1038" y="425" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">short-circuits cleanly</text>
+  <text x="1038" y="441" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">with zero upstream dial</text>
+  <rect x="1038.0" y="453" width="91.8" height="17" rx="4" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="0.8"/>
+  <text x="1083.9" y="464.5" fill="#334155" font-size="8.8" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" text-anchor="middle">0 upstream RTT</text>
+  <!-- Edge Labels -->
+  <rect x="109.2" y="307.0" width="59.6" height="18" rx="9" fill="#ffffff" fill-opacity="0.96" stroke="#059669" stroke-opacity="0.42" stroke-width="0.9"/>
+  <text x="139.0" y="319.2" fill="#047857" font-size="9" font-weight="650" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" text-anchor="middle">NO MATCH</text>
+  <rect x="253.8" y="117.0" width="42.5" height="18" rx="9" fill="#ffffff" fill-opacity="0.96" stroke="#2563eb" stroke-opacity="0.42" stroke-width="0.9"/>
+  <text x="275.0" y="129.2" fill="#1d4ed8" font-size="9" font-weight="650" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" text-anchor="middle">ADMIT</text>
+  <rect x="367.9" y="247.0" width="88.1" height="18" rx="9" fill="#ffffff" fill-opacity="0.96" stroke="#7c3aed" stroke-opacity="0.42" stroke-width="0.9"/>
+  <text x="412.0" y="259.2" fill="#6d28d9" font-size="9" font-weight="650" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" text-anchor="middle">ALPN H1/H2/H3</text>
+  <rect x="534.5" y="165.0" width="31.1" height="18" rx="9" fill="#ffffff" fill-opacity="0.96" stroke="#7c3aed" stroke-opacity="0.42" stroke-width="0.9"/>
+  <text x="550.0" y="177.2" fill="#6d28d9" font-size="9" font-weight="650" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" text-anchor="middle">REQ</text>
+  <rect x="549.6" y="299.0" width="36.8" height="18" rx="9" fill="#ffffff" fill-opacity="0.96" stroke="#2563eb" stroke-opacity="0.42" stroke-width="0.9"/>
+  <text x="568.0" y="311.2" fill="#1d4ed8" font-size="9" font-weight="650" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" text-anchor="middle">RESP</text>
+  <rect x="982.5" y="105.0" width="31.1" height="18" rx="9" fill="#ffffff" fill-opacity="0.96" stroke="#059669" stroke-opacity="0.42" stroke-width="0.9"/>
+  <text x="998.0" y="117.2" fill="#047857" font-size="9" font-weight="650" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" text-anchor="middle">FWD</text>
+  <rect x="979.6" y="205.0" width="36.8" height="18" rx="9" fill="#ffffff" fill-opacity="0.96" stroke="#7c3aed" stroke-opacity="0.42" stroke-width="0.9"/>
+  <text x="998.0" y="217.2" fill="#6d28d9" font-size="9" font-weight="650" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" text-anchor="middle">RESP</text>
+  <rect x="979.6" y="327.0" width="36.8" height="18" rx="9" fill="#ffffff" fill-opacity="0.96" stroke="#cbd5e1" stroke-opacity="0.9" stroke-width="0.9"/>
+  <text x="998.0" y="339.2" fill="#334155" font-size="9" font-weight="650" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" text-anchor="middle">MOCK</text>
+  <rect x="658.0" y="311.0" width="53.9" height="18" rx="9" fill="#ffffff" fill-opacity="0.96" stroke="#d97706" stroke-opacity="0.42" stroke-width="0.9"/>
+  <text x="685.0" y="323.2" fill="#b45309" font-size="9" font-weight="650" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" text-anchor="middle">RESERVE</text>
+  <rect x="863.5" y="311.0" width="31.1" height="18" rx="9" fill="#ffffff" fill-opacity="0.96" stroke="#0891b2" stroke-opacity="0.42" stroke-width="0.9"/>
+  <text x="879.0" y="323.2" fill="#0e7490" font-size="9" font-weight="650" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" text-anchor="middle">TAP</text>
+  <!-- Legend -->
+  <line x1="18" y1="558" x2="1222" y2="558" stroke="#cbd5e1" stroke-opacity="0.55" stroke-width="1"/>
+  <line x1="22.0" y1="574" x2="44.0" y2="574" stroke="#2563eb" stroke-width="1.8" marker-end="url(#mitm-plugin-chain-arr-blue)"/>
+  <text x="50.0" y="577.5" fill="#64748b" font-size="10.2" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Admission &amp; downstream response</text>
+  <line x1="262.0" y1="574" x2="284.0" y2="574" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#mitm-plugin-chain-arr-violet)"/>
+  <text x="290.0" y="577.5" fill="#64748b" font-size="10.2" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">MITM TLS &amp; request plugin chain</text>
+  <line x1="502.0" y1="574" x2="524.0" y2="574" stroke="#059669" stroke-width="1.8" marker-end="url(#mitm-plugin-chain-arr-emerald)"/>
+  <text x="530.0" y="577.5" fill="#64748b" font-size="10.2" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Bypass &amp; verified upstream</text>
+  <line x1="712.0" y1="574" x2="734.0" y2="574" stroke="#d97706" stroke-width="1.6" stroke-dasharray="4,3"/>
+  <text x="740.0" y="577.5" fill="#64748b" font-size="10.2" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Shared body memory reservation</text>
+  <line x1="946.0" y1="574" x2="968.0" y2="574" stroke="#0891b2" stroke-width="1.6" stroke-dasharray="4,3"/>
+  <text x="974.0" y="577.5" fill="#64748b" font-size="10.2" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Moon L7 inspection &amp; keylog tap</text>
+</svg>

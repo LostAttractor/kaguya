@@ -368,3 +368,71 @@ func TestMarshalRejectsInvalidFunctionFields(t *testing.T) {
 		}
 	}
 }
+
+func TestShippedExamplesParseAndRoundTrip(t *testing.T) {
+	for _, rel := range []string{"../example.kaguya", "../examples/multi-policy-gateway.kaguya"} {
+		t.Run(filepath.Base(rel), func(t *testing.T) {
+			raw, err := os.ReadFile(rel)
+			if err != nil {
+				t.Fatal(err)
+			}
+			dir := t.TempDir()
+			entry := filepath.Join(dir, "config.kaguya")
+			if err := os.WriteFile(entry, raw, 0600); err != nil {
+				t.Fatal(err)
+			}
+			sections, _, err := NewMerger(entry).Merge()
+			if err != nil {
+				t.Fatal(err)
+			}
+			conf, err := New(sections)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := conf.Marshal(2); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+
+	t.Run("starter-plus-config.d", func(t *testing.T) {
+		dir := t.TempDir()
+		cfgD := filepath.Join(dir, "config.d")
+		if err := os.MkdirAll(cfgD, 0700); err != nil {
+			t.Fatal(err)
+		}
+		starter, err := os.ReadFile("../example.kaguya")
+		if err != nil {
+			t.Fatal(err)
+		}
+		withInclude := "include { config.d/*.kaguya }\n" + string(starter)
+		entry := filepath.Join(dir, "config.kaguya")
+		if err := os.WriteFile(entry, []byte(withInclude), 0600); err != nil {
+			t.Fatal(err)
+		}
+		fragments, err := filepath.Glob("../examples/config.d/*.kaguya")
+		if err != nil || len(fragments) == 0 {
+			t.Fatalf("glob config.d fragments: %v", err)
+		}
+		for _, frag := range fragments {
+			raw, err := os.ReadFile(frag)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(cfgD, filepath.Base(frag)), raw, 0600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		sections, _, err := NewMerger(entry).Merge()
+		if err != nil {
+			t.Fatal(err)
+		}
+		conf, err := New(sections)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := conf.Marshal(2); err != nil {
+			t.Fatal(err)
+		}
+	})
+}

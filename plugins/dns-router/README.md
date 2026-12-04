@@ -1,4 +1,4 @@
-# kaguya DNS Router Plugin
+# Kaguya DNS Router Plugin
 
 Optional advanced DNS routing and encrypted transports for kaguya's `component/plugin` API. It handles request/response policies, IP family preference, and UDP/TCP, DoT, DoH, DoQ, and HTTP/3 upstreams. It contains **no DNS response cache** — pair it with `dns-cache` when caching is needed.
 

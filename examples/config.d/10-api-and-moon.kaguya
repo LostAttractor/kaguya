@@ -1,0 +1,33 @@
+# Management HTTPS API, Network Panel Web UI, and Moon L4/L7 observability.
+# Docs: docs/en/configuration/api.md, docs/en/configuration/observability.md
+
+api {
+  listen: '192.168.1.1:9080'
+  user_key: 'replace-with-strong-user-key'
+  admin_key: 'replace-with-strong-admin-key'
+  allow_lan_anonymous: false
+  # web_origins: 'https://kaguya-ui.example.com'
+  web: true
+  pprof: false
+}
+
+observability {
+  enabled: true
+  flow_history_size: 4096
+  kernel_flow_events: true
+
+  geoip {
+    auto_discover: true
+    # mmdb: '/usr/share/kaguya/GeoLite2-City.mmdb'
+    # asn_mmdb: '/usr/share/kaguya/GeoLite2-ASN.mmdb'
+  }
+
+  keylog {
+    enabled: false
+    legs: 'mitm_downstream,mitm_upstream,proxy_outbound'
+    ring_capacity: 4096
+    max_file_mb: 32
+    max_backups: 2
+    max_age_days: 1
+  }
+}

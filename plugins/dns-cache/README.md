@@ -1,4 +1,4 @@
-# kaguya DNS Cache Plugin
+# Kaguya DNS Cache Plugin
 
 An independent bounded, memory-only DNS response cache built on kaguya's `component/plugin` API. It caches raw upstream answers after server selection and routing admission, and before response policies — so request policies and response rewrites still run on every request, including cache hits. Local plugin answers never enter this cache.
 

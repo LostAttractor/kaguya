@@ -1,299 +1,65 @@
-# DNS 透传、映射保留与插件
+# DNS 透明中继、`DomainRegistry` 与 DNS 插件
 
-dae 核心透明中继已绑定接口上的 **TCP/UDP 53 端口**流量，并从交付给客户端的 DNS 应答中记录 domain–IP 证据到 `DomainRegistry`，用于域名验证、域名路由和基于域名的 MITM/DNAT 捕获。客户端的 DNS 应答缓存和高级路由策略由可选插件提供。
+[English](../../en/configuration/dns.md) | [简体中文](./dns.md)
 
-## 透明 DNS 与系统解析
+Kaguya **没有顶层 `dns {}` 配置块**。核心内置了自动的 53 端口透明中继与持久化域名—IP 证据库（`DomainRegistry`）；加密上游分流（DoT/DoH/DoQ/DoH3）与响应缓存则由模块化的官方插件 `dns-router` 与 `dns-cache` 提供。
 
-已绑定接口上的 TCP/UDP 53 流量自动进入核心 DNS 中继，按普通目标路由转发：
+## 核心透明中继与 `DomainRegistry`
 
-- **纯透传中继**：核心不选择 DNS 上游、不重试查询、不切换传输协议，也不改写上游的 TTL、AD、EDNS 或 TC 标志。畸形报文照常透传，但不生成解析证据。
-- **控制规则优先**：显式 `block` 仍阻断 DNS；`must` 跳过自动 DNS 接管；管理 API 的精确 TCP 地址与端口保持内核直通。
-- **原生 DNAT**：在插件前执行一次。原目标端口为 53 的流量改写到其他端口后仍按 DNS 处理：
+1. **53 端口自动接管**：目标端口为 TCP/UDP 53 的流量（除非在 `rules {}` 中标记了 `-> must`）自动进入用户态 DNS 处理链，并按常规 `routing {}` 规则发往直连或代理出站。
+2. **`DomainRegistry` 持久化域名证据**：
+   - 返回给客户端的有效 `A` / `AAAA` 记录会写入内存证据库（受 `global.dns_registry_memory_limit` 限制，默认 `64MiB`），保留时长取 `max(原始 TTL, global.dns_retention_window)`（默认 `168h`），实时投影至内核 `domain_routing_map`，并持久化到 `/var/lib/kaguya/domain-registry.{base,journal}`。
+   - 后续连接命中该映射会自动顺延活跃期；服务重启或宿主机重启后无需等待客户端重新发起 DNS 查询，内核态 `domain(...)` 分流即可立即生效。
+3. **守护进程自身解析（`global.dns_resolver`）**：Kaguya 自身拉取订阅、解析代理节点域名及引导加密 DNS 上游时，使用带 `so_mark_from_kaguya` 标记的独立内部解析器（可通过 `global.dns_resolver` 指定如 `'223.5.5.5:53'`，默认读取系统 `/etc/resolv.conf`），不会进入客户端 DNS 插件链产生死循环。
 
-  ```dae
-  routing {
-      rules {
-          dip(192.0.2.53) && dport(53) -> dnat('198.51.100.53:1053')
-      }
-      fallback: direct
-  }
-  ```
+## 配置 `dns-cache` 与 `dns-router`
 
-  回复始终保留客户端最初访问的服务器地址与端口。插件改选上游服务器后，会按新目标重新选路，同时保留原客户端、接口、进程和 routing profile。
-- **TCP 中继生命周期**：空闲超时 30 秒，请求和已交付的响应都会刷新计时（包括 AXFR/IXFR 后续帧）。客户端区域传输使用专用上游连接，传输结束即释放，不影响其他查询。已保留的上游连接关闭时，会先排空已接纳请求的响应，再关闭客户端连接。插件的辅助查询不能发起区域传输。能够唯一关联的无 Question 错误响应会正常结束查询，但不生成证据。
-- **UDP 中继生命周期**：插件准入和本地回复都检查设备路由 epoch 与取消状态，`route_change_behavior: close` 对缓存命中同样生效。
-
-dae 自身的内部解析直接使用 Go 标准库。不配置 `global.dns_resolver` 时沿用系统 `/etc/resolv.conf` 和 `/etc/hosts`，无需安装 DNS 插件。Go 解析器的 socket 带 mark 以避免被重新捕获；不模拟仅由 libc NSS 提供的名称源或 macOS split-DNS。
-
-### 指定内部 DNS 服务器
-
-通过 `global.dns_resolver` 指定 dae 内部解析使用的 DNS 服务器：
-
-```dae
-global {
-    dns_resolver: '1.1.1.1:53'
-}
-routing {
-    dip(1.1.1.1) && dport(53) -> proxy
-    fallback: direct
-}
-```
-
-将 `proxy` 替换为已有节点或出站组。地址必须是 IPv4/IPv6 字面量，端口可选（默认 `53`），如 `1.1.1.1`、`2001:4860:4860::8888` 或 `[2001:4860:4860::8888]:53`。UDP 查询与截断后的 TCP 重试由 Go 标准库处理，`/etc/hosts` 仍优先参与解析。
-
-| 阶段 | 解析行为 |
-| --- | --- |
-| **启动准备期间** | 直连指定服务器，用于拉取订阅、节点检查和插件准备。 |
-| **监听器就绪后** | 内部 DNS 传输按当前目的地址规则、flow 和 routing 选路拨号，使用服务器 IP/端口、实际 TCP/UDP 协议和 dae 进程身份（无客户端来源与接口）。支持代理、mark、DNAT、`block` 及无连通性回退。查询域名不作为传输路由域名。 |
-| **节点地址引导** | 代理链底层连接和 QUIC 节点域名解析使用独立的直连解析器，同样指向该服务器，避免“建代理依赖 DNS，DNS 又依赖该代理”的死锁。该服务器在引导阶段必须直接可达。 |
-| **配置重载** | 候选准备期间沿用当前解析策略，失败不切换；提交交接时切到新服务器的直连引导模式，新监听器就绪后再接入新路由。已发起的拨号保留旧策略快照。 |
-
-边界说明：
-
-- 从首次内部解析起生效，属于服务器覆盖而非失败回退。
-- 就绪后路由失败不会回退到系统 DNS，也不会绕过 `block`；省略此项则恢复标准库系统解析。
-- 不改变客户端 DNS 服务器，不经过客户端 DNS 插件链，也不向 `DomainRegistry` 写入内部解析结果。客户端策略请使用 `dns-router` 等插件。
-
-### 内部解析缓存
-
-dae 默认解析器和各节点的 bootstrap 解析器都在 Go 标准库的 DNS 传输层内置缓存（覆盖 A、AAAA、TXT 等普通查询），无需启用 `dns-cache` 插件。缓存命中时不创建上游 DNS socket；`/etc/hosts`、搜索域、并发查询合并、地址排序和 TCP 建连回退仍由 Go 负责。
-
-- **容量预算**：所有内部解析器共用 **4096 条、8 MiB** 的内存 LRU 预算（保守估算，不代表进程 RSS）。不落盘，也不额外创建后台 goroutine，过期条目在访问时清理。
-- **TTL 与负缓存**：按应答中最短 RR TTL 过期（含 CNAME）；NXDOMAIN/NODATA 必须含 SOA，并受 SOA TTL 与 `MINIMUM` 限制。命中只递减 TTL，不续期。
-- **不缓存的情况**：TTL 为 0 或最高位为 1、截断应答、SERVFAIL 等错误、带签名或无法安全重放的应答，以及传输失败、超时和取消。
-- **隔离规则**：按解析器实例、DNS 服务器、TCP/UDP、查询类型和标志位隔离；节点解析器额外隔离 mark/interface；应用解析与直连 bootstrap 相互独立。切换内部解析策略或路由回调会启用新命名空间，避免在途旧查询污染新空间。
-- **EDNS**：支持无选项的普通 EDNS 协商，命中时重建 OPT；携带 ECS、Cookie、NSID 等选项的查询绕过缓存。UDP 截断后的 TCP 重试仍由 Go 决定，两种传输分开缓存。
-
-节点入口地址缓存：
-
-- 节点入口拨号器还会将节点域名解析出的 IP 缓存至产生它的各 DNS 应答中最早的过期时间（命中不续期），命中时完全跳过 Go 解析器及其为每个地址打开 UDP socket 的地址排序。
-- 仅当解析中每次 DNS 交换都以可缓存应答结束时才缓存（UDP 截断以 TCP 重试结果为准）；`/etc/hosts`、失败、超时及不可缓存应答均不缓存。
-- 共享同一 DNS 服务器、mark 和 interface 的入口路径共用该缓存，空闲唤醒和资源刷新后仍保留。
-- 每次 `dae reload` 都会清空该缓存（即使配置未变），以便 `/etc/hosts` 或 `/etc/resolv.conf` 修改在 TTL 到期或下次重载后生效。因 Go 至多每 5 秒重读一次这些文件，reload 后 5 秒内解析的地址最多只缓存到这 5 秒结束。
-
-内部解析缓存、可选 `dns-cache` 插件与 Surge DNS 脚本结果共用 `pkg/dnscache` 中的有界 LRU 存储，各自维护独立的条目与容量预算。
-
-## 滑动保留窗口
-
-应用经常忽略 DNS TTL 或自行长期缓存 IP，TTL 到期并不能说明客户端已停用该地址。dae 因此采用滑动保留窗口来管理域名证据：
-
-```dae
-global {
-    dns_retention_window: 168h
-    dns_registry_memory_limit: 64MiB
-}
-```
-
-默认 7 天，必须是正时长。它是**保留策略假设**，而非测得的客户端缓存寿命或硬性存活上限：DNS TTL 更长时按 TTL 计，后续流量还会持续续期。
-
-每条 `(domain, IP)` 记录只保存一个绝对截止时间 `retain_until`。DNS 记录类型在登记时校验，不再单独存储，因为规范化后的 IP 已决定地址族。`Verify.Registered` 要求目标地址族下存在该域名证据，`Verify.Paired` 要求精确匹配 `(domain, IP)` 对。设保留窗口为 `W`：
-
-| 观察事件 | 更新公式 |
-| --- | --- |
-| 交付客户端前登记的有效 DNS 应答 | `max(retain_until, registered_at + max(ttl, W))` |
-| 实际连接或流量活动 | `max(retain_until, observed_at + W)` |
-| GC | 删除已到 `retain_until` 的 pair，重算受影响 IP 并更新内核驻留集合 |
-
-核心规则：
-
-- **TTL 计算**：采用最终交付应答的 TTL；CNAME 别名取从别名到地址记录链上的最短 TTL。按 RFC 2181，最高位为 1 的 TTL 在计算保留期时视为 0，但不改写转发报文。重复观察只延后、不缩短截止时间。
-- **垃圾回收**：在更新路径和每分钟周期检查中执行，静默记录的回收最多延迟一个周期。每个域名用最小堆维护下界，GC 只扫描已到期的域名。
-- **内核淘汰与时间回收**：内核槽位淘汰不会删除用户态证据；时间 GC 会同时移除验证资格与内核贡献。`Verify` 为只读查询，不会续期。被回收的 pair 需等待新的有效 DNS 应答才能恢复。
-- **跨客户端共享**：`retain_until` 是回收时间，并非新的 DNS 信任期。实际 GC 删除前到达的流量仍可续期已有 pair；证据跨客户端共享，任一客户端流量都可触发续期。
-
-### 用户态内存预算
-
-`global.dns_registry_memory_limit` 为每个配置代设置用户态字节预算，与内核 IP 槽位无关。默认 `64MiB`（`67108864` 字节），支持纯正整数（字节）或紧跟区分大小写的 IEC 单位（如 `512KiB`、`64MiB`、`4GiB`）。
-
-- **计费方式**：每个 pair 计 128 字节，每个不同 IP 计 384 字节，每个不同域名计 384 字节外加规范名称长度（向上取整至 16 字节倍数）及非零位图（`4 × words` 字节）。只要某 IP 关联至少一个非零位图域名，就额外一次性计入四份完整位图缓冲（`16 × words` 字节）。预算约束的是记账后的常驻索引，而非进程 RSS、reload 副本、队列或冷启动临时解码内存。
-- **索引收缩**：GC 发现较大的域名或 IP 成员表剩余元素不足峰值四分之一时，会按当前存活数重建，防止少量活跃记录长期占用大表。
-- **超额处理**：准入前先执行 GC。已有 pair 仍可续期；新 pair 增量成本超出余量时直接漏记，不驱逐存活记录，也不改写或拒绝 DNS 应答。全零规则域名仍具备验证资格，也能清除共享 IP 的 AND 位，且不分配域名位图。
-- **历史不完整时的桶隔离**：哪怕漏记一个全零 pair，对应 IP 的历史也已不完整。dae 将 IP 哈希至 **256 个固定桶**，把受影响桶内所有 IP（含已驻留项）撤出内核投影；已有 pair 仍可用于 `Verify`。内核沿用普通 map miss 语义（**非 fail-closed**），否定域名条件可能命中。删除失败的内核项照常留待重试。
-- **隔离时长与重载**：隔离持续到所有漏记证据的截止时间（含长 TTL）及观察宽限结束。该桶内的无名活动或无已知精确 pair 的具名活动会延长隔离，已知精确 pair 的具名活动不会。释放预算或重载不会清除缺失历史；若保留历史按新规则计费后超出候选预算，`dae reload` 会被拒绝，旧代继续服务。
-
-### DNS 证据来源
-
-- 仅接受 ID、opcode、question 正确关联且完整成功的普通 `IN` `A`/`AAAA` 应答；沿有界无环的可达 CNAME 链登记查询名与别名，拒绝环路、无关记录、错误/TC 应答和畸形帧。
-- **交付前登记**：上游、本地合成及缓存回放的应答都在**交付给客户端之前**完成登记，确保客户端连向返回 IP 时内核已有域名证据。交付失败不撤销已登记的有效证据（按窗口正常回收）。插件的 DNS 观察在成功交付后运行。
-- **缓存命中同样续期**：缓存命中说明客户端刚收到新应答，可能重新缓存该 IP，因此会刷新保留窗口；缓存自身的 TTL 递减与原始 `ReceivedAt` 不变。
-- **RRSIG 检查**：接受应答时仍校验 RRSIG 时间窗口，但 dae 不执行完整 DNSSEC 验签；一经登记，历史保留周期独立于签名有效期。
-
-### 流量续期
-
-观测到客户端流量时的匹配规则：
-
-| 流量观测情况 | Registry 处理方式 |
-| --- | --- |
-| 嗅探到域名，且存在精确 `(域名, 原始 IP)` pair | 仅续期该精确 pair |
-| 嗅探到域名，但无匹配 pair | 不创建新证据，也不续期该 IP 的其他域名 |
-| 未嗅探到域名（仅 IP 流量） | 续期该 IP 下的全部已有 pair |
-
-始终使用客户端原始目标 IP 和嗅探域名，忽略插件改写后的目标以及 dae 自身的后台解析。
-
-覆盖范围与批量处理：
-
-- **观测来源**：覆盖 TCP/UDP 入口、持续用户态 I/O、MITM 以及走标准库 splice 的捕获 TCP（通过内核字节计数增长续期，轮询间隔约 5 秒；GC 为此额外保留一个轮询周期的宽限）。空闲连接不续期；只要客户端发起访问即计数，不要求上游拨号最终成功。
-- **同步与异步队列**：连接入口、新 UDP 目标的首次活动（初次选路仍在首次活动触发的容量晋升之前）和 DNS 登记均为同步操作。持续 I/O 每条连接（UDP 按目标）每秒最多入队一次，在队列中按 `(原始 IP, 规范化域名或空串)` 合并并保留最大 `observed_at`。
-- **批次应用**：Registry 后台循环每秒应用一次批次（splice 轮询后也会触发）。GC、DNS 登记、续期窗口结束和 reload 复制前都会先消费已有队列。消费者在短暂队列锁内交换双缓冲，形成清晰观测边界，使先到的未知 pair 活动在后续 DNS 登记前就被消费；更新记录和写内核均不持队列锁。始终使用观测时间而非处理时间，空批次不续期；状态查询与 `Verify` 直接读已应用数据，不排空队列。
-- **重载交接**：跨 reload 存活的连接共享活动句柄，配置发布时转交给新 Registry。交接前等待旧后台循环和在途日志写入完成、应用待处理活动，再将证据复制到独立内核投影（仅复制时锁旧 Registry，写新投影期间旧代继续校验嗅探域名，新活动排队等待新代或在 reload 拒绝时交还旧代）。交接后活动按新窗口续期并在 GC 前应用；旧代排空期间交付的 DNS 应答按各自规则同时发往两代；既有截止时间保持不变；正常关闭后不再接收新活动。
-
-## 内核 AND/OR 投影
-
-用户态为每个 `(domain, IP)` 维护唯一证据对象，由域名索引和 IP 索引共用同一份 `retain_until`。每个域名持有一份位图，每个 IP 节点保存关联域名及其聚合结果。具名流量直接查精确 pair，无名流量只遍历该 IP 关联的域名。
-
-内核表按 **IP 计槽位**，每个 IP 原子发布两份位图：
+自编译时在 `plugins.cfg` 中取消注释 `dns-cache` 与 `dns-router`（详见 [从源码构建](../user-guide/build-by-yourself.md#external-plugins)），然后在 `plugins {}` 中按推荐顺序（`dns-cache` → `surge` → `dns-router`）声明：
 
 ```text
-bump     = OR(该 IP 全部有效 pair 的位图)
-routing  = AND(该 IP 全部有效 pair 的位图)
-priority = max(位图非零的 pair 的 retain_until)
-```
-
-位图各位对应路由、MITM、DNAT、`bump` 和 `must` 中的域名条件。AND 命中代表该 IP 上所有已登记域名均匹配；仅 OR 命中代表共享 IP 存在歧义，由完整规则决定是否交用户态嗅探。
-
-> **全零 pair 必须参与 AND**：若目标域名（位 = 1）与无关域名（位 = 0）共享同一 CDN IP，正确聚合结果是 `OR = 1, AND = 0`。丢弃无关域名会把有歧义的共享 IP 误判为确定命中。
-
-容量选择与增量更新：
-
-- **槽位选择**：整个 OR 为零的 IP 不占内核槽位。其余完整 IP 按 `priority` 从晚到早排序（同分按 IP 排序），按实际 map 容量装入。全零 pair 参与 AND，但不提高排序优先级。更新、续期、GC 和 reload 均会重评落选候选以补齐空位；写入替换项前先删除淘汰项。
-- **增量更新**：新增或删除 pair 时仅重算受影响 IP 并复用其位图缓冲；单条 DNS 应答的查询名、别名与地址批量登记，每个受影响 IP 只发布一次完整聚合。期限延长仅更新 `retain_until` 和 `priority`，已驻留 IP 排名提升时无需重写位图。
-- **容量竞争优化**：所有新候选都能放入时仅处理变化 IP；出现竞争且候选数超出槽位时才排序。成员未变时，落选 IP 续期后若仍低于上次入选门槛，不触发重选（同分仍按 IP 竞争）。应用观察时推进单调水位并检查到期 GC。
-
-组件职责与生命周期详见 [DNS 架构](../design/project-structure.md#dns)。
-
-### 内核直通活动与共享 CDN
-
-无名流量刷新该 IP 全部已有 pair 是保守权衡：活跃 CDN IP 上可能长期保留旧域名及其捕获歧义。具名流量只续期精确 pair，但纯 IP 流量无法区分同 IP 上的不同域名；若只续期最新域名或提前淘汰全零见证域名，会把歧义 IP 误判为确定命中，而硬性年龄上限则会破坏长期不重查 DNS 的客户端。
-
-符合条件的未捕获内核直通流量按无名活动续期：
-
-- **观测范围**：覆盖 LAN 入站与 WAN 出站的去向流量（含经 `must` 跳过 DNS 接管并路由至 `direct` 的 53 端口 TCP/UDP），每个原目标 IP 每 5 秒至多采样一次。不重定向报文、不检查载荷、不统计回包，也不改动 mark 或连接寿命。
-- **槽位安全**：位图发布成功后才启用观察槽位；成员变化即轮换 token（即使位图未变）。用户态仅接收当前已驻留、token 匹配且无待发布变更的样本，且不会凭样本新建 pair。若 `skip_noalive` 后由后续规则选中直通，但 TCP 状态既无显式直通 provenance 也无 fallback 令牌，已建连报文不走该快路径续期。
-- **传递机制**：经有界内核 ring buffer 上报；溢出时读取者分批补读槽位最新时间戳且不删槽位。样本不持久化也不保证送达（关停、reload、延迟或失败均可造成空档），已应用的续期遵循常规落盘策略。
-- **边界**：内核域名路由和域名 MITM/DNAT 捕获依赖内核驻留映射；未观察、已 GC 或容量落选的 IP 按普通规则路由，用户态历史本身不扩大捕获范围。无证据的普通直通流量留在内核。未被 DNS 插件处理的加密 DNS 无法提供被动核心证据。
-
-## 持久化和诊断
-
-证据以 `0600` 权限保存在 `$DAE_LOCATION_CACHE`（默认 `/var/lib/dae`）目录下：
-
-| 文件 | 作用 |
-| --- | --- |
-| `domain-registry.base` | 基线快照，按域名分组列出全部 pair 及纳秒级截止时间，末尾附 CRC32C 校验和。pair 在基线中的位置即其序号。 |
-| `domain-registry.journal` | 基线后的追加日志。每帧含长度和绑定基线 epoch 与文件偏移的 CRC32C。以写零的 64 KiB 块预扩展，追加时覆写已分配块而不改文件大小。 |
-| `domain-registry.capacity` | 发生容量漏记时创建，独立于基线 epoch 保存 256 个桶的截止时间与校验和。 |
-
-写入与持久化模型（截止时间只进不退，删除只因过期）：
-
-- **新 pair**：DNS 应答在交付前写入内存和内核，交付后立即尝试追加一帧（交付失败也追加），不逐条 `fdatasync`，避免阻塞应答。若写入锁被其他写者或压实占用，新 pair 排队由持锁者或后台循环写出。进程崩溃可能丢失未落盘的排队项，断电可能丢失尚未同步的写入，直到下个续期窗口同步确认。
-- **续期**：每 10 分钟为一个窗口（reload 不推迟）。窗口结束时追加一帧，将窗口内续期过的 pair 各列一次并 `fdatasync`（一并持久化此前的新 pair 帧）。恢复时设为 `窗口开始 + 10 分钟 + W`（至多比内存晚 10 分钟）；超出此范围的期限（如 TTL 长于 `W` 或逾期应用的活动）按精确值记录。
-- **删除**：不落盘；恢复时按截止时间回收过期记录。
-- **容量隔离守卫**：活动写者在交付前按批次同步，并为延长的截止时间额外预留 10 分钟以减少写盘（重启后隔离可能多持续至多 10 分钟）。守卫损坏时保守隔离全部桶；文件不可读时不覆写。写失败告警重试但不拒绝 DNS（成功落盘前崩溃可能丢失隔离）。
-- **崩溃与正常关闭**：崩溃最多丢失当前 10 分钟窗口的续期，对应 pair 退回上次持久化期限（若上个窗口也续期过，最多提前 10 分钟过期；否则最多提前一个保留窗口，或长于窗口的 DNS TTL）。正常关闭会写入最后一个续期帧并 `fdatasync`。
-
-压实与恢复机制：
-
-- **压实**：日志达到基线大小（至少 64 KiB）时触发：将内存写入 `domain-registry.base.tmp`、fsync、rename、目录 fsync，再以同样流程发布新 epoch 的空日志。任一步中断都能保持一致状态；若已发布基线缺失或损坏但存在完整 `.tmp` 基线，启动时自动采用。
-- **序号聚类**：续期帧顺序追加在日志有效末尾，使用排序差值编码的序号（重放期内存索引，非磁盘偏移）。新 pair 按创建顺序编号；压实时将当前或刚结束窗口有续期标记的域名组及组内 pair 排在前部以缩短差值，不增设频率计数器、不额外触发压实，也不做原位写。64 KiB 是扩展粒度，不是每次续期的写入大小。编码布局测量方法见[测试指南](../development/testing-and-performance.md)。
-- **冷启动恢复**：完整校验基线（无条目数或大小上限，校验格式、地址/域名、重复项、尾随数据和校验和），再按序重放同 epoch 日志帧至首个无效帧（后续从该处覆写）。在接口挂载前加载、回收过期项，并在构建反向索引前按当前规则计费执行预算裁剪（优先保留原未隔离的完整桶，再按稳定桶序和磁盘序号保留能放下的 pair）；有漏记的桶在投影前隔离，隔离落盘前不压实裁剪后的基线。激活前至多发布被采用的 `.tmp` 基线；日志缺失或 epoch 不符时在激活后首次写入时重写基线。文件存在但不可读（I/O 或权限错误）时记录警告、不恢复证据且不改写文件。
-- **重载与写失败**：reload 由新配置接管内存证据和文件。写失败记录警告并转为重写基线，在每个续期窗口结束和正常关闭时重试，不影响旧平面安全退役或 reload 继承内存状态。
-- **进程替换**：预取阶段不调用 `Restore`、不读写共享文件。旧运行时正常关闭（含最后续期落盘）并同 PID exec 后，新运行时在内核准备阶段、挂载新 host 捕获前一次性恢复；完整内核投影成功后才启动插件 worker、启用持久化并解除阻断。详见[进程替换持久化恢复](../design/process-replacement.md#持久化恢复)。
-
-### 查看持久化记录
-
-`dae registry dump [目录]` 只读导出已发布的基线与有效日志前缀，默认目录为 `$DAE_LOCATION_CACHE` 或 `/var/lib/dae`。无需运行中的 daemon、API socket 或配置文件，只需文件读取权限。输出为按域名和 IP 排序的格式化 JSON：
-
-```sh
-dae registry dump
-dae registry dump /path/to/registry | jq '.records[] | select(.domain == "example.org.")'
-dae registry dump | jq -r '.records[] | [.domain, .ip, .retain_until] | @tsv'
-```
-
-- `records` 每项为一条 `(domain, IP)` 记录，`retain_until` 是重放得到的 UTC 截止时间（不是 DNS TTL 或内核实时状态）。包含过期记录，不包含尚未落盘的内存续期。
-- `epoch` 为十六进制字符串以防 JSON 精度丢失；`baseline_bytes` 与 `journal_bytes` 为读到的文件字节数（含预留零尾部），`journal_valid_bytes` 为已重放前缀长度（含文件头）。校验通过不代表已完成 `fdatasync`，可能读到未落盘的页缓存。
-- 缺失日志、头部/epoch 不匹配及截断/损坏尾部记入 `warnings`（正常零填充不算错误）；无法读取日志或基线缺失/损坏时命令报错。
-- 严格只读：不截断日志、不采用 `.tmp` 基线、不删文件、不续期、不触发压实；读取期间检测到基线被替换时会提示重试。
-
-### 运行时统计
-
-`dae status` 和 `/api/status` 直接读取索引与容量选择计数，不扫描记录，也不触发 GC 或续期：
-
-| 表名 | 字段含义 |
-| --- | --- |
-| `domain-registry` | `used` / `limit`（估算字节与预算上限）；`breakdown.pairs`（保留的 pair 数）；`breakdown.domains`（域名数）；`breakdown.ips`（去重 IP 数，等于 `breakdown.ipv4 + breakdown.ipv6`）；`breakdown.gc`（累计时间回收数，跨 reload 保留、冷启清零）；`breakdown.incomplete_buckets`（当前隔离桶数）；`breakdown.omitted_pairs`（满额漏记新 pair 次数，不按域名/IP 去重，跨 reload 保留、冷启清零）。 |
-| `domain-kernel` | `used`（已驻留 IP 数）；`limit`（map 容量）；`candidates`（非隔离桶内具非零位图的候选 IP 数）。容量落选 IP 数为 `max(0, candidates - limit)`，不受待重试写入影响。因全零位图 IP 无需入内核，候选数与 registry IP 总数不同。 |
-
-展示与告警规则：
-
-- CLI 和 Web 全局状态页按 IEC 单位展示 `domain-registry`（如 `1 MiB / 64 MiB`），按 IP 槽位展示 `domain-kernel`。
-- 两张表遵循[容量告警规则](api-client.md#容量表)：使用率超 80%、存在待重试内核变更或表不可读时预警。当前存在隔离桶或 `candidates > limit` 表示域名路由覆盖下降（仅历史 `omitted_pairs` 不会告警）。非空 `error` 表示计数未知而非零。
-- 健康状态可用 `dae status --verbose` 查看明细；默认与 `--recent` 视图自动展示异常表。
-- 启动日志会打印窗口与观察范围；容量不足时限频输出摘要。未观察的 direct 连接无法逐条报告遗漏。
-
-## 构建时设置表容量
-
-需要更大容量时，可在编译阶段覆盖 BPF map 上限：
-
-```sh
-make MAX_DOMAIN_ROUTING_NUM=131072 MAX_UDP_ROUTING_CACHE_NUM=131072
-```
-
-- 支持的参数：`MAX_MATCH_SET_LEN`、`MAX_DOMAIN_ROUTING_NUM`、`MAX_DST_MAPPING_NUM`、`MAX_UDP_ROUTING_CACHE_NUM`，用途与默认值见[构建说明](../../en/user-guide/build-by-yourself.md#bpf-map-capacities)。
-- 用户态运行时自动读取实际 map 容量。UDP 发起方向改用系统 conntrack（无独立方向表参数），`MAX_UDP_ROUTING_CACHE_NUM` 仍控制路由缓存与绑定表。
-- 接口数、LPM 限制、进程元数据和 API 观察表为内部常量。
-- 调整容量必须重新编译并重启 dae，配置重载无法改变 map 大小。`MAX_MATCH_SET_LEN` 会改变位图宽度并影响每个 IP 的用户态内存占用。
-
-## 可选 DNS 插件
-
-官方 DNS 插件位于仓库 `plugins/` 目录，与核心共用 Go 模块。按需复制 `plugins.cfg.example` 为本地 `plugins.cfg`，取消下面两行注释后运行 `make`：
-
-```text
-dns-cache:github.com/daeuniverse/dae/plugins/dns-cache
-dns-router:github.com/daeuniverse/dae/plugins/dns-router
-```
-
-请求处理顺序为 **Surge Host → `dns-router` → 核心中继**；`dns-cache` 始终包裹实际上游查询，不受声明位置影响。不使用的实例可直接省略：
-
-```dae
 plugins {
-    dns-cache {
-        size: 32768
-        memory_limit: 67108864
-        fixed_domain_ttl { ddns.example.org: 0 }
+  dns-cache {
+    size: 32768
+    memory_limit: 67108864
+    fixed_domain_ttl {
+      ddns.example.org: 0
     }
-    surge { module { hosts: 'file:modules/hosts.sgmodule' } }
-    dns-router {
-        upstream { local: 'udp://192.0.2.53:53' remote: 'https://dns.example/dns-query' }
-        routing {
-            request { qname(suffix: lan) -> local fallback: remote }
-            response { fallback: accept }
-        }
+  }
+
+  # surge { ... }
+
+  dns-router {
+    upstream {
+      domestic: 'udp://223.5.5.5:53'
+      overseas: 'https://dns.google/dns-query'
+      dot_cf: 'tls://1.1.1.1:853'
+      doq_adguard: 'quic://dns.adguard-dns.com:853'
+      doh3_cf: 'h3://1.1.1.1/dns-query'
     }
+    ipversion_prefer: 4
+    routing {
+      request {
+        qname(geosite:category-ads-all) -> reject
+        qname(geosite:cn) -> domestic
+        fallback: overseas
+      }
+      response {
+        upstream(domestic) && ip(geoip:private) -> accept
+        upstream(overseas) -> accept
+        fallback: accept
+      }
+    }
+  }
 }
 ```
 
-### `dns-router`
+## 插件行为要点
 
-- 提供请求/响应策略、`ipversion_prefer`、UDP/TCP、DoT/DoH/DoQ/HTTP3 及传输回退。
-- `asis` 交给下一个处理器；Surge 显式指定的服务器优先于后续通用策略。
-- 为保留每个请求的独立路由，不跨上游查询复用连接。缓存未命中时，DoH 需要重新 TLS 握手，DoQ/HTTP3 需要重新 QUIC 握手；高并发场景建议搭配 `dns-cache` 使用。
-- 会为后续回退传输和 IP 地址预留查询预算，避免不可达的 IPv4 上游耗尽 IPv6 回退时间。
-- 域名上游按地址族记住最近一次完整解析结果：缓存命中时直接用首选地址确定出口并查缓存，无需重解析；未命中时经内部解析器（按 TTL 缓存）刷新地址后再竞速。
-- 上游标签必须唯一，不能使用保留字 `asis`、`accept`、`reject`、`<OR>`、`<AND>`。
-
-### `dns-cache`
-
-- 独立的有界 LRU 缓存，在请求规则、上游选择、路由与节点选择完成后缓存原始上游应答（位于响应策略与客户端交付之前；被拒绝的应答不生成域名证据）。命中后仍会执行响应策略（拒绝、改写、IP 版本偏好）。
-- 支持 TTL 递减、SOA 负缓存和 `fixed_domain_ttl`。HTTPS/HTTP3 应答先算有效 TTL 再扣减 HTTP `Age`，已过期的负应答不入缓存。截断应答不缓存，回放给 UDP 客户端时按其 EDNS 大小截断。带签名/事务专属应答，以及带 EDNS 选项的查询或应答在实现完整选项语义前透传，不缓存也不改写固定 TTL。
-- **缓存键**：`(出口, 解析器身份, 查询内容)`，不包含客户端 IP、源端口和配置代次：
-  - **出口**：所选节点的物理路径，或 `direct` 及其有效 mark。出口组仅用于选节点，不进入键（多个组选中同一节点时共用缓存；故障切换或 reload 换节点后自然停用旧答案）。`random` 组每条连接独立选节点，其出口为成员路径集合（全组共用，成员变更后停用旧答案）。无可选节点时出口未知，跳过缓存。
-  - **解析器身份**：不含解析出的 IP——明文 DNS 统一为 `dns://主机:端口`（UDP 与 TCP 共用），DoT/DoH/DoQ/HTTP3 保留完整 URL（含 HTTP 路径与参数）。客户端指定的不同服务器只要未导向同一上游和出口，就不会共用缓存。
-- **重载与计数**：未变化的 `dns-cache` 实例跨重载保留条目和指标，仅在实例重建时清空。插件链只隔离插件派生结果（如 Surge DNS 脚本地址缓存），不隔离上游原始应答。每次上游查询对每个缓存只计一次命中/未命中/绕过，与竞速地址或传输回退次数无关；`ipversion_prefer` 对另一地址族的探测、响应规则改发上游及 Surge 多服务器竞速中的每个服务器各自计为独立上游查询。
-- **静态诊断**：确定上游、路由及采样节点选择（含无连通性回退）后只读检查缓存，不发起拨号也不修改计数和 LRU 顺序。候选共用同一键时可判定命中；缺少查询/路由信息、候选出口不同、依赖脚本或未知响应内容则标记为不确定。
-
-使用 `dae plugins status` 或 `/api/status` 中的 `plugins` 字段查看实例状态。更多配置见[插件配置](mitm-plugins.md)和 [Surge Host](surge-module.md#dns-host-与-ip-目标重写)。
-
-## TODO
-
-- 支持 sniff-only pair 并显式区分来源；**sniff-only 证据不能作为 `Verify` 依据**。
-- 基于实测数据优化聚合、排序、锁竞争与持久化，同时保持完整共享 IP 的 AND/OR 不变量。
-- 改善共享 CDN 上无名活动导致的旧域名长期保留问题，同时评估映射缺失的代价。
+- **[`dns-router`](../../../plugins/dns-router/README.md)**：
+  - 支持协议：`udp://`、`tcp://`、`tcp+udp://`、`tls://`（DoT）、`https://`（DoH）、`quic://`（DoQ）、`h3://` / `http3://`（DoH3）。
+  - 请求阶段条件：`qname`、`qtype`、`dip`、`sip`、`interface` → 动作 `<上游标签>`、`asis`（透传原目标 DNS）、`reject`。
+  - 响应阶段条件：`qname`、`qtype`、`ip`、`upstream` → 动作 `accept`、`reject`、`<另一上游标签>`（受深度限制的二次重查）。
+  - 上游连接复用 Kaguya 路由策略（以加密 DNS 服务器自身的域名/IP 匹配 `routing {}`，因此境外 DoH 可自然走代理节点出站）。
+- **[`dns-cache`](../../../plugins/dns-cache/README.md)**：
+  - 按 `(实际出站物理路径, 上游标识, 查询标志)` 隔离缓存键：节点故障切换后自动停止命中旧出口缓存；缓存命中时依然执行响应策略并刷新 `DomainRegistry`。
+  - 可用 `kaguya plugins dns-cache status` 查看命中率与内存占用，用 `kaguya explain dns example.com` 静态推演解析链路。

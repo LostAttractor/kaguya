@@ -28,7 +28,7 @@ function fixture(t) {
   mkdirSync(join(cwd, 'docs', 'nested'), { recursive: true });
   writeFileSync(join(cwd, 'README.md'), '# Documentation\n');
   writeFileSync(join(cwd, 'README.zh.md'), '# Documentation\n');
-  for (const directory of ['plugins/fixture', 'pkg/outbound', 'component/plugin']) {
+  for (const directory of ['plugins/fixture', 'examples', 'pkg/outbound', 'component/plugin']) {
     mkdirSync(join(cwd, directory), { recursive: true });
     writeFileSync(join(cwd, directory, 'README.md'), '# Component\n');
   }

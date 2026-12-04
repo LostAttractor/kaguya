@@ -1,0 +1,30 @@
+# Shared Root CA, transparent HTTP/1.1, H2 & H3 MITM, and Surge module runtime.
+# Copy examples/surge/* to /var/lib/kaguya/modules/ and trust the Root CA before enabling.
+# Docs: docs/en/configuration/certificate.md, docs/en/configuration/surge-module.md
+
+# Optional custom Root CA (omit to use auto-generated /var/lib/kaguya/pki/ca.{pem,key}):
+# certificate {
+#   ca_cert: '/etc/kaguya/pki/ca.pem'
+#   ca_key: '/etc/kaguya/pki/ca.key'
+# }
+
+mitm {
+  enabled: false
+  buffer_memory_limit: 268435456
+  client_source_address: '02:00:00:00:00:50'
+}
+
+plugins {
+  surge {
+    enabled: false
+    store: true
+    isolate_lan: true
+    script_timeout: 5s
+    memory_limit: 134217728
+    max_body_size: 33554432
+    max_concurrent_scripts: 16
+    module {
+      demo: 'file:modules/demo.sgmodule'
+    }
+  }
+}

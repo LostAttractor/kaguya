@@ -1,90 +1,76 @@
 # Troubleshooting
 
-Common issues and how to diagnose them.
+[English](./troubleshooting.md) | [简体中文](../zh/troubleshooting.md)
 
-## No Network After `dae suspend`
+## Built-In Diagnostic Workflow
 
-Do not hand out the dae host's IP as the DNS server in DHCP (use a reachable DNS server such as `223.5.5.5` instead). When suspended, dae stops intercepting DNS requests, so queries addressed directly to it will fail.
+1. **Kernel & runtime environment**:
 
-## Proxmox VE (PVE)
+   ```sh
+   sudo kaguya check-kernel
+   ```
 
-- [PVE NIC hardware passthrough](https://github.com/daeuniverse/dae/issues/43)
+   Verifies Linux 6.13+, BTF, TCX, Netkit/veth, `SK_LOOKUP`, cgroup v2, `bpffs`, and `nf_conntrack` BPF kfuncs.
+2. **Configuration & static policy dry-run**:
 
-## Binding to WAN, No Network Access
+   ```sh
+   sudo kaguya validate -c /etc/kaguya/config.kaguya
+   sudo kaguya explain route https://example.com --resolve
+   sudo kaguya explain dns example.com
+   ```
 
-### Local DNS service conflict
+3. **Live daemon health & recent traffic**:
 
-If you forward DNS to a local `adguardhome` or `mosdns` instance, follow [External DNS](configuration/external-dns.md).
+   ```sh
+   sudo kaguya status --verbose
+   sudo kaguya observe ui
+   ```
 
-### Firewall blocking marked packets
+4. **Collect a redacted support bundle**:
 
-When binding to WAN, either disable the host firewall or allow packets carrying mark `0x8000000` (dae's listener port is already protected by its own rule).
+   ```sh
+   sudo kaguya sysdump
+   ```
 
-#### UFW
+   Produces `kaguya-sysdump.<timestamp>.tar.gz` containing kernel/sysctl/link/BPF/status diagnostics without private keys or credentials.
 
-Add the following rules to allow marked packets (also required for LAN binding in some UFW setups):
+## Common Issues
 
-```bash
-# /etc/ufw/before.rules
--A ufw-before-input -m mark --mark 0x8000000 -j ACCEPT
+### LAN Clients Have No Connectivity
 
-# /etc/ufw/before6.rules
--A ufw6-before-input -m mark --mark 0x8000000 -j ACCEPT
+- Ensure `global.lan_interface` lists the exact bridge or NIC facing LAN clients (for example `br-lan`), and set `global.auto_config_kernel_parameter: true` so IPv4/IPv6 forwarding and loose `rp_filter` are enabled.
+- Check host `nftables` / `iptables` `forward` chains or distro firewalls (firewalld/ufw): open `global.tproxy_port` (default `12345` TCP/UDP) on loopback/`kaguyans` if strict input policies drop non-established local traffic, and verify `forward` does not drop LAN-to-WAN packets.
+
+### `domain(...)` Rules Do Not Match Direct or Browser-Cached Connections
+
+- Kernel `domain(...)` matching relies on DNS answers observed by Kaguya in `DomainRegistry`. If a browser uses encrypted DNS (DoH) directly to an external IP without passing port 53 or a configured `dns-router` through Kaguya, initial kernel classification sees only the destination IP; proxied/bumped connections can still be re-evaluated in userspace via TLS/QUIC SNI when `reroute_mode` is `while_needed` or `while_possible`.
+- Inspect retained domain-IP pairs with `sudo kaguya explain domain example.com` or offline with `sudo kaguya registry dump`.
+
+### Coexisting With a Local UDP Server (e.g., WireGuard / Shadowsocks Server)
+
+When running Kaguya on a public VPS alongside a local UDP server, prevent outbound server replies from being mistaken for DNS or proxied:
+
+```text
+routing {
+  rules {
+    l4proto(udp) && sport(51820) -> must
+  }
+  l4proto(udp) && sport(51820) -> direct
+  # ... remaining rules ...
+  fallback: proxy
+}
 ```
 
-#### firewalld
+`must` skips automatic port-53 interception and `direct` keeps those reply packets in the kernel.
 
-`firewalld` does not natively persist mark rules cleanly; insert the nftables rule after every boot and firewall reload:
+### Slow First Handshake on Domestic Sites
 
-```bash
-sudo nft 'insert rule inet firewalld filter_INPUT mark 0x8000000 accept'
-```
+Broad geosite lists such as `geosite:geolocation-!cn` include CA OCSP/CRL responders (for example `ocsp.digicert.cn`). Resolving or routing those responders inconsistently can stall TLS verification. Test suspect hostnames with `kaguya explain dns <host>` and `kaguya explain route <host>`.
 
-## Binding to LAN, DNS Fails on Client Devices
+### Surge `[Body Rewrite]` `jq` Rules Fail Preflight
 
-### Check interface bindings
+`http-request-jq` and `http-response-jq` run in isolated worker cgroups and require delegated cgroup v2 `memory` controller access (`Delegate=memory` and `DelegateSubgroup=daemon` in `kaguya.service`). Verify your service unit matches [`install/kaguya.service`](../../install/kaguya.service).
 
-Verify that `lan_interface` lists all LAN interfaces you want to serve. If the same NIC serves both WAN and LAN, set both `wan_interface: eth1` and `lan_interface: eth1`. For multiple LAN interfaces, separate them with commas: `lan_interface: eth1,docker0`.
+### Virtual NIC Checksum Offload Drops (`tx-checksum-ip-generic`)
 
-### Check port 53 conflicts
-
-From a LAN client, compare IP connectivity against DNS resolution:
-
-```bash
-curl -i 1.1.1.1
-curl -i google.com
-```
-
-If `1.1.1.1` succeeds while `google.com` fails, check whether another service on the dae host is listening on port `53`:
-
-```bash
-netstat -ulpen | grep 53
-# or:
-lsof -i:53 -n
-```
-
-Stop that service or move it off port `53`, and make sure `/etc/resolv.conf` points to a reachable DNS server (for example, `nameserver 223.5.5.5`, not `127.0.0.1`).
-
-## Failed to Load eBPF Objects
-
-Run the kernel preflight with the **exact same privileges and container environment** as the daemon:
-
-```sh
-sudo dae check-kernel
-```
-
-Common causes:
-
-- **Missing kernel features or mounts**: Check [Kernel Configurations](README.md#kernel-configurations). Even a 6.13+ kernel can lack BTF, cgroup BPF, tracing metadata, or both Netkit and veth. Container capabilities, mounts, and seccomp policies can also block BPF syscalls.
-- **Verifier failures**: Set `global.log_level: trace` and run `dae run -c <config>` to capture the kernel verifier log. Rebuild with the [documented toolchain](user-guide/build-by-yourself.md#build-dependencies) (Clang 15+; CI tests Clang 15–23).
-- **Map allocation errors**: Check available memory and [BPF map capacities](user-guide/build-by-yourself.md#bpf-map-capacities).
-
-Note that unsupported TCP sockets or missing kernel counters simply fall back to buffered relay; failures in the core eBPF collection abort startup.
-
-## QuickJS Build Fails or Binary Will Not Start
-
-- **Missing cgo**: The default Surge QuickJS backend requires `CGO_ENABLED=1` (`make SURGE_RUNTIME=quickjs`). For a cgo-free build, use `make SURGE_RUNTIME=nodejs` (or `-tags=surge_nodejs` with direct `go` commands).
-- **Cross-compile C errors**: Missing `stdlib.h`, unsupported instructions, or incompatible object files usually mean `CC` or its sysroot targets the build host rather than `GOARCH`. (`CLANG` is a separate host tool for eBPF.)
-- **`No such file or directory` when running an existing binary**: Usually a missing dynamic linker (ELF interpreter)—for example, a Nix dynamic binary referencing `/nix/store`, or a glibc binary run on Alpine. Inspect with `readelf -lW ./dae` and `readelf -dW ./dae`.
-
-For a self-contained portable binary (no separate QuickJS shared library needed), build a [static musl binary](user-guide/build-by-yourself.md#musl) and verify it with `scripts/check-static.sh dae`.
+On certain paravirtualized NICs (`virtio_net` on older hypervisors), generic TX checksum offload can corrupt redirected packets. Disable it on the WAN interface (`ethtool -K eth0 tx-checksum-ip-generic off`, or set `services.kaguya.disableTxChecksumIpGeneric = true;` on NixOS) and inspect packet drops with `sudo kaguya trace --drop-only`.

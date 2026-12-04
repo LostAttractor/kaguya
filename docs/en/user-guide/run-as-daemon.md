@@ -1,106 +1,107 @@
-# Run dae as a Daemon Service
+# Run as a Daemon
 
-This guide shows how to run and upgrade dae as a [systemd](https://wiki.debian.org/systemd) service so it starts automatically at boot.
+[English](./run-as-daemon.md) | [简体中文](../../zh/user-guide/run-as-daemon.md)
 
-## Prerequisites
+## systemd
 
-- **systemd**: Your Linux distribution uses systemd as its service manager.
-- **Kernel and runtime environment**: Meet the [kernel requirements](../README.md#kernel-configurations) and verify with `sudo dae check-kernel` after installing (`dae run` also runs this check before waiting for the network or fetching resources).
+Install the binary to `/usr/bin/kaguya`, place [`install/kaguya.service`](../../../install/kaguya.service) in `/etc/systemd/system/kaguya.service`, create `/etc/kaguya/config.kaguya` (`0600`), and enable the service:
 
-### Optional Geo Data Files
-
-`geoip.dat` and `geosite.dat` are loaded independently and only when referenced by `geoip:` or `geosite:` rules (including rule sets, policies, and plugin rules). Skip this step if your config does not reference them. (`ext:` and `mmdb:` load their own specified files.)
-
-To download both standard datasets:
-
-```shell
-mkdir -p /usr/local/share/dae/
-pushd /usr/local/share/dae/
-curl -L -o geoip.dat https://github.com/v2fly/geoip/releases/latest/download/geoip.dat
-curl -L -o geosite.dat https://github.com/v2fly/domain-list-community/releases/latest/download/dlc.dat
-popd
-```
-
-### Configuration File
-
-Save your configuration at `/etc/dae/config.dae` with restricted permissions:
-
-```bash
-mkdir -p /etc/dae
-curl -L -o /etc/dae/config.dae https://github.com/LostAttractor/dae/raw/next/example.dae
-chmod 600 /etc/dae/config.dae
-```
-
-## Download Pre-compiled Binaries
-
-Download `dae-<target>` (for example, `dae-linux-x86_64`) and its matching `.dgst` checksum file from [Releases](https://github.com/LostAttractor/dae/releases).
-
-> **Note**
-> Unreleased builds from the `next` branch are published as artifacts in the [Build (Next)](https://github.com/LostAttractor/dae/actions/workflows/build.yml) and [Daily Build (Next)](https://github.com/LostAttractor/dae/actions/workflows/daily-build.yml) workflows. See the [distribution pipeline](build-by-yourself.md#distribution-pipeline) for target names.
-
-Install and verify the binary:
-
-```bash
-sudo install -Dm755 dae-linux-x86_64 /usr/bin/dae
-
-dae --help
-dae --version
-sudo dae check-kernel
-dae validate -c /etc/dae/config.dae
-```
-
-## Setup
-
-Install the sample systemd unit and enable the service:
-
-```bash
-sudo curl -L -o /etc/systemd/system/dae.service https://github.com/LostAttractor/dae/raw/next/install/dae.service
-
+```sh
+sudo install -Dm755 kaguya /usr/bin/kaguya
+sudo install -Dm644 install/kaguya.service /etc/systemd/system/kaguya.service
 sudo systemctl daemon-reload
-sudo systemctl enable dae --now
-sudo systemctl status dae
+sudo systemctl enable --now kaguya
 ```
 
-## Check System Logs
+Key properties of `kaguya.service`:
 
-```bash
-sudo journalctl -xefu dae
-```
+- `Type=notify`: Readiness is signaled only after configuration, kernel eBPF programs, and initial probes succeed.
+- `Delegate=memory` + `DelegateSubgroup=daemon`: Supplies cgroup v2 memory delegation for isolated Surge `jq` and Node.js worker pools.
+- `ExecReload=/usr/bin/kaguya reload`: Performs a live reload (or automatic zero-downtime same-PID `execve` replacement if `/usr/bin/kaguya` was upgraded on disk).
 
-## Binary upgrades
+## NixOS (`services.kaguya`)
 
-If dae is already running, launching another `dae run` exits immediately and points you to `dae reload` without touching the running service (including during startup or replacement, enforced via file lock rather than a PID file).
-
-To upgrade in place:
-
-1. Install the new binary over the path invoked by `ExecReload`.
-2. Run `systemctl reload dae`.
-
-How systemd handles the reload:
-
-- **Automatic mode detection**: If the executable is unchanged, `dae reload` reloads configuration. If it changed, dae runs target preflight and input preparation while the old dataplane and API stay online, then blocks captured traffic, closes the old runtime, and execs the new binary in the same PID (replaying sealed inputs strictly without live downloads). Sessions are not migrated and no fixed downtime ceiling is promised; see [Process replacement](reload-and-suspend.md#process-replacement) for full behavior and failure boundaries.
-- **Service types**: Works with `Type=notify`, `Type=simple`, and foreground runs—no `MainPID` transfer or resident supervisor is needed. In the sample `Type=notify` unit (`NotifyAccess=main`), the process emits `RELOADING` and sends `READY` only after the new runtime is live (internal replacement does not send `STOPPING`). If an ELF loader or package initializer hangs before startup deadlines install, systemd must intervene.
-- **Timeout**: Allow at least **4 minutes** for the service's reload timeout if subscriptions or external resources load slowly.
-
-### NixOS systemd unit
-
-For a NixOS unit running this fork directly:
+Add the flake input (`git+https://github.com/LostAttractor/kaguya?submodules=1` — see the full [NixOS & Flake Guide](./nixos.md)) and import `nixosModules.kaguya`:
 
 ```nix
-{ config, ... }:
-let
-  dae = config.services.dae.package;
-in {
-  systemd.services.dae = {
-    reloadIfChanged = true;
-    serviceConfig = {
-      Type = "notify";
-      ExecReload = [ "" "${dae}/bin/dae reload" ];
+{
+  inputs.kaguya.url = "git+https://github.com/LostAttractor/kaguya?submodules=1";
+
+  outputs = { self, nixpkgs, kaguya }: {
+    nixosConfigurations.router = nixpkgs.lib.nixosSystem {
+      system = "x86_64-linux";
+      modules = [
+        kaguya.nixosModules.kaguya
+        {
+          services.kaguya = {
+            enable = true;
+            configFile = "/etc/kaguya/config.kaguya";
+            # Or inline non-secret config (world-readable in /nix/store):
+            # config = builtins.readFile ./config.kaguya;
+            openFirewall = {
+              enable = true;
+              port = 12345;
+            };
+          };
+        }
+      ];
     };
   };
 }
 ```
 
-- Keep `ExecStart` pointing directly at the package's `dae run`. [`reloadIfChanged`](https://github.com/NixOS/nixpkgs/blob/master/nixos/lib/systemd-unit-options.nix) triggers reload even when the Nix store path changes—no wrapper binary is needed.
-- Point `run -c` at a mutable runtime configuration path.
-- Preflight and exec inherit the running daemon's arguments, environment, and working directory (not the reload CLI's). Changes to those settings, systemd `LoadCredential` snapshots, or other startup conditions require an explicit restart.
+Available `services.kaguya` options:
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `enable` | `false` | Enable the `kaguya` systemd service |
+| `package` | `kaguya.packages.${system}.kaguya` | Package derivation (`surgeRuntime` defaults to `"nodejs"` in Nix) |
+| `configFile` | `null` | Path to a secret-safe config file outside `/nix/store` (mutually exclusive with `config`) |
+| `config` | `null` | Inline config text installed as `/etc/kaguya/config.kaguya` (`0400`, world-readable in store) |
+| `assets` | `[ v2ray-geoip v2ray-domain-list-community ]` | Geo data derivations joined into `KAGUYA_LOCATION_ASSET` |
+| `assetsPath` | Symlink join of `assets` | Explicit asset directory overriding `assets` |
+| `cachePath` | `null` (`/var/lib/kaguya`) | Writable state directory exported as `KAGUYA_LOCATION_CACHE` |
+| `openFirewall` | `{ enable = true; port = 12345; }` | Open `tproxy_port` in `networking.firewall` |
+| `disableTxChecksumIpGeneric` | `false` | Disable `tx-checksum-ip-generic` on default-route interfaces before start |
+
+## Docker & Docker Compose
+
+Kaguya publishes static multi-arch images to `ghcr.io/lostattractor/kaguya` (`linux/amd64`, `linux/arm64`, `linux/arm/v7`, `linux/386`). Because Kaguya manages host eBPF hooks, `bpffs`, cgroups, and `kaguyans`, run with host networking, host PID namespace, and `/sys` mounted:
+
+```yaml
+services:
+  kaguya:
+    image: ghcr.io/lostattractor/kaguya:main
+    container_name: kaguya
+    privileged: true
+    network_mode: host
+    pid: host
+    restart: unless-stopped
+    volumes:
+      - /sys:/sys
+      - /etc/kaguya:/etc/kaguya:ro
+      - /var/lib/kaguya:/var/lib/kaguya
+      # - /usr/local/share/kaguya:/usr/local/share/kaguya:ro
+```
+
+## OpenRC (Alpine Linux)
+
+1. Enable unified cgroup v2 in `/etc/rc.conf` (`rc_cgroup_mode="unified"`) and ensure `/sys/fs/bpf` (`bpf`) is mounted in `/etc/fstab`.
+2. Create `/etc/init.d/kaguya`:
+
+```sh
+#!/sbin/openrc-run
+command="/usr/local/bin/kaguya"
+command_args="run --disable-timestamp -c /etc/kaguya/config.kaguya"
+command_background=true
+pidfile="/run/${RC_SVCNAME}.pid"
+
+depend() {
+    need net localmount
+    after firewall
+}
+
+start_pre() {
+    "$command" validate -c /etc/kaguya/config.kaguya
+}
+```

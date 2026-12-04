@@ -1,0 +1,34 @@
+# Optional DNS response cache and encrypted split-DNS router.
+# Uncomment dns-cache and dns-router in plugins.cfg when building from source.
+# Docs: docs/en/configuration/dns.md
+
+plugins {
+  dns-cache {
+    enabled: false
+    size: 32768
+    memory_limit: 67108864
+    fixed_domain_ttl {
+      ddns.example.org: 0
+    }
+  }
+
+  dns-router {
+    enabled: false
+    upstream {
+      domestic: 'udp://223.5.5.5:53'
+      overseas: 'https://dns.google/dns-query'
+    }
+    ipversion_prefer: 4
+    routing {
+      request {
+        qname(geosite:category-ads-all) -> reject
+        qname(geosite:cn) -> domestic
+        fallback: overseas
+      }
+      response {
+        upstream(overseas) -> accept
+        fallback: accept
+      }
+    }
+  }
+}

@@ -1,0 +1,78 @@
+# Multi-interface LAN gateway configuration with reusable rule_sets, dynamic client sets,
+# flow controls (must, bump), and destination overrides (dnat).
+# Docs: docs/en/configuration/routing.md, docs/en/configuration/destination-rules.md
+
+global {
+  wan_interface: auto
+  lan_interface: br-lan, br-guest
+  auto_config_kernel_parameter: true
+  log_level: info
+}
+
+node {
+  hk_exit: 'vless://00000000-0000-0000-0000-000000000000@hk.example.com:443?security=tls#HK'
+  sg_gaming: 'hysteria2://password@198.51.100.30:443/?sni=sg.example.com#SG-Gaming'
+}
+
+group {
+  proxy {
+    filter: name(hk_exit)
+    policy: min_moving_avg
+  }
+  gaming_out {
+    filter: name(sg_gaming)
+    policy: fixed(0)
+    skip_while_noalive: true
+  }
+}
+
+client {
+  gaming_devices {
+    description: 'Low-latency gaming route'
+    ipset: kaguya_gaming
+    nftset: 'inet/filter/kaguya_gaming'
+  }
+}
+
+routing {
+  rule_set {
+    base {
+      pname(NetworkManager, systemd-resolved) -> direct
+      dip(224.0.0.0/3, 'ff00::/8') -> direct
+      dip(geoip:private) -> direct
+    }
+    cn_split {
+      l4proto(udp) && dport(443) -> block
+      dip(geoip:cn) -> direct
+      domain(geosite:cn) -> direct
+    }
+  }
+
+  policy {
+    lan_main {
+      rules {
+        # Exempt local recursive DNS daemon from port-53 capture:
+        pname(mosdns) -> must
+        # Force userspace SNI inspection on a specific domain:
+        domain(full: api.example.com) && l4proto(tcp) -> bump
+        # Redirect DNS or custom endpoints without forging DNS replies:
+        dip(192.0.2.53) && dport(53) -> dnat('198.51.100.53:1053')
+      }
+      use: base
+      client(gaming_devices) -> gaming_out
+      use: cn_split
+      fallback: proxy
+    }
+
+    lan_guest {
+      use: base, cn_split
+      fallback: direct
+    }
+  }
+
+  default: lan_main
+  interface {
+    br-lan: lan_main
+    br-guest: lan_guest
+  }
+}

@@ -1,4 +1,4 @@
-# kaguya Web
+# Kaguya Web
 
 The browser application uses kaguya's HTTP API. This directory builds independently
 of the daemon and Go toolchain. It requires Node.js 26.13+, pnpm and Make.
