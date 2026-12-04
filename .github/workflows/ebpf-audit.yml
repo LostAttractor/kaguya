@@ -2,8 +2,11 @@ name: eBPF Audit
 
 on:
   workflow_dispatch:
-  pull_request:
-    paths: &audit-inputs
+  workflow_call:
+  push:
+    branches:
+      - main
+    paths:
       - "third_party/**"
       - "**/*.go"
       # The audit builds its Go loader without test files.
@@ -27,15 +30,12 @@ on:
       - "nix/ebpf-audit-*"
       - ".github/workflows/ebpf-audit.yml"
       - "kern/headers"
-  push:
-    branches:
-      - main
-    paths: *audit-inputs
 
-permissions: read-all
+permissions:
+  contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.ref }}
+  group: ebpf-audit-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.ref }}
   cancel-in-progress: true
 
 jobs:

@@ -1,0 +1,107 @@
+name: PR CI
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  scope:
+    name: Scope
+    uses: ./.github/workflows/ci-scope.yml
+
+  dependency-review:
+    name: Dependency Review
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Dependency Review
+        uses: actions/dependency-review-action@v5.0.1
+        with:
+          fail-on-severity: high
+
+  lint:
+    name: Lint
+    needs: scope
+    if: ${{ !cancelled() && (needs.scope.result != 'success' || needs.scope.outputs.lint != 'false') }}
+    uses: ./.github/workflows/lint.yml
+
+  check-docs:
+    name: Check Documents
+    needs: scope
+    if: ${{ !cancelled() && (needs.scope.result != 'success' || needs.scope.outputs.check-docs != 'false') }}
+    uses: ./.github/workflows/check-docs.yml
+
+  go-test:
+    name: Go Test
+    needs: scope
+    if: ${{ !cancelled() && (needs.scope.result != 'success' || needs.scope.outputs.go-test != 'false') }}
+    uses: ./.github/workflows/go-test.yml
+    with:
+      web-tests-only: ${{ needs.scope.result == 'success' && needs.scope.outputs.web-tests-only == 'true' }}
+
+  ebpf-audit:
+    name: eBPF Audit
+    needs: scope
+    if: ${{ !cancelled() && (needs.scope.result != 'success' || needs.scope.outputs.ebpf-audit != 'false') }}
+    uses: ./.github/workflows/ebpf-audit.yml
+
+  bpf-test:
+    name: BPF Test
+    needs: scope
+    if: ${{ !cancelled() && (needs.scope.result != 'success' || needs.scope.outputs.bpf-test != 'false') }}
+    uses: ./.github/workflows/bpf-test.yml
+
+  musl-test:
+    name: Musl Static Test
+    needs: scope
+    if: ${{ !cancelled() && (needs.scope.result != 'success' || needs.scope.outputs.musl-test != 'false') }}
+    uses: ./.github/workflows/musl-test.yml
+
+  kernel-test:
+    name: Kernel Test
+    needs: scope
+    if: ${{ !cancelled() && (needs.scope.result != 'success' || needs.scope.outputs.kernel-checks != '[]') }}
+    uses: ./.github/workflows/kernel-test.yml
+    with:
+      kernel-checks: ${{ needs.scope.result == 'success' && needs.scope.outputs.kernel-checks || '["kernel-control-lts","kernel-control-latest","kernel-proxy","nixos"]' }}
+
+  pr-ci:
+    name: PR CI
+    needs:
+      - scope
+      - dependency-review
+      - lint
+      - check-docs
+      - go-test
+      - ebpf-audit
+      - bpf-test
+      - musl-test
+      - kernel-test
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Verify all triggered checks passed
+        env:
+          NEEDS_JSON: ${{ toJSON(needs) }}
+        run: |
+          python3 -c '
+          import json, os, sys
+          needs = json.loads(os.environ["NEEDS_JSON"])
+          summary = {name: info.get("result") for name, info in needs.items()}
+          failed = {name: res for name, res in summary.items() if res not in ("success", "skipped")}
+          print("PR CI summary:", json.dumps(summary, sort_keys=True))
+          if failed:
+              print("Non-passing checks:", json.dumps(failed, sort_keys=True), file=sys.stderr)
+              sys.exit(1)
+          '

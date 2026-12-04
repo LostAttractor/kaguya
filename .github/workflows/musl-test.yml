@@ -1,28 +1,7 @@
 name: Musl Static Test
 
 on:
-  pull_request:
-    paths:
-      - "**/*.go"
-      - "**/*.c"
-      - "**/*.h"
-      - "third_party/**"
-      - "plugins.cfg.*"
-      - "plugins/**"
-      - "pkg/config_parser/**"
-      - "package.json"
-      - "pnpm-lock.yaml"
-      - "pnpm-workspace.yaml"
-      - "go.mod"
-      - "go.sum"
-      - ".gitmodules"
-      - "Makefile"
-      - "web/**"
-      - "!web/tests/**/*.ts"
-      - "Dockerfile"
-      - "scripts/*"
-      - ".github/actions/**"
-      - ".github/workflows/musl-test.yml"
+  workflow_call:
   push:
     branches: [main]
     paths-ignore:

@@ -1,11 +1,8 @@
 name: Lint
 
 on:
-  pull_request:
-    paths:
-      - "**/*.c"
-      - "**/*.h"
-      - ".github/workflows/lint.yml"
+  workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read

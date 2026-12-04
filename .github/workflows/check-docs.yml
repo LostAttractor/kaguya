@@ -3,23 +3,6 @@ name: Check Documents
 on:
   workflow_dispatch:
   workflow_call:
-  pull_request:
-    branches: [main]
-    types: [ opened, synchronize, reopened ]
-    paths:
-      - 'README*.md'
-      - 'docs/**'
-      - 'plugins/**/*.md'
-      - 'pkg/outbound/README.md'
-      - 'component/plugin/README.md'
-      - 'hack/docs/**'
-      - 'package.json'
-      - 'pnpm-lock.yaml'
-      - 'pnpm-workspace.yaml'
-      - 'web/package.json'
-      - '.autocorrectrc'
-      - '.markdownlint.jsonc'
-      - '.github/workflows/check-docs.yml'
 
 permissions:
   contents: read

@@ -7,6 +7,18 @@ on:
         value: ${{ jobs.scope.outputs.web-tests-only }}
       kernel-checks:
         value: ${{ jobs.scope.outputs.kernel-checks }}
+      go-test:
+        value: ${{ jobs.scope.outputs.go-test }}
+      ebpf-audit:
+        value: ${{ jobs.scope.outputs.ebpf-audit }}
+      bpf-test:
+        value: ${{ jobs.scope.outputs.bpf-test }}
+      musl-test:
+        value: ${{ jobs.scope.outputs.musl-test }}
+      lint:
+        value: ${{ jobs.scope.outputs.lint }}
+      check-docs:
+        value: ${{ jobs.scope.outputs.check-docs }}
 
 permissions:
   contents: read
@@ -17,6 +29,12 @@ jobs:
     outputs:
       web-tests-only: ${{ steps.paths.outputs.web-tests-only }}
       kernel-checks: ${{ steps.paths.outputs.kernel-checks }}
+      go-test: ${{ steps.paths.outputs.go-test }}
+      ebpf-audit: ${{ steps.paths.outputs.ebpf-audit }}
+      bpf-test: ${{ steps.paths.outputs.bpf-test }}
+      musl-test: ${{ steps.paths.outputs.musl-test }}
+      lint: ${{ steps.paths.outputs.lint }}
+      check-docs: ${{ steps.paths.outputs.check-docs }}
     steps:
       - uses: actions/checkout@v6
         continue-on-error: true

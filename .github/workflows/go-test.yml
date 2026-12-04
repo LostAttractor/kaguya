@@ -1,44 +1,11 @@
 name: Go Test
 
 on:
-  pull_request:
-    paths:
-      - "**/*.go"
-      - "plugins/**"
-      - "**/*.g4"
-      - "client/**"
-      - "web/**"
-      - "plugins.cfg.*"
-      - "docs/api/**"
-      - "**/*.c"
-      - "**/*.h"
-      - "kern/headers"
-      - ".gitmodules"
-      - "third_party/**"
-      - "package.json"
-      - "pnpm-lock.yaml"
-      - "pnpm-workspace.yaml"
-      - "go.mod"
-      - "go.sum"
-      - ".github/workflows/go-test.yml"
-      - ".github/workflows/ci-scope.yml"
-      - ".github/scripts/*scope*.py"
-      - "Makefile"
-      - ".github/actions/setup-llvm/**"
-      - "scripts/setup-llvm.sh"
-      - "scripts/update-http2.py"
-      - "scripts/generate-config-parser.py"
-      - "scripts/tests/test_incremental_build.py"
-      - "scripts/test-vm.py"
-      - "scripts/tests/test_vm.py"
-      - "scripts/test-microvm-run.py"
-      - "scripts/vm_test_result.py"
-      - "scripts/tests/test_microvm.py"
-      - "scripts/ablation.py"
-      - "scripts/runtime-ablation.py"
-      - "scripts/tests/test_runtime_ablation.py"
-      - "scripts/http2/**"
-      - "internal/http2/**"
+  workflow_call:
+    inputs:
+      web-tests-only:
+        type: boolean
+        default: false
   push:
     branches:
       - main
@@ -62,6 +29,7 @@ on:
       - "go.sum"
       - ".github/workflows/go-test.yml"
       - ".github/workflows/ci-scope.yml"
+      - ".github/workflows/pr-ci.yml"
       - ".github/scripts/*scope*.py"
       - "Makefile"
       - ".github/actions/setup-llvm/**"
@@ -80,20 +48,16 @@ on:
       - "scripts/http2/**"
       - "internal/http2/**"
 
-permissions: read-all
+permissions:
+  contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: go-test-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  scope:
-    if: github.event_name == 'pull_request'
-    uses: ./.github/workflows/ci-scope.yml
-
   config-parser:
-    needs: scope
-    if: ${{ !cancelled() && (needs.scope.result != 'success' || needs.scope.outputs.web-tests-only != 'true') }}
+    if: ${{ !inputs.web-tests-only }}
     name: Config grammar and generated parser
     runs-on: ubuntu-24.04
     steps:
@@ -123,8 +87,7 @@ jobs:
         run: make -C web test
 
   web-assets:
-    needs: scope
-    if: ${{ !cancelled() && (needs.scope.result != 'success' || needs.scope.outputs.web-tests-only != 'true') }}
+    if: ${{ !inputs.web-tests-only }}
     name: Build embedded Web assets
     runs-on: ubuntu-24.04
     steps:
@@ -145,8 +108,7 @@ jobs:
           overwrite: true
 
   http-protocols:
-    needs: scope
-    if: ${{ !cancelled() && (needs.scope.result != 'success' || needs.scope.outputs.web-tests-only != 'true') }}
+    if: ${{ !inputs.web-tests-only }}
     name: HTTP protocol contracts (Go ${{ matrix.go }})
     runs-on: ubuntu-24.04
     strategy:
@@ -176,8 +138,7 @@ jobs:
         run: go test -race . ./http3 -count=1
 
   api-contracts:
-    needs: scope
-    if: ${{ !cancelled() && (needs.scope.result != 'success' || needs.scope.outputs.web-tests-only != 'true') }}
+    if: ${{ !inputs.web-tests-only }}
     name: Standalone API and client contracts
     runs-on: ubuntu-24.04
     env:
@@ -198,8 +159,8 @@ jobs:
         run: CGO_ENABLED=0 go test ./internal/apiserver
 
   go-test:
-    needs: [scope, web-assets]
-    if: ${{ !cancelled() && (needs.scope.result != 'success' || needs.scope.outputs.web-tests-only != 'true') }}
+    needs: [web-assets]
+    if: ${{ !inputs.web-tests-only }}
     name: Go Unit Test (${{ matrix.surge-runtime }}, ${{ matrix.plugins }})
     runs-on: ubuntu-24.04
     strategy:
@@ -212,10 +173,6 @@ jobs:
       PLUGINS_CONFIG: plugins.cfg
       GOWORK: 'off'
     steps:
-      - name: Require the embedded Web assets
-        if: needs.web-assets.result != 'success'
-        run: exit 1
-
       - name: Checkout code
         uses: actions/checkout@v6
         with:

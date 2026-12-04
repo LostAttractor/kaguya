@@ -1,8 +1,11 @@
 name: BPF Test
 
 on:
-  pull_request:
-    paths: &compiler-inputs
+  workflow_call:
+  push:
+    branches:
+      - main
+    paths:
       - "**/*.c"
       - "**/*.h"
       - "go.mod"
@@ -23,16 +26,12 @@ on:
       - ".github/actions/setup-llvm/**"
       - "scripts/setup-llvm.sh"
       - "kern/headers"
-  push:
-    branches:
-      - main
-    paths: *compiler-inputs
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: bpf-test-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:

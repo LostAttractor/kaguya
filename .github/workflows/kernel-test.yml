@@ -2,39 +2,37 @@ name: Kernel Test
 
 on:
   workflow_dispatch:
-  pull_request:
-    paths-ignore: &non-runtime
+  workflow_call:
+    inputs:
+      kernel-checks:
+        type: string
+        default: '["kernel-control-lts","kernel-control-latest","kernel-proxy","nixos"]'
+  push:
+    branches: [main]
+    paths-ignore:
       - 'docs/en/**'
       - 'docs/zh/**'
       - 'docs/assets/**'
       - '**/*.md'
       - '.github/workflows/test-status.yml'
-  push:
-    branches: [main]
-    paths-ignore: *non-runtime
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: kernel-test-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  scope:
-    if: github.event_name == 'pull_request'
-    uses: ./.github/workflows/ci-scope.yml
-
   kernel-check:
-    needs: scope
-    if: ${{ !cancelled() && (needs.scope.result != 'success' || needs.scope.outputs.kernel-checks != '[]') }}
+    if: ${{ inputs.kernel-checks != '[]' }}
     name: Kernel check (${{ matrix.check }})
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        check: ${{ fromJSON(needs.scope.result == 'success' && needs.scope.outputs.kernel-checks || '["kernel-control-lts","kernel-control-latest","kernel-proxy","nixos"]') }}
+        check: ${{ fromJSON(inputs.kernel-checks || '["kernel-control-lts","kernel-control-latest","kernel-proxy","nixos"]') }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -74,17 +72,16 @@ jobs:
 
   # Retain the existing check name for branch protection.
   kernel:
-    needs: [scope, kernel-check]
+    needs: [kernel-check]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     steps:
       - name: Require all kernel checks to pass
         env:
           RESULT: ${{ needs.kernel-check.result }}
-          SCOPE: ${{ needs.scope.result }}
-          KERNEL_CHECKS: ${{ needs.scope.outputs.kernel-checks }}
+          KERNEL_CHECKS: ${{ inputs.kernel-checks }}
         run: |
-          if [[ "$SCOPE" == success && "$KERNEL_CHECKS" == '[]' ]]; then
+          if [[ "$KERNEL_CHECKS" == '[]' ]]; then
             test "$RESULT" = skipped
           else
             test "$RESULT" = success
