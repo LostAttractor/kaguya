@@ -1,0 +1,200 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 566" width="1240" height="566" role="img" aria-labelledby="dns-domain-registry-title dns-domain-registry-desc" id="dns-domain-registry-root">
+  <title id="dns-domain-registry-title">Kaguya Transparent Port-53 DNS Chain &amp; Authentic DomainRegistry</title>
+  <desc id="dns-domain-registry-desc">Shows client port-53 queries entering the modular DNS plugin chain (dns-cache, surge, dns-router over DoH/DoT/DoQ/DoH3) or bypassing via must rules, returning authentic upstream A/AAAA answers while persisting real IP-domain mappings to WAL and syncing kernel domain_routing_map.</desc>
+  <defs>
+    <marker id="dns-domain-registry-arr-default" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#475569"/></marker>
+    <marker id="dns-domain-registry-arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#2563eb"/></marker>
+    <marker id="dns-domain-registry-arr-violet" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#7c3aed"/></marker>
+    <marker id="dns-domain-registry-arr-emerald" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#059669"/></marker>
+    <marker id="dns-domain-registry-arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#d97706"/></marker>
+    <marker id="dns-domain-registry-arr-cyan" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#0891b2"/></marker>
+    <marker id="dns-domain-registry-arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#e11d48"/></marker>
+    <marker id="dns-domain-registry-arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#64748b"/></marker>
+  </defs>
+  <!-- Zones -->
+  <rect x="16" y="16" width="224" height="496" rx="10" fill="#64748b" fill-opacity="0.045" stroke="#94a3b8" stroke-opacity="0.50" stroke-width="1.15" stroke-dasharray="5,4"/>
+  <circle cx="30" cy="32" r="3" fill="#94a3b8"/>
+  <text x="39" y="35.5" fill="#64748b" font-size="10" font-weight="700" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" letter-spacing="0.07em">CLIENT &amp; EXEMPTION</text>
+  <rect x="266" y="16" width="560" height="496" rx="10" fill="#d97706" fill-opacity="0.032" stroke="#d97706" stroke-opacity="0.38" stroke-width="1.15"/>
+  <circle cx="280" cy="32" r="3" fill="#d97706"/>
+  <text x="289" y="35.5" fill="#b45309" font-size="10" font-weight="700" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" letter-spacing="0.07em">PLAINTEXT PORT-53 DNS PLUGIN CHAIN</text>
+  <text x="814" y="35.5" fill="#64748b" font-size="9.5" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" text-anchor="end">recommended order · no Fake-IP</text>
+  <rect x="852" y="16" width="372" height="496" rx="10" fill="#2563eb" fill-opacity="0.032" stroke="#2563eb" stroke-opacity="0.38" stroke-width="1.15"/>
+  <circle cx="866" cy="32" r="3" fill="#2563eb"/>
+  <text x="875" y="35.5" fill="#1d4ed8" font-size="10" font-weight="700" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" letter-spacing="0.07em">PERSISTENCE, KERNEL &amp; BOOTSTRAP</text>
+  <!-- Edges -->
+  <path d="M 226,136 H 282" fill="none" stroke="#d97706" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#dns-domain-registry-arr-amber)"/>
+  <path d="M 128,218 V 310" fill="none" stroke="#059669" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5,4" marker-end="url(#dns-domain-registry-arr-emerald)"/>
+  <path d="M 444,172 H 466" fill="none" stroke="#d97706" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#dns-domain-registry-arr-amber)"/>
+  <path d="M 618,172 H 640" fill="none" stroke="#d97706" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#dns-domain-registry-arr-amber)"/>
+  <path d="M 725,288 V 344" fill="none" stroke="#7c3aed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#dns-domain-registry-arr-violet)"/>
+  <path d="M 810,142 H 868" fill="none" stroke="#d97706" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#dns-domain-registry-arr-amber)"/>
+  <path d="M 1038,230 V 250" fill="none" stroke="#2563eb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#dns-domain-registry-arr-blue)"/>
+  <path d="M 868,434 H 810" fill="none" stroke="#475569" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5,4" marker-end="url(#dns-domain-registry-arr-default)"/>
+  <!-- Nodes -->
+  <rect x="30" y="56" width="196" height="162" rx="8" fill="#ffffff"/>
+  <rect x="30" y="56" width="196" height="162" rx="8" fill="#64748b" fill-opacity="0.035" stroke="#cbd5e1" stroke-width="1.1"/>
+  <g aria-hidden="true" transform="translate(42,66.5) scale(0.68)" fill="none" stroke="#334155" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 19h18"/><path d="M5 6h14a1 1 0 0 1 1 1v8a1 1 0 0 1 -1 1h-14a1 1 0 0 1 -1 -1v-8a1 1 0 0 1 1 -1z"/></g>
+  <text x="63" y="79" fill="#0f172a" font-size="12.2" font-weight="650" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">LAN / Host DNS (:53)</text>
+  <rect x="184.0" y="66" width="32.0" height="17" rx="4" fill="#64748b" fill-opacity="0.10"/>
+  <text x="200.0" y="77.5" fill="#64748b" font-size="8.8" font-weight="600" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" text-anchor="middle">:53</text>
+  <line x1="42" y1="89" x2="214" y2="89" stroke="#cbd5e1" stroke-opacity="0.55" stroke-width="0.8"/>
+  <text x="42" y="105" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Plaintext UDP/TCP</text>
+  <text x="42" y="121" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">queries on port 53</text>
+  <line x1="42" y1="130" x2="214" y2="130" stroke="#cbd5e1" stroke-opacity="0.45" stroke-width="0.8" stroke-dasharray="3,3"/>
+  <text x="42" y="143" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Always receives 100%</text>
+  <text x="42" y="159" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">real upstream A/AAAA</text>
+  <text x="42" y="175" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">records (no Fake-IP)</text>
+  <rect x="42.0" y="193" width="80.4" height="17" rx="4" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="0.8"/>
+  <text x="82.2" y="204.5" fill="#334155" font-size="8.8" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" text-anchor="middle">authentic IP</text>
+  <rect x="30" y="310" width="196" height="168" rx="8" fill="#ffffff"/>
+  <rect x="30" y="310" width="196" height="168" rx="8" fill="#059669" fill-opacity="0.06" stroke="#059669" stroke-width="1.35"/>
+  <rect x="30.8" y="320" width="3.2" height="148" rx="1.6" fill="#059669"/>
+  <g aria-hidden="true" transform="translate(44,320.5) scale(0.68)" fill="none" stroke="#047857" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.2l2.3 2.3l4.7 -4.8"/></g>
+  <text x="65" y="333" fill="#0f172a" font-size="12.2" font-weight="650" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">rules {} must Bypass</text>
+  <line x1="42" y1="343" x2="214" y2="343" stroke="#cbd5e1" stroke-opacity="0.55" stroke-width="0.8"/>
+  <text x="44" y="359" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Exempts local resolvers</text>
+  <text x="44" y="375" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">from port-53 capture:</text>
+  <text x="44" y="391" fill="#64748b" font-size="9.6" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace">pname(mosdns) -&gt; must</text>
+  <line x1="44" y1="400" x2="214" y2="400" stroke="#cbd5e1" stroke-opacity="0.45" stroke-width="0.8" stroke-dasharray="3,3"/>
+  <text x="44" y="413" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Routing still selects</text>
+  <text x="44" y="429" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">direct / proxy / block</text>
+  <rect x="44.0" y="453" width="80.4" height="17" rx="4" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="0.8"/>
+  <text x="84.2" y="464.5" fill="#334155" font-size="8.8" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" text-anchor="middle">skip capture</text>
+  <rect x="282" y="56" width="162" height="232" rx="8" fill="#ffffff"/>
+  <rect x="282" y="56" width="162" height="232" rx="8" fill="#d97706" fill-opacity="0.06" stroke="#d97706" stroke-width="1.35"/>
+  <rect x="282.8" y="66" width="3.2" height="212" rx="1.6" fill="#d97706"/>
+  <g aria-hidden="true" transform="translate(296,66.5) scale(0.68)" fill="none" stroke="#b45309" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.66 3.13 3 7 3s7 -1.34 7 -3v-6"/><path d="M5 12v6c0 1.66 3.13 3 7 3s7 -1.34 7 -3v-6"/></g>
+  <text x="317" y="79" fill="#0f172a" font-size="12.2" font-weight="650" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">1. dns-cache</text>
+  <line x1="294" y1="89" x2="432" y2="89" stroke="#cbd5e1" stroke-opacity="0.55" stroke-width="0.8"/>
+  <text x="296" y="105" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Caches raw upstream</text>
+  <text x="296" y="120" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">answers keyed by:</text>
+  <text x="296" y="135" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">· egress path</text>
+  <text x="296" y="150" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">· resolver identity</text>
+  <text x="296" y="165" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">· query flags</text>
+  <line x1="296" y1="173" x2="432" y2="173" stroke="#cbd5e1" stroke-opacity="0.45" stroke-width="0.8" stroke-dasharray="3,3"/>
+  <text x="296" y="186" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Failover never serves</text>
+  <text x="296" y="201" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">stale-egress answers</text>
+  <text x="296" y="216" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Hits still refresh</text>
+  <text x="296" y="231" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">DomainRegistry</text>
+  <rect x="296.0" y="263" width="80.4" height="17" rx="4" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="0.8"/>
+  <text x="336.2" y="274.5" fill="#334155" font-size="8.8" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" text-anchor="middle">egress-aware</text>
+  <rect x="466" y="56" width="152" height="232" rx="8" fill="#ffffff"/>
+  <rect x="466" y="56" width="152" height="232" rx="8" fill="#7c3aed" fill-opacity="0.055" stroke="#7c3aed" stroke-width="1.35"/>
+  <rect x="466.8" y="66" width="3.2" height="212" rx="1.6" fill="#7c3aed"/>
+  <g aria-hidden="true" transform="translate(480,66.5) scale(0.68)" fill="none" stroke="#6d28d9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 9l-4 3l4 3M16 9l4 3l-4 3M13.5 6l-3 12"/></g>
+  <text x="501" y="79" fill="#0f172a" font-size="12.2" font-weight="650" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">2. surge (opt)</text>
+  <line x1="478" y1="89" x2="606" y2="89" stroke="#cbd5e1" stroke-opacity="0.55" stroke-width="0.8"/>
+  <text x="480" y="105" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Runs Surge DNS</text>
+  <text x="480" y="120" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">scripts &amp; [Host]</text>
+  <text x="480" y="135" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">rewrites before</text>
+  <text x="480" y="150" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">upstream dispatch</text>
+  <line x1="480" y1="158" x2="606" y2="158" stroke="#cbd5e1" stroke-opacity="0.45" stroke-width="0.8" stroke-dasharray="3,3"/>
+  <text x="480" y="171" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Native dnat rules</text>
+  <text x="480" y="186" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">still take</text>
+  <text x="480" y="201" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">precedence over</text>
+  <text x="480" y="216" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Surge [Host]</text>
+  <rect x="480.0" y="263" width="63.3" height="17" rx="4" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="0.8"/>
+  <text x="511.6" y="274.5" fill="#334155" font-size="8.8" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" text-anchor="middle">.sgmodule</text>
+  <rect x="640" y="56" width="170" height="232" rx="8" fill="#ffffff"/>
+  <rect x="640" y="56" width="170" height="232" rx="8" fill="#d97706" fill-opacity="0.06" stroke="#d97706" stroke-width="1.35"/>
+  <rect x="640.8" y="66" width="3.2" height="212" rx="1.6" fill="#d97706"/>
+  <g aria-hidden="true" transform="translate(654,66.5) scale(0.68)" fill="none" stroke="#b45309" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83 -2.83M16.24 7.76l2.83 -2.83"/></g>
+  <text x="675" y="79" fill="#0f172a" font-size="12.2" font-weight="650" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">3. dns-router</text>
+  <line x1="652" y1="89" x2="798" y2="89" stroke="#cbd5e1" stroke-opacity="0.55" stroke-width="0.8"/>
+  <text x="654" y="105" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Request rules:</text>
+  <text x="654" y="120" fill="#64748b" font-size="9.6" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace">qname · qtype · sip</text>
+  <text x="654" y="135" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">→ tag / asis / reject</text>
+  <line x1="654" y1="143" x2="798" y2="143" stroke="#cbd5e1" stroke-opacity="0.45" stroke-width="0.8" stroke-dasharray="3,3"/>
+  <text x="654" y="156" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Response rules:</text>
+  <text x="654" y="171" fill="#64748b" font-size="9.6" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace">ip · upstream</text>
+  <text x="654" y="186" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">→ accept / reroute</text>
+  <line x1="654" y1="194" x2="798" y2="194" stroke="#cbd5e1" stroke-opacity="0.45" stroke-width="0.8" stroke-dasharray="3,3"/>
+  <text x="654" y="207" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Dials via Kaguya</text>
+  <text x="654" y="222" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">routing (UDP/DoH/DoQ)</text>
+  <rect x="654.0" y="263" width="91.8" height="17" rx="4" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="0.8"/>
+  <text x="699.9" y="274.5" fill="#334155" font-size="8.8" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" text-anchor="middle">DoH/DoT/DoQ/H3</text>
+  <rect x="282" y="344" width="528" height="134" rx="8" fill="#ffffff"/>
+  <rect x="282" y="344" width="528" height="134" rx="8" fill="#7c3aed" fill-opacity="0.055" stroke="#7c3aed" stroke-width="1.35"/>
+  <rect x="282.8" y="354" width="3.2" height="114" rx="1.6" fill="#7c3aed"/>
+  <g aria-hidden="true" transform="translate(296,354.5) scale(0.68)" fill="none" stroke="#6d28d9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18h10a4 4 0 0 0 .8 -7.92a5.5 5.5 0 0 0 -10.6 -1.48a4 4 0 0 0 -.2 9.4z"/></g>
+  <text x="317" y="367" fill="#0f172a" font-size="12.2" font-weight="650" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Encrypted &amp; Standard Upstreams (Routed Through Kaguya)</text>
+  <rect x="732.2" y="354" width="67.8" height="17" rx="4" fill="#7c3aed" fill-opacity="0.11"/>
+  <text x="766.1" y="365.5" fill="#6d28d9" font-size="8.8" font-weight="600" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" text-anchor="middle">UPSTREAMS</text>
+  <line x1="294" y1="377" x2="798" y2="377" stroke="#cbd5e1" stroke-opacity="0.55" stroke-width="0.8"/>
+  <text x="296" y="393" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Upstream connections dial via Kaguya&#x27;s own routing rules using the resolver&#x27;s host/IP</text>
+  <text x="296" y="409" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Overseas DoH / DoT / DoQ / DoH3 automatically traverses your matched proxy group</text>
+  <text x="296" y="425" fill="#64748b" font-size="9.6" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace">udp:// · tcp:// · tls:// (DoT) · https:// (DoH) · quic:// (DoQ) · h3:// (DoH3)</text>
+  <rect x="296.0" y="453" width="51.9" height="17" rx="4" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="0.8"/>
+  <text x="321.9" y="464.5" fill="#334155" font-size="8.8" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" text-anchor="middle">UDP/TCP</text>
+  <rect x="353.9" y="453" width="57.6" height="17" rx="4" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="0.8"/>
+  <text x="382.7" y="464.5" fill="#334155" font-size="8.8" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" text-anchor="middle">DoT :853</text>
+  <rect x="417.5" y="453" width="69.0" height="17" rx="4" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="0.8"/>
+  <text x="452.0" y="464.5" fill="#334155" font-size="8.8" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" text-anchor="middle">DoH / DoH3</text>
+  <rect x="492.5" y="453" width="57.6" height="17" rx="4" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="0.8"/>
+  <text x="521.3" y="464.5" fill="#334155" font-size="8.8" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" text-anchor="middle">DoQ :853</text>
+  <rect x="868" y="56" width="340" height="174" rx="8" fill="#ffffff"/>
+  <rect x="868" y="56" width="340" height="174" rx="8" fill="#d97706" fill-opacity="0.06" stroke="#d97706" stroke-width="1.35"/>
+  <rect x="868.8" y="66" width="3.2" height="154" rx="1.6" fill="#d97706"/>
+  <g aria-hidden="true" transform="translate(882,66.5) scale(0.68)" fill="none" stroke="#b45309" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.66 3.13 3 7 3s7 -1.34 7 -3v-6"/><path d="M5 12v6c0 1.66 3.13 3 7 3s7 -1.34 7 -3v-6"/></g>
+  <text x="903" y="79" fill="#0f172a" font-size="12.2" font-weight="650" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">DomainRegistry &amp; WAL</text>
+  <rect x="1166.0" y="66" width="32.0" height="17" rx="4" fill="#d97706" fill-opacity="0.12"/>
+  <text x="1182.0" y="77.5" fill="#b45309" font-size="8.8" font-weight="600" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" text-anchor="middle">WAL</text>
+  <line x1="880" y1="89" x2="1196" y2="89" stroke="#cbd5e1" stroke-opacity="0.55" stroke-width="0.8"/>
+  <text x="882" y="105" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Records validated A / AAAA delivered to clients</text>
+  <text x="882" y="121" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Memory cap: dns_registry_memory_limit (64 MiB)</text>
+  <text x="882" y="137" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Retention floor: max(TTL, dns_retention_window)</text>
+  <line x1="882" y1="146" x2="1196" y2="146" stroke="#cbd5e1" stroke-opacity="0.45" stroke-width="0.8" stroke-dasharray="3,3"/>
+  <text x="882" y="159" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">WAL: /var/lib/kaguya/domain-registry.{base,journal}</text>
+  <text x="882" y="175" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Warm client caches match immediately on restart</text>
+  <rect x="882.0" y="205" width="80.4" height="17" rx="4" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="0.8"/>
+  <text x="922.2" y="216.5" fill="#334155" font-size="8.8" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" text-anchor="middle">default 168h</text>
+  <rect x="968.4" y="205" width="69.0" height="17" rx="4" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="0.8"/>
+  <text x="1002.9" y="216.5" fill="#334155" font-size="8.8" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" text-anchor="middle">crash-safe</text>
+  <rect x="868" y="250" width="340" height="108" rx="8" fill="#ffffff"/>
+  <rect x="868" y="250" width="340" height="108" rx="8" fill="#2563eb" fill-opacity="0.055" stroke="#2563eb" stroke-width="1.35"/>
+  <rect x="868.8" y="260" width="3.2" height="88" rx="1.6" fill="#2563eb"/>
+  <g aria-hidden="true" transform="translate(882,260.5) scale(0.68)" fill="none" stroke="#1d4ed8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3v7h6l-8 11v-7h-6l8 -11z"/></g>
+  <text x="903" y="273" fill="#0f172a" font-size="12.2" font-weight="650" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">eBPF domain_routing_map</text>
+  <rect x="1124.0" y="260" width="74.0" height="17" rx="4" fill="#2563eb" fill-opacity="0.11"/>
+  <text x="1161.0" y="271.5" fill="#1d4ed8" font-size="8.8" font-weight="600" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" text-anchor="middle">KERNEL MAP</text>
+  <line x1="880" y1="283" x2="1196" y2="283" stroke="#cbd5e1" stroke-opacity="0.55" stroke-width="0.8"/>
+  <text x="882" y="299" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Active rule bitmaps projected into kernel map</text>
+  <text x="882" y="315" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Enables wire-speed kernel domain(...) routing</text>
+  <rect x="882.0" y="333" width="126.0" height="17" rx="4" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="0.8"/>
+  <text x="945.0" y="344.5" fill="#334155" font-size="8.8" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" text-anchor="middle">zero userspace sniff</text>
+  <rect x="868" y="378" width="340" height="114" rx="8" fill="#ffffff"/>
+  <rect x="868" y="378" width="340" height="114" rx="8" fill="#64748b" fill-opacity="0.035" stroke="#cbd5e1" stroke-width="1.1"/>
+  <g aria-hidden="true" transform="translate(880,388.5) scale(0.68)" fill="none" stroke="#334155" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11v-4a4 4 0 0 1 8 0v4"/><circle cx="12" cy="16" r="1"/></g>
+  <text x="901" y="401" fill="#0f172a" font-size="12.2" font-weight="650" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Isolated Internal Resolver</text>
+  <rect x="1130.2" y="388" width="67.8" height="17" rx="4" fill="#64748b" fill-opacity="0.10"/>
+  <text x="1164.1" y="399.5" fill="#64748b" font-size="8.8" font-weight="600" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" text-anchor="middle">BOOTSTRAP</text>
+  <line x1="880" y1="411" x2="1196" y2="411" stroke="#cbd5e1" stroke-opacity="0.55" stroke-width="0.8"/>
+  <text x="880" y="427" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">global.dns_resolver (default /etc/resolv.conf)</text>
+  <text x="880" y="443" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Used for subscription hosts, proxy node domains,</text>
+  <text x="880" y="459" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">and dns-router bootstrap — loop-free &amp; isolated</text>
+  <rect x="880.0" y="467" width="91.8" height="17" rx="4" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="0.8"/>
+  <text x="925.9" y="478.5" fill="#334155" font-size="8.8" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" text-anchor="middle">SO_MARK exempt</text>
+  <!-- Edge Labels -->
+  <rect x="238.4" y="109.0" width="31.1" height="18" rx="9" fill="#ffffff" fill-opacity="0.96" stroke="#d97706" stroke-opacity="0.42" stroke-width="0.9"/>
+  <text x="254.0" y="121.2" fill="#b45309" font-size="9" font-weight="650" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" text-anchor="middle">CAP</text>
+  <rect x="109.6" y="255.0" width="36.8" height="18" rx="9" fill="#ffffff" fill-opacity="0.96" stroke="#059669" stroke-opacity="0.42" stroke-width="0.9"/>
+  <text x="128.0" y="267.2" fill="#047857" font-size="9" font-weight="650" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" text-anchor="middle">MUST</text>
+  <rect x="681.0" y="307.0" width="88.1" height="18" rx="9" fill="#ffffff" fill-opacity="0.96" stroke="#7c3aed" stroke-opacity="0.42" stroke-width="0.9"/>
+  <text x="725.0" y="319.2" fill="#6d28d9" font-size="9" font-weight="650" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" text-anchor="middle">QUERY / REPLY</text>
+  <rect x="814.9" y="115.0" width="48.2" height="18" rx="9" fill="#ffffff" fill-opacity="0.96" stroke="#d97706" stroke-opacity="0.42" stroke-width="0.9"/>
+  <text x="839.0" y="127.2" fill="#b45309" font-size="9" font-weight="650" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" text-anchor="middle">A/AAAA</text>
+  <rect x="820.6" y="407.0" width="36.8" height="18" rx="9" fill="#ffffff" fill-opacity="0.96" stroke="#cbd5e1" stroke-opacity="0.9" stroke-width="0.9"/>
+  <text x="839.0" y="419.2" fill="#334155" font-size="9" font-weight="650" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" text-anchor="middle">BOOT</text>
+  <!-- Legend -->
+  <line x1="18" y1="532" x2="1222" y2="532" stroke="#cbd5e1" stroke-opacity="0.55" stroke-width="1"/>
+  <line x1="22.0" y1="548" x2="44.0" y2="548" stroke="#d97706" stroke-width="1.8" marker-end="url(#dns-domain-registry-arr-amber)"/>
+  <text x="50.0" y="551.5" fill="#64748b" font-size="10.2" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Plaintext :53 chain &amp; authentic A/AAAA</text>
+  <line x1="304.0" y1="548" x2="326.0" y2="548" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#dns-domain-registry-arr-violet)"/>
+  <text x="332.0" y="551.5" fill="#64748b" font-size="10.2" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Upstream encrypted DNS (DoH/DoT/DoQ/DoH3)</text>
+  <line x1="604.0" y1="548" x2="626.0" y2="548" stroke="#2563eb" stroke-width="1.8" marker-end="url(#dns-domain-registry-arr-blue)"/>
+  <text x="632.0" y="551.5" fill="#64748b" font-size="10.2" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Projected kernel domain_routing_map</text>
+  <line x1="868.0" y1="548" x2="890.0" y2="548" stroke="#059669" stroke-width="1.6" stroke-dasharray="4,3"/>
+  <text x="896.0" y="551.5" fill="#64748b" font-size="10.2" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">rules {} must bypass / internal bootstrap</text>
+</svg>

@@ -6,6 +6,11 @@ Kaguya **没有顶层 `dns {}` 配置块**。核心内置了自动的 53 端口�
 
 ## 核心透明中继与 `DomainRegistry`
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../assets/dns-domain-registry-dark.svg">
+  <img alt="透明 53 端口 DNS 插件链与 DomainRegistry" src="../../assets/dns-domain-registry.svg" width="100%">
+</picture>
+
 1. **53 端口自动接管**：目标端口为 TCP/UDP 53 的流量（除非在 `rules {}` 中标记了 `-> must`）自动进入用户态 DNS 处理链，并按常规 `routing {}` 规则发往直连或代理出站。
 2. **`DomainRegistry` 持久化域名证据**：
    - 返回给客户端的有效 `A` / `AAAA` 记录会写入内存证据库（受 `global.dns_registry_memory_limit` 限制，默认 `64MiB`），保留时长取 `max(原始 TTL, global.dns_retention_window)`（默认 `168h`），实时投影至内核 `domain_routing_map`，并持久化到 `/var/lib/kaguya/domain-registry.{base,journal}`。

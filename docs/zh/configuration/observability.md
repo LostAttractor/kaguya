@@ -4,6 +4,11 @@
 
 **Moon** 是 Kaguya 内置的实时 L4/L7/DNS 可观测性子系统，驱动 `kaguya observe`（别名 `kaguya moon`）、终端交互式控制台（`observe ui`）以及 Web 面板中的 **Observe** 工作台（代号 **Pancake**）。所有 Moon 接口均严格要求**管理员（admin）**权限。
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../assets/moon-observability-dark.svg">
+  <img alt="Moon 与 Pancake 可观测性架构" src="../../assets/moon-observability.svg" width="100%">
+</picture>
+
 ## `observability {}` 配置项
 
 Moon **默认开启**。可在 `observability {}` 中调整历史环形缓冲容量、内核直连事件采集或 Wireshark TLS 密钥保留策略：
@@ -36,6 +41,10 @@ observability {
 
 ## 终端 TUI、流式过滤与导出
 
+![Pancake Web 控制台运行演示](../../assets/demo-pancake-web.webp)
+
+![Moon 交互式终端运行演示](../../assets/demo-moon-tui.webp)
+
 ```sh
 # 启动交互式终端流量面板（支持 L4 流、L7 报文、DNS 与多维排行切换）：
 sudo kaguya observe ui
@@ -58,7 +67,7 @@ sudo kaguya observe export l7 --format har --include-bodies -o capture.har
 
 ```sh
 sudo kaguya observe inspect enable --host '*.example.com' --capture-body --max-body-bytes 65536
-sudo kaguya observe inspect list
+sudo kaguya observe inspect status
 sudo kaguya observe inspect show <EXCHANGE-ID> --body
 sudo kaguya observe inspect disable
 ```

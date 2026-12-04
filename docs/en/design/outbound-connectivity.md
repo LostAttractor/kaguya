@@ -6,15 +6,10 @@
 
 Each outbound `group` tracks availability and latency independently across four traffic modes (`tcp4`, `tcp6`, `udp4`, `udp6`):
 
-```mermaid
-stateDiagram-v2
-  [*] --> Probing: Startup / Reload
-  Probing --> Healthy: Probe RTT recorded
-  Probing --> Unavailable: All candidates fail
-  Healthy --> Healthy: Periodic check (check_interval)
-  Healthy --> Unavailable: Path error / Probe failure
-  Unavailable --> Healthy: Backoff retry (1s .. check_interval_max)
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../assets/outbound-connectivity-dark.svg">
+  <img alt="Outbound Health State Machine & Kernel Fallback Leases" src="../../assets/outbound-connectivity.svg" width="100%">
+</picture>
 
 - **Hysteresis & failover**: Latency policies (`min_moving_avg`, `min`, `min_avg10`) switch away from the active node only when a challenger beats it by more than `check_tolerance`. `failover` promotes higher-priority nodes only after `failure_recovery` continuous health.
 - **Session-level failure isolation**: Shared HTTP/2, QUIC, and multiplex pools (`pkg/outbound/netproxy`) distinguish single-stream application errors from transport session loss, triggering immediate capability rediscovery on real path failures without tearing down healthy sibling streams.

@@ -12,10 +12,8 @@ Kaguya 官方维护了一等公民级别的 Nix Flake（[`flake.nix`](../../../f
 {
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
-    kaguya = {
-      url = "git+https://github.com/LostAttractor/kaguya?submodules=1";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
+    # 建议保留 kaguya 自身锁定的 nixpkgs，以确保 Go 1.27 与 pnpm 依赖哈希一致：
+    kaguya.url = "git+https://github.com/LostAttractor/kaguya?submodules=1";
   };
 
   outputs = { self, nixpkgs, kaguya, ... }: {
@@ -125,8 +123,8 @@ in
 # 直接通过 Flake 构建 kaguya 二进制：
 nix build "git+https://github.com/LostAttractor/kaguya?submodules=1"
 
-# 进入完整开发环境（含 Go 1.27、Clang/LLVM、Node.js 26、pnpm、QuickJS）：
-nix develop
+# 进入完整开发环境（基于 shell.nix，含 Go 1.27、Clang/LLVM、Node.js 26、pnpm、QuickJS）：
+nix-shell
 
 # 运行 Firecracker 内核检查与 NixOS QEMU/KVM 集成测试：
 nix flake check -L

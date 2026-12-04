@@ -4,6 +4,11 @@
 
 **Moon** is Kaguya's real-time L4/L7/DNS observability subsystem, powering `kaguya observe` (alias `kaguya moon`), the interactive terminal console (`observe ui`), and the **Observe** workspace (codename **Pancake**) in the Network Panel Web UI. All Moon endpoints require **administrator** access.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../assets/moon-observability-dark.svg">
+  <img alt="Moon & Pancake Observability Architecture" src="../../assets/moon-observability.svg" width="100%">
+</picture>
+
 ## `observability {}` Configuration
 
 Moon is **enabled by default**. Customize ring capacities, kernel direct-flow sampling, or Wireshark TLS keylog retention in `observability {}`:
@@ -36,6 +41,10 @@ observability {
 
 ## CLI, TUI & Web Workflows
 
+![Pancake Web Console live demo](../../assets/demo-pancake-web.webp)
+
+![Moon Interactive TUI demo](../../assets/demo-moon-tui.webp)
+
 ```sh
 # Interactive terminal UI (flows, L7 exchanges, DNS, stats):
 sudo kaguya observe ui
@@ -58,7 +67,7 @@ Inspect encrypted HTTPS/HTTP/2/HTTP/3 headers and bodies for specific hosts on d
 
 ```sh
 sudo kaguya observe inspect enable --host '*.example.com' --capture-body --max-body-bytes 65536
-sudo kaguya observe inspect list
+sudo kaguya observe inspect status
 sudo kaguya observe inspect show <EXCHANGE-ID> --body
 sudo kaguya observe inspect disable
 ```

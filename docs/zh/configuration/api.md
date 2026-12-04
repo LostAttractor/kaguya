@@ -27,6 +27,11 @@ api {
 
 ## 权限角色与鉴权方式
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../assets/api-security-dark.svg">
+  <img alt="API 访问控制与浏览器安全模型" src="../../assets/api-security.svg" width="100%">
+</picture>
+
 | 访问途径 | 授予角色 | 允许的操作范围 |
 | --- | --- | --- |
 | 本地 Unix Socket（`/var/run/kaguya.sock`） | `admin` | 全部管理能力（含本地专用的 `reload --replace` / `--binary`） |

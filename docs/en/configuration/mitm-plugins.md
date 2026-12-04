@@ -15,6 +15,8 @@ Unmatched hosts, ports, and clients stay on the fast kernel/stream path without 
   <img alt="MITM Admission and Plugin Chain" src="../../assets/mitm-plugin-chain.svg" width="100%">
 </picture>
 
+![Programmable L7 MITM live pipeline demo](../../assets/demo-mitm-l7.webp)
+
 ## Configuring `mitm {}` and `plugins {}`
 
 ```text

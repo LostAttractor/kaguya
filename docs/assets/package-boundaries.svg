@@ -1,0 +1,154 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 594" width="1240" height="594" role="img" aria-labelledby="package-boundaries-title package-boundaries-desc" id="package-boundaries-root">
+  <title id="package-boundaries-title">Kaguya Package Architecture &amp; Enforced Dependency Boundaries</title>
+  <desc id="package-boundaries-desc">Shows enforced one-way package layering verified by make check-boundaries and make client-test, keeping standalone CGO_ENABLED=0 clients, apiserver, control plane, and plugin SDK cleanly decoupled.</desc>
+  <defs>
+    <marker id="package-boundaries-arr-default" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#475569"/></marker>
+    <marker id="package-boundaries-arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#2563eb"/></marker>
+    <marker id="package-boundaries-arr-violet" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#7c3aed"/></marker>
+    <marker id="package-boundaries-arr-emerald" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#059669"/></marker>
+    <marker id="package-boundaries-arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#d97706"/></marker>
+    <marker id="package-boundaries-arr-cyan" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#0891b2"/></marker>
+    <marker id="package-boundaries-arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#e11d48"/></marker>
+    <marker id="package-boundaries-arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#64748b"/></marker>
+  </defs>
+  <!-- Zones -->
+  <rect x="16" y="16" width="1208" height="430" rx="10" fill="#2563eb" fill-opacity="0.032" stroke="#2563eb" stroke-opacity="0.38" stroke-width="1.15"/>
+  <circle cx="30" cy="32" r="3" fill="#2563eb"/>
+  <text x="39" y="35.5" fill="#1d4ed8" font-size="10" font-weight="700" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" letter-spacing="0.07em">ENFORCED ONE-WAY LAYERING (make check-boundaries · make client-test)</text>
+  <rect x="16" y="466" width="1208" height="84" rx="10" fill="#e11d48" fill-opacity="0.032" stroke="#e11d48" stroke-opacity="0.38" stroke-width="1.15" stroke-dasharray="5,4"/>
+  <circle cx="30" cy="482" r="3" fill="#e11d48"/>
+  <text x="39" y="485.5" fill="#be123c" font-size="10" font-weight="700" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" letter-spacing="0.07em">FORBIDDEN DEPENDENCIES (CI-ENFORCED ISOLATION)</text>
+  <!-- Edges -->
+  <path d="M 177,144 V 186" fill="none" stroke="#0891b2" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#package-boundaries-arr-cyan)"/>
+  <path d="M 560,144 V 162 Q 560,166 554,166 H 486 Q 480,166 480,170 V 186" fill="none" stroke="#7c3aed" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#package-boundaries-arr-violet)"/>
+  <path d="M 778,144 V 186" fill="none" stroke="#2563eb" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#package-boundaries-arr-blue)"/>
+  <path d="M 1073,144 V 186" fill="none" stroke="#d97706" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#package-boundaries-arr-amber)"/>
+  <path d="M 346,240 H 320" fill="none" stroke="#0891b2" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#package-boundaries-arr-cyan)"/>
+  <path d="M 716,294 V 310 Q 716,315 710,315 H 446 Q 440,315 440,320 V 336" fill="none" stroke="#7c3aed" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#package-boundaries-arr-violet)"/>
+  <path d="M 778,294 V 336" fill="none" stroke="#059669" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#package-boundaries-arr-emerald)"/>
+  <path d="M 1073,294 V 336" fill="none" stroke="#059669" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#package-boundaries-arr-emerald)"/>
+  <path d="M 592,383 H 618" fill="none" stroke="#059669" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#package-boundaries-arr-emerald)"/>
+  <!-- Nodes -->
+  <rect x="34" y="52" width="412" height="92" rx="8" fill="#ffffff"/>
+  <rect x="34" y="52" width="412" height="92" rx="8" fill="#0891b2" fill-opacity="0.06" stroke="#0891b2" stroke-width="1.35"/>
+  <rect x="34.8" y="62" width="3.2" height="72" rx="1.6" fill="#0891b2"/>
+  <g aria-hidden="true" transform="translate(48,62.5) scale(0.68)" fill="none" stroke="#0e7490" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 10l3 2.5l-3 2.5M12.5 15h4.5"/></g>
+  <text x="69" y="75" fill="#0f172a" font-size="12.2" font-weight="650" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Standalone Client (CGO_ENABLED=0)</text>
+  <rect x="386.8" y="62" width="49.2" height="17" rx="4" fill="#0891b2" fill-opacity="0.12"/>
+  <text x="411.4" y="73.5" fill="#0e7490" font-size="8.8" font-weight="600" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" text-anchor="middle">CLIENT</text>
+  <line x1="46" y1="85" x2="434" y2="85" stroke="#cbd5e1" stroke-opacity="0.55" stroke-width="0.8"/>
+  <text x="48" y="101" fill="#64748b" font-size="9.6" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace">cmd/kaguya-client · client/cli · client/tui</text>
+  <text x="48" y="117" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Zero daemon, eBPF, or CGO dependencies</text>
+  <rect x="476" y="52" width="728" height="92" rx="8" fill="#ffffff"/>
+  <rect x="476" y="52" width="728" height="92" rx="8" fill="#2563eb" fill-opacity="0.055" stroke="#2563eb" stroke-width="1.35"/>
+  <rect x="476.8" y="62" width="3.2" height="72" rx="1.6" fill="#2563eb"/>
+  <g aria-hidden="true" transform="translate(490,62.5) scale(0.68)" fill="none" stroke="#1d4ed8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><circle cx="7" cy="7.5" r="0.8"/><circle cx="7" cy="16.5" r="0.8"/></g>
+  <text x="511" y="75" fill="#0f172a" font-size="12.2" font-weight="650" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Daemon Entry &amp; Wiring</text>
+  <rect x="1144.8" y="62" width="49.2" height="17" rx="4" fill="#2563eb" fill-opacity="0.11"/>
+  <text x="1169.4" y="73.5" fill="#1d4ed8" font-size="8.8" font-weight="600" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" text-anchor="middle">DAEMON</text>
+  <line x1="488" y1="85" x2="1192" y2="85" stroke="#cbd5e1" stroke-opacity="0.55" stroke-width="0.8"/>
+  <text x="490" y="101" fill="#64748b" font-size="9.6" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace">cmd/ (kaguya CLI) · internal/daemon · internal/compiledplugins</text>
+  <text x="490" y="117" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Wires control plane, apiserver, webui, handoff, and compiled plugins</text>
+  <rect x="34" y="186" width="286" height="108" rx="8" fill="#ffffff"/>
+  <rect x="34" y="186" width="286" height="108" rx="8" fill="#0891b2" fill-opacity="0.06" stroke="#0891b2" stroke-width="1.35"/>
+  <rect x="34.8" y="196" width="3.2" height="88" rx="1.6" fill="#0891b2"/>
+  <g aria-hidden="true" transform="translate(48,196.5) scale(0.68)" fill="none" stroke="#0e7490" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4l9 4.5l-9 4.5l-9 -4.5z"/><path d="M3 13l9 4.5l9 -4.5"/><path d="M3 17.5l9 4.5l9 -4.5"/></g>
+  <text x="69" y="209" fill="#0f172a" font-size="12.2" font-weight="650" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">API Contract &amp; Client</text>
+  <rect x="278.0" y="196" width="32.0" height="17" rx="4" fill="#0891b2" fill-opacity="0.12"/>
+  <text x="294.0" y="207.5" fill="#0e7490" font-size="8.8" font-weight="600" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" text-anchor="middle">API</text>
+  <line x1="46" y1="219" x2="308" y2="219" stroke="#cbd5e1" stroke-opacity="0.55" stroke-width="0.8"/>
+  <text x="48" y="235" fill="#64748b" font-size="9.6" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace">api/ · api/client</text>
+  <text x="48" y="251" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Daemon-free REST / SSE types</text>
+  <text x="48" y="267" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">&amp; typed HTTP/Unix client</text>
+  <rect x="346" y="186" width="268" height="108" rx="8" fill="#ffffff"/>
+  <rect x="346" y="186" width="268" height="108" rx="8" fill="#7c3aed" fill-opacity="0.055" stroke="#7c3aed" stroke-width="1.35"/>
+  <rect x="346.8" y="196" width="3.2" height="88" rx="1.6" fill="#7c3aed"/>
+  <g aria-hidden="true" transform="translate(360,196.5) scale(0.68)" fill="none" stroke="#6d28d9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8"/><path d="M11.5 3a17 17 0 0 0 0 18M12.5 3a17 17 0 0 1 0 18"/></g>
+  <text x="381" y="209" fill="#0f172a" font-size="12.2" font-weight="650" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">API Server &amp; Web UI</text>
+  <rect x="572.0" y="196" width="32.0" height="17" rx="4" fill="#7c3aed" fill-opacity="0.11"/>
+  <text x="588.0" y="207.5" fill="#6d28d9" font-size="8.8" font-weight="600" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" text-anchor="middle">WEB</text>
+  <line x1="358" y1="219" x2="602" y2="219" stroke="#cbd5e1" stroke-opacity="0.55" stroke-width="0.8"/>
+  <text x="360" y="235" fill="#64748b" font-size="9.6" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace">internal/apiserver · webui</text>
+  <text x="360" y="251" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Typed api interfaces + embedded</text>
+  <text x="360" y="267" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">React / Kumo frontend (web/)</text>
+  <rect x="640" y="186" width="276" height="108" rx="8" fill="#ffffff"/>
+  <rect x="640" y="186" width="276" height="108" rx="8" fill="#2563eb" fill-opacity="0.055" stroke="#2563eb" stroke-width="1.35"/>
+  <rect x="640.8" y="196" width="3.2" height="88" rx="1.6" fill="#2563eb"/>
+  <g aria-hidden="true" transform="translate(654,196.5) scale(0.68)" fill="none" stroke="#1d4ed8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3v7h6l-8 11v-7h-6l8 -11z"/></g>
+  <text x="675" y="209" fill="#0f172a" font-size="12.2" font-weight="650" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Control Plane &amp; eBPF</text>
+  <rect x="869.2" y="196" width="36.8" height="17" rx="4" fill="#2563eb" fill-opacity="0.11"/>
+  <text x="887.6" y="207.5" fill="#1d4ed8" font-size="8.8" font-weight="600" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" text-anchor="middle">EBPF</text>
+  <line x1="652" y1="219" x2="904" y2="219" stroke="#cbd5e1" stroke-opacity="0.55" stroke-width="0.8"/>
+  <text x="654" y="235" fill="#64748b" font-size="9.6" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace">control/ · control/kern/ · trace/</text>
+  <text x="654" y="251" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">TCX eBPF, kaguyans, DNS relay,</text>
+  <text x="654" y="267" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">DomainRegistry &amp; Moon collector</text>
+  <rect x="942" y="186" width="262" height="108" rx="8" fill="#ffffff"/>
+  <rect x="942" y="186" width="262" height="108" rx="8" fill="#d97706" fill-opacity="0.06" stroke="#d97706" stroke-width="1.35"/>
+  <rect x="942.8" y="196" width="3.2" height="88" rx="1.6" fill="#d97706"/>
+  <g aria-hidden="true" transform="translate(956,196.5) scale(0.68)" fill="none" stroke="#b45309" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 9l-4 3l4 3M16 9l4 3l-4 3M13.5 6l-3 12"/></g>
+  <text x="977" y="209" fill="#0f172a" font-size="12.2" font-weight="650" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Compiled Plugins</text>
+  <rect x="1138.6" y="196" width="55.4" height="17" rx="4" fill="#d97706" fill-opacity="0.12"/>
+  <text x="1166.3" y="207.5" fill="#b45309" font-size="8.8" font-weight="600" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" text-anchor="middle">PLUGINS</text>
+  <line x1="954" y1="219" x2="1192" y2="219" stroke="#cbd5e1" stroke-opacity="0.55" stroke-width="0.8"/>
+  <text x="956" y="235" fill="#64748b" font-size="9.6" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace">plugins/{surge,dns-router,dns-cache}</text>
+  <text x="956" y="251" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Out-of-tree via plugins.cfg / go.work</text>
+  <text x="956" y="267" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">(youtube, bilijump, custom Go)</text>
+  <rect x="34" y="336" width="558" height="94" rx="8" fill="#ffffff"/>
+  <rect x="34" y="336" width="558" height="94" rx="8" fill="#7c3aed" fill-opacity="0.055" stroke="#7c3aed" stroke-width="1.35"/>
+  <rect x="34.8" y="346" width="3.2" height="74" rx="1.6" fill="#7c3aed"/>
+  <g aria-hidden="true" transform="translate(48,346.5) scale(0.68)" fill="none" stroke="#6d28d9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4.5v9l-8 4.5l-8 -4.5v-9z"/><path d="M12 12l8 -4.5M12 12v9M12 12l-8 -4.5"/></g>
+  <text x="69" y="359" fill="#0f172a" font-size="12.2" font-weight="650" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Domain Subsystems (component/*)</text>
+  <rect x="508.0" y="346" width="74.0" height="17" rx="4" fill="#7c3aed" fill-opacity="0.11"/>
+  <text x="545.0" y="357.5" fill="#6d28d9" font-size="8.8" font-weight="600" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" text-anchor="middle">SUBSYSTEMS</text>
+  <line x1="46" y1="369" x2="580" y2="369" stroke="#cbd5e1" stroke-opacity="0.55" stroke-width="0.8"/>
+  <text x="48" y="385" fill="#64748b" font-size="9.6" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace">component/{mitm, outbound, routing, pluginhost, ca, clientset, sniffing}</text>
+  <text x="48" y="401" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Reusable protocol, certificate, routing &amp; MITM engines</text>
+  <rect x="618" y="336" width="586" height="94" rx="8" fill="#ffffff"/>
+  <rect x="618" y="336" width="586" height="94" rx="8" fill="#059669" fill-opacity="0.06" stroke="#059669" stroke-width="1.35"/>
+  <rect x="618.8" y="346" width="3.2" height="74" rx="1.6" fill="#059669"/>
+  <g aria-hidden="true" transform="translate(632,346.5) scale(0.68)" fill="none" stroke="#047857" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.66 3.13 3 7 3s7 -1.34 7 -3v-6"/><path d="M5 12v6c0 1.66 3.13 3 7 3s7 -1.34 7 -3v-6"/></g>
+  <text x="653" y="359" fill="#0f172a" font-size="12.2" font-weight="650" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Leaf Plugin SDK &amp; Standalone Libraries</text>
+  <rect x="1132.4" y="346" width="61.6" height="17" rx="4" fill="#059669" fill-opacity="0.12"/>
+  <text x="1163.2" y="357.5" fill="#047857" font-size="8.8" font-weight="600" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" text-anchor="middle">LEAF PKG</text>
+  <line x1="630" y1="369" x2="1192" y2="369" stroke="#cbd5e1" stroke-opacity="0.55" stroke-width="0.8"/>
+  <text x="632" y="385" fill="#64748b" font-size="9.6" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace">component/plugin (leaf SDK) · pkg/{outbound, membuffer, config_parser, dnswire, geodata, trie}</text>
+  <text x="632" y="401" fill="#334155" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Decoupled leaf contract imported by plugins &amp; subsystems</text>
+  <rect x="34" y="496" width="372" height="42" rx="8" fill="#ffffff"/>
+  <rect x="34" y="496" width="372" height="42" rx="8" fill="#e11d48" fill-opacity="0.055" stroke="#e11d48" stroke-width="1.3"/>
+  <rect x="34.8" y="504" width="3.2" height="26" rx="1.6" fill="#e11d48"/>
+  <g aria-hidden="true" transform="translate(48,509.0) scale(0.68)" fill="none" stroke="#be123c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M5.7 5.7l12.6 12.6"/></g>
+  <text x="70" y="515.0" fill="#0f172a" font-size="11.5" font-weight="650" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">control ↛ daemon / apiserver / plugins</text>
+  <text x="70" y="529.0" fill="#64748b" font-size="9.4" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace">Core datapath stays independent of HTTP &amp; concrete plugins</text>
+  <rect x="434" y="496" width="372" height="42" rx="8" fill="#ffffff"/>
+  <rect x="434" y="496" width="372" height="42" rx="8" fill="#e11d48" fill-opacity="0.055" stroke="#e11d48" stroke-width="1.3"/>
+  <rect x="434.8" y="504" width="3.2" height="26" rx="1.6" fill="#e11d48"/>
+  <g aria-hidden="true" transform="translate(448,509.0) scale(0.68)" fill="none" stroke="#be123c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M5.7 5.7l12.6 12.6"/></g>
+  <text x="470" y="515.0" fill="#0f172a" font-size="11.5" font-weight="650" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">apiserver ↛ control / plugins / daemon</text>
+  <text x="470" y="529.0" fill="#64748b" font-size="9.4" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace">HTTP server depends only on typed api interfaces</text>
+  <rect x="834" y="496" width="370" height="42" rx="8" fill="#ffffff"/>
+  <rect x="834" y="496" width="370" height="42" rx="8" fill="#e11d48" fill-opacity="0.055" stroke="#e11d48" stroke-width="1.3"/>
+  <rect x="834.8" y="504" width="3.2" height="26" rx="1.6" fill="#e11d48"/>
+  <g aria-hidden="true" transform="translate(848,509.0) scale(0.68)" fill="none" stroke="#be123c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M5.7 5.7l12.6 12.6"/></g>
+  <text x="870" y="515.0" fill="#0f172a" font-size="11.5" font-weight="650" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">client &amp; api ↛ control / config / component</text>
+  <text x="870" y="529.0" fill="#64748b" font-size="9.4" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace">Standalone client builds cleanly with CGO_ENABLED=0</text>
+  <!-- Edge Labels -->
+  
+  <!-- Legend -->
+  <line x1="18" y1="560" x2="1222" y2="560" stroke="#cbd5e1" stroke-opacity="0.55" stroke-width="1"/>
+  <rect x="22.0" y="570" width="14" height="12" rx="3" fill="#ffffff"/>
+  <rect x="22.0" y="570" width="14" height="12" rx="3" fill="#0891b2" fill-opacity="0.06" stroke="#0891b2" stroke-width="1.3"/>
+  <text x="42.0" y="579.5" fill="#64748b" font-size="10.2" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Standalone client &amp; API contract</text>
+  <rect x="260.0" y="570" width="14" height="12" rx="3" fill="#ffffff"/>
+  <rect x="260.0" y="570" width="14" height="12" rx="3" fill="#2563eb" fill-opacity="0.055" stroke="#2563eb" stroke-width="1.3"/>
+  <text x="280.0" y="579.5" fill="#64748b" font-size="10.2" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Daemon &amp; eBPF control plane</text>
+  <rect x="468.0" y="570" width="14" height="12" rx="3" fill="#ffffff"/>
+  <rect x="468.0" y="570" width="14" height="12" rx="3" fill="#7c3aed" fill-opacity="0.055" stroke="#7c3aed" stroke-width="1.3"/>
+  <text x="488.0" y="579.5" fill="#64748b" font-size="10.2" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Web/API server &amp; domain subsystems</text>
+  <rect x="718.0" y="570" width="14" height="12" rx="3" fill="#ffffff"/>
+  <rect x="718.0" y="570" width="14" height="12" rx="3" fill="#d97706" fill-opacity="0.06" stroke="#d97706" stroke-width="1.3"/>
+  <text x="738.0" y="579.5" fill="#64748b" font-size="10.2" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">First-party &amp; out-of-tree plugins</text>
+  <rect x="962.0" y="570" width="14" height="12" rx="3" fill="#ffffff"/>
+  <rect x="962.0" y="570" width="14" height="12" rx="3" fill="#059669" fill-opacity="0.06" stroke="#059669" stroke-width="1.3"/>
+  <text x="982.0" y="579.5" fill="#64748b" font-size="10.2" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Leaf SDK &amp; pkg/* libraries</text>
+</svg>

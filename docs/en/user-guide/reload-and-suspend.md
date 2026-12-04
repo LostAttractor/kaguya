@@ -14,7 +14,7 @@ sudo systemctl reload kaguya
 
 - **Candidate preparation**: The new configuration, remote resources, plugin instances, and eBPF programs are validated and prepared before switching the live control plane. If preparation fails, the running configuration remains untouched.
 - **Unchanged reuse**: Unchanged outbound sessions, `dns-cache` entries, `DomainRegistry` history, and unchanged plugin instances survive across reloads.
-- **Aborting an in-flight reload**: Run `sudo kaguya reload --abort` (or `kaguya operation reload --abort`) to cancel a pending reload that is waiting on network resources or probes.
+- **Aborting established connections**: Pass `-a` / `--abort` (`sudo kaguya reload --abort`) when you want existing connections terminated immediately on cutover instead of drained gracefully. Pressing `Ctrl-C` while waiting only stops CLI polling; the operation continues on the daemon and can be inspected with `kaguya operation get <id>`.
 
 ## Suspending Interception
 
