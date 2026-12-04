@@ -16,8 +16,8 @@ import (
 
 	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
 	policy "github.com/daeuniverse/dae/plugins/dns-router/policy"
-	"github.com/daeuniverse/quic-go"
-	"github.com/daeuniverse/quic-go/http3"
+	"github.com/LostAttractor/quic-go"
+	"github.com/LostAttractor/quic-go/http3"
 	dns "github.com/miekg/dns"
 )
 

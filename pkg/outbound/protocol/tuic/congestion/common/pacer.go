@@ -5,7 +5,7 @@ import (
 	"math/bits"
 	"time"
 
-	"github.com/daeuniverse/quic-go/congestion"
+	"github.com/LostAttractor/quic-go/congestion"
 )
 
 const (

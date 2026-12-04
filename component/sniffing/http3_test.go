@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	quic "github.com/daeuniverse/quic-go"
+	quic "github.com/LostAttractor/quic-go"
 )
 
 func TestSniffHTTP3Initial(t *testing.T) {

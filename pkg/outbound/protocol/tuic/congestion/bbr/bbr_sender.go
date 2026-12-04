@@ -5,7 +5,7 @@ import (
 	"math/rand/v2"
 	"time"
 
-	"github.com/daeuniverse/quic-go/congestion"
+	"github.com/LostAttractor/quic-go/congestion"
 )
 
 // BBRv3 follows draft-ietf-ccwg-bbr-06. See README.md for the QUIC

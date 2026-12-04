@@ -14,7 +14,7 @@ import (
 	"sync/atomic"
 
 	"github.com/daeuniverse/dae/pkg/outbound/happyeyeballs"
-	"github.com/daeuniverse/quic-go"
+	"github.com/LostAttractor/quic-go"
 )
 
 // Shared transport dials must give every waiter the same destination pool.

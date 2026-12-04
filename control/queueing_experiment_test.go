@@ -42,7 +42,7 @@ import (
 	"github.com/daeuniverse/dae/pkg/outbound/protocol/socks5"
 	"github.com/daeuniverse/dae/pkg/outbound/transport/singmux"
 	"github.com/daeuniverse/dae/pkg/outbound/transport/singmux/smuxtest"
-	quic "github.com/daeuniverse/quic-go"
+	quic "github.com/LostAttractor/quic-go"
 	"github.com/vishvananda/netlink"
 	"github.com/vishvananda/netlink/nl"
 	"golang.org/x/sys/unix"

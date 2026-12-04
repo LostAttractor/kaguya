@@ -9,7 +9,7 @@ import (
 	"sync"
 
 	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
-	"github.com/daeuniverse/quic-go"
+	"github.com/LostAttractor/quic-go"
 )
 
 // RingMember owns protocol I/O and reports its resource failure independently

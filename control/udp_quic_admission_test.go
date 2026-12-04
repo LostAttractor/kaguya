@@ -11,7 +11,7 @@ import (
 
 	"github.com/daeuniverse/dae/internal/testutil"
 	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
-	quic "github.com/daeuniverse/quic-go"
+	quic "github.com/LostAttractor/quic-go"
 )
 
 var quicAdmissionDrops = netproxy.NewDrop("quic-admission-test", netproxy.DropUpload, "carrier_queue_full")

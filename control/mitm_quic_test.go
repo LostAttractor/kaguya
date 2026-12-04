@@ -26,8 +26,8 @@ import (
 	"github.com/daeuniverse/dae/component/plugin"
 	"github.com/daeuniverse/dae/pkg/membuffer"
 	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
-	"github.com/daeuniverse/quic-go"
-	"github.com/daeuniverse/quic-go/http3"
+	"github.com/LostAttractor/quic-go"
+	"github.com/LostAttractor/quic-go/http3"
 )
 
 type mitmQUICDialer struct {

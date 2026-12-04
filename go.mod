@@ -3,6 +3,7 @@ module github.com/daeuniverse/dae
 go 1.27.2
 
 require (
+	github.com/LostAttractor/quic-go v0.0.0-20250210145620-2083199a7851
 	github.com/adrg/xdg v0.5.3
 	github.com/andybalholm/brotli v1.2.4
 	github.com/antlr4-go/antlr/v4 v4.13.1
@@ -10,7 +11,6 @@ require (
 	github.com/buke/quickjs-go v0.7.8
 	github.com/cilium/ebpf v0.22.0
 	github.com/containerd/cgroups/v3 v3.1.3
-	github.com/daeuniverse/quic-go v0.0.0-20250210145620-2083199a7851
 	github.com/dgryski/go-camellia v0.0.0-20191119043421-69a8a13fb23d
 	github.com/dgryski/go-idea v0.0.0-20170306091226-d2fb45a411fb
 	github.com/dgryski/go-rc2 v0.0.0-20150621095337-8a9021637152
@@ -86,7 +86,7 @@ require (
 )
 
 replace (
+	github.com/LostAttractor/quic-go => ./third_party/quic-go
 	github.com/buke/quickjs-go => ./third_party/quickjs-go
-	github.com/daeuniverse/quic-go => ./third_party/quic-go
 	github.com/libp2p/go-yamux/v5 => ./third_party/go-yamux
 )

@@ -18,8 +18,8 @@ import (
 	"github.com/daeuniverse/dae/pkg/outbound/protocol/hysteria2/udphop"
 	tuiccommon "github.com/daeuniverse/dae/pkg/outbound/protocol/tuic/common"
 	"github.com/daeuniverse/dae/pkg/outbound/protocol/tuic/congestion"
-	"github.com/daeuniverse/quic-go"
-	"github.com/daeuniverse/quic-go/http3"
+	"github.com/LostAttractor/quic-go"
+	"github.com/LostAttractor/quic-go/http3"
 )
 
 const (

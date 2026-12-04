@@ -23,8 +23,8 @@ import (
 	"github.com/daeuniverse/dae/internal/testutil/https"
 	"github.com/daeuniverse/dae/pkg/membuffer"
 	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
-	"github.com/daeuniverse/quic-go"
-	"github.com/daeuniverse/quic-go/http3"
+	"github.com/LostAttractor/quic-go"
+	"github.com/LostAttractor/quic-go/http3"
 )
 
 func http3TestAuthority(t testing.TB) (*localca.Authority, *x509.CertPool) {

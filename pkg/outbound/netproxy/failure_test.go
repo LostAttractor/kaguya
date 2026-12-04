@@ -8,7 +8,7 @@ import (
 	"os"
 	"testing"
 
-	quic "github.com/daeuniverse/quic-go"
+	quic "github.com/LostAttractor/quic-go"
 	"golang.org/x/net/http2"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"

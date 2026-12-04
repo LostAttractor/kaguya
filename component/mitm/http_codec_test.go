@@ -23,7 +23,7 @@ import (
 	"github.com/daeuniverse/dae/component/plugin"
 	"github.com/daeuniverse/dae/component/plugin/codec"
 	"github.com/daeuniverse/dae/pkg/membuffer"
-	"github.com/daeuniverse/quic-go/http3"
+	"github.com/LostAttractor/quic-go/http3"
 )
 
 func httpCodecFrame(t *testing.T, payload string, compressed bool) []byte {

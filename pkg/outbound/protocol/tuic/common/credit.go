@@ -4,7 +4,7 @@ import (
 	"context"
 	"sync"
 
-	"github.com/daeuniverse/quic-go"
+	"github.com/LostAttractor/quic-go"
 )
 
 // StreamCredit follows the stream credit a peer grants one connection, as

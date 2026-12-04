@@ -17,7 +17,7 @@ import (
 	"time"
 
 	"github.com/daeuniverse/dae/pkg/outbound/dialer"
-	"github.com/daeuniverse/quic-go"
+	"github.com/LostAttractor/quic-go"
 )
 
 type syncKeyLogBuf struct {

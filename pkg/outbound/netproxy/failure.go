@@ -11,8 +11,8 @@ import (
 	"strconv"
 	"syscall"
 
-	quic "github.com/daeuniverse/quic-go"
-	"github.com/daeuniverse/quic-go/http3"
+	quic "github.com/LostAttractor/quic-go"
+	"github.com/LostAttractor/quic-go/http3"
 	"golang.org/x/net/http2"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"

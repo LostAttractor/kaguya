@@ -11,8 +11,8 @@ import (
 	"net/http/httptrace"
 	"sync/atomic"
 
-	"github.com/daeuniverse/quic-go"
-	"github.com/daeuniverse/quic-go/http3"
+	"github.com/LostAttractor/quic-go"
+	"github.com/LostAttractor/quic-go/http3"
 )
 
 type requestNotProcessedError struct{ error }

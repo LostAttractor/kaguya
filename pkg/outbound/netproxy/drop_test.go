@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	quic "github.com/daeuniverse/quic-go"
+	quic "github.com/LostAttractor/quic-go"
 )
 
 // A counter logs its first drop, then at most once a minute; a clock that

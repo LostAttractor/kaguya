@@ -11,7 +11,7 @@ import (
 
 	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
 	"github.com/daeuniverse/dae/pkg/outbound/protocol/hysteria2/internal/protocol"
-	"github.com/daeuniverse/quic-go"
+	"github.com/LostAttractor/quic-go"
 )
 
 func TestRecoveryUDPTerminalCauseKeepsResourceAndScope(t *testing.T) {

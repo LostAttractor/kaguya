@@ -15,9 +15,9 @@ import (
 	"github.com/daeuniverse/dae/internal/testutil"
 	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
 	"github.com/daeuniverse/dae/pkg/outbound/protocol"
-	"github.com/daeuniverse/quic-go"
-	"github.com/daeuniverse/quic-go/qlog"
-	"github.com/daeuniverse/quic-go/qlogwriter"
+	"github.com/LostAttractor/quic-go"
+	"github.com/LostAttractor/quic-go/qlog"
+	"github.com/LostAttractor/quic-go/qlogwriter"
 )
 
 // tcpRequest opens a TCP stream to 1.2.3.4:443.

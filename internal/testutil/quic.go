@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	quic "github.com/daeuniverse/quic-go"
+	quic "github.com/LostAttractor/quic-go"
 )
 
 // QUICPair is a loopback connection whose client socket can stop sending after

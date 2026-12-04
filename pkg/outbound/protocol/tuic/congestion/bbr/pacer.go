@@ -4,7 +4,7 @@ import (
 	"math"
 	"time"
 
-	"github.com/daeuniverse/quic-go/congestion"
+	"github.com/LostAttractor/quic-go/congestion"
 )
 
 // pacer uses BBR's actual pacing rate and QUIC send quantum. In particular,

@@ -20,7 +20,7 @@ import (
 	"time"
 
 	"github.com/daeuniverse/dae/pkg/outbound/dialer"
-	"github.com/daeuniverse/quic-go/http3"
+	"github.com/LostAttractor/quic-go/http3"
 )
 
 type hy2KeyLogBuf struct {

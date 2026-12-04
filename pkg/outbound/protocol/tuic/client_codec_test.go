@@ -7,7 +7,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	quicgo "github.com/daeuniverse/quic-go"
+	quicgo "github.com/LostAttractor/quic-go"
 	"io"
 	"net"
 	"testing"

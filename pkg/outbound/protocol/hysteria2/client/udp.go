@@ -17,7 +17,7 @@ import (
 	"github.com/daeuniverse/dae/pkg/outbound/pool"
 	tuiccommon "github.com/daeuniverse/dae/pkg/outbound/protocol/tuic/common"
 
-	"github.com/daeuniverse/quic-go"
+	"github.com/LostAttractor/quic-go"
 
 	P "github.com/daeuniverse/dae/pkg/outbound/protocol"
 	"github.com/daeuniverse/dae/pkg/outbound/protocol/hysteria2/internal/frag"

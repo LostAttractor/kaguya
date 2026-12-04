@@ -16,7 +16,7 @@ import (
 	"testing"
 
 	dns "github.com/daeuniverse/dae/plugins/dns-router/policy"
-	"github.com/daeuniverse/quic-go"
+	"github.com/LostAttractor/quic-go"
 	dnsmessage "github.com/miekg/dns"
 )
 

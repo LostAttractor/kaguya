@@ -5,7 +5,7 @@ import (
 	"net"
 	"time"
 
-	"github.com/daeuniverse/quic-go"
+	"github.com/LostAttractor/quic-go"
 )
 
 func fragWriteNative(conn *quic.Conn, packet *packetFrame, buf *bytes.Buffer, size int) error {

@@ -18,7 +18,7 @@ import (
 
 	"github.com/daeuniverse/dae/pkg/outbound/dialer"
 	_ "github.com/daeuniverse/dae/pkg/outbound/protocol/tuic"
-	"github.com/daeuniverse/quic-go"
+	"github.com/LostAttractor/quic-go"
 )
 
 type tuicKeyLogBuf struct {

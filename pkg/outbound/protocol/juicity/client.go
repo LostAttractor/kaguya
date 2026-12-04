@@ -17,7 +17,7 @@ import (
 	"github.com/daeuniverse/dae/pkg/outbound/protocol/infra/socks"
 	"github.com/daeuniverse/dae/pkg/outbound/protocol/tuic"
 	"github.com/daeuniverse/dae/pkg/outbound/protocol/tuic/common"
-	"github.com/daeuniverse/quic-go"
+	"github.com/LostAttractor/quic-go"
 )
 
 var (

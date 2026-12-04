@@ -9,7 +9,7 @@ import (
 
 	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
 	"github.com/daeuniverse/dae/pkg/outbound/protocol/hysteria2/internal/utils"
-	"github.com/daeuniverse/quic-go/quicvarint"
+	"github.com/LostAttractor/quic-go/quicvarint"
 )
 
 func TestRecoveryFastOpenTargetFailurePreservesQUICSession(t *testing.T) {

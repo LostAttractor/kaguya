@@ -16,7 +16,7 @@ import (
 
 	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
 	"github.com/daeuniverse/dae/pkg/outbound/protocol/hysteria2/internal/protocol"
-	"github.com/daeuniverse/quic-go/http3"
+	"github.com/LostAttractor/quic-go/http3"
 )
 
 type authTestDialer struct{}

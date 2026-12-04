@@ -17,7 +17,7 @@ import (
 	"github.com/daeuniverse/dae/common/keylog"
 	"github.com/daeuniverse/dae/component/plugin"
 	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
-	"github.com/daeuniverse/quic-go"
+	"github.com/LostAttractor/quic-go"
 )
 
 // UpstreamPlanner runs before connection-pool lookup. The URL identifies the

@@ -7,7 +7,7 @@ import (
 
 	"github.com/daeuniverse/dae/pkg/outbound/protocol/tuic/congestion/common"
 
-	"github.com/daeuniverse/quic-go/congestion"
+	"github.com/LostAttractor/quic-go/congestion"
 	log "github.com/sirupsen/logrus"
 )
 

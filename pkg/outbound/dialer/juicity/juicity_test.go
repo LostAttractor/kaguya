@@ -14,7 +14,7 @@ import (
 
 	"github.com/daeuniverse/dae/pkg/outbound/dialer"
 	_ "github.com/daeuniverse/dae/pkg/outbound/protocol/juicity"
-	"github.com/daeuniverse/quic-go"
+	"github.com/LostAttractor/quic-go"
 )
 
 type loopback struct{}

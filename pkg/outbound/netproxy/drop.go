@@ -6,7 +6,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	quic "github.com/daeuniverse/quic-go"
+	quic "github.com/LostAttractor/quic-go"
 	log "github.com/sirupsen/logrus"
 )
 

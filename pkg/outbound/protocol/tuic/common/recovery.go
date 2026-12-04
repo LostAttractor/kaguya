@@ -5,7 +5,7 @@ import (
 	"io"
 
 	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
-	"github.com/daeuniverse/quic-go"
+	"github.com/LostAttractor/quic-go"
 )
 
 // IsCapacityError describes admission pressure, not a failed QUIC connection.

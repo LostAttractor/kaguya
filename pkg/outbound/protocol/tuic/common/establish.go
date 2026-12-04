@@ -8,7 +8,7 @@ import (
 
 	outboundcommon "github.com/daeuniverse/dae/pkg/outbound/common"
 	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
-	"github.com/daeuniverse/quic-go"
+	"github.com/LostAttractor/quic-go"
 )
 
 // QUICHooks describes protocol-specific setup before publishing a connection.

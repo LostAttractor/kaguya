@@ -2,7 +2,7 @@ package common
 
 import (
 	"github.com/daeuniverse/dae/pkg/outbound/protocol/tuic/congestion"
-	"github.com/daeuniverse/quic-go"
+	"github.com/LostAttractor/quic-go"
 )
 
 const (

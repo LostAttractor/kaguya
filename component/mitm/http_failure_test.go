@@ -16,8 +16,8 @@ import (
 	"time"
 
 	"github.com/daeuniverse/dae/pkg/membuffer"
-	"github.com/daeuniverse/quic-go"
-	"github.com/daeuniverse/quic-go/http3"
+	"github.com/LostAttractor/quic-go"
+	"github.com/LostAttractor/quic-go/http3"
 )
 
 // A client that retains its upload can retry a rejected stream even when the

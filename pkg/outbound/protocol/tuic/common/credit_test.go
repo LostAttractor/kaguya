@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/quic-go"
+	"github.com/LostAttractor/quic-go"
 )
 
 // The reports quic-go makes for a 0-RTT dial whose ticket granted 100

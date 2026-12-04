@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
-	"github.com/daeuniverse/quic-go"
+	"github.com/LostAttractor/quic-go"
 )
 
 func TestRecoveryQUICFailureScope(t *testing.T) {

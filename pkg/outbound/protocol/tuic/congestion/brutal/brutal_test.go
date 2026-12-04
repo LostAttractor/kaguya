@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/quic-go/congestion"
+	"github.com/LostAttractor/quic-go/congestion"
 )
 
 func TestBandwidthDoesNotBecomeNegative(t *testing.T) {

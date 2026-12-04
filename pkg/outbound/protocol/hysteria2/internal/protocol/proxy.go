@@ -7,7 +7,7 @@ import (
 	"io"
 	mathrand "math/rand/v2"
 
-	"github.com/daeuniverse/quic-go/quicvarint"
+	"github.com/LostAttractor/quic-go/quicvarint"
 )
 
 const (
