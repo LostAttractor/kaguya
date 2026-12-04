@@ -32,6 +32,9 @@ elif name in ('clang', 'llvm-strip', 'node'):
 elif name == 'go':
     if args[0] == 'env':
         print({'GOARCH': 'amd64', 'GOOS': 'linux', 'GOVERSION': 'go1.27.3'}[args[1]])
+    elif args[0] == 'list':
+        deps = json.loads(os.environ.get('LIST_DEPS', '{}'))
+        print(deps.get(' '.join(args[1:]), 'net'))
     elif args[0] == 'generate':
         record()
         if os.environ.get('FAIL_GENERATE'):
@@ -121,6 +124,17 @@ class IncrementalBuildTest(unittest.TestCase):
     def calls(self, tool):
         return [c for line in (self.root / 'calls.jsonl').read_text().splitlines()
                 if (c := json.loads(line))[0] == tool]
+
+    def test_package_boundaries_follow_the_go_module(self):
+        module = (ROOT / 'go.mod').read_text().splitlines()[0].split()[1]
+        for target, query, allowed, forbidden in (
+            ('check-boundaries', '-deps ./control', 'client/plugincli', 'internal/daemon'),
+            ('client-test', '-deps ./api/... ./client/...', 'api', 'component/network'),
+        ):
+            with self.subTest(target=target):
+                self.make(target, LIST_DEPS=json.dumps({query: f'{module}/{allowed}'}))
+                result = self.make(target, success=False, LIST_DEPS=json.dumps({query: f'{module}/{forbidden}'}))
+                self.assertIn(f'{module}/{forbidden}', result.stdout)
 
     def test_local_runs_selected_packages_offline(self):
         result = self.make('test-local', 'PKGS=./one ./two/...', 'TEST_ARGS=-run ^TestSelected$ -v')

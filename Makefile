@@ -284,22 +284,22 @@ config-parser-check: check-go-version
 check-boundaries: check-go-version
 	@dependencies=$$(CGO_ENABLED=0 go list -deps ./control) && \
 		printf '%s\n' "$$dependencies" | \
-		awk '/^github.com\/kaguyauniverse\/kaguya\/(internal\/(apiserver|daemon|webui)|(api\/)?client)(\/|$$)/ && !/^github.com\/kaguyauniverse\/kaguya\/client\/(plugincli|progress)$$/ { print "Forbidden control dependency: " $$0; bad=1 } END { exit bad }'
+		awk '/^github[.]com\/LostAttractor\/kaguya\/(internal\/(apiserver|daemon|webui)|(api\/)?client)(\/|$$)/ && !/^github[.]com\/LostAttractor\/kaguya\/client\/(plugincli|progress)$$/ { print "Forbidden control dependency: " $$0; bad=1 } END { exit bad }'
 	@dependencies=$$(CGO_ENABLED=0 go list -deps ./internal/apiserver) && \
 		printf '%s\n' "$$dependencies" | \
-		awk '/^github.com\/kaguyauniverse\/kaguya\/(control|(api\/)?client|plugins|internal\/(daemon|webui))(\/|$$)/ && !/^github.com\/kaguyauniverse\/kaguya\/client\/(plugincli|progress)$$/ { print "Forbidden API server dependency: " $$0; bad=1 } END { exit bad }'
+		awk '/^github[.]com\/LostAttractor\/kaguya\/(control|(api\/)?client|plugins|internal\/(daemon|webui))(\/|$$)/ && !/^github[.]com\/LostAttractor\/kaguya\/client\/(plugincli|progress)$$/ { print "Forbidden API server dependency: " $$0; bad=1 } END { exit bad }'
 	@dependencies=$$(CGO_ENABLED=0 go list -deps ./pkg/outbound/...) && \
 		printf '%s\n' "$$dependencies" | \
-		awk '/^github.com\/kaguyauniverse\/kaguya\// && !/^github.com\/kaguyauniverse\/kaguya\/pkg\/(outbound|proxylink|membuffer)(\/|$$)/ { print "Forbidden outbound dependency: " $$0; bad=1 } END { exit bad }'
+		awk '/^github[.]com\/LostAttractor\/kaguya\// && !/^github[.]com\/LostAttractor\/kaguya\/pkg\/(outbound|proxylink|membuffer)(\/|$$)/ { print "Forbidden outbound dependency: " $$0; bad=1 } END { exit bad }'
 	@dependencies=$$(CGO_ENABLED=0 go list -deps ./component/plugin/... ./component/pluginhost/... ./component/mitm ./control) && \
 		printf '%s\n' "$$dependencies" | \
-		awk '/^github.com\/kaguyauniverse\/kaguya\/plugins\// { print "Forbidden host dependency: " $$0; bad=1 } END { exit bad }'
+		awk '/^github[.]com\/LostAttractor\/kaguya\/plugins\// { print "Forbidden host dependency: " $$0; bad=1 } END { exit bad }'
 	@dependencies=$$(CGO_ENABLED=0 go list -deps ./component/plugin/...) && \
 		printf '%s\n' "$$dependencies" | \
-		awk '/^github.com\/kaguyauniverse\/kaguya\// && !/^github.com\/kaguyauniverse\/kaguya\/(api|client\/(plugincli|progress)|component\/plugin(\/.*)?|pkg\/(config_parser(\/.*)?|dnswire|membuffer|clitable|terminaltext)|common\/fileio)$$/ { print "Forbidden plugin contract dependency: " $$0; bad=1 } END { exit bad }'
+		awk '/^github[.]com\/LostAttractor\/kaguya\// && !/^github[.]com\/LostAttractor\/kaguya\/(api|client\/(plugincli|progress)|component\/plugin(\/.*)?|pkg\/(config_parser(\/.*)?|dnswire|membuffer|clitable|terminaltext)|common\/fileio)$$/ { print "Forbidden plugin contract dependency: " $$0; bad=1 } END { exit bad }'
 	@dependencies=$$(go list -test -deps -tags=$(GO_BUILD_TAGS) ./plugins/...) && \
 		printf '%s\n' "$$dependencies" | \
-		awk '/^github.com\/kaguyauniverse\/kaguya\/internal\/(daemon|compiledplugins|pluginctx)(\/|$$)/ { print "Forbidden plugin internal dependency: " $$0; bad=1 } END { exit bad }'
+		awk '/^github[.]com\/LostAttractor\/kaguya\/internal\/(daemon|compiledplugins|pluginctx)(\/|$$)/ { print "Forbidden plugin internal dependency: " $$0; bad=1 } END { exit bad }'
 
 ebpf-lint:
 	./scripts/checkpatch.pl --no-tree --strict --no-summary --show-types --color=always $(wildcard control/kern/*.c control/kern/*.h kern/*.h) --ignore COMMIT_COMMENT_SYMBOL,NOT_UNIFIED_DIFF,COMMIT_LOG_LONG_LINE,LONG_LINE_COMMENT,VOLATILE,ASSIGN_IN_IF,PREFER_DEFINED_ATTRIBUTE_MACRO,CAMELCASE,LEADING_SPACE,OPEN_ENDED_LINE,SPACING,BLOCK_COMMENT_STYLE
@@ -362,11 +362,11 @@ web-assets: web
 client-test: check-go-version
 	@dependencies=$$(CGO_ENABLED=0 go list -deps ./api/... ./client/...) && \
 		printf '%s\n' "$$dependencies" | \
-		awk '/^github.com\/kaguyauniverse\/kaguya\/component\// { print "Forbidden core client dependency: " $$0; bad=1 } END { exit bad }'
+		awk '/^github[.]com\/LostAttractor\/kaguya\/component\// { print "Forbidden core client dependency: " $$0; bad=1 } END { exit bad }'
 	@dependencies=$$(CGO_ENABLED=0 go list -test -deps ./api/... ./client/...) && \
 		printf '%s\n' "$$dependencies" | \
-		awk '/^github.com\/kaguyauniverse\/kaguya\/(component|control|config|internal\/apiserver)(\/|$$)/ { print "Forbidden core client test dependency: " $$0; bad=1 } END { exit bad }'
+		awk '/^github[.]com\/LostAttractor\/kaguya\/(component|control|config|internal\/apiserver)(\/|$$)/ { print "Forbidden core client test dependency: " $$0; bad=1 } END { exit bad }'
 	CGO_ENABLED=0 go test $(GO_DEBUG_FLAGS) ./api/... ./client/... ./plugins/surge/api ./plugins/surge/client ./cmd/kaguya-client
 	@dependencies=$$(CGO_ENABLED=0 go list -deps ./api/... ./client/... ./plugins/surge/api ./plugins/surge/client ./cmd/kaguya-client) && \
 		printf '%s\n' "$$dependencies" | \
-		awk '/^github.com\/kaguyauniverse\/kaguya\// && !/^github.com\/kaguyauniverse\/kaguya\/(api|client)\// && $$0 != "github.com/LostAttractor/kaguya/api" && $$0 != "github.com/LostAttractor/kaguya/cmd/kaguya-client" && $$0 != "github.com/LostAttractor/kaguya/pkg/clitable" && $$0 != "github.com/LostAttractor/kaguya/pkg/terminaltext" && $$0 != "github.com/LostAttractor/kaguya/plugins/surge/api" && $$0 != "github.com/LostAttractor/kaguya/plugins/surge/client" { print "Forbidden client dependency: " $$0; bad=1 } END { exit bad }'
+		awk '/^github[.]com\/LostAttractor\/kaguya\// && !/^github[.]com\/LostAttractor\/kaguya\/(api|client)\// && $$0 != "github.com/LostAttractor/kaguya/api" && $$0 != "github.com/LostAttractor/kaguya/cmd/kaguya-client" && $$0 != "github.com/LostAttractor/kaguya/pkg/clitable" && $$0 != "github.com/LostAttractor/kaguya/pkg/terminaltext" && $$0 != "github.com/LostAttractor/kaguya/plugins/surge/api" && $$0 != "github.com/LostAttractor/kaguya/plugins/surge/client" { print "Forbidden client dependency: " $$0; bad=1 } END { exit bad }'
