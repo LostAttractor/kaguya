@@ -122,6 +122,28 @@ jobs:
           CHROMIUM: google-chrome
         run: make -C web test
 
+  web-assets:
+    needs: scope
+    if: ${{ !cancelled() && (needs.scope.result != 'success' || needs.scope.outputs.web-tests-only != 'true') }}
+    name: Build embedded Web assets
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '26'
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - run: make web-assets
+      - uses: actions/upload-artifact@v7
+        with:
+          name: embedded-web-assets
+          path: internal/webui/assets/
+          include-hidden-files: true
+          if-no-files-found: error
+          overwrite: true
+
   http-protocols:
     needs: scope
     if: ${{ !cancelled() && (needs.scope.result != 'success' || needs.scope.outputs.web-tests-only != 'true') }}
@@ -176,7 +198,7 @@ jobs:
         run: CGO_ENABLED=0 go test ./internal/apiserver
 
   go-test:
-    needs: scope
+    needs: [scope, web-assets]
     if: ${{ !cancelled() && (needs.scope.result != 'success' || needs.scope.outputs.web-tests-only != 'true') }}
     name: Go Unit Test (${{ matrix.surge-runtime }}, ${{ matrix.plugins }})
     runs-on: ubuntu-24.04
@@ -190,6 +212,10 @@ jobs:
       PLUGINS_CONFIG: plugins.cfg
       GOWORK: 'off'
     steps:
+      - name: Require the embedded Web assets
+        if: needs.web-assets.result != 'success'
+        run: exit 1
+
       - name: Checkout code
         uses: actions/checkout@v6
         with:
@@ -204,16 +230,17 @@ jobs:
             sed -i -E 's/^# ([a-z][a-z0-9_-]*:)/\1/' plugins.cfg
           fi
 
-      - uses: pnpm/action-setup@v6
-      - name: Set up Node.js
+      - name: Set up Node.js for test fixtures and Surge workers
         uses: actions/setup-node@v5
         with:
-          node-version: '26'
-          cache: pnpm
-          cache-dependency-path: pnpm-lock.yaml
+          # Exercise the minimum supported Surge Node.js version in one matrix entry.
+          node-version: ${{ matrix.surge-runtime == 'nodejs' && matrix.plugins == 'example' && '22.13.0' || '26' }}
+          package-manager-cache: false
 
-      - name: Build embedded Web assets
-        run: make web-assets
+      - uses: actions/download-artifact@v8
+        with:
+          name: embedded-web-assets
+          path: internal/webui/assets/
 
       - name: Test build invalidation, VM runner and ablation contracts
         if: matrix.surge-runtime == 'quickjs' && matrix.plugins == 'example'
@@ -234,12 +261,6 @@ jobs:
 
       - name: Install host LLVM
         uses: ./.github/actions/setup-llvm
-
-      - name: Test the minimum supported Surge Node.js runtime
-        if: matrix.surge-runtime == 'nodejs' && matrix.plugins == 'example'
-        uses: actions/setup-node@v5
-        with:
-          node-version: '22.13.0'
 
       - name: Run tests
         env:
