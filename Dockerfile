@@ -41,7 +41,7 @@ COPY . .
 ARG VERSION=unstable-0.nogit
 ARG SOURCE_DATE_EPOCH
 RUN export GOARCH="$TARGETARCH" GOARM="${TARGETVARIANT#v}" \
-    && GOWORK=off make OUTPUT=kaguya VERSION="$VERSION" GOFLAGS="-buildvcs=false" STATIC=y PLUGINS_CONFIG=plugins.cfg.example \
+    && GOWORK=off make TARGET=bpfel OUTPUT=kaguya VERSION="$VERSION" GOFLAGS="-buildvcs=false" STATIC=y PLUGINS_CONFIG=plugins.cfg.example \
     && scripts/check-static.sh kaguya
 
 FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf

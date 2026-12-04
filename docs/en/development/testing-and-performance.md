@@ -36,6 +36,8 @@ sudo make ebpf-audit
 
 For each Clang version from 15 to 23, CI builds the BPF tests on Ubuntu 24.04 and starts that version's privileged kernel tests on Ubuntu 26.04 as soon as its build passes. The reference verifier audit builds its objects and loader on the host and loads them in a Linux 6.18 Firecracker guest. The `ebpf-audit-reference` artifact includes guest diagnostics.
 
+The compiler matrix builds both BPF byte orders. In the Go matrix, the QuickJS job with the example plugins checks the stack and map layouts of both object sets. The other Go jobs and the release, musl and container builds generate only the little-endian objects used by their targets.
+
 ### 3. Web Frontend & Headless Chromium Suite
 
 ```sh

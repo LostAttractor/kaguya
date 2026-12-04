@@ -36,6 +36,8 @@ sudo make ebpf-audit
 
 CI 在 Ubuntu 24.04 上分别用 Clang 15–23 构建 BPF 测试。每个版本构建成功后即可在 Ubuntu 26.04 上运行对应的特权内核测试。参考匹配器审计在宿主机编译对象与加载器，再在 Linux 6.18 Firecracker 虚拟机内加载。`ebpf-audit-reference` 产物包含客机诊断信息。
 
+Clang 矩阵编译大小端 BPF 对象。Go 矩阵中，使用示例插件的 QuickJS 任务检查两种字节序的栈深和映射布局。其他 Go 任务及发布、musl、容器构建只生成各自目标用到的小端对象。
+
 ### 3. Web 前端单元与无头 Chromium 端到端测试
 
 ```sh

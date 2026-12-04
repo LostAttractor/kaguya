@@ -126,7 +126,7 @@ jobs:
       - name: Build kaguya
         run: |
           test -s internal/webui/assets/index.html
-          make -o web-assets
+          make -o web-assets TARGET=bpfel
       - name: Validate static binary and QuickJS on target
         uses: ./.github/actions/smoke-musl
         with:
