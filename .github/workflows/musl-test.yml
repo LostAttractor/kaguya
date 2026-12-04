@@ -41,6 +41,8 @@ jobs:
     env:
       GOARCH: mips64le
       GOMIPS64: softfloat
+      CGO_ENABLED: '1'
+      STATIC: 'y'
       GOWORK: 'off'
       PLUGINS_CONFIG: plugins.cfg.example
     steps:
@@ -57,7 +59,24 @@ jobs:
           go-version: '>=1.27.2'
       - uses: ./.github/actions/setup-llvm
       - run: sudo apt-get install -y binutils qemu-user cmake
-      - uses: ./.github/actions/setup-musl
+      - name: Identify the soft-float build tools
+        id: tools
+        run: |
+          packages=$(dpkg-query -W -f='${binary:Package}=${Version}\n' "clang-$LLVM_VERSION" "lld-$LLVM_VERSION" "llvm-$LLVM_VERSION" cmake make)
+          digest=$(sha256sum <<< "$packages")
+          echo "digest=${digest%% *}" >> "$GITHUB_OUTPUT"
+          echo "CC=$RUNNER_TEMP/kaguya-mips64-softfloat/cc" >> "$GITHUB_ENV"
+      - name: Cache the MIPS64 soft-float toolchain
+        id: softfloat
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/kaguya-mips64-softfloat
+          key: mips64-softfloat-noble-${{ runner.arch }}-${{ steps.tools.outputs.digest }}-${{ hashFiles('scripts/setup-musl.sh', 'scripts/setup-mips64-softfloat.sh', 'scripts/musl-cross.sha256') }}
+      - name: Build the soft-float toolchain
+        if: steps.softfloat.outputs.cache-hit != 'true'
+        run: |
+          cc=$(scripts/setup-musl.sh "$RUNNER_TEMP/kaguya-musl")
+          mv -T -- "$(dirname "$cc")" "$(dirname "$CC")"
       - run: make
       - uses: ./.github/actions/smoke-musl
         with:

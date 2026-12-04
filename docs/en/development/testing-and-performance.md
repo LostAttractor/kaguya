@@ -73,6 +73,8 @@ On pull requests, Kernel Test combines the checks required by each changed path.
 
 A change confined to `.github/workflows/test-status.yml` skips both Kernel Test and Musl Static Test. A PR confined to `web/tests/**/*.ts` runs Web checks and skips PR preview binaries, musl builds and Docker images. Cross-architecture executable smoke tests use QEMU user mode when the target cannot run natively on the runner.
 
+The MIPS64 soft-float musl job caches its cross-compiler and sysroot for the same runner architecture, tool versions and build inputs. Cache hits still run the static binary, QuickJS and floating-point ABI checks.
+
 ## Offline Protocol & Queueing Benchmarks
 
 Run reproducible in-memory throughput and latency benchmarks across all 17 built-in profiles (`relay`, `socks5`, `ss`, `ss2022`, `vmess`, `vless`, `vless-vision`, `trojan`, `anytls`, `hysteria2`, `tuic`, `juicity`, `mitm`, etc.) without root privileges:

@@ -73,6 +73,8 @@ PR 的 Kernel Test 逐个判断变更路径，运行各路径所需检查的并�
 
 只改 `.github/workflows/test-status.yml` 时跳过 Kernel Test 和 Musl Static Test。PR 仅改 `web/tests/**/*.ts` 时运行 Web 检查，跳过预览二进制、musl 构建和 Docker 镜像。跨架构二进制冒烟测试在 runner 无法原生执行目标架构时使用 QEMU 用户态模拟。
 
+MIPS64 软浮点 musl 任务按 runner 架构、工具版本和构建输入缓存交叉编译器与 sysroot。缓存命中后，仍会运行静态二进制、QuickJS 和浮点 ABI 检查。
+
 ## 离线协议吞吐基准与排队实验
 
 无需 root 权限即可运行内置的 17 项内存回环性能基准（涵盖 `relay`、`socks5`、`ss`、`ss2022`、`vmess`、`vless`、`vless-vision`、`trojan`、`anytls`、`hysteria2`、`tuic`、`juicity`、`mitm` 等）：
