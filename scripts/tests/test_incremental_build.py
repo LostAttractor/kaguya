@@ -25,6 +25,8 @@ def record():
         f.write(json.dumps([name, *args]) + '\n')
 if name == 'node' and args != ['--version']:
     os.execv(os.environ['FIXTURE_NODE'], ['node', *args])
+elif name == 'clang' and args == ['-print-prog-name=clang']:
+    print(sys.argv[0])
 elif name in ('clang', 'llvm-strip', 'node'):
     print((root / 'tool-version').read_text())
 elif name == 'go':
@@ -35,7 +37,7 @@ elif name == 'go':
         if os.environ.get('FAIL_GENERATE'):
             sys.exit(1)
         if 'control/kern/tests/' in args[1]:
-            prefixes = ['control/kern/tests/bpftest_bpfel']
+            prefixes = ['control/kern/tests/bpftest_' + target for target in os.environ['BPF_TARGET'].split(',')]
         elif 'control/' in args[1]:
             prefixes = ['control/bpf_bpfel', 'control/bpf_bpfeb', 'internal/bridgeorigin/bpf_bpfel']
             write(root / 'internal/routingabi/abi_generated.go', os.environ['BPF_CFLAGS'])
@@ -77,6 +79,7 @@ class IncrementalBuildTest(unittest.TestCase):
             self.write(path, (ROOT / path).read_text())
         for path in ('go.mod', 'go.sum', '.gitmodules', 'control/control.go',
                      'trace/trace.go', 'control/kern/main.c', 'trace/kern/main.c',
+                     'control/kern/tests/bpf_test.go', 'control/kern/tests/bpf_test.c',
                      'kern/headers/nested/header.h', 'cmd/kaguya-bpf-pack/main.go',
                      'web/src/app.ts', 'web/tooling/tool.ts', 'web/tests/test.ts',
                      'web/vite.config.ts', 'web/build.ts',
@@ -155,6 +158,38 @@ class IncrementalBuildTest(unittest.TestCase):
         for capacity in ('0', '31', '33', '65568', '032', 'abc'):
             with self.subTest(invalid_capacity=capacity):
                 self.make('print-bpf-capacity-flags', f'MAX_MATCH_SET_LEN={capacity}', success=False)
+
+    def test_kernel_test_inputs_outputs_and_retry(self):
+        def generations(*options, **environment):
+            before = len(self.calls('go'))
+            self.make('ebpf-test-build', *options, **environment)
+            calls = self.calls('go')[before:]
+            self.assertEqual(calls[-1][1:3], ['test', '-c'])
+            return [c[2] for c in calls if c[1] == 'generate']
+
+        self.make('ebpf-test-build')
+        test_source = './control/kern/tests/bpf_test.go'
+        self.assertEqual(generations(), [])
+        self.write('control/kern/tests/route_test.go', 'changed Go fixture')
+        self.assertEqual(generations(), [])
+        for path in ('control/kern/tests/bpf_test.c', 'control/kern/tests/nested/added.h',
+                     'control/kern/tests/bpf_test.go'):
+            self.write(path, 'changed C fixture or go:generate directive')
+            self.assertEqual(generations(), [test_source])
+        (self.root / 'control/kern/tests/nested/added.h').unlink()
+        self.assertEqual(generations(), [test_source])
+        for extension in ('go', 'o'):
+            (self.root / f'control/kern/tests/bpftest_bpfeb.{extension}').unlink()
+            self.assertEqual(generations(), [test_source])
+        self.write('control/kern/main.c', 'changed production input')
+        all_sources = ['./control/control.go', './trace/trace.go', test_source]
+        self.assertEqual(generations(), all_sources)
+        self.assertEqual(generations('TARGET=bpfel'), all_sources)
+        self.assertFalse((self.root / 'control/kern/tests/bpftest_bpfeb.go').exists())
+        self.write('control/kern/tests/bpf_test.c', 'failed build')
+        self.make('ebpf-test-build', 'TARGET=bpfel', success=False, FAIL_GENERATE='1')
+        self.assertEqual(generations('TARGET=bpfel'), [test_source])
+        self.assertEqual(generations('TARGET=bpfel'), [])
 
     def test_web_sources_destination_outputs_copy_and_retry(self):
         self.make('web-assets')

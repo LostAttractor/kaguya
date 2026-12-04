@@ -6,7 +6,8 @@
 
 # Host eBPF compiler: Clang 15+ recommended. CC selects the target cgo
 # compiler; QuickJS on MIPS64 requires Clang 23+ when CC is Clang-based.
-CLANG ?= clang
+# BPF needs the compiler without a distribution wrapper's host C flags.
+CLANG ?= $(shell clang -print-prog-name=clang 2>/dev/null || echo clang)
 STRIP ?= llvm-strip
 LLVM_OBJDUMP ?= llvm-objdump
 CFLAGS := -O2 -Wall -Werror $(CFLAGS)
@@ -177,9 +178,12 @@ endif
 .PHONY: FORCE
 FORCE:
 
+BPF_SOURCES := $(shell find control/kern trace/kern kern -type f \( -name '*.c' -o -name '*.h' \))
 BPF_INPUTS := Makefile go.mod go.sum control/control.go trace/trace.go \
-	$(shell find control/kern trace/kern kern -type f \( -name '*.c' -o -name '*.h' \) ! -path 'control/kern/tests/*') \
+	$(filter-out control/kern/tests/%,$(BPF_SOURCES)) \
 	$(filter-out %_test.go,$(wildcard cmd/kaguya-bpf-pack/*.go cmd/kaguya-routing-abi/*.go))
+BPF_TEST_INPUTS := control/kern/tests/bpf_test.go $(filter control/kern/tests/%,$(BPF_SOURCES))
+BPF_TEST_OUTPUTS := control/kern/tests/bpftest_*bpf*.go control/kern/tests/bpftest_*bpf*.o
 
 .PHONY: clean-ebpf-production clean-ebpf-test
 clean-ebpf: clean-ebpf-production clean-ebpf-test
@@ -193,31 +197,33 @@ clean-ebpf-production:
 		rm -f trace/bpf_*bpf*.o trace/bpf_*bpf*.o.gz
 
 clean-ebpf-test:
-	@rm -f control/kern/tests/bpftest_*bpf*.go && \
-		rm -f control/kern/tests/bpftest_*bpf*.o
+	@rm -f build/ebpf-test.outputs $(BPF_TEST_OUTPUTS)
 fmt: check-go-version submodule web-assets
 	go fmt ./...
 
 # $BPF_CLANG is used in go:generate invocations.
-ebpf: export BPF_CLANG := $(CLANG)
-ebpf: export BPF_STRIP_FLAG := $(STRIP_FLAG)
-ebpf: export BPF_CFLAGS := $(BPF_CAPACITY_FLAGS) $(CFLAGS)
-ebpf: export BPF_TARGET := $(TARGET)
-ebpf: export BPF_TRACE_TARGET = $(GOARCH)
+ebpf ebpf-test-build: export BPF_CLANG := $(CLANG)
+ebpf ebpf-test-build: export BPF_STRIP_FLAG := $(STRIP_FLAG)
+ebpf ebpf-test-build: export BPF_CFLAGS := $(BPF_CAPACITY_FLAGS) $(CFLAGS)
+ebpf ebpf-test-build: export BPF_TARGET := $(TARGET)
+ebpf ebpf-test-build: export BPF_TRACE_TARGET = $(GOARCH)
 # bpf2go uses -mod=mod, so generate BPF from kaguya's pinned module outside any
 # plugin workspace. The final Go build still uses the caller's workspace.
 ebpf: $(BUILD_TAGS_FILE)
 
 # Keep Make's timestamp dependencies, including changes to the input list and
 # compiler options. A missing output invalidates the complete generated set.
-build/ebpf.inputs: FORCE | submodule
+build/ebpf.inputs: private sources := $(BPF_INPUTS)
+build/ebpf-test.inputs: private sources := $(BPF_TEST_INPUTS)
+build/ebpf.inputs build/ebpf-test.inputs: FORCE | submodule
 	@mkdir -p build
 	@{ printf '%s\n' '$(GO_VERSION)' "$$BPF_CFLAGS" "$$BPF_TARGET" "$$BPF_TRACE_TARGET" "$$BPF_STRIP_FLAG"; \
 		command -v go; command -v "$$BPF_CLANG"; "$$BPF_CLANG" --version; \
 		$(if $(STRIP_PATH),"$(STRIP_PATH)" --version;) \
-		printf '%s\n' $(BPF_INPUTS); } > $@.tmp
-	@if ! cmp -s $@.tmp $@ || ! test -s build/ebpf.outputs || \
-		! (while IFS= read -r output; do test -f "$$output" || exit 1; done < build/ebpf.outputs); then \
+		printf '%s\n' $(sources); } > $@.tmp
+	@outputs=$(@:.inputs=.outputs); \
+	if ! cmp -s $@.tmp $@ || ! test -s "$$outputs" || \
+		! (while IFS= read -r output; do test -f "$$output" || exit 1; done < "$$outputs"); then \
 		mv $@.tmp $@; else rm $@.tmp; fi
 
 $(BUILD_TAGS_FILE): $(BPF_INPUTS) build/ebpf.inputs | check-go-version check-bpf-capacities
@@ -277,24 +283,21 @@ check-boundaries: check-go-version
 ebpf-lint:
 	./scripts/checkpatch.pl --no-tree --strict --no-summary --show-types --color=always $(wildcard control/kern/*.c control/kern/*.h kern/*.h) --ignore COMMIT_COMMENT_SYMBOL,NOT_UNIFIED_DIFF,COMMIT_LOG_LONG_LINE,LONG_LINE_COMMENT,VOLATILE,ASSIGN_IN_IF,PREFER_DEFINED_ATTRIBUTE_MACRO,CAMELCASE,LEADING_SPACE,OPEN_ENDED_LINE,SPACING,BLOCK_COMMENT_STYLE
 
-ebpf-test-build: export BPF_CLANG := $(CLANG)
-ebpf-test-build: export BPF_STRIP_FLAG := $(STRIP_FLAG)
-ebpf-test-build: export BPF_CFLAGS := $(BPF_CAPACITY_FLAGS) $(CFLAGS)
-ebpf-test-build: export BPF_TARGET := $(TARGET)
-ebpf-test-build: export BPF_TRACE_TARGET = $(GOARCH)
-ebpf-test-build: ebpf check-go-version check-bpf-capacities submodule clean-ebpf-test
+build/ebpf-test.outputs: $(BUILD_TAGS_FILE) build/ebpf-test.inputs $(BPF_TEST_INPUTS)
+	$(MAKE) clean-ebpf-test
+	@unset GOOS GOARCH GOARM; GOWORK=off go generate ./control/kern/tests/bpf_test.go
+	@for output in $(BPF_TEST_OUTPUTS); do test -f "$$output" || exit 1; done
+	@printf '%s\n' $(BPF_TEST_OUTPUTS) > $@.tmp && mv $@.tmp $@
+
+ebpf-test-build: build/ebpf-test.outputs
 	@goos=$$(go env GOOS); \
 	if [ "$$goos" != "linux" ]; then \
 		echo "ERROR: eBPF tests require Linux (found $$goos)." >&2; \
 		exit 1; \
 	fi; \
-	unset GOOS && \
-    unset GOARCH && \
-    unset GOARM && \
-    echo $(STRIP_FLAG) && \
-    GOWORK=off go generate ./control/kern/tests/bpf_test.go && \
-    mkdir -p build/ebpf-test && \
-    CGO_ENABLED=0 go test $(GO_DEBUG_FLAGS) -c -tags kaguya_bpf_tests -o build/ebpf-test/kernel.test ./control/kern/tests
+	unset GOOS GOARCH GOARM; \
+	mkdir -p build/ebpf-test && \
+	CGO_ENABLED=0 go test $(GO_DEBUG_FLAGS) -c -tags kaguya_bpf_tests -o build/ebpf-test/kernel.test ./control/kern/tests
 
 ebpf-test: ebpf-test-build
 	./build/ebpf-test/kernel.test -test.v -test.timeout=10m
