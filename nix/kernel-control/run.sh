@@ -67,8 +67,7 @@ run_suite() {
 failed=0
 case ${1:-} in
     control)
-        control_extra='HostIdentityPrecedesBusinessMaps|UDPRelayDoesNotCreateInboundConntrack'
-        control_extra+='|TCPProxyTupleKeepsAcceptedSocket|TCPSocketIndexLifecycle|UDPConnStateReleasesRetiredGeneration'
+        control_extra='HostIdentityPrecedesBusinessMaps|TCPProxyTupleKeepsAcceptedSocket|TCPSocketIndexLifecycle'
         control_extra+='|RemoveIncompatiblePinnedMaps|SocketOwnerStorageIsReusedAcrossLoads|RedirectTrackDistributedLRUCrossCPU'
         control_extra+='|ExplicitAPIAddressLifecycle|ClientExport.*|SendUDPv[46]RawDirect'
         control_extra+='|AnyfromBackpressureDeadlineAndClose|DNSUpstreamSocketDropsAreNotUploaded|TCPFlowSurvivesRealIngressRelayClose'
@@ -78,6 +77,9 @@ case ${1:-} in
         run_suite daemon.test '^Test.*Kernel$' || failed=1
         run_suite clientset.test '^TestKernel' || failed=1
         run_suite apiserver.test '^TestLANListenerBridgePortPreparationKeepsOldListener$' || failed=1
+        # Run the longer UDP lifecycle tests here to balance the two guests.
+        run_suite control.test '^TestUDPRelayDoesNotCreateInboundConntrack$' || failed=1
+        run_suite control.test '^TestUDPConnStateReleasesRetiredGeneration$' || failed=1
         ;;
     *) echo "Expected suite group: control or daemon" >&2; exit 2 ;;
 esac
