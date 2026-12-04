@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { cpSync, mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { closeSync, cpSync, mkdtempSync, mkdirSync, openSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { delimiter, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import { remark } from 'remark';
@@ -10,10 +10,17 @@ import headingIds from './heading-ids.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 
-function run(cwd, command, args) {
-  const result = spawnSync(command, args, { cwd, encoding: 'utf8', timeout: 30_000 });
-  assert.ifError(result.error);
-  return { status: result.status, output: result.stdout + result.stderr };
+function run(cwd, command, args, env = process.env) {
+  // Node's subprocess pipes use Unix sockets. Keep fixture output on its own filesystem.
+  const log = join(cwd, '.command-output');
+  const fd = openSync(log, 'w');
+  try {
+    const result = spawnSync(command, args, { cwd, env, timeout: 30_000, stdio: ['ignore', fd, fd] });
+    assert.ifError(result.error);
+    return { status: result.status, output: readFileSync(log, 'utf8') };
+  } finally {
+    closeSync(fd);
+  }
 }
 
 function fixture(t) {
@@ -23,6 +30,11 @@ function fixture(t) {
     cpSync(join(root, path), join(cwd, path), { recursive: true });
   }
   symlinkSync(join(root, 'node_modules'), join(cwd, 'node_modules'), 'dir');
+  if (process.env.npm_config_user_agent?.startsWith('pnpm/') && process.env.npm_execpath) {
+    // Package scripts can invoke pnpm again; use the same executable at both levels.
+    mkdirSync(join(cwd, 'bin'));
+    symlinkSync(process.env.npm_execpath, join(cwd, 'bin', 'pnpm'));
+  }
   // Fixtures reuse installed packages; running scripts must not reinstall them.
   writeFileSync(join(cwd, 'pnpm-workspace.yaml'), 'verifyDepsBeforeRun: false\n');
   mkdirSync(join(cwd, 'docs', 'nested'), { recursive: true });
@@ -38,7 +50,9 @@ function fixture(t) {
 }
 
 function pnpm(cwd, script) {
-  return run(cwd, 'pnpm', ['--silent', 'run', script]);
+  return run(cwd, 'pnpm', ['--silent', 'run', script], {
+    ...process.env, PATH: join(cwd, 'bin') + delimiter + process.env.PATH,
+  });
 }
 
 test('link checks preserve explicit IDs, generated IDs and cross-file validation', (t) => {

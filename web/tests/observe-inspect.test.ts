@@ -517,7 +517,8 @@ test("buildCurlCommand and buildRawHttpRequest format headers, bodies, and shell
   assert.ok(!/content-encoding/i.test(gzipCurl), "curl strips Content-Encoding when emitting decompressed body");
   assert.ok(!/transfer-encoding/i.test(gzipCurl), "curl strips Transfer-Encoding");
   assert.ok(!/content-length/i.test(gzipCurl), "curl strips Content-Length");
-  assert.deepEqual(execFileSync("sh", ["-c", `curl() { cat; }; ${gzipCurl}`]), Buffer.from(gzipUtf8Body.data!), "curl receives the decoded JSON bytes");
+  assert.deepEqual(execFileSync("sh", ["-c", `curl() { cat; }; ${gzipCurl}`], { stdio: ["ignore", "pipe", "pipe"] }),
+    Buffer.from(gzipUtf8Body.data!), "curl receives the decoded JSON bytes");
 
   const gzipRaw = exportMod.buildRawHttpRequest(h2GzipEx, gzipHeaders, gzipUtf8Body);
   assert.ok(gzipRaw.startsWith("POST /v2/submit HTTP/1.1\r\n"), "HTTP/2 source without exchange.path keeps its URL target and HTTP/1.1 framing");
@@ -582,7 +583,7 @@ test("request replay preserves escaped targets and binary body bytes", async () 
     const body = { encoding, data, raw_bytes: expected.length, captured_bytes: expected.length };
     const curl = buildCurlCommand(ex, pseudo, body);
     assert.match(curl, /--data-binary\s+\\\s+@-/);
-    assert.deepEqual(execFileSync("sh", ["-c", `curl() { cat; }; ${curl}`]), expected);
+    assert.deepEqual(execFileSync("sh", ["-c", `curl() { cat; }; ${curl}`], { stdio: ["ignore", "pipe", "pipe"] }), expected);
     const raw = buildRawHttpRequest(ex, pseudo, body);
     assert.ok(raw instanceof Blob);
     assert.deepEqual(Buffer.from(await raw.arrayBuffer()), Buffer.concat([

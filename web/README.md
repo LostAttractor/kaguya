@@ -83,7 +83,7 @@ prefix to the fixed HTTPS upstream. Vite binds to loopback, verifies upstream
 TLS, preserves Origin and session cookies, and sets `X-Kaguya-Proxy: 1`. HMR stays
 local. No anonymous LAN or current-device identity is available through the proxy.
 
-Run `pnpm run typecheck` to check the browser and Node projects with TypeScript's
+Run `node --run typecheck` to check the browser and Node projects with TypeScript's
 strict mode. Production builds type-check the browser (`tsconfig.json`) and
 build tools (`tsconfig.build.json`); the full check also includes the API type
 generator and test fixtures (`tsconfig.node.json`). Editing those does not
@@ -91,7 +91,7 @@ invalidate the production bundle. Vite handles transpilation and hot updates.
 
 `src/api.generated.ts` is generated from `docs/api/openapi.json` and its local
 references. Components and test fixtures derive their API field types from it.
-After changing the API contract, run `pnpm run types:api`; `pnpm run types:check`
+After changing the API contract, run `node --run types:api`. Then `node --run types:check`
 checks that the generated file matches the contract. Generated types are checked
 in so the frontend build needs no Go toolchain or running daemon.
 
@@ -563,9 +563,13 @@ the daemon version.
 Run checks for the affected behavior after a coherent edit, not the entire
 suite after each change. From `web/` with workspace dependencies installed:
 
-- For TypeScript or TSX, run `pnpm run typecheck`. For OpenAPI schema or type
-  generator changes, also run `pnpm run types:check`.
-- For API request helpers, CDP or the Vite dev server, run `pnpm run test:dev`.
+- For TypeScript or TSX, run `node --run typecheck`. For OpenAPI schema or type
+  generator changes, also run `node --run types:check`.
+- For API request helpers, CDP, or view logic, run `node --run test:unit`.
+  It runs offline using installed dependencies and needs no browser, listening
+  socket or writable pnpm store.
+- For Vite changes, run `pnpm run test:dev`. It includes the unit tests and
+  starts a local server for the dev-server checks.
 - For UI behavior or CSS, choose a matching case from `tests/browser.ts`, e.g.
   `TEST_FILTER='traffic chart' pnpm test`. The filter is a case-sensitive
   substring of the test name; no match is an error. For responsive styles,
