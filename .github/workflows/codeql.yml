@@ -59,3 +59,37 @@ jobs:
         uses: github/codeql-action/analyze@v4
         with:
           category: "/language:${{ matrix.language }}"
+          output: ${{ runner.temp }}/codeql-sarif
+          upload: ${{ matrix.language == 'go' && 'failure-only' || 'always' }}
+
+      - name: Filter third_party alerts from Go SARIF
+        if: matrix.language == 'go'
+        env:
+          SARIF_DIR: ${{ runner.temp }}/codeql-sarif
+        run: |
+          python3 -c '
+          import glob, json, os
+          for path in glob.glob(os.path.join(os.environ["SARIF_DIR"], "*.sarif")):
+              with open(path, encoding="utf-8") as f:
+                  data = json.load(f)
+              for run in data.get("runs", []):
+                  run["results"] = [
+                      r for r in run.get("results", [])
+                      if not any(
+                          loc.get("physicalLocation", {})
+                             .get("artifactLocation", {})
+                             .get("uri", "")
+                             .startswith("third_party/")
+                          for loc in r.get("locations", [])
+                      )
+                  ]
+              with open(path, "w", encoding="utf-8") as f:
+                  json.dump(data, f)
+          '
+
+      - name: Upload filtered Go SARIF
+        if: matrix.language == 'go'
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: ${{ runner.temp }}/codeql-sarif
+          category: "/language:go"
