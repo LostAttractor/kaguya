@@ -1,0 +1,13 @@
+name: "Kaguya CodeQL Config"
+
+queries:
+  - uses: security-extended
+
+threat-models:
+  - local
+
+paths-ignore:
+  - third_party
+  - "**/node_modules"
+  - "**/dist"
+  - internal/webui/assets
