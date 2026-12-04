@@ -15,14 +15,14 @@ OBJDUMP_BIN="${LLVM_OBJDUMP:-llvm-objdump}"
 BPFTOOL_BIN="${BPFTOOL_BIN:-bpftool}"
 BPF_ENDIAN_TARGET="${BPF_ENDIAN_TARGET:-bpfel}"
 
-for command_name in findmnt git realpath; do
+for command_name in findmnt realpath; do
   if ! command -v "${command_name}" >/dev/null 2>&1; then
     echo "required command is unavailable: ${command_name}" >&2
     exit 1
   fi
 done
 
-REPO_ROOT=$(realpath -e -- "$(git rev-parse --show-toplevel)")
+REPO_ROOT=$(dirname -- "$(dirname -- "$(realpath -e -- "${BASH_SOURCE[0]}")")")
 if [[ -L "${REPO_ROOT}/build" ]]; then
   echo "refusing symlinked build directory: ${REPO_ROOT}/build" >&2
   exit 1
@@ -69,7 +69,7 @@ fi
 if [[ "${AUDIT_PHASE}" != run ]]; then
   capacity_flags_text="${BPF_CAPACITY_FLAGS:-$(make -s --no-print-directory -C "${REPO_ROOT}" print-bpf-capacity-flags)}"
   read -r -a capacity_flags <<< "${capacity_flags_text}"
-  for command_name in "${CLANG_BIN}" "${OBJDUMP_BIN}" go; do
+  for command_name in "${CLANG_BIN}" "${OBJDUMP_BIN}" go git; do
     if ! command -v "${command_name}" >/dev/null 2>&1; then
       echo "required command is unavailable: ${command_name}" >&2
       exit 1
@@ -129,7 +129,10 @@ if [[ "${AUDIT_PHASE}" != run ]]; then
     echo "go=$(go version)"
   } > "${OUT_DIR}/build-environment.txt"
 
-  git submodule update --init --recursive
+  submodules=$(git submodule status --recursive)
+  if grep -qE '^[-+U]' <<< "$submodules"; then
+    git submodule update --init --recursive
+  fi
   if ! "${CLANG_BIN}" -O2 -g -target "${BPF_ENDIAN_TARGET}" -mcpu=v1 -Wall -Werror \
     -Wno-unused-command-line-argument \
     "${capacity_flags[@]}" \

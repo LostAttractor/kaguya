@@ -22,10 +22,17 @@
         + ".${self.shortRev or self.dirtyShortRev or "nogit"}";
     in
     {
-      packages = forAllSystems (system: rec {
-        kaguya = nixpkgs.legacyPackages.${system}.callPackage ./nix/package.nix { inherit version; };
-        default = kaguya;
-      });
+      packages = forAllSystems (
+        system:
+        let
+          pkgs = nixpkgs.legacyPackages.${system};
+        in
+        rec {
+          kaguya = pkgs.callPackage ./nix/package.nix { inherit version; };
+          default = kaguya;
+          ebpf-audit-vm = import ./nix/ebpf-audit-vm.nix { inherit pkgs; };
+        }
+      );
 
       nixosModules.kaguya = import ./nix/module.nix self;
       nixosModules.default = self.nixosModules.kaguya;

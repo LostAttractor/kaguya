@@ -3,8 +3,11 @@ name: eBPF Audit
 on:
   workflow_dispatch:
   pull_request:
-    paths:
+    paths: &audit-inputs
+      - "third_party/**"
       - "**/*.go"
+      # The audit builds its Go loader without test files.
+      - "!**/*_test.go"
       - "**/*.c"
       - "**/*.h"
       - ".gitmodules"
@@ -14,26 +17,26 @@ on:
       - ".github/actions/setup-llvm/**"
       - "scripts/setup-llvm.sh"
       - "scripts/ebpf-audit.sh"
+      - "scripts/ci-ebpf-audit.py"
+      - "scripts/tests/test_ci_ebpf_audit.py"
+      - "flake.nix"
+      - "flake.lock"
+      - "nix/ci-microvm.nix"
+      - "nix/ci-microvm-init.sh"
+      - "nix/test-microvm-guest.nix"
+      - "nix/ebpf-audit-*"
       - ".github/workflows/ebpf-audit.yml"
       - "kern/headers"
   push:
     branches:
       - main
-    paths:
-      - "**/*.go"
-      - "**/*.c"
-      - "**/*.h"
-      - ".gitmodules"
-      - "go.mod"
-      - "go.sum"
-      - "Makefile"
-      - ".github/actions/setup-llvm/**"
-      - "scripts/setup-llvm.sh"
-      - "scripts/ebpf-audit.sh"
-      - ".github/workflows/ebpf-audit.yml"
-      - "kern/headers"
+    paths: *audit-inputs
 
 permissions: read-all
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   ebpf-audit:
@@ -45,7 +48,7 @@ jobs:
         uses: actions/checkout@v5
         with:
           persist-credentials: false
-          fetch-depth: 0
+          submodules: recursive
 
       - name: Set up Go
         uses: actions/setup-go@v6
@@ -55,6 +58,9 @@ jobs:
             go.sum
           go-version: '>=1.27.2'
 
+      - name: Check guest diagnostics transport
+        run: python3 -B scripts/tests/test_ci_ebpf_audit.py
+
       - name: Install host LLVM
         uses: ./.github/actions/setup-llvm
 
@@ -63,19 +69,20 @@ jobs:
           EBPF_AUDIT_PHASE: build
         run: make ebpf-audit
 
-      - name: Audit the reference matcher on a supported kernel
-        uses: cilium/little-vm-helper@v0.0.28
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31.11.5
         with:
-          test-name: kaguya-ebpf-audit
-          image-version: '6.18-20260810.013220'
-          host-mount: ./
-          install-dependencies: 'true'
-          cmd: |
-            apt-get update
-            apt-get install -y bpftool
-            git config --global --add safe.directory /host
-            cd /host
-            EBPF_AUDIT_PHASE=run ./scripts/ebpf-audit.sh
+          enable_kvm: false
+
+      - name: Audit the reference matcher on Linux 6.18
+        shell: bash
+        run: |
+          nix build --out-link "$RUNNER_TEMP/audit-vm" .#ebpf-audit-vm
+          test -c /dev/kvm
+          sudo setfacl -m "u:$(id -u):rw" /dev/kvm
+          truncate -s 64M "$RUNNER_TEMP/audit-input.ext4"
+          mkfs.ext4 -q -d build/ebpf-audit "$RUNNER_TEMP/audit-input.ext4"
+          "$RUNNER_TEMP/audit-vm/bin/kaguya-ci-microvm" audit "$RUNNER_TEMP/audit-input.ext4" 2>&1 |
+            python3 scripts/ci-ebpf-audit.py
 
       - name: Upload reference matcher audit artifacts
         if: always()
