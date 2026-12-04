@@ -1,0 +1,79 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
+
+name: Test
+
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows:
+      - Go Test
+      - Kernel Test
+      - eBPF Audit
+      - Musl Static Test
+      - BPF Test
+    types:
+      - completed
+    branches:
+      - main
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: test-status-main
+  cancel-in-progress: false
+
+jobs:
+  summary:
+    name: Aggregate Test Suite Status
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check latest main test workflow runs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          workflows=(
+            "go-test.yml"
+            "kernel-test.yml"
+            "ebpf-audit.yml"
+            "musl-test.yml"
+            "bpf-test.yml"
+          )
+
+          failed=0
+          {
+            echo "| Workflow | Latest \`main\` Conclusion | Run |"
+            echo "| --- | --- | --- |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          for wf in "${workflows[@]}"; do
+            if ! json="$(gh api "repos/${REPO}/actions/workflows/${wf}/runs?branch=main&status=completed&per_page=10" 2>/dev/null)"; then
+              echo "::notice::${wf}: workflow not yet registered on main (skipped)"
+              echo "| \`${wf}\` | _(no runs yet)_ | - |" >> "$GITHUB_STEP_SUMMARY"
+              continue
+            fi
+            run="$(jq '[.workflow_runs[] | select(.conclusion != "cancelled" and .conclusion != "skipped")][0] // empty' <<<"$json")"
+            if [[ -z "$run" ]]; then
+              echo "::notice::${wf}: no completed non-cancelled runs on main yet (skipped)"
+              echo "| \`${wf}\` | _(no runs yet)_ | - |" >> "$GITHUB_STEP_SUMMARY"
+              continue
+            fi
+
+            conclusion="$(jq -r '.conclusion' <<<"$run")"
+            url="$(jq -r '.html_url' <<<"$run")"
+            sha="$(jq -r '.head_sha[0:7]' <<<"$run")"
+            echo "${wf} (${sha}): ${conclusion} (${url})"
+            echo "| \`${wf}\` | \`${conclusion}\` | [${sha}](${url}) |" >> "$GITHUB_STEP_SUMMARY"
+
+            if [[ "$conclusion" != "success" ]]; then
+              echo "::error::${wf} latest main run (${sha}) concluded with '${conclusion}'"
+              failed=1
+            fi
+          done
+
+          exit "$failed"

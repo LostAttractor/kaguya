@@ -6,6 +6,7 @@ on:
     paths-ignore: &non-runtime
       - 'docs/en/**'
       - 'docs/zh/**'
+      - 'docs/assets/**'
       - '**/*.md'
   push:
     branches: [main]
