@@ -28,6 +28,7 @@ in pkgs.mkShell ({
     bpftools
     go_1_27
     python3
+    cpio
     jre_headless
     llvmPackages_latest.clang-unwrapped
     llvmPackages_latest.llvm

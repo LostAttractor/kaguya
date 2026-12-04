@@ -28,6 +28,11 @@ on:
       - "scripts/update-http2.py"
       - "scripts/generate-config-parser.py"
       - "scripts/tests/test_incremental_build.py"
+      - "scripts/test-vm.py"
+      - "scripts/tests/test_vm.py"
+      - "scripts/test-microvm-run.py"
+      - "scripts/vm_test_result.py"
+      - "scripts/tests/test_microvm.py"
       - "scripts/ablation.py"
       - "scripts/runtime-ablation.py"
       - "scripts/tests/test_runtime_ablation.py"
@@ -62,6 +67,11 @@ on:
       - "scripts/update-http2.py"
       - "scripts/generate-config-parser.py"
       - "scripts/tests/test_incremental_build.py"
+      - "scripts/test-vm.py"
+      - "scripts/tests/test_vm.py"
+      - "scripts/test-microvm-run.py"
+      - "scripts/vm_test_result.py"
+      - "scripts/tests/test_microvm.py"
       - "scripts/ablation.py"
       - "scripts/runtime-ablation.py"
       - "scripts/tests/test_runtime_ablation.py"
@@ -203,10 +213,12 @@ jobs:
       - name: Build embedded Web assets
         run: make web-assets
 
-      - name: Test build invalidation and ablation contracts
+      - name: Test build invalidation, VM runner and ablation contracts
         if: matrix.surge-runtime == 'quickjs' && matrix.plugins == 'example'
         run: |
           python3 -B scripts/tests/test_incremental_build.py
+          python3 -B scripts/tests/test_vm.py
+          python3 -B scripts/tests/test_microvm.py
           python3 -B scripts/tests/test_runtime_ablation.py
 
       - name: Set up Go

@@ -15,6 +15,7 @@ node_modules/
 .checkpatch-camelcase.git.
 venv
 /build/
+/.codex/rules/kaguya-microvm.rules
 
 /kaguya-client
 /kaguya-web/

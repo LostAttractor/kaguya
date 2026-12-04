@@ -252,6 +252,27 @@ test: plugins ebpf $(WEB_ASSETS)
 	go test $(GO_DEBUG_FLAGS) $(TEST_ARGS) -tags=$(GO_BUILD_TAGS),$(shell cat $(BUILD_TAGS_FILE)) ./...
 	$(MAKE) check-boundaries
 
+# These packages also work on a fresh checkout with an empty module cache.
+.PHONY: test-local
+test-local: export PKGS ?= ./common/clientmatch ./pkg/proxylink ./pkg/trie/... ./pkg/membuffer ./cmd/kaguya-routing-abi
+test-local test-vm test-vm-image: export GOCACHE := $(CURDIR)/build/.cache/go-build
+test-local test-vm test-vm-image: export GOWORK := off
+test-local test-vm test-vm-image: export GOTOOLCHAIN := local
+test-local test-vm test-vm-image: export GOPROXY := off
+test-local test-vm test-vm-image: export GONOPROXY := none
+test-local test-vm test-vm-image: export CGO_ENABLED := 0
+# Test each pattern separately so an empty match fails even in a mixed selection.
+test-local: SHELL := bash
+test-local: run_filter = $(filter -run -run=% --run --run=% -test.run -test.run=% --test.run --test.run=%,$(value TEST_ARGS))
+test-local:
+	$(if $(strip $(PKGS)),,$(error PKGS must contain a Go package or pattern))
+	@set -o pipefail; for pattern in $$PKGS; do \
+		go test -mod=readonly -short "$$pattern" $(value TEST_ARGS) || exit; \
+	done | awk -v filtered=$(if $(run_filter),1,0) ' \
+		{ print; fflush() } \
+		(/^ok  \t/ || /"Output":"ok  \\t/) && !/\[no tests to run\]/ { matched=1 } \
+		END { if (filtered && !matched) { print "No tests matched -run" > "/dev/stderr"; exit 1 } }'
+
 .PHONY: config-parser config-parser-check check-boundaries
 config-parser: check-go-version
 	python3 scripts/generate-config-parser.py
@@ -301,6 +322,20 @@ ebpf-test-build: build/ebpf-test.outputs
 
 ebpf-test: ebpf-test-build
 	./build/ebpf-test/kernel.test -test.v -test.timeout=10m
+
+.PHONY: test-vm-prepare test-vm test-vm-image
+test-vm-prepare:
+	@mkdir -p build
+	nix-build nix/test-microvm.nix --argstr workspace "$(CURDIR)" -o build/test-microvm-runner
+
+ifneq ($(origin RUN),undefined)
+test-vm test-vm-image: override export RUN := $(value RUN)
+endif
+test-vm:
+	python3 -B scripts/test-vm.py
+
+test-vm-image:
+	@python3 -B scripts/test-vm.py --image
 
 ebpf-audit: check-go-version check-bpf-capacities
 	CLANG="$(CLANG)" LLVM_OBJDUMP="$(LLVM_OBJDUMP)" BPF_CAPACITY_FLAGS="$(BPF_CAPACITY_FLAGS)" ./scripts/ebpf-audit.sh

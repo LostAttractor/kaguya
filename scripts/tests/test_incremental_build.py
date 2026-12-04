@@ -49,6 +49,16 @@ elif name == 'go':
     elif args[:2] == ['test', '-c']:
         record()
         write(root / args[args.index('-o') + 1], 'fixture')
+    elif args[0] == 'test':
+        record()
+        keys = ('GOCACHE', 'GOWORK', 'GOTOOLCHAIN', 'GOPROXY', 'GONOPROXY', 'CGO_ENABLED')
+        print(json.dumps({k: os.environ.get(k) for k in keys}))
+        summary = 'ok  \tfixture\t(cached)'
+        if '-run=Missing' in args or './onlyUnrelated' in args:
+            summary += ' [no tests to run]'
+        print(json.dumps({'Action': 'output', 'Output': summary + '\n'}, separators=(',', ':'))
+              if '-json' in args else summary)
+        sys.exit('./empty/...' in args)
     else:
         raise RuntimeError(args)
 elif name == 'pnpm':
@@ -111,6 +121,20 @@ class IncrementalBuildTest(unittest.TestCase):
     def calls(self, tool):
         return [c for line in (self.root / 'calls.jsonl').read_text().splitlines()
                 if (c := json.loads(line))[0] == tool]
+
+    def test_local_runs_selected_packages_offline(self):
+        result = self.make('test-local', 'PKGS=./one ./two/...', 'TEST_ARGS=-run ^TestSelected$ -v')
+        self.assertEqual(self.calls('go'), [
+            ['go', 'test', '-mod=readonly', '-short', pattern, '-run', '^TestSelected$', '-v']
+            for pattern in ('./one', './two/...')])
+        self.assertEqual(json.loads(result.stdout.splitlines()[0]), {
+            'GOCACHE': str(self.root / 'build/.cache/go-build'), 'GOWORK': 'off',
+            'GOTOOLCHAIN': 'local', 'GOPROXY': 'off', 'GONOPROXY': 'none', 'CGO_ENABLED': '0'})
+        self.make('test-local', 'PKGS=./one ./empty/...', success=False)
+        self.make('test-local', 'PKGS=', success=False)
+        for output in ('', '-json'):
+            self.make('test-local', 'PKGS=./one', f'TEST_ARGS=-run=Missing {output}', success=False)
+            self.make('test-local', 'PKGS=./onlyUnrelated ./one', f'TEST_ARGS=-run=TestSelected {output}')
 
     def test_ebpf_sources_options_tools_outputs_and_retry(self):
         self.make('ebpf')
