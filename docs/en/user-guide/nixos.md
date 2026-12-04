@@ -128,6 +128,6 @@ nix build "git+https://github.com/LostAttractor/kaguya?submodules=1"
 # Enter the full development shell (Go 1.27, Clang/LLVM, Node.js 26, pnpm, QuickJS):
 nix develop
 
-# Run end-to-end NixOS QEMU kernel & datapath integration tests (requires KVM):
+# Run the Firecracker kernel checks and NixOS QEMU/KVM integration tests:
 nix flake check -L
 ```

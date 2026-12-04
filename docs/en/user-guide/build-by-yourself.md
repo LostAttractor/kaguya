@@ -63,6 +63,8 @@ scripts/check-static.sh kaguya-linux-arm64
 
 See [`install/release-targets.json`](../../../install/release-targets.json) for all supported architecture/microarchitecture targets (`amd64` v1–v3, `arm64`, `armv5`–`v7`, `386`, `riscv64`, `loong64`, `mipsle`, `mips64le`, `ppc64le`).
 
+CI runs foreign-architecture smoke tests under QEMU user mode. The [kernel test matrix](../development/testing-and-performance.md#kernel-test) covers native-architecture Firecracker and NixOS integration tests.
+
 ## External Plugins {#external-plugins}
 
 First-party plugins (`surge`, `dns-router`, `dns-cache`) live under [`plugins/`](../../../plugins) in the root Go module. To compile optional first-party plugins or external Go plugins into `kaguya`:

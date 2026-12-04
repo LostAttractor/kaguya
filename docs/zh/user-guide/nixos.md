@@ -128,6 +128,6 @@ nix build "git+https://github.com/LostAttractor/kaguya?submodules=1"
 # 进入完整开发环境（含 Go 1.27、Clang/LLVM、Node.js 26、pnpm、QuickJS）：
 nix develop
 
-# 运行 NixOS QEMU 内核与数据面端到端集成测试（需宿主机支持 KVM）：
+# 运行 Firecracker 内核检查与 NixOS QEMU/KVM 集成测试：
 nix flake check -L
 ```

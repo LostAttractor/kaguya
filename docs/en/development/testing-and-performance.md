@@ -6,6 +6,8 @@
 
 ### 1. Go, Plugin & Cgroup v2 Tests
 
+For everyday work, start with [rootless tests](./contribute.md#rootless-tests). Pure Go packages run directly in the sandbox. Socket, netns and eBPF tests can use a local Firecracker guest.
+
 ```sh
 # Standard suite + package boundaries:
 make test
@@ -32,6 +34,8 @@ sudo make ebpf-test
 sudo make ebpf-audit
 ```
 
+CI builds the BPF tests with Clang 15–23 and runs each binary with privileges on Ubuntu 26.04. The reference verifier audit builds its objects and loader on the host and loads them in a Linux 6.18 Firecracker guest. The `ebpf-audit-reference` artifact includes guest diagnostics.
+
 ### 3. Web Frontend & Headless Chromium Suite
 
 ```sh
@@ -45,14 +49,27 @@ TEST_FILTER='traffic chart' pnpm --dir web test
 make -C web test
 ```
 
-### 4. Full-System NixOS KVM Integration Tests
+### Kernel Test
+
+On an x86-64 Linux Nix builder with KVM, run individual checks by name or all four together.
 
 ```sh
-git add -N .
-nix flake check
+nix build -L --no-link --keep-going .#checks.x86_64-linux.{kernel-control-lts,kernel-control-latest,kernel-proxy,nixos}
 ```
 
-Exercises end-to-end NixOS module startup, Netkit/TCX routing on LTS and latest kernels, MITM/Surge runtime execution, and daemon reload handoffs inside isolated QEMU/KVM virtual machines.
+| Check | Infrastructure and scope |
+| --- | --- |
+| `kernel-control-lts`, `kernel-control-latest` | Firecracker on Linux 6.18 LTS and the latest kernel in the flake lock. Each check starts two guests in parallel for the control and daemon test groups. |
+| `nixos` | One NixOS QEMU/KVM machine exercises module startup, systemd reload, the Surge Node.js runtime and bridge-member routing without `br_netfilter`. |
+| `kernel-proxy` | Three NixOS QEMU/KVM machines exercise IPv4 and IPv6 TCP/UDP, DNS and reloads across a client, gateway and sing-box peer. |
+
+On pull requests, Kernel Test combines the checks required by each changed path.
+
+- Go test files in `control`, `internal/daemon`, `component/clientset` and `internal/apiserver` select both control checks. Other Go test files select no kernel check.
+- A NixOS module or systemd unit change selects both NixOS checks. Bridge metadata code exercised by the single-machine check selects that check and both control checks. A change confined to a check's own fixtures selects the checks using them.
+- Web source and tests, translated documentation, documentation assets, Markdown and the test-status workflow add no kernel checks. Shared package inputs or unclassified runtime changes select all four. Triggering pushes to `main` and manual runs execute all four.
+
+A change confined to `.github/workflows/test-status.yml` skips both Kernel Test and Musl Static Test. A PR confined to `web/tests/**/*.ts` runs Web checks and skips PR preview binaries, musl builds and Docker images. Cross-architecture executable smoke tests use QEMU user mode when the target cannot run natively on the runner.
 
 ## Offline Protocol & Queueing Benchmarks
 

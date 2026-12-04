@@ -63,6 +63,8 @@ scripts/check-static.sh kaguya-linux-arm64
 
 完整支持的架构矩阵（`amd64` v1–v3、`arm64`、`armv5`–`v7`、`386`、`riscv64`、`loong64`、`mipsle`、`mips64le`、`ppc64le`）见 [`install/release-targets.json`](../../../install/release-targets.json)。
 
+CI 使用 QEMU 用户态模拟运行异架构二进制冒烟测试，同架构的 Firecracker 与 NixOS 集成覆盖见[内核测试矩阵](../development/testing-and-performance.md#kernel-test)。
+
 ## 编译可选与外部 Go 插件 {#external-plugins}
 
 官方一等插件（`surge`、`dns-router`、`dns-cache`）位于根模块的 [`plugins/`](../../../plugins) 目录下。如需启用可选插件或编译第三方外部 Go 插件：
