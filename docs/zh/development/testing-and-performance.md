@@ -34,7 +34,7 @@ sudo make ebpf-test
 sudo make ebpf-audit
 ```
 
-CI 使用 Clang 15–23 分别构建 BPF 测试，并在 Ubuntu 26.04 上以特权运行每个测试二进制。参考匹配器审计在宿主机编译对象与加载器，再在 Linux 6.18 Firecracker 虚拟机内加载。`ebpf-audit-reference` 产物包含客机诊断信息。
+CI 在 Ubuntu 24.04 上分别用 Clang 15–23 构建 BPF 测试。每个版本构建成功后即可在 Ubuntu 26.04 上运行对应的特权内核测试。参考匹配器审计在宿主机编译对象与加载器，再在 Linux 6.18 Firecracker 虚拟机内加载。`ebpf-audit-reference` 产物包含客机诊断信息。
 
 ### 3. Web 前端单元与无头 Chromium 端到端测试
 

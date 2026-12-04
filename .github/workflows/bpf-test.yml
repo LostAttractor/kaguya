@@ -16,6 +16,7 @@ on:
       - "control/routing_policy*.go"
       - "control/control.go"
       - ".github/workflows/bpf-test.yml"
+      - ".github/workflows/bpf-compiler.yml"
       - "Dockerfile"
       - ".github/dependabot.yml"
       - ".github/buildkit/Dockerfile"
@@ -27,93 +28,29 @@ on:
       - main
     paths: *compiler-inputs
 
-permissions: read-all
+permissions:
+  contents: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  build:
-    name: Build BPF tests (Clang ${{ matrix.llvm }})
-    runs-on: ubuntu-24.04
-    env:
-      GOTOOLCHAIN: local
-    strategy: &compiler-matrix
+  compiler:
+    name: Clang ${{ matrix.llvm }}
+    strategy:
       fail-fast: false
       matrix:
         llvm: [15, 16, 17, 18, 19, 20, 21, 22, 23]
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-
-      - name: Set up Go
-        uses: actions/setup-go@v6
-        with:
-          cache-dependency-path: |
-            go.mod
-            go.sum
-          go-version: ${{ matrix.llvm == 15 && '1.27.2' || 'stable' }}
-
-      - name: Install host LLVM
-        uses: ./.github/actions/setup-llvm
-        with:
-          version: ${{ matrix.llvm }}
-
-      - name: Build BPF tests
-        run: |
-          make ebpf-test-build
-          GOWORK=off CGO_ENABLED=0 go test -tags surge_nodejs ./control -run '^Test(RoutingCodegenLinksClassifier|ReplacementChecksGeneratedRouting)$' -count=1
-          mv build/ebpf-test/kernel.test build/ebpf-test/bpf-tests-clang-${{ matrix.llvm }}
-
-      - name: Link the daemon with the generated BPF objects
-        run: GOWORK=off CC="$CLANG" make kaguya WEBUI=n PLUGINS_CONFIG=plugins.cfg.example
-
-      - name: Save BPF tests
-        uses: actions/upload-artifact@v7
-        with:
-          name: bpf-tests-clang-${{ matrix.llvm }}
-          path: build/ebpf-test/bpf-tests-clang-${{ matrix.llvm }}
-          archive: false
-          if-no-files-found: error
-          overwrite: true
-          retention-days: 1
-
-  kernel-test:
-    name: Run BPF tests (Clang ${{ matrix.llvm }})
-    needs: build
-    runs-on: ubuntu-26.04
-    timeout-minutes: 30
-    strategy: *compiler-matrix
-    steps:
-      - name: Download BPF tests
-        uses: actions/download-artifact@v8
-        with:
-          name: bpf-tests-clang-${{ matrix.llvm }}
-
-      - name: Prepare kernel tests
-        run: |
-          uname -r
-          mountpoint -q /sys/fs/bpf || sudo mount -t bpf bpf /sys/fs/bpf
-          mountpoint -q /sys/kernel/tracing || sudo mount -t tracefs tracefs /sys/kernel/tracing
-          sudo modprobe br_netfilter
-
-      - name: Run BPF tests
-        env:
-          TEST_BINARY: ./bpf-tests-clang-${{ matrix.llvm }}
-        run: |
-          chmod +x "$TEST_BINARY"
-          sudo "$TEST_BINARY" -test.v -test.timeout=25m
+    uses: ./.github/workflows/bpf-compiler.yml
+    with:
+      llvm: ${{ matrix.llvm }}
 
   test:
     name: BPF Unit Test
-    needs: [build, kernel-test]
+    needs: compiler
     if: always()
     runs-on: ubuntu-24.04
     steps:
       - name: Require every compiler build and kernel test to pass
-        run: test "${{ needs.build.result }}" = success && test "${{ needs.kernel-test.result }}" = success
+        run: test "${{ needs.compiler.result }}" = success

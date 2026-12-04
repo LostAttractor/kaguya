@@ -1,0 +1,80 @@
+name: BPF compiler checks
+
+on:
+  workflow_call:
+    inputs:
+      llvm:
+        type: number
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build BPF tests
+    runs-on: ubuntu-24.04
+    env:
+      GOTOOLCHAIN: local
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          cache-dependency-path: |
+            go.mod
+            go.sum
+          go-version: ${{ inputs.llvm == 15 && '1.27.2' || 'stable' }}
+
+      - name: Install host LLVM
+        uses: ./.github/actions/setup-llvm
+        with:
+          version: ${{ inputs.llvm }}
+
+      - name: Build BPF tests
+        run: |
+          make ebpf-test-build
+          GOWORK=off CGO_ENABLED=0 go test -tags surge_nodejs ./control -run '^Test(RoutingCodegenLinksClassifier|ReplacementChecksGeneratedRouting)$' -count=1
+          mv build/ebpf-test/kernel.test build/ebpf-test/bpf-tests-clang-${{ inputs.llvm }}
+
+      - name: Link the daemon with the generated BPF objects
+        run: GOWORK=off CC="$CLANG" make kaguya WEBUI=n PLUGINS_CONFIG=plugins.cfg.example
+
+      - name: Save BPF tests
+        uses: actions/upload-artifact@v7
+        with:
+          name: bpf-tests-clang-${{ inputs.llvm }}
+          path: build/ebpf-test/bpf-tests-clang-${{ inputs.llvm }}
+          archive: false
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 1
+
+  kernel-test:
+    name: Run BPF tests
+    needs: build
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - name: Download BPF tests
+        uses: actions/download-artifact@v8
+        with:
+          name: bpf-tests-clang-${{ inputs.llvm }}
+
+      - name: Prepare kernel tests
+        run: |
+          uname -r
+          mountpoint -q /sys/fs/bpf || sudo mount -t bpf bpf /sys/fs/bpf
+          mountpoint -q /sys/kernel/tracing || sudo mount -t tracefs tracefs /sys/kernel/tracing
+          sudo modprobe br_netfilter
+
+      - name: Run BPF tests
+        env:
+          TEST_BINARY: ./bpf-tests-clang-${{ inputs.llvm }}
+        run: |
+          chmod +x "$TEST_BINARY"
+          sudo "$TEST_BINARY" -test.v -test.timeout=25m

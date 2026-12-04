@@ -34,7 +34,7 @@ sudo make ebpf-test
 sudo make ebpf-audit
 ```
 
-CI builds the BPF tests with Clang 15–23 and runs each binary with privileges on Ubuntu 26.04. The reference verifier audit builds its objects and loader on the host and loads them in a Linux 6.18 Firecracker guest. The `ebpf-audit-reference` artifact includes guest diagnostics.
+For each Clang version from 15 to 23, CI builds the BPF tests on Ubuntu 24.04 and starts that version's privileged kernel tests on Ubuntu 26.04 as soon as its build passes. The reference verifier audit builds its objects and loader on the host and loads them in a Linux 6.18 Firecracker guest. The `ebpf-audit-reference` artifact includes guest diagnostics.
 
 ### 3. Web Frontend & Headless Chromium Suite
 
