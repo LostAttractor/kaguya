@@ -18,12 +18,15 @@ on:
       - ".gitmodules"
       - "Makefile"
       - "web/**"
+      - "!web/tests/**/*.ts"
       - "Dockerfile"
       - "scripts/*"
       - ".github/actions/**"
       - ".github/workflows/musl-test.yml"
   push:
     branches: [main]
+    paths-ignore:
+      - ".github/workflows/test-status.yml"
   workflow_dispatch:
 
 permissions:

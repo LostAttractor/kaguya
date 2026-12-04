@@ -8,6 +8,7 @@ on:
       - 'docs/zh/**'
       - 'docs/assets/**'
       - '**/*.md'
+      - '.github/workflows/test-status.yml'
   push:
     branches: [main]
     paths-ignore: *non-runtime
@@ -26,33 +27,50 @@ jobs:
 
   kernel-check:
     needs: scope
-    if: ${{ !cancelled() && (needs.scope.result != 'success' || needs.scope.outputs.web-tests-only != 'true') }}
+    if: ${{ !cancelled() && (needs.scope.result != 'success' || needs.scope.outputs.kernel-checks != '[]') }}
     name: Kernel check (${{ matrix.check }})
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        check: [kernel-control-lts, kernel-control-latest, kernel-proxy]
+        check: ${{ fromJSON(needs.scope.result == 'success' && needs.scope.outputs.kernel-checks || '["kernel-control-lts","kernel-control-latest","kernel-proxy","nixos"]') }}
     steps:
       - uses: actions/checkout@v6
         with:
           submodules: recursive
           persist-credentials: false
 
-      - name: Prepare VM runner
-        run: |
-          test -c /dev/kvm
-          sudo chmod a+rw /dev/kvm
-          # Leave room for the guest kernel and the Go/LLVM build closure.
-          sudo rm -rf /usr/local/lib/android/sdk
-
       - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31.11.5
+        with:
+          enable_kvm: false # The action's default makes /dev/kvm world-writable.
 
-      - name: Run NixOS VM check
+      - name: Run VM check as a Nix build user
         env:
           CHECK: ${{ matrix.check }}
-        run: nix build -L --no-link ".#checks.x86_64-linux.$CHECK"
+        run: |
+          test -c /dev/kvm
+          sudo chgrp nixbld /dev/kvm
+          sudo chmod 0660 /dev/kvm
+          sudo -u nixbld1 sh -c 'exec 3<>/dev/kvm'
+          free_mib() { df --output=avail -BM /nix/store | awk 'NR == 2 { print $1+0 }'; }
+          start=$(free_mib)
+          # Reserve space for both the unpacked closure and transient Go/LLVM build files.
+          if (( start < 12 * 1024 )); then
+            sudo rm -rf -- /usr/local/lib/android/sdk
+          fi
+          samples="$RUNNER_TEMP/kernel-free-mib"
+          free_mib > "$samples"
+          (while sleep 5; do free_mib >> "$samples"; done) &
+          sampler=$!
+          report_disk() {
+            kill "$sampler" 2>/dev/null || true
+            free_mib >> "$samples"
+            awk -v start="$start" 'NR == 1 || $1 < low { low=$1 }
+              END { printf "Disk space: %d MiB free before preparation, %d MiB minimum sampled during the build.\n", start, low }' "$samples" >> "$GITHUB_STEP_SUMMARY"
+          }
+          trap report_disk EXIT
+          nix build -L --no-link ".#checks.x86_64-linux.$CHECK"
 
   # Retain the existing check name for branch protection.
   kernel:
@@ -64,9 +82,9 @@ jobs:
         env:
           RESULT: ${{ needs.kernel-check.result }}
           SCOPE: ${{ needs.scope.result }}
-          WEB_TESTS_ONLY: ${{ needs.scope.outputs.web-tests-only }}
+          KERNEL_CHECKS: ${{ needs.scope.outputs.kernel-checks }}
         run: |
-          if [[ "$SCOPE" == success && "$WEB_TESTS_ONLY" == true ]]; then
+          if [[ "$SCOPE" == success && "$KERNEL_CHECKS" == '[]' ]]; then
             test "$RESULT" = skipped
           else
             test "$RESULT" = success

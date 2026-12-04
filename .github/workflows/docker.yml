@@ -26,6 +26,7 @@ on:
       - "**/*.S"
       - "third_party/**"
       - "web/**"
+      - "!web/tests/**/*.ts"
       - "plugins.cfg.*"
       - "plugins/**"
       - "pkg/config_parser/**"
