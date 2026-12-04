@@ -1,7 +1,7 @@
 package frag
 
 import (
-	"github.com/daeuniverse/dae/pkg/outbound/protocol/hysteria2/internal/protocol"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol/hysteria2/internal/protocol"
 )
 
 func FragUDPMessage(m *protocol.UDPMessage, maxSize int) []protocol.UDPMessage {

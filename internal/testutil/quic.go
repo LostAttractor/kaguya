@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package testutil
 
@@ -58,7 +59,7 @@ func NewQUICPair(t *testing.T) *QUICPair {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const alpn = "dae-queue-test"
+	const alpn = "kaguya-queue-test"
 	listener, err := quic.ListenAddr("127.0.0.1:0", &tls.Config{Certificates: []tls.Certificate{{Certificate: [][]byte{der}, PrivateKey: private}}, NextProtos: []string{alpn}}, &quic.Config{EnableDatagrams: true})
 	if err != nil {
 		t.Fatal(err)

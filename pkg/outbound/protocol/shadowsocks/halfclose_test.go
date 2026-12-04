@@ -12,12 +12,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/pkg/outbound/ciphers"
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
-	"github.com/daeuniverse/dae/pkg/outbound/pool"
-	"github.com/daeuniverse/dae/pkg/outbound/protocol/shadowsocks"
-	ss2022 "github.com/daeuniverse/dae/pkg/outbound/protocol/shadowsocks_2022"
-	"github.com/daeuniverse/dae/pkg/outbound/protocol/socks5"
+	"github.com/LostAttractor/kaguya/pkg/outbound/ciphers"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy"
+	"github.com/LostAttractor/kaguya/pkg/outbound/pool"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol/shadowsocks"
+	ss2022 "github.com/LostAttractor/kaguya/pkg/outbound/protocol/shadowsocks_2022"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol/socks5"
 	"golang.org/x/crypto/hkdf"
 	"lukechampine.com/blake3"
 )

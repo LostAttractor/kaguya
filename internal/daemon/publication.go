@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package daemon
 
@@ -10,9 +11,9 @@ import (
 	"net/http"
 	"slices"
 
-	"github.com/daeuniverse/dae/config"
-	"github.com/daeuniverse/dae/control"
-	"github.com/daeuniverse/dae/internal/apiserver"
+	"github.com/LostAttractor/kaguya/config"
+	"github.com/LostAttractor/kaguya/control"
+	"github.com/LostAttractor/kaguya/internal/apiserver"
 )
 
 // preparedPlane owns a candidate and any newly opened API listener until

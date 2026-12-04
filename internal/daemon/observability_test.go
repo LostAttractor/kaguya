@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 package daemon
 
 import (
@@ -11,11 +12,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/daeuniverse/dae/api"
-	"github.com/daeuniverse/dae/common"
-	"github.com/daeuniverse/dae/common/stats"
-	"github.com/daeuniverse/dae/control"
-	"github.com/daeuniverse/dae/internal/apiserver"
+	"github.com/LostAttractor/kaguya/api"
+	"github.com/LostAttractor/kaguya/common"
+	"github.com/LostAttractor/kaguya/common/stats"
+	"github.com/LostAttractor/kaguya/control"
+	"github.com/LostAttractor/kaguya/internal/apiserver"
 )
 
 var metricsHandler = newRuntimeMetricsHandler(func() (control.RegistryUsage, bool) { return control.RegistryUsage{}, false }, nil)
@@ -32,7 +33,7 @@ func freeLocalPort(t *testing.T) uint16 {
 }
 
 func TestProfilingSwitchDoesNotDisableMetrics(t *testing.T) {
-	ctx := context.WithValue(t.Context(), http.LocalAddrContextKey, &net.UnixAddr{Net: "unix", Name: "dae.sock"})
+	ctx := context.WithValue(t.Context(), http.LocalAddrContextKey, &net.UnixAddr{Net: "unix", Name: "kaguya.sock"})
 	for _, enabled := range []bool{true, false} {
 		handler := apiserver.NewHandler(apiserver.Options{Pprof: enabled, Metrics: metricsHandler})
 		w := httptest.NewRecorder()
@@ -49,7 +50,7 @@ func TestProfilingSwitchDoesNotDisableMetrics(t *testing.T) {
 		}
 		w = httptest.NewRecorder()
 		handler.ServeHTTP(w, httptest.NewRequestWithContext(ctx, http.MethodGet, "http://localhost/metrics", nil))
-		if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "dae_process_") {
+		if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "kaguya_process_") {
 			t.Fatal("profiling changed metrics availability", w.Code, w.Body.String())
 		}
 	}
@@ -69,7 +70,7 @@ func TestMetricsServerContinuesAfterExternalCounterFailure(t *testing.T) {
 	if response.Code != http.StatusOK {
 		t.Fatalf("metrics status = %d, body = %s", response.Code, response.Body.String())
 	}
-	if !strings.Contains(response.Body.String(), "dae_external_counter_read_errors_total") {
+	if !strings.Contains(response.Body.String(), "kaguya_external_counter_read_errors_total") {
 		t.Fatalf("metrics response omitted external counter errors: %s", response.Body.String())
 	}
 }
@@ -87,18 +88,18 @@ func TestMetricsReportsCurrentDNSRegistryUsage(t *testing.T) {
 		}
 		return response.Body.String()
 	}
-	if strings.Contains(scrape(), "dae_domain_registry_") {
+	if strings.Contains(scrape(), "kaguya_domain_registry_") {
 		t.Fatal("unavailable registry had metric samples")
 	}
 	available = true
 	body := scrape()
 	for _, want := range []string{
-		"dae_domain_registry_pairs 3\n",
-		"dae_domain_registry_estimated_bytes 300\n",
-		"dae_domain_registry_memory_limit_bytes 800\n",
-		"dae_domain_registry_incomplete_buckets 1\n",
-		"# TYPE dae_domain_registry_pair_omissions_total counter\n",
-		"dae_domain_registry_pair_omissions_total 4\n",
+		"kaguya_domain_registry_pairs 3\n",
+		"kaguya_domain_registry_estimated_bytes 300\n",
+		"kaguya_domain_registry_memory_limit_bytes 800\n",
+		"kaguya_domain_registry_incomplete_buckets 1\n",
+		"# TYPE kaguya_domain_registry_pair_omissions_total counter\n",
+		"kaguya_domain_registry_pair_omissions_total 4\n",
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("metrics response omitted %q", want)
@@ -107,9 +108,9 @@ func TestMetricsReportsCurrentDNSRegistryUsage(t *testing.T) {
 	usage.MemoryLimit = 1600
 	usage.IncompleteBuckets = 0
 	body = scrape()
-	if !strings.Contains(body, "dae_domain_registry_memory_limit_bytes 1600\n") ||
-		!strings.Contains(body, "dae_domain_registry_incomplete_buckets 0\n") ||
-		!strings.Contains(body, "dae_domain_registry_pair_omissions_total 4\n") {
+	if !strings.Contains(body, "kaguya_domain_registry_memory_limit_bytes 1600\n") ||
+		!strings.Contains(body, "kaguya_domain_registry_incomplete_buckets 0\n") ||
+		!strings.Contains(body, "kaguya_domain_registry_pair_omissions_total 4\n") {
 		t.Fatal("metrics did not use the current registry usage snapshot")
 	}
 }

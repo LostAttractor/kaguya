@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 package apiserver
 
 import (
@@ -14,7 +15,7 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/daeuniverse/dae/component/network"
+	"github.com/LostAttractor/kaguya/component/network"
 	"github.com/vishvananda/netlink"
 	"golang.org/x/sys/unix"
 )
@@ -134,7 +135,7 @@ func TestLANListenerBindsInterfaceAndRetiresItsConnections(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer accepted.Close()
-	update, err = listener.prepare(":0", []string{"dae-test-absent-*"}, manager)
+	update, err = listener.prepare(":0", []string{"kaguya-test-absent-*"}, manager)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -164,7 +165,7 @@ func TestLANListenerNeverFallsBackToAllInterfaces(t *testing.T) {
 	defer occupied.Close()
 	address := fmt.Sprintf(":%d", occupied.Addr().(*net.TCPAddr).Port)
 	// A wildcard fallback would fail because this port is already reserved.
-	server, err := ListenInterfaces(address, []string{"dae-test-absent-*"}, manager)
+	server, err := ListenInterfaces(address, []string{"kaguya-test-absent-*"}, manager)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -265,7 +266,7 @@ func testAPIDummy(t *testing.T, name string) netlink.Link {
 }
 
 func TestLANListenerReloadPreservesOverlapAndRollsBackAdditions(t *testing.T) {
-	added := testAPIDummy(t, "dae-api-added")
+	added := testAPIDummy(t, "kgy-api-added")
 	manager, err := network.NewInterfaceManager()
 	if err != nil {
 		t.Fatal(err)
@@ -347,7 +348,7 @@ func TestLANListenerReloadPreservesOverlapAndRollsBackAdditions(t *testing.T) {
 		}
 	}
 	// A failure after reserving another interface must clean up that reservation.
-	failed := testAPIDummy(t, "dae-api-failed")
+	failed := testAPIDummy(t, "kgy-api-failed")
 	binding = server.Binding()
 	if _, _, err := PrepareInterfaces(server, address, []string{failed.Attrs().Name, "["}, manager); err == nil {
 		t.Fatal("invalid pattern accepted")
@@ -378,18 +379,18 @@ func TestLANListenerReloadPreservesOverlapAndRollsBackAdditions(t *testing.T) {
 }
 
 func TestLANListenerHotplugUsesCommittedPatterns(t *testing.T) {
-	link := testAPIDummy(t, "dae-api-before")
+	link := testAPIDummy(t, "kgy-api-before")
 	manager, err := network.NewInterfaceManager()
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer manager.Close()
-	server, err := ListenInterfaces(":0", []string{"dae-api-*", "dae-api-before"}, manager)
+	server, err := ListenInterfaces(":0", []string{"kgy-api-*", "kgy-api-before"}, manager)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer server.Close()
-	_, update, err := PrepareInterfaces(server, ":0", []string{"dae-api-after"}, manager)
+	_, update, err := PrepareInterfaces(server, ":0", []string{"kgy-api-after"}, manager)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -411,15 +412,15 @@ func TestLANListenerHotplugUsesCommittedPatterns(t *testing.T) {
 		}
 	}
 	waitSocket(false)
-	if err := netlink.LinkSetName(link, "dae-api-after"); err != nil {
+	if err := netlink.LinkSetName(link, "kgy-api-after"); err != nil {
 		t.Fatal(err)
 	}
 	waitSocket(true)
-	if err := netlink.LinkSetName(link, "dae-api-before"); err != nil {
+	if err := netlink.LinkSetName(link, "kgy-api-before"); err != nil {
 		t.Fatal(err)
 	}
 	waitSocket(false)
-	if err := netlink.LinkSetName(link, "dae-api-after"); err != nil {
+	if err := netlink.LinkSetName(link, "kgy-api-after"); err != nil {
 		t.Fatal(err)
 	}
 	waitSocket(true)
@@ -435,7 +436,7 @@ func TestLANListenerCloseJoinsCallbacksWithoutHoldingLock(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer manager.Close()
-	server, err := ListenInterfaces(":0", []string{"dae-test-absent-*"}, manager)
+	server, err := ListenInterfaces(":0", []string{"kaguya-test-absent-*"}, manager)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -466,7 +467,7 @@ func TestLANListenerCloseJoinsCallbacksWithoutHoldingLock(t *testing.T) {
 }
 
 func TestLANListenerRetriesTemporaryBindWithoutAnotherLinkEvent(t *testing.T) {
-	link := testAPIDummy(t, "dae-bind-before")
+	link := testAPIDummy(t, "kgy-bind-before")
 	manager, err := network.NewInterfaceManager()
 	if err != nil {
 		t.Fatal(err)
@@ -477,12 +478,12 @@ func TestLANListenerRetriesTemporaryBindWithoutAnotherLinkEvent(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer occupied.Close()
-	server, err := ListenInterfaces(occupied.Addr().String(), []string{"dae-bind-after"}, manager)
+	server, err := ListenInterfaces(occupied.Addr().String(), []string{"kgy-bind-after"}, manager)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer server.Close()
-	if err := netlink.LinkSetName(link, "dae-bind-after"); err != nil {
+	if err := netlink.LinkSetName(link, "kgy-bind-after"); err != nil {
 		t.Fatal(err)
 	}
 	deadline := time.Now().Add(3 * time.Second)
@@ -513,7 +514,7 @@ func TestLANListenerRetriesTemporaryBindWithoutAnotherLinkEvent(t *testing.T) {
 }
 
 func TestLANListenerReportsLostReservation(t *testing.T) {
-	link := testAPIDummy(t, "dae-reserved")
+	link := testAPIDummy(t, "kgy-reserved")
 	manager, err := network.NewInterfaceManager()
 	if err != nil {
 		t.Fatal(err)
@@ -531,7 +532,7 @@ func TestLANListenerReportsLostReservation(t *testing.T) {
 	server.interfaces.mu.Lock()
 	done := server.interfaces.sockets[index].done
 	server.interfaces.mu.Unlock()
-	if err := netlink.LinkSetName(link, "dae-retired"); err != nil {
+	if err := netlink.LinkSetName(link, "kgy-retired"); err != nil {
 		t.Fatal(err)
 	}
 	select {

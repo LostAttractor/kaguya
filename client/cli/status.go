@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
-// Package cli contains API-only commands shared by dae and dae-client.
+// Package cli contains API-only commands shared by kaguya and kaguya-client.
 package cli
 
 import (
 	jsonv1 "encoding/json"
 
-	"github.com/daeuniverse/dae/api"
-	"github.com/daeuniverse/dae/client/status"
-	"github.com/daeuniverse/dae/pkg/clitable"
+	"github.com/LostAttractor/kaguya/api"
+	"github.com/LostAttractor/kaguya/client/status"
+	"github.com/LostAttractor/kaguya/pkg/clitable"
 	"github.com/spf13/cobra"
 )
 
@@ -18,7 +19,7 @@ func NewStatusCommand() *cobra.Command {
 	var colorMode string
 	command := &cobra.Command{
 		Use:          "status",
-		Short:        "Show the status of the running dae daemon through its API.",
+		Short:        "Show the status of the running kaguya daemon through its API.",
 		Example:      "  status\n  status -v\n  status --recent\n  status --json",
 		Args:         cobra.NoArgs,
 		SilenceUsage: true,

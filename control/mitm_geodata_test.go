@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
@@ -9,11 +10,11 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/daeuniverse/dae/component/mitm"
-	"github.com/daeuniverse/dae/component/plugin"
-	"github.com/daeuniverse/dae/component/routing"
-	"github.com/daeuniverse/dae/pkg/config_parser"
-	"github.com/daeuniverse/dae/pkg/geodata"
+	"github.com/LostAttractor/kaguya/component/mitm"
+	"github.com/LostAttractor/kaguya/component/plugin"
+	"github.com/LostAttractor/kaguya/component/routing"
+	"github.com/LostAttractor/kaguya/pkg/config_parser"
+	"github.com/LostAttractor/kaguya/pkg/geodata"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -58,7 +59,7 @@ func TestMITMRefreshesGeodataWithSharedInstances(t *testing.T) {
 	for _, kind := range []string{"destinations", "early routes", "late routes"} {
 		t.Run(kind, func(t *testing.T) {
 			dir := t.TempDir()
-			t.Setenv("DAE_LOCATION_ASSET", dir)
+			t.Setenv("KAGUYA_LOCATION_ASSET", dir)
 			writePluginGeodata(t, dir, "198.51.100.0/24", "old.example", "unused.example")
 			plan := pluginGeodataPlan(kind)
 			host, err := mitm.New(mitm.Options{}, mitm.Instance{ID: "fixture", Plugin: &controlTestPlugin{plan: plan}, Plan: plan})

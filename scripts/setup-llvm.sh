@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 # CI/container installer. Local builds may use an existing host LLVM installation.
 set -euo pipefail
 if [[ $# != 1 ]]; then
@@ -32,10 +33,10 @@ if ! dpkg-query -W -f='${db:Status-Status}\n' "${packages[@]}" 2>/dev/null | awk
             echo "ERROR: unexpected LLVM signing key fingerprint: $fingerprint" >&2
             exit 1
         fi
-        install -m 644 "$key" /usr/share/keyrings/dae-llvm.asc
+        install -m 644 "$key" /usr/share/keyrings/kaguya-llvm.asc
         suite="llvm-toolchain-noble-$version"
-        printf 'deb [signed-by=/usr/share/keyrings/dae-llvm.asc] https://apt.llvm.org/noble/ %s main\n' "$suite" \
-            > /etc/apt/sources.list.d/dae-llvm.list
+        printf 'deb [signed-by=/usr/share/keyrings/kaguya-llvm.asc] https://apt.llvm.org/noble/ %s main\n' "$suite" \
+            > /etc/apt/sources.list.d/kaguya-llvm.list
         "${apt[@]}" update -y
     fi
     "${apt[@]}" install -y "${packages[@]}"

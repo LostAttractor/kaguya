@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
@@ -14,7 +15,7 @@ import (
 
 	"github.com/cilium/ebpf"
 	"github.com/cilium/ebpf/link"
-	"github.com/daeuniverse/dae/common/consts"
+	"github.com/LostAttractor/kaguya/common/consts"
 	"github.com/google/nftables"
 	"github.com/google/nftables/expr"
 	"github.com/vishvananda/netlink"
@@ -22,7 +23,7 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-func inDatapathHost(t *testing.T, ns *DaeNetns, run func()) {
+func inDatapathHost(t *testing.T, ns *KaguyaNetns, run func()) {
 	t.Helper()
 	previous, err := netns.Get()
 	if err != nil {
@@ -40,7 +41,7 @@ func inDatapathHost(t *testing.T, ns *DaeNetns, run func()) {
 	run()
 }
 
-func datapathUDPDirection(t *testing.T, ns *DaeNetns, objects *bpfObjects, source, target netip.AddrPort) uint32 {
+func datapathUDPDirection(t *testing.T, ns *KaguyaNetns, objects *bpfObjects, source, target netip.AddrPort) uint32 {
 	t.Helper()
 	var direction uint32
 	inDatapathHost(t, ns, func() {
@@ -57,14 +58,14 @@ func datapathUDPDirection(t *testing.T, ns *DaeNetns, objects *bpfObjects, sourc
 // A late synthetic reply must not create a reverse host connection that makes
 // the client's next request look like an inbound service's reply after restart.
 func TestUDPRelayDoesNotCreateInboundConntrack(t *testing.T) {
-	if os.Getenv("DAE_TEST_ISOLATED") != "1" {
+	if os.Getenv("KAGUYA_TEST_ISOLATED") != "1" {
 		t.Skip("requires isolated PID, network and mount namespaces")
 	}
 	for _, linkType := range []string{"netkit", "veth"} {
 		for _, origin := range []string{"LAN", "WAN", "WAN-SNAT"} {
 			for _, family := range []string{"4", "6"} {
 				t.Run(linkType+"/"+origin+"/IPv"+family, func(t *testing.T) {
-					withInternalLinkDatapath(t, linkType, origin == "LAN", func(ns *DaeNetns, objects *bpfObjects, _ []link.Link) {
+					withInternalLinkDatapath(t, linkType, origin == "LAN", func(ns *KaguyaNetns, objects *bpfObjects, _ []link.Link) {
 						testUDPRelayConntrackExpiry(t, ns, objects, family, origin != "LAN", origin == "WAN-SNAT")
 					})
 				})
@@ -73,7 +74,7 @@ func TestUDPRelayDoesNotCreateInboundConntrack(t *testing.T) {
 	}
 }
 
-func testUDPRelayConntrackExpiry(t *testing.T, ns *DaeNetns, objects *bpfObjects, family string, wan, snat bool) {
+func testUDPRelayConntrackExpiry(t *testing.T, ns *KaguyaNetns, objects *bpfObjects, family string, wan, snat bool) {
 	t.Helper()
 	must := func(err error) {
 		t.Helper()
@@ -198,7 +199,7 @@ func testUDPRelayConntrackExpiry(t *testing.T, ns *DaeNetns, objects *bpfObjects
 	}
 }
 
-func installUDPRelaySNAT(t *testing.T, ns *DaeNetns, source, translated netip.Addr, port uint16) {
+func installUDPRelaySNAT(t *testing.T, ns *KaguyaNetns, source, translated netip.Addr, port uint16) {
 	t.Helper()
 	conn, err := nftables.New(nftables.WithNetNSFd(int(ns.hostNs)))
 	if err != nil {

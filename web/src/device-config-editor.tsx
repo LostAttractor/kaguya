@@ -305,7 +305,7 @@ export function DeviceConfigEditor({
         `${base}/mitm`,
         next === "default" ? "DELETE" : "PUT",
         next === "default" ? undefined : { enabled: next === "on" },
-        { "X-Dae-MITM": certificate.fingerprint },
+        { "X-Kaguya-MITM": certificate.fingerprint },
       );
     }, document.getElementById(`${idPrefix}-mitm-choice`));
   }

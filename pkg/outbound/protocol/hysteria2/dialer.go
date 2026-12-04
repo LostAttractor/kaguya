@@ -9,10 +9,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
-	"github.com/daeuniverse/dae/pkg/outbound/protocol"
-	"github.com/daeuniverse/dae/pkg/outbound/protocol/hysteria2/client"
-	"github.com/daeuniverse/dae/pkg/outbound/protocol/hysteria2/udphop"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol/hysteria2/client"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol/hysteria2/udphop"
 )
 
 func init() {

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package outbound
 
@@ -7,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/common/selector"
-	"github.com/daeuniverse/dae/component/outbound/dialer"
-	"github.com/daeuniverse/dae/config"
+	"github.com/LostAttractor/kaguya/common/selector"
+	"github.com/LostAttractor/kaguya/component/outbound/dialer"
+	"github.com/LostAttractor/kaguya/config"
 )
 
 func selectionSet(t *testing.T, nodes ...NodeDescriptor) *DialerSet {
@@ -43,7 +44,7 @@ func TestSavedSelectionIgnoresRuntimeOptionsAndAnnotations(t *testing.T) {
 	path = NodePath(updated.nodeInfos[1])
 	path.IPVersion = 4
 	path.Annotation = &dialer.Annotation{Priority: 9, AddLatency: -time.Second}
-	option := &dialer.GlobalOption{AllowInsecure: true, Mptcp: true, SoMarkFromDae: 32, DNSResolver: "127.0.0.2:53", CheckInterval: time.Hour}
+	option := &dialer.GlobalOption{AllowInsecure: true, Mptcp: true, SoMarkFromKaguya: 32, DNSResolver: "127.0.0.2:53", CheckInterval: time.Hour}
 	current := selectionMember(t, updated, path, option, "proxy:7")
 	if old.StatsID() == current.StatsID() || old.Dialer == current.Dialer {
 		t.Fatal("changed transport reused runtime identity")

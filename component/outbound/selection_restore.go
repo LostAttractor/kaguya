@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package outbound
 
-import "github.com/daeuniverse/dae/common/selector"
+import "github.com/LostAttractor/kaguya/common/selector"
 
 // ResolveSelection maps a saved logical path to a current runtime ID. Identical
 // repeated paths are equivalent for a manual selector; scoring does not apply.

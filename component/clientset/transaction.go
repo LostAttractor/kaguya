@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package clientset
 
@@ -9,7 +10,7 @@ import (
 	"slices"
 	"syscall"
 
-	"github.com/daeuniverse/dae/config"
+	"github.com/LostAttractor/kaguya/config"
 	"github.com/google/nftables"
 	"github.com/vishvananda/netlink"
 	"github.com/vishvananda/netlink/nl"
@@ -108,7 +109,7 @@ func Prepare(targets []Target) (tx *Transaction, err error) {
 				return tx, fmt.Errorf("duplicate export target %s", key)
 			}
 			seen[key] = true
-			entry := stagedIPSet{name: target.IPSet, temporary: "dae_" + rand.Text()[:20]}
+			entry := stagedIPSet{name: target.IPSet, temporary: "kaguya_" + rand.Text()[:20]}
 			old, err := netlink.IpsetList(entry.name)
 			if err != nil && !errors.Is(err, syscall.ENOENT) {
 				return tx, fmt.Errorf("read ipset %q: %w", entry.name, err)

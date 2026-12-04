@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package apiserver
 
@@ -12,7 +13,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/daeuniverse/dae/api"
+	"github.com/LostAttractor/kaguya/api"
 	"golang.org/x/sys/unix"
 )
 
@@ -43,13 +44,13 @@ func TestLocalReloadLogHeaderValidation(t *testing.T) {
 			handler := NewHandler(Options{AdminKey: "secret", Operations: store})
 			var addr net.Addr = &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1)}
 			if test.local {
-				addr = &net.UnixAddr{Net: "unix", Name: "dae.sock"}
+				addr = &net.UnixAddr{Net: "unix", Name: "kaguya.sock"}
 			}
 			ctx := context.WithValue(t.Context(), http.LocalAddrContextKey, addr)
 			ctx = context.WithValue(ctx, peerCredentialsKey{}, &unix.Ucred{Pid: int32(pid), Uid: test.uid})
 			body := fmt.Sprintf(`{"kind":%q,"executable_pid":%d}`, test.kind, test.pid)
 			req := httptest.NewRequestWithContext(ctx, "POST", "https://localhost/api/operations", strings.NewReader(body))
-			req.Header.Set("X-Dae-API", "1")
+			req.Header.Set("X-Kaguya-API", "1")
 			req.Header.Set("Content-Type", "application/json")
 			req.Header.Set("Authorization", "Bearer secret")
 			for _, value := range test.header {

@@ -1,0 +1,21 @@
+[Unit]
+Description=Kaguya Service
+Documentation=https://github.com/LostAttractor/kaguya
+After=network-online.target docker.service systemd-sysctl.service
+Wants=network-online.target
+
+[Service]
+Type=notify
+User=root
+Delegate=memory
+DelegateSubgroup=daemon
+LimitNPROC=512
+LimitNOFILE=1048576
+ExecStartPre=/usr/bin/kaguya validate -c /etc/kaguya/config.kaguya
+ExecStart=/usr/bin/kaguya run --disable-timestamp -c /etc/kaguya/config.kaguya
+ExecReload=/usr/bin/kaguya reload
+Restart=on-failure
+TimeoutStartSec=240
+
+[Install]
+WantedBy=multi-user.target

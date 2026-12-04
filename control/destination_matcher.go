@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
 import (
 	"fmt"
-	"github.com/daeuniverse/dae/internal/routingabi"
+	"github.com/LostAttractor/kaguya/internal/routingabi"
 	"hash/maphash"
 	"math/rand/v2"
 	"net"

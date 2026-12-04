@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package client
 
@@ -9,9 +10,9 @@ import (
 	"net"
 	"net/netip"
 
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
-	"github.com/daeuniverse/dae/pkg/outbound/protocol/hysteria2/internal/frag"
-	"github.com/daeuniverse/dae/pkg/outbound/protocol/hysteria2/internal/protocol"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol/hysteria2/internal/frag"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol/hysteria2/internal/protocol"
 )
 
 // AppendBenchmarkDatagrams frames one UDP payload using a known carrier size.

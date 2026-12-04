@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package outbound
 
@@ -7,9 +8,9 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/daeuniverse/dae/api"
-	"github.com/daeuniverse/dae/common"
-	"github.com/daeuniverse/dae/component/outbound/dialer"
+	"github.com/LostAttractor/kaguya/api"
+	"github.com/LostAttractor/kaguya/common"
+	"github.com/LostAttractor/kaguya/component/outbound/dialer"
 )
 
 // A reload's relearn reaches every pooled path: what it learned unsupported

@@ -4,9 +4,9 @@ import (
 	"io"
 	"net"
 
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
-	"github.com/daeuniverse/dae/pkg/outbound/pool"
-	"github.com/daeuniverse/dae/pkg/outbound/protocol/vless/internal/tlsrecord"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy"
+	"github.com/LostAttractor/kaguya/pkg/outbound/pool"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol/vless/internal/tlsrecord"
 )
 
 type directConn struct {

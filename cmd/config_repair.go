@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package cmd
 
@@ -12,7 +13,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/daeuniverse/dae/config"
+	"github.com/LostAttractor/kaguya/config"
 	"github.com/spf13/cobra"
 	"golang.org/x/sys/unix"
 	"golang.org/x/term"
@@ -74,8 +75,8 @@ func repairConfigFile(ctx context.Context, input *bufio.Reader, output io.Writer
 		if info, err := os.Stat(path); err != nil || !info.Mode().IsRegular() {
 			return "", false, nil
 		}
-		renamed = path + ".dae"
-		reason = fmt.Sprintf("Config file %q must end with .dae.", path)
+		renamed = path + ".kaguya"
+		reason = fmt.Sprintf("Config file %q must end with .kaguya.", path)
 		question = fmt.Sprintf("Rename config file %q to %q?", path, renamed)
 		confirm = fmt.Sprintf("Renamed %q to %q.", path, renamed)
 	} else if permissionErr, ok := errors.AsType[*config.UnsafePermissionsError](loadErr); ok {

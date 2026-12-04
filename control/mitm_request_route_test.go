@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
@@ -17,13 +18,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/common"
-	"github.com/daeuniverse/dae/common/clientmatch"
-	"github.com/daeuniverse/dae/common/consts"
-	localca "github.com/daeuniverse/dae/component/ca"
-	"github.com/daeuniverse/dae/component/mitm"
-	"github.com/daeuniverse/dae/component/plugin"
-	"github.com/daeuniverse/dae/component/settings"
+	"github.com/LostAttractor/kaguya/common"
+	"github.com/LostAttractor/kaguya/common/clientmatch"
+	"github.com/LostAttractor/kaguya/common/consts"
+	localca "github.com/LostAttractor/kaguya/component/ca"
+	"github.com/LostAttractor/kaguya/component/mitm"
+	"github.com/LostAttractor/kaguya/component/plugin"
+	"github.com/LostAttractor/kaguya/component/settings"
 )
 
 func newHTTPRequestRouteTest(t *testing.T, routing string, extension plugin.Plugin, dial downloadTestDialer) (*ControlPlane, *RoutingMatcherBuilder, *RouteParam) {

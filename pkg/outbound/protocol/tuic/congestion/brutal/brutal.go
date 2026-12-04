@@ -5,7 +5,7 @@ import (
 	"math"
 	"time"
 
-	"github.com/daeuniverse/dae/pkg/outbound/protocol/tuic/congestion/common"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol/tuic/congestion/common"
 
 	"github.com/LostAttractor/quic-go/congestion"
 	log "github.com/sirupsen/logrus"

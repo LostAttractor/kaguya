@@ -1,5 +1,5 @@
 name: Enhancement
-description: suggest an enhancement to the dae project
+description: suggest an enhancement to the Kaguya project
 title: '[Enhancement] <title>'
 labels: [topic/enhancement]
 body:

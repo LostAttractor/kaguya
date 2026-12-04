@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package cmd
 
 import (
-	"github.com/daeuniverse/dae/client/cli"
-	"github.com/daeuniverse/dae/client/plugincli"
-	"github.com/daeuniverse/dae/component/plugin"
+	"github.com/LostAttractor/kaguya/client/cli"
+	"github.com/LostAttractor/kaguya/client/plugincli"
+	"github.com/LostAttractor/kaguya/component/plugin"
 	"github.com/spf13/cobra"
 )
 
@@ -15,6 +16,6 @@ func newPluginsCommand(definitions map[string]plugin.Definition, services plugin
 		commands[name] = definition.Commands
 	}
 	command := cli.NewPluginsCommandWithServices(commands, services)
-	command.Example = "  dae plugins status\n  dae plugins status -v\n  dae plugins status --instance <name>\n  dae plugins <type> status"
+	command.Example = "  kaguya plugins status\n  kaguya plugins status -v\n  kaguya plugins status --instance <name>\n  kaguya plugins <type> status"
 	return command
 }

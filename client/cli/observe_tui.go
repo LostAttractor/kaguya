@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package cli
 
@@ -6,9 +7,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/daeuniverse/dae/api"
-	"github.com/daeuniverse/dae/client/tui"
-	"github.com/daeuniverse/dae/pkg/clitable"
+	"github.com/LostAttractor/kaguya/api"
+	"github.com/LostAttractor/kaguya/client/tui"
+	"github.com/LostAttractor/kaguya/pkg/clitable"
 	"github.com/spf13/cobra"
 )
 
@@ -19,7 +20,7 @@ func newObserveTUICommand(connection *Connection, colorMode *string) *cobra.Comm
 		Use:          "ui",
 		Aliases:      []string{"tui", "live", "top", "console"},
 		Short:        "Launch the interactive Hubble + mitmproxy inspired Moon terminal UI.",
-		Example:      "  observe ui\n  observe ui --view l7\n  observe ui --verdict proxy --window 15m\n  dae moon ui --api https://router:9443",
+		Example:      "  observe ui\n  observe ui --view l7\n  observe ui --verdict proxy --window 15m\n  kaguya moon ui --api https://router:9443",
 		Args:         cobra.NoArgs,
 		SilenceUsage: true,
 		RunE: func(cmd *cobra.Command, _ []string) error {

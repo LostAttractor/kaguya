@@ -1,6 +1,7 @@
 /*
  * SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (c) 2022-2025, daeuniverse Organization <dae@v2raya.org>
+ * Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
  */
 
 // Modified from https://github.com/v2fly/v2ray-core/blob/42b166760b2ba8d984e514b830fcd44e23728e43/infra/conf/geodata/memconservative
@@ -12,8 +13,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/daeuniverse/dae/common/assets"
-	"github.com/daeuniverse/dae/common/resource"
+	"github.com/LostAttractor/kaguya/common/assets"
+	"github.com/LostAttractor/kaguya/common/resource"
 	log "github.com/sirupsen/logrus"
 	"google.golang.org/protobuf/proto"
 )

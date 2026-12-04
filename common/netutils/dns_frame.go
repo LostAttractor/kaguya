@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package netutils
 
@@ -8,8 +9,8 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/daeuniverse/dae/common/consts"
-	"github.com/daeuniverse/dae/pkg/outbound/pool"
+	"github.com/LostAttractor/kaguya/common/consts"
+	"github.com/LostAttractor/kaguya/pkg/outbound/pool"
 )
 
 // ReadDNSFrame reads a two-byte length followed by the exact message bytes.

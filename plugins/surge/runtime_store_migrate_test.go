@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package surge
 
@@ -15,8 +16,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/common/persist"
-	surgeapi "github.com/daeuniverse/dae/plugins/surge/api"
+	"github.com/LostAttractor/kaguya/common/persist"
+	surgeapi "github.com/LostAttractor/kaguya/plugins/surge/api"
 )
 
 func TestRuntimeStoreMigrate(t *testing.T) {

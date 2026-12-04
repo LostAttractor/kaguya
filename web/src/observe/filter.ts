@@ -1247,7 +1247,7 @@ const VALID_L7 = new Set(["http", "h2", "h3", "ws", "grpc"]);
 const VALID_DIRECTIONS = new Set(["outbound", "inbound"]);
 
 /** Detect Observe flow predicates such as `country(CN) && dport(443)`, including calls still being typed. */
-export function isDaePredicateExpression(raw: string): boolean {
+export function isKaguyaPredicateExpression(raw: string): boolean {
   const trimmed = raw.trim();
   return /^expr\s*:/i.test(trimmed) || trimmed.includes("&&") || trimmed.includes("||") ||
     /^!?\s*\(/.test(trimmed) || /(?:^|[\s!(])[a-z][a-z\d_]*\s*\(/i.test(trimmed);
@@ -1285,12 +1285,12 @@ export function parseQuickFilterToken(raw: string): Partial<FlowFilter> {
   if (/^expr\s*:/i.test(body)) {
     if (isNegated) throw new Error("Negate the predicate, for example expr: !dport(443).");
     const exprBody = body.replace(/^expr\s*:/i, "").trim();
-    if (!exprBody) throw new Error("Enter a dae predicate after expr:.");
+    if (!exprBody) throw new Error("Enter a Kaguya predicate after expr:.");
     return predicatePatch(exprBody);
   }
 
-  // Preserve the leading negation of a dae predicate such as !domain(...).
-  if (!/^[-!]?(?:domain|host):\s*(?:regexp|regex)\s*:/i.test(trimmed) && isDaePredicateExpression(trimmed)) {
+  // Preserve the leading negation of a Kaguya predicate such as !domain(...).
+  if (!/^[-!]?(?:domain|host):\s*(?:regexp|regex)\s*:/i.test(trimmed) && isKaguyaPredicateExpression(trimmed)) {
     return predicatePatch(trimmed);
   }
 
@@ -1611,7 +1611,7 @@ function compactSingleRuleClause(rawClause: string): string {
 }
 
 /**
- * Condense verbose dae routing rule expressions cleanly for compact edge pills,
+ * Condense verbose Kaguya routing rule expressions cleanly for compact edge pills,
  * cluster headers, card footers, and Traffic Log chips (keeping raw expression in tooltips/titles).
  */
 export function formatRuleCompact(raw: string): string {
@@ -1709,7 +1709,7 @@ function formatReadableSingleClause(rawClause: string): string {
 }
 
 /**
- * Format a dae routing rule cleanly while preserving full readable matcher syntax
+ * Format a Kaguya routing rule cleanly while preserving full readable matcher syntax
  * (e.g. `dip(geoip: cn)`, `domain(suffix: bilibili.com)`, `l4proto(udp)`, `fallback`).
  * Strips only redundant `rule:` / `policy:` prefixes, redundant outer quotes, and trailing `-> outbound`.
  */

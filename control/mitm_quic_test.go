@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
@@ -17,15 +18,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/api"
-	"github.com/daeuniverse/dae/common"
-	localca "github.com/daeuniverse/dae/component/ca"
-	"github.com/daeuniverse/dae/component/mitm"
-	"github.com/daeuniverse/dae/component/outbound"
-	"github.com/daeuniverse/dae/component/outbound/dialer"
-	"github.com/daeuniverse/dae/component/plugin"
-	"github.com/daeuniverse/dae/pkg/membuffer"
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
+	"github.com/LostAttractor/kaguya/api"
+	"github.com/LostAttractor/kaguya/common"
+	localca "github.com/LostAttractor/kaguya/component/ca"
+	"github.com/LostAttractor/kaguya/component/mitm"
+	"github.com/LostAttractor/kaguya/component/outbound"
+	"github.com/LostAttractor/kaguya/component/outbound/dialer"
+	"github.com/LostAttractor/kaguya/component/plugin"
+	"github.com/LostAttractor/kaguya/pkg/membuffer"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy"
 	"github.com/LostAttractor/quic-go"
 	"github.com/LostAttractor/quic-go/http3"
 )

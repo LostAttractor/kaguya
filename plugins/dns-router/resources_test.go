@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package dnsrouter
 
@@ -10,10 +11,10 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/daeuniverse/dae/component/plugin"
-	"github.com/daeuniverse/dae/component/pluginhost"
-	"github.com/daeuniverse/dae/pkg/config_parser"
-	"github.com/daeuniverse/dae/pkg/geodata"
+	"github.com/LostAttractor/kaguya/component/plugin"
+	"github.com/LostAttractor/kaguya/component/pluginhost"
+	"github.com/LostAttractor/kaguya/pkg/config_parser"
+	"github.com/LostAttractor/kaguya/pkg/geodata"
 	dns "github.com/miekg/dns"
 	"google.golang.org/protobuf/proto"
 )

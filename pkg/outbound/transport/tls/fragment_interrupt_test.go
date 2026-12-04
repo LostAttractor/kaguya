@@ -10,10 +10,10 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/daeuniverse/dae/pkg/outbound/dialer"
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
-	transporttls "github.com/daeuniverse/dae/pkg/outbound/transport/tls"
-	"github.com/daeuniverse/dae/pkg/outbound/transport/ws"
+	"github.com/LostAttractor/kaguya/pkg/outbound/dialer"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy"
+	transporttls "github.com/LostAttractor/kaguya/pkg/outbound/transport/tls"
+	"github.com/LostAttractor/kaguya/pkg/outbound/transport/ws"
 )
 
 type fragmentWriteResult struct {

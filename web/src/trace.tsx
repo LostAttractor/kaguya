@@ -509,7 +509,7 @@ function TraceStep({ step, extraHint, activePolicy }: { step: ExplainStep; extra
   const triggerRef = useRef<HTMLDivElement>(null);
   const info = classifyStep(step);
   const { condition, target } = splitRuleExpression(step.expression);
-  const originTag = info.origin === "internal" ? "dae internal" : info.origin === "plugin" ? "plugin" : "";
+  const originTag = info.origin === "internal" ? "Kaguya internal" : info.origin === "plugin" ? "plugin" : "";
   const hint = extraHint || (originTag && !info.muted ? (info.hint ? `${originTag} · ${info.hint}` : originTag) : info.hint);
   const textTone = info.muted ? "text-kumo-subtle" : info.category === "selected" ? "font-medium text-kumo-default" : "text-kumo-default";
   const targetTone = info.muted ? "text-kumo-subtle" : "font-medium text-kumo-default";
@@ -549,7 +549,7 @@ function TraceStep({ step, extraHint, activePolicy }: { step: ExplainStep; extra
       {open && <>
         {(step.section === "rules" || step.policy || info.origin) && <div className="trace-step-meta flex flex-wrap items-center gap-1.5">
           {step.section === "rules" && <Badge variant="secondary">Rules</Badge>}
-          {info.origin && <Badge variant="secondary">{info.origin === "internal" ? "dae internal" : "Plugin"}</Badge>}
+          {info.origin && <Badge variant="secondary">{info.origin === "internal" ? "Kaguya internal" : "Plugin"}</Badge>}
           <PolicyBadge step={step} />
         </div>}
         <p>{detailReason}</p>
@@ -625,7 +625,7 @@ function partitionNodes(nodes: StepNode[], mode: TreeMode): TreeSegment[] {
 function injectedRunSummary(nodes: StepNode[]): string {
   const hasInternal = nodes.some(node => node.info.origin === "internal");
   const hasPlugin = nodes.some(node => node.info.origin === "plugin");
-  const noun = hasInternal && hasPlugin ? "dae internal / plugin rule" : hasInternal ? "dae internal rule" : "plugin rule";
+  const noun = hasInternal && hasPlugin ? "Kaguya internal / plugin rule" : hasInternal ? "Kaguya internal rule" : "plugin rule";
   const allCapture = nodes.every(node => node.step.action === "capture");
   const allBypass = nodes.every(node => node.step.parent?.endsWith("/api_bypass"));
   const allSkipped = nodes.every(node => node.info.category === "skipped");
@@ -862,7 +862,7 @@ function outcome(result: ExplainResult, kind: DiagnosticKind) {
   switch (decision.verdict) {
     case "kernel_direct": return ["Direct in the kernel", "This connection passes through the kernel without a userspace handoff."];
     case "drop": return ["Connection blocked", "The current rules or outbound availability policy block this connection."];
-    case "userspace": return [decision.outbound === "direct" ? "Direct through userspace" : decision.outbound ? `Routed via ${decision.outbound}` : "Handled in userspace", "The connection is handed to dae in userspace."];
+    case "userspace": return [decision.outbound === "direct" ? "Direct through userspace" : decision.outbound ? `Routed via ${decision.outbound}` : "Handled in userspace", "The connection is handed to Kaguya in userspace."];
     case "local_response": return ["Answered locally", "A plugin provides a local response."];
     case "analysis": {
       if (kind === "domain") return [result.domains?.length ? `${result.domains.length} cached domain records` : "No cached domain records", "The details show each record's source and kernel presence. No DNS lookup is sent."];

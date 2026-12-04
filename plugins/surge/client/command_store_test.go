@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package client
 
@@ -14,15 +15,15 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/daeuniverse/dae/api"
-	"github.com/daeuniverse/dae/client/cli"
-	"github.com/daeuniverse/dae/client/plugincli"
-	"github.com/daeuniverse/dae/internal/testutil"
-	surgeapi "github.com/daeuniverse/dae/plugins/surge/api"
+	"github.com/LostAttractor/kaguya/api"
+	"github.com/LostAttractor/kaguya/client/cli"
+	"github.com/LostAttractor/kaguya/client/plugincli"
+	"github.com/LostAttractor/kaguya/internal/testutil"
+	surgeapi "github.com/LostAttractor/kaguya/plugins/surge/api"
 )
 
 func TestStoreMigrationCommandUsesAPI(t *testing.T) {
-	t.Setenv("DAE_API_KEY", "store-secret")
+	t.Setenv("KAGUYA_API_KEY", "store-secret")
 	for _, test := range []struct {
 		name, instance, from, to, errorText string
 		count, status, queries, mutations   int
@@ -60,7 +61,7 @@ func TestStoreMigrationCommandUsesAPI(t *testing.T) {
 					}
 				case "POST /api/plugins/personal/actions/store/migrate":
 					mutations.Add(1)
-					if r.Header.Get("X-Dae-API") != "1" {
+					if r.Header.Get("X-Kaguya-API") != "1" {
 						t.Error("missing mutation marker")
 					}
 					var request surgeapi.ScriptStoreMigrateRequest
@@ -79,7 +80,7 @@ func TestStoreMigrationCommandUsesAPI(t *testing.T) {
 				}
 			}))
 			defer server.Close()
-			t.Setenv("DAE_API_CA", testutil.TLSFile(t, server))
+			t.Setenv("KAGUYA_API_CA", testutil.TLSFile(t, server))
 			command := cli.NewPluginsCommand(map[string]plugincli.CommandBuilder{"surge": Commands})
 			var output bytes.Buffer
 			command.SetOut(&output)

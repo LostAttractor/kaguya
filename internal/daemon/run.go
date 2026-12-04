@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package daemon
 
@@ -15,24 +16,24 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/daeuniverse/dae/api"
-	"github.com/daeuniverse/dae/common"
-	"github.com/daeuniverse/dae/common/assets"
-	"github.com/daeuniverse/dae/common/filewatch"
-	"github.com/daeuniverse/dae/common/netutils"
-	"github.com/daeuniverse/dae/common/resource"
-	"github.com/daeuniverse/dae/common/stats"
-	"github.com/daeuniverse/dae/component/plugin"
-	"github.com/daeuniverse/dae/component/settings"
-	"github.com/daeuniverse/dae/config"
-	"github.com/daeuniverse/dae/control"
-	"github.com/daeuniverse/dae/internal/apiserver"
-	"github.com/daeuniverse/dae/internal/handoff"
+	"github.com/LostAttractor/kaguya/api"
+	"github.com/LostAttractor/kaguya/common"
+	"github.com/LostAttractor/kaguya/common/assets"
+	"github.com/LostAttractor/kaguya/common/filewatch"
+	"github.com/LostAttractor/kaguya/common/netutils"
+	"github.com/LostAttractor/kaguya/common/resource"
+	"github.com/LostAttractor/kaguya/common/stats"
+	"github.com/LostAttractor/kaguya/component/plugin"
+	"github.com/LostAttractor/kaguya/component/settings"
+	"github.com/LostAttractor/kaguya/config"
+	"github.com/LostAttractor/kaguya/control"
+	"github.com/LostAttractor/kaguya/internal/apiserver"
+	"github.com/LostAttractor/kaguya/internal/handoff"
 	log "github.com/sirupsen/logrus"
 )
 
 const (
-	StatusSocketPath = "/var/run/dae.sock"
+	StatusSocketPath = "/var/run/kaguya.sock"
 	shutdownTimeout  = 15 * time.Second
 )
 
@@ -70,10 +71,10 @@ func Run(conf *config.Config, geoDirs []string, definitions map[string]plugin.De
 			return errors.New("interception interfaces changed during replacement")
 		}
 		hostns := incoming.take("hostns")
-		daens := incoming.take("daens")
-		err := control.BorrowDaeNetns(int(hostns.Fd()), int(daens.Fd()), manifest.HostIndex, manifest.PeerIndex)
+		kaguyans := incoming.take("kaguyans")
+		err := control.BorrowKaguyaNetns(int(hostns.Fd()), int(kaguyans.Fd()), manifest.HostIndex, manifest.PeerIndex)
 		_ = hostns.Close()
-		_ = daens.Close()
+		_ = kaguyans.Close()
 		if err != nil {
 			return err
 		}
@@ -209,7 +210,7 @@ func Run(conf *config.Config, geoDirs []string, definitions map[string]plugin.De
 	ingressErrors := make(chan error, 1)
 	ready := make(chan bool, 1)
 	go func() {
-		_, err := control.GetDaeNetns().With(func() (*control.Listener, error) {
+		_, err := control.GetKaguyaNetns().With(func() (*control.Listener, error) {
 			return datapath.ListenAndServe(ready, conf.Global.TproxyPort)
 		})
 		if err == nil {

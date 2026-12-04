@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 package control
 
 import (
@@ -8,11 +9,11 @@ import (
 	"slices"
 	"time"
 
-	"github.com/daeuniverse/dae/api"
-	"github.com/daeuniverse/dae/common/macaddr"
-	"github.com/daeuniverse/dae/component/outbound"
-	"github.com/daeuniverse/dae/component/outbound/dialer"
-	"github.com/daeuniverse/dae/component/settings"
+	"github.com/LostAttractor/kaguya/api"
+	"github.com/LostAttractor/kaguya/common/macaddr"
+	"github.com/LostAttractor/kaguya/component/outbound"
+	"github.com/LostAttractor/kaguya/component/outbound/dialer"
+	"github.com/LostAttractor/kaguya/component/settings"
 	log "github.com/sirupsen/logrus"
 )
 

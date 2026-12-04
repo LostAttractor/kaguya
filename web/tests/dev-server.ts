@@ -15,7 +15,7 @@ import { serverPort } from "./server.ts";
 const configFile = fileURLToPath(new URL("../vite.config.ts", import.meta.url));
 
 test("local deployment and development settings leave production assets byte-identical", async t => {
-  const directory = await mkdtemp(join(tmpdir(), "dae-web-build-"));
+  const directory = await mkdtemp(join(tmpdir(), "kaguya-web-build-"));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const web = fileURLToPath(new URL("..", import.meta.url));
   await mkdir(join(directory, "tooling"));
@@ -41,13 +41,13 @@ test("local deployment and development settings leave production assets byte-ide
   };
   const expected = await build(process.env);
   for (const path of [".env.local", ".env.production"]) {
-    await writeFile(join(directory, path), "DAE_API_URL=broken\nNODE_ENV=development\nVITE_LOCAL_MARKER=local\n");
+    await writeFile(join(directory, path), "KAGUYA_API_URL=broken\nNODE_ENV=development\nVITE_LOCAL_MARKER=local\n");
   }
   for (const path of [".postcssrc.json", "src/tsconfig.json"]) await writeFile(join(directory, path), "invalid JSON");
   await writeFile(join(directory, "src/local draft.md"), "z-[456789]");
   await writeFile(join(directory, "src/public/local.ts"), 'export const marker = "z-[987654]";');
   const actual = await build({ ...process.env, NODE_ENV: "development", VITE_USER_NODE_ENV: "development",
-    VITE_LOCAL_MARKER: "from-shell", DAE_API_URL: "https://local.example:9443", DAE_DEV_TLS_KEY: "/missing" });
+    VITE_LOCAL_MARKER: "from-shell", KAGUYA_API_URL: "https://local.example:9443", KAGUYA_DEV_TLS_KEY: "/missing" });
   assert.deepEqual(Object.keys(actual).sort(), Object.keys(expected).sort());
   for (const path of Object.keys(expected)) assert.ok(actual[path]!.equals(expected[path]!), path);
 });
@@ -59,12 +59,12 @@ test("deployment target accepts only HTTPS origins, including proxy domains", ()
   assert.equal(apiTarget("https://API.Example.com:443/"), "https://api.example.com");
   assert.equal(apiTarget("https://[2001:db8::1]:9080"), "https://[2001:db8::1]:9080");
   for (const value of ["192.0.2.1:9080", "http://192.0.2.1", "http://router.local", "https://key@192.0.2.1", "https://192.0.2.1/api", "https://192.0.2.1/?key=secret", "https://192.0.2.1/?", "https://api.example/#fragment", "https://api.example/#", "https://api.example:", "https://api.example:0", "https://api.example:65536", "https://[fe80::1%25eth0]", " https://api.example", "https://api.example;script-src"]) {
-    assert.throws(() => apiTarget(value), /DAE_API_URL/);
+    assert.throws(() => apiTarget(value), /KAGUYA_API_URL/);
   }
 });
 
 test("Vite serves independent assets and reloads changed source", async t => {
-  const directory = await mkdtemp(join(tmpdir(), "dae-vite-"));
+  const directory = await mkdtemp(join(tmpdir(), "kaguya-vite-"));
   t.after(() => rm(directory, { recursive: true, force: true }));
   await writeFile(join(directory, "index.html"), '<div id="app"></div><script type="module" src="/probe.ts"></script>');
   const stylesheet = fileURLToPath(new URL("../src/style.css", import.meta.url));
@@ -72,7 +72,7 @@ test("Vite serves independent assets and reloads changed source", async t => {
   await writeFile(join(directory, "probe.css"), ':root { --probe: 1; }');
   const target = "https://api.example.com:9080";
   const previous = process.env;
-  process.env = { ...previous, DAE_API_URL: target, DAE_DEV_TLS_CERT: "", DAE_DEV_TLS_KEY: "" };
+  process.env = { ...previous, KAGUYA_API_URL: target, KAGUYA_DEV_TLS_CERT: "", KAGUYA_DEV_TLS_KEY: "" };
   let vite;
   try {
     vite = await createServer({
@@ -82,9 +82,9 @@ test("Vite serves independent assets and reloads changed source", async t => {
       server: { port: 0, fs: { allow: [directory, fileURLToPath(new URL("..", import.meta.url))] } },
       optimizeDeps: { noDiscovery: true },
     });
-    process.env.DAE_API_URL = "not-an-origin";
+    process.env.KAGUYA_API_URL = "not-an-origin";
     const options = { configFile, logLevel: "silent" as const };
-    await assert.rejects(resolveConfig(options, "serve"), /DAE_API_URL/);
+    await assert.rejects(resolveConfig(options, "serve"), /KAGUYA_API_URL/);
     assert.equal((await resolveConfig(options, "build")).envDir, false);
     assert.equal((await resolveConfig(options, "serve", "production", "production", true)).envDir, false);
   } finally {
@@ -94,7 +94,7 @@ test("Vite serves independent assets and reloads changed source", async t => {
   await vite.listen();
   assert.ok(vite.httpServer);
   const origin = `http://127.0.0.1:${serverPort(vite.httpServer)}`;
-  assert.deepEqual(await (await fetch(`${origin}/dae-web.json`)).json(), { api_origin: target });
+  assert.deepEqual(await (await fetch(`${origin}/kaguya-web.json`)).json(), { api_origin: target });
 
   await t.test("HTML, Tailwind styles and component updates use Vite", async () => {
     const html = await (await fetch(origin)).text();
@@ -135,40 +135,40 @@ test("Vite serves independent assets and reloads changed source", async t => {
 });
 
 test("only the dev server reads the TLS pair and serves its certificate", async t => {
-  const directory = await mkdtemp(join(tmpdir(), "dae-vite-tls-"));
+  const directory = await mkdtemp(join(tmpdir(), "kaguya-vite-tls-"));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const cert = join(directory, "cert.pem"), key = join(directory, "key.pem");
   const config = { configFile, root: directory, logLevel: "silent" as const, server: { port: 0 }, optimizeDeps: { noDiscovery: true } };
   const previous = process.env;
-  process.env = { ...previous, DAE_API_URL: "", DAE_DEV_TLS_CERT: cert, DAE_DEV_TLS_KEY: "", DAE_API_CA: "" };
+  process.env = { ...previous, KAGUYA_API_URL: "", KAGUYA_DEV_TLS_CERT: cert, KAGUYA_DEV_TLS_KEY: "", KAGUYA_API_CA: "" };
   t.after(() => { process.env = previous; });
-  await assert.rejects(resolveConfig(config, "serve"), /Set both DAE_DEV_TLS_CERT and DAE_DEV_TLS_KEY/);
+  await assert.rejects(resolveConfig(config, "serve"), /Set both KAGUYA_DEV_TLS_CERT and KAGUYA_DEV_TLS_KEY/);
   assert.equal((await resolveConfig(config, "build")).server.https, undefined);
   assert.equal((await resolveConfig(config, "serve", "production", "production", true)).preview.https, undefined);
   const linked = join(directory, "workspace-key");
   await symlink(configFile, linked);
-  process.env.DAE_DEV_TLS_KEY = linked;
+  process.env.KAGUYA_DEV_TLS_KEY = linked;
   await assert.rejects(resolveConfig(config, "serve"), /outside the workspace/);
-  process.env.DAE_DEV_TLS_KEY = key;
+  process.env.KAGUYA_DEV_TLS_KEY = key;
   await assert.rejects(resolveConfig(config, "serve"), /ENOENT/);
 
   execFileSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
     "-subj", "/CN=dev", "-addext", "subjectAltName=IP:127.0.0.1", "-keyout", key, "-out", cert], { stdio: "ignore" });
   const router = { ...config, mode: "router" };
-  process.env.DAE_API_URL = "";
-  await assert.rejects(resolveConfig(router, "serve"), /Set DAE_API_URL/);
+  process.env.KAGUYA_API_URL = "";
+  await assert.rejects(resolveConfig(router, "serve"), /Set KAGUYA_API_URL/);
   for (const host of ["127.0.0.1", "localhost"]) {
-    process.env.DAE_API_URL = `https://${host}:5173`;
+    process.env.KAGUYA_API_URL = `https://${host}:5173`;
     await assert.rejects(resolveConfig({ ...router, server: { port: 5173 } }, "serve"), /not the Vite dev server/);
   }
-  process.env.DAE_API_URL = "https://192.0.2.1:9080";
+  process.env.KAGUYA_API_URL = "https://192.0.2.1:9080";
   await assert.rejects(resolveConfig({ ...router, server: { host: true } }, "serve"), /must bind to 127.0.0.1/);
   const build = await resolveConfig(router, "build");
   assert.equal(build.server.proxy, undefined);
-  process.env.DAE_DEV_TLS_KEY = process.env.DAE_DEV_TLS_CERT = "";
-  await assert.rejects(resolveConfig(router, "serve"), /Set both DAE_DEV_TLS_CERT and DAE_DEV_TLS_KEY/);
-  process.env.DAE_DEV_TLS_CERT = cert;
-  process.env.DAE_DEV_TLS_KEY = key;
+  process.env.KAGUYA_DEV_TLS_KEY = process.env.KAGUYA_DEV_TLS_CERT = "";
+  await assert.rejects(resolveConfig(router, "serve"), /Set both KAGUYA_DEV_TLS_CERT and KAGUYA_DEV_TLS_KEY/);
+  process.env.KAGUYA_DEV_TLS_CERT = cert;
+  process.env.KAGUYA_DEV_TLS_KEY = key;
   const vite = await createServer(config);
   t.after(() => vite.close());
   await vite.listen();

@@ -4,8 +4,8 @@ import (
 	"context"
 	"net"
 
-	"github.com/daeuniverse/dae/pkg/outbound/protocol"
-	"github.com/daeuniverse/dae/pkg/outbound/protocol/tuic/common"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol/tuic/common"
 )
 
 type clientRing struct {

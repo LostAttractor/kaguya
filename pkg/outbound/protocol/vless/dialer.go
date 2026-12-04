@@ -6,12 +6,12 @@ import (
 	"fmt"
 	"net"
 
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
-	"github.com/daeuniverse/dae/pkg/outbound/pool"
-	"github.com/daeuniverse/dae/pkg/outbound/protocol"
-	"github.com/daeuniverse/dae/pkg/outbound/protocol/socks5"
-	"github.com/daeuniverse/dae/pkg/outbound/protocol/vless/encryption"
-	"github.com/daeuniverse/dae/pkg/outbound/protocol/vless/vision"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy"
+	"github.com/LostAttractor/kaguya/pkg/outbound/pool"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol/socks5"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol/vless/encryption"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol/vless/vision"
 )
 
 const XRV = "xtls-rprx-vision"

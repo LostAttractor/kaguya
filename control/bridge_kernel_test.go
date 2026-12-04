@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
@@ -10,7 +11,7 @@ import (
 
 	"github.com/cilium/ebpf"
 	"github.com/cilium/ebpf/btf"
-	"github.com/daeuniverse/dae/common/consts"
+	"github.com/LostAttractor/kaguya/common/consts"
 )
 
 // Exercise optional CO-RE relocations even on a host with bridge netfilter.

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package cli
 
@@ -10,9 +11,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/daeuniverse/dae/api"
-	"github.com/daeuniverse/dae/client/tui"
-	"github.com/daeuniverse/dae/pkg/clitable"
+	"github.com/LostAttractor/kaguya/api"
+	"github.com/LostAttractor/kaguya/client/tui"
+	"github.com/LostAttractor/kaguya/pkg/clitable"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 )
@@ -368,7 +369,7 @@ func (f *observeFlowFlags) toFilter() (api.FlowFilter, error) {
 }
 
 // NewObserveCommand builds the administrator-only Moon observability command tree
-// shared by dae and dae-client.
+// shared by kaguya and kaguya-client.
 func NewObserveCommand() *cobra.Command {
 	var connection Connection
 	var raw bool

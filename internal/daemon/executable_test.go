@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package daemon
 
@@ -15,7 +16,7 @@ func TestReplacementUsesExecutableContents(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer self.Close()
-	copy, err := os.Create(filepath.Join(t.TempDir(), "dae"))
+	copy, err := os.Create(filepath.Join(t.TempDir(), "kaguya"))
 	if err != nil {
 		t.Fatal(err)
 	}

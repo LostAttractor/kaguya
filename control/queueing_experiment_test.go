@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
 // The queueing experiment drives the real UDP task pool, packet writes and
 // outbound chain (direct TCP, Shadowsocks 2022, sing-mux smux) between two
 // network namespaces that scripts/tests/queueing sets up. The client plays
-// the LAN and dae; the server relays with in-tree fixtures and reflects
-// probes. Both run only with DAE_QUEUE_EXP=1; see the script for variables.
+// the LAN and kaguya; the server relays with in-tree fixtures and reflects
+// probes. Both run only with KAGUYA_QUEUE_EXP=1; see the script for variables.
 
 import (
 	"bytes"
@@ -34,14 +35,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
-	"github.com/daeuniverse/dae/pkg/outbound/protocol"
-	"github.com/daeuniverse/dae/pkg/outbound/protocol/direct"
-	"github.com/daeuniverse/dae/pkg/outbound/protocol/shadowsocks_2022"
-	"github.com/daeuniverse/dae/pkg/outbound/protocol/shadowsocks_2022/ss2022test"
-	"github.com/daeuniverse/dae/pkg/outbound/protocol/socks5"
-	"github.com/daeuniverse/dae/pkg/outbound/transport/singmux"
-	"github.com/daeuniverse/dae/pkg/outbound/transport/singmux/smuxtest"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol/direct"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol/shadowsocks_2022"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol/shadowsocks_2022/ss2022test"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol/socks5"
+	"github.com/LostAttractor/kaguya/pkg/outbound/transport/singmux"
+	"github.com/LostAttractor/kaguya/pkg/outbound/transport/singmux/smuxtest"
 	quic "github.com/LostAttractor/quic-go"
 	"github.com/vishvananda/netlink"
 	"github.com/vishvananda/netlink/nl"
@@ -70,8 +71,8 @@ var (
 )
 
 func qexpEnv(t *testing.T, name, fallback string) string {
-	if os.Getenv("DAE_QUEUE_EXP") != "1" {
-		t.Skip("queueing experiment: set DAE_QUEUE_EXP=1 and run scripts/tests/queueing")
+	if os.Getenv("KAGUYA_QUEUE_EXP") != "1" {
+		t.Skip("queueing experiment: set KAGUYA_QUEUE_EXP=1 and run scripts/tests/queueing")
 	}
 	if value := os.Getenv(name); value != "" {
 		return value
@@ -737,7 +738,7 @@ func qexpReportLoss(report map[string]any, workload map[string]int, udp string, 
 	report["upload_unaccounted"] = lostUpload - droppedUpload - qdiscDropped
 }
 
-// TestQueueingExperimentClient plays the LAN and dae: it runs the workload
+// TestQueueingExperimentClient plays the LAN and kaguya: it runs the workload
 // of QEXP_WORKLOAD through the outbound and writes a JSON report to
 // QEXP_OUT.
 func TestQueueingExperimentClient(t *testing.T) {
@@ -823,7 +824,7 @@ func TestQueueingExperimentClient(t *testing.T) {
 		t.Fatalf("QEXP_UDP=%s", udp)
 	}
 	// With QEXP_LAN_RATE, replies reach the LAN host, on a loopback shaped to
-	// that rate, from transparent sockets of their sources, as dae sends
+	// that rate, from transparent sockets of their sources, as kaguya sends
 	// them; otherwise the test takes them from the endpoints. The shaping
 	// ends with the load, so that the final counts get through.
 	var lan *AnyfromPool

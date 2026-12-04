@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package apiserver
 
@@ -10,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/daeuniverse/dae/api"
+	"github.com/LostAttractor/kaguya/api"
 )
 
 type resourceStoreTest struct{ calls int }
@@ -48,7 +49,7 @@ func TestResourceRefreshAPIValidation(t *testing.T) {
 			if test.key != "" {
 				r.Header.Set("Authorization", "Bearer "+test.key)
 			}
-			r.Header.Set("X-Dae-API", test.marker)
+			r.Header.Set("X-Kaguya-API", test.marker)
 			if test.origin != "" {
 				r.Header.Set("Origin", test.origin)
 			}
@@ -84,7 +85,7 @@ func TestReadOnlyOperationRoutesNeverSubmit(t *testing.T) {
 					r := httptest.NewRequestWithContext(t.Context(), method, "https://192.0.2.1:9080"+test.path, strings.NewReader(test.body))
 					var local net.Addr = &net.TCPAddr{IP: net.ParseIP("192.0.2.1"), Port: 9080}
 					if transport == "unix" {
-						local = &net.UnixAddr{Net: "unix", Name: "dae.sock"}
+						local = &net.UnixAddr{Net: "unix", Name: "kaguya.sock"}
 						server := &Server{}
 						server.SetLocalServices(LocalServices{Operations: store})
 						handler = server

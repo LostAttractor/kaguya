@@ -487,7 +487,7 @@ export default function TopologyView({
       }
       if (e.key === "c") {
         e.preventDefault();
-        window.dispatchEvent(new CustomEvent("dae-toggle-capture"));
+        window.dispatchEvent(new CustomEvent("kaguya-toggle-capture"));
         return;
       }
       if (e.key === "i") {

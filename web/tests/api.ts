@@ -44,8 +44,8 @@ test("fixed target, cookies and explicit raw-key login never use browser storage
       assert.equal(call.options.redirect, "error");
     }
     assert.equal((calls[0]!.options.headers as Record<string, string>).Authorization, "Bearer raw-key");
-    assert.equal((calls[0]!.options.headers as Record<string, string>)["X-Dae-API"], "1");
-    assert.equal((calls[2]!.options.headers as Record<string, string>)["X-Dae-API"], "1");
+    assert.equal((calls[0]!.options.headers as Record<string, string>)["X-Kaguya-API"], "1");
+    assert.equal((calls[2]!.options.headers as Record<string, string>)["X-Kaguya-API"], "1");
     for (const call of calls.slice(1)) assert.equal(new Headers(call.options.headers).get("Authorization"), null);
     await assert.rejects(api.request("https://evil.example/api/session", "PUT"), /Invalid API/);
     await assert.rejects(api.request("//evil.example/api/session", "PUT"), /Invalid API/);

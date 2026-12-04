@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 package daemon
 
 import (
@@ -7,11 +8,11 @@ import (
 	"net/netip"
 	"os"
 
-	"github.com/daeuniverse/dae/api"
-	"github.com/daeuniverse/dae/component/network"
-	"github.com/daeuniverse/dae/config"
-	"github.com/daeuniverse/dae/internal/apiserver"
-	"github.com/daeuniverse/dae/internal/webui"
+	"github.com/LostAttractor/kaguya/api"
+	"github.com/LostAttractor/kaguya/component/network"
+	"github.com/LostAttractor/kaguya/config"
+	"github.com/LostAttractor/kaguya/internal/apiserver"
+	"github.com/LostAttractor/kaguya/internal/webui"
 )
 
 func prepareAPIServer(current *apiserver.Server, api config.API, interfaces []string, manager *network.InterfaceManager, hold bool) (*apiserver.Server, *apiserver.InterfaceUpdate, error) {
@@ -50,7 +51,7 @@ func daemonAPIHandler(api *apiserver.Handler, enabled bool, testTargets ...netip
 	if !enabled {
 		return api.WithWeb(http.NotFoundHandler())
 	}
-	return api.WithWeb(webui.Handler(os.Getenv("DAE_WEB_ROOT"), testTargets...))
+	return api.WithWeb(webui.Handler(os.Getenv("KAGUYA_WEB_ROOT"), testTargets...))
 }
 
 func (a *application) apiHandler() *apiserver.Handler {

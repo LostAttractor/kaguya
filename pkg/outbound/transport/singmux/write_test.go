@@ -9,7 +9,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/daeuniverse/dae/pkg/outbound/protocol/socks5"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol/socks5"
 )
 
 type streamWriteFunc struct {

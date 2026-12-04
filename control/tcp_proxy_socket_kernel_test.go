@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
@@ -15,8 +16,8 @@ import (
 	"time"
 
 	"github.com/cilium/ebpf"
-	"github.com/daeuniverse/dae/common/consts"
-	"github.com/daeuniverse/dae/component/plugin"
+	"github.com/LostAttractor/kaguya/common/consts"
+	"github.com/LostAttractor/kaguya/component/plugin"
 	"github.com/vishvananda/netlink"
 	"github.com/vishvananda/netns"
 	"golang.org/x/sys/unix"
@@ -31,7 +32,7 @@ func TestTCPProxyTupleKeepsAcceptedSocket(t *testing.T) {
 			for _, index := range []string{"missing", "hit", "full", "listener"} {
 				t.Run(fmt.Sprintf("%s/separate-netns=%t/index=%s", network, separate, index), func(t *testing.T) {
 					proxyID := int32(-1)
-					if separate && os.Getenv("DAE_TEST_ISOLATED") != "1" {
+					if separate && os.Getenv("KAGUYA_TEST_ISOLATED") != "1" {
 						t.Skip("requires an isolated network namespace")
 					}
 					runtime.LockOSThread()
@@ -84,7 +85,7 @@ func TestTCPProxyTupleKeepsAcceptedSocket(t *testing.T) {
 						t.Fatal(err)
 					}
 					if separate {
-						ns := &DaeNetns{daeNs: proxy}
+						ns := &KaguyaNetns{kaguyaNs: proxy}
 						if err := ns.setupNetnsID(); err != nil {
 							t.Fatal(err)
 						}
@@ -164,7 +165,7 @@ func TestTCPProxyTupleKeepsAcceptedSocket(t *testing.T) {
 					}
 					syn[len(syn)-7] = 0x10
 					run(syn, 7)
-					// dae's live socket owns every segment of its flow.
+					// kaguya's live socket owns every segment of its flow.
 					for _, flags := range []byte{0x10, 0x11, 0x14, 0x12} {
 						packet := slices.Clone(syn)
 						packet[len(packet)-7] = flags

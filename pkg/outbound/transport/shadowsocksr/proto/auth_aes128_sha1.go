@@ -1,7 +1,7 @@
 package proto
 
 import (
-	"github.com/daeuniverse/dae/pkg/outbound/common"
+	"github.com/LostAttractor/kaguya/pkg/outbound/common"
 )
 
 func NewAuthAES128SHA1() IProtocol {

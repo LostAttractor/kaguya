@@ -13,15 +13,15 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
-	"github.com/daeuniverse/dae/pkg/outbound/pool"
-	tuiccommon "github.com/daeuniverse/dae/pkg/outbound/protocol/tuic/common"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy"
+	"github.com/LostAttractor/kaguya/pkg/outbound/pool"
+	tuiccommon "github.com/LostAttractor/kaguya/pkg/outbound/protocol/tuic/common"
 
 	"github.com/LostAttractor/quic-go"
 
-	P "github.com/daeuniverse/dae/pkg/outbound/protocol"
-	"github.com/daeuniverse/dae/pkg/outbound/protocol/hysteria2/internal/frag"
-	"github.com/daeuniverse/dae/pkg/outbound/protocol/hysteria2/internal/protocol"
+	P "github.com/LostAttractor/kaguya/pkg/outbound/protocol"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol/hysteria2/internal/frag"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol/hysteria2/internal/protocol"
 )
 
 // The datagrams Hysteria2 discards, under its own transport label.

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package daemon
 
@@ -8,16 +9,16 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/daeuniverse/dae/component/mitm"
-	"github.com/daeuniverse/dae/component/plugin"
-	"github.com/daeuniverse/dae/control"
+	"github.com/LostAttractor/kaguya/component/mitm"
+	"github.com/LostAttractor/kaguya/component/plugin"
+	"github.com/LostAttractor/kaguya/control"
 	"github.com/prometheus/client_golang/prometheus"
 )
 
 type endpointMetricsPlugin struct{ counter prometheus.Counter }
 
 func TestMetricsEndpointPublishesPluginLifecycle(t *testing.T) {
-	t.Setenv("DAE_LOCATION_CACHE", t.TempDir())
+	t.Setenv("KAGUYA_LOCATION_CACHE", t.TempDir())
 	var current *endpointMetricsPlugin
 	var pluginMetrics mitm.Metrics
 	handler := newRuntimeMetricsHandler(func() (control.RegistryUsage, bool) { return control.RegistryUsage{}, false }, &pluginMetrics)
@@ -62,11 +63,11 @@ func TestMetricsEndpointPublishesPluginLifecycle(t *testing.T) {
 		}
 		return w.Body.String()
 	}
-	metric := `dae_plugin_fixture_events_total{plugin_instance="local",plugin_type="fixture"} `
+	metric := `kaguya_plugin_fixture_events_total{plugin_instance="local",plugin_type="fixture"} `
 	assert := func(want string) {
 		t.Helper()
 		body := scrape()
-		if !strings.Contains(body, metric+want+"\n") || !strings.Contains(body, "dae_external_counter_read_errors_total") || !strings.Contains(body, "dae_plugin_instance_start_time_seconds") {
+		if !strings.Contains(body, metric+want+"\n") || !strings.Contains(body, "kaguya_external_counter_read_errors_total") || !strings.Contains(body, "kaguya_plugin_instance_start_time_seconds") {
 			t.Fatalf("missing combined metrics: %s", body)
 		}
 	}
@@ -85,7 +86,7 @@ func TestMetricsEndpointPublishesPluginLifecycle(t *testing.T) {
 	if err := second.Close(); err != nil {
 		t.Fatal(err)
 	}
-	if body := scrape(); strings.Contains(body, "dae_plugin_") {
+	if body := scrape(); strings.Contains(body, "kaguya_plugin_") {
 		t.Fatalf("closed instance remains exposed: %s", body)
 	}
 }

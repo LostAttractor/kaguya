@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
@@ -23,8 +24,8 @@ import (
 	"github.com/cilium/ebpf"
 	"github.com/cilium/ebpf/asm"
 	"github.com/cilium/ebpf/link"
-	"github.com/daeuniverse/dae/common/consts"
-	"github.com/daeuniverse/dae/internal/routingabi"
+	"github.com/LostAttractor/kaguya/common/consts"
+	"github.com/LostAttractor/kaguya/internal/routingabi"
 	"github.com/vishvananda/netlink"
 	"github.com/vishvananda/netns"
 	"golang.org/x/sys/unix"
@@ -63,7 +64,7 @@ func TestHostTCXPinNames(t *testing.T) {
 	}
 }
 
-func TestDaeLinkPinNames(t *testing.T) {
+func TestKaguyaLinkPinNames(t *testing.T) {
 	for _, name := range []string{
 		"exit", "exit_next", hostTCXPinName(27, hostTCXWanEgress),
 		fmt.Sprintf("pid_%d", ebpf.AttachCGroupInetSockCreate),
@@ -72,12 +73,12 @@ func TestDaeLinkPinNames(t *testing.T) {
 		fmt.Sprintf("pid_%d", ebpf.AttachCGroupUDP4Sendmsg),
 		fmt.Sprintf("pid_%d", ebpf.AttachCGroupUDP6Sendmsg),
 	} {
-		if !daeLinkPinName(name) {
-			t.Fatalf("did not recognize dae link pin %q", name)
+		if !kaguyaLinkPinName(name) {
+			t.Fatalf("did not recognize kaguya link pin %q", name)
 		}
 	}
 	for _, name := range []string{"user_link", "pid_9999", "pid_01", "tcx_01_0", "exit_backup"} {
-		if daeLinkPinName(name) {
+		if kaguyaLinkPinName(name) {
 			t.Fatalf("accepted unknown link pin %q", name)
 		}
 	}
@@ -161,20 +162,20 @@ func TestPersistentDeviceRouteMapShape(t *testing.T) {
 }
 
 // Re-exec puts every Go thread, netns name, pin and runtime path in disposable
-// namespaces before production setup can delete or replace any dae resource.
+// namespaces before production setup can delete or replace any kaguya resource.
 func TestPersistentKernelLifecycle(t *testing.T) {
 	if os.Geteuid() != 0 {
 		t.Skip("root is required for isolated BPF persistence tests")
 	}
-	if os.Getenv("DAE_PERSISTENCE_ISOLATED") == "" {
+	if os.Getenv("KAGUYA_PERSISTENCE_ISOLATED") == "" {
 		child := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestPersistentKernelLifecycle$", "-test.v")
-		child.Env = append(os.Environ(), "DAE_PERSISTENCE_ISOLATED=1")
+		child.Env = append(os.Environ(), "KAGUYA_PERSISTENCE_ISOLATED=1")
 		for _, kind := range []string{"net", "mnt"} {
 			original, err := os.Readlink("/proc/self/ns/" + kind)
 			if err != nil {
 				t.Fatal(err)
 			}
-			child.Env = append(child.Env, "DAE_PERSISTENCE_HOST_"+kind+"="+original)
+			child.Env = append(child.Env, "KAGUYA_PERSISTENCE_HOST_"+kind+"="+original)
 		}
 		child.SysProcAttr = &syscall.SysProcAttr{Cloneflags: unix.CLONE_NEWNET | unix.CLONE_NEWNS}
 		output, err := child.CombinedOutput()
@@ -227,7 +228,7 @@ func TestPersistentKernelLifecycle(t *testing.T) {
 	start := func(phase string) (*exec.Cmd, io.WriteCloser) {
 		t.Helper()
 		child := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestPersistentKernelProcess$")
-		child.Env = append(os.Environ(), "DAE_PERSISTENCE_PHASE="+phase)
+		child.Env = append(os.Environ(), "KAGUYA_PERSISTENCE_PHASE="+phase)
 		child.Stderr = os.Stderr
 		stdout, err := child.StdoutPipe()
 		if err != nil {
@@ -254,7 +255,7 @@ func TestPersistentKernelLifecycle(t *testing.T) {
 	assertClean := func() {
 		t.Helper()
 		if _, err := os.Stat(kernelPinPath()); !errors.Is(err, os.ErrNotExist) {
-			t.Fatalf("normal Close retained dae pins: %v", err)
+			t.Fatalf("normal Close retained kaguya pins: %v", err)
 		}
 		for _, attach := range []ebpf.AttachType{ebpf.AttachTCXIngress, ebpf.AttachTCXEgress} {
 			programs, err := link.QueryPrograms(link.QueryOptions{Target: device.Attrs().Index, Attach: attach})
@@ -755,7 +756,7 @@ func persistentNativeTCP(t *testing.T) (netlink.Link, func(string), func()) {
 func requirePersistentNamespaces(t *testing.T) {
 	t.Helper()
 	for _, kind := range []string{"net", "mnt"} {
-		original := os.Getenv("DAE_PERSISTENCE_HOST_" + kind)
+		original := os.Getenv("KAGUYA_PERSISTENCE_HOST_" + kind)
 		current, err := os.Readlink("/proc/self/ns/" + kind)
 		if err != nil || original == "" || current == original {
 			t.Fatalf("persistence fixture is not in a private %s namespace: %v", kind, err)
@@ -803,8 +804,8 @@ func (s *offlineOrderSocket) Close() error {
 }
 
 func TestPersistentKernelProcess(t *testing.T) {
-	phase := os.Getenv("DAE_PERSISTENCE_PHASE")
-	if phase == "" || os.Getenv("DAE_PERSISTENCE_ISOLATED") == "" {
+	phase := os.Getenv("KAGUYA_PERSISTENCE_PHASE")
+	if phase == "" || os.Getenv("KAGUYA_PERSISTENCE_ISOLATED") == "" {
 		t.Skip("isolated subprocess helper")
 	}
 	requirePersistentNamespaces(t)
@@ -840,7 +841,7 @@ func TestPersistentKernelProcess(t *testing.T) {
 	if sysctl != manager {
 		t.Fatal("unprepared Runtime closed another Runtime's sysctl manager")
 	}
-	if err := GetDaeNetns().Setup(); err != nil {
+	if err := GetKaguyaNetns().Setup(); err != nil {
 		t.Fatalf("unprepared Runtime closed another Runtime's namespace: %v", err)
 	}
 	bpf := preparation.bpf
@@ -906,7 +907,7 @@ func TestPersistentKernelProcess(t *testing.T) {
 	if binder.reconcileWanWith(nil, nil, netlink.LinkByIndex) {
 		t.Fatal("could not adopt the configured WAN attachment")
 	}
-	// This observation pin belongs to the fixture, outside dae's owned directory.
+	// This observation pin belongs to the fixture, outside kaguya's owned directory.
 	statePin := filepath.Join(consts.BpfPinRoot, "test_exited")
 	if err := os.Remove(statePin); err != nil && !errors.Is(err, os.ErrNotExist) {
 		t.Fatal(err)
@@ -964,7 +965,7 @@ func TestReplacementPinsStayBorrowedUntilReady(t *testing.T) {
 }
 
 func TestHostlessReplacementFailureForcesPrivateRecoveryKernel(t *testing.T) {
-	if os.Geteuid() != 0 || os.Getenv("DAE_TEST_ISOLATED") != "1" {
+	if os.Geteuid() != 0 || os.Getenv("KAGUYA_TEST_ISOLATED") != "1" {
 		t.Skip("requires isolated bpffs and BPF privileges")
 	}
 	root, err := os.MkdirTemp(consts.BpfPinRoot, "hostless-")
@@ -1015,7 +1016,7 @@ func TestHostlessReplacementFailureForcesPrivateRecoveryKernel(t *testing.T) {
 }
 
 func TestFailedRecoveryPrunesUDPTimerPinsKernel(t *testing.T) {
-	if os.Geteuid() != 0 || os.Getenv("DAE_TEST_ISOLATED") != "1" {
+	if os.Geteuid() != 0 || os.Getenv("KAGUYA_TEST_ISOLATED") != "1" {
 		t.Skip("requires root in isolated PID, network and mount namespaces")
 	}
 	for _, mode := range []string{"private", "staged", "recovering", "online-before-ready", "transferred"} {

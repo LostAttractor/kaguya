@@ -10,20 +10,20 @@ import (
 	"runtime"
 	"strings"
 
-	"github.com/daeuniverse/dae/client/cli"
-	"github.com/daeuniverse/dae/client/plugincli"
-	"github.com/daeuniverse/dae/common"
-	"github.com/daeuniverse/dae/config"
-	"github.com/daeuniverse/dae/internal/compiledplugins"
+	"github.com/LostAttractor/kaguya/client/cli"
+	"github.com/LostAttractor/kaguya/client/plugincli"
+	"github.com/LostAttractor/kaguya/common"
+	"github.com/LostAttractor/kaguya/config"
+	"github.com/LostAttractor/kaguya/internal/compiledplugins"
 	"github.com/spf13/cobra"
 )
 
 var (
 	Version = "unknown"
 	rootCmd = &cobra.Command{
-		Use:     "dae",
-		Short:   "dae is a high-performance transparent proxy solution.",
-		Long:    `dae is a high-performance transparent proxy solution.`,
+		Use:     "kaguya",
+		Short:   "Kaguya is a high-performance transparent proxy solution.",
+		Long:    `Kaguya is a high-performance transparent proxy solution.`,
 		Version: Version,
 		CompletionOptions: cobra.CompletionOptions{
 			DisableDefaultCmd: true,
@@ -79,8 +79,9 @@ func init() {
 	rootCmd.Version = strings.Join([]string{
 		Version,
 		fmt.Sprintf("go runtime %v %v/%v", runtime.Version(), runtime.GOOS, runtime.GOARCH),
-		"Copyright (c) 2022-2025 @daeuniverse",
-		"License GNU AGPLv3 <https://github.com/LostAttractor/dae/blob/next/LICENSE>",
+		"Copyright (c) 2022-2025, daeuniverse Organization",
+		"Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>",
+		"License GNU AGPLv3 <https://github.com/LostAttractor/kaguya/blob/main/LICENSE>",
 	}, "\n")
 }
 

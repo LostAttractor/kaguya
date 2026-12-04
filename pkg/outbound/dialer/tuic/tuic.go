@@ -9,11 +9,11 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/daeuniverse/dae/pkg/outbound/common"
-	"github.com/daeuniverse/dae/pkg/outbound/dialer"
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
-	"github.com/daeuniverse/dae/pkg/outbound/protocol"
-	"github.com/daeuniverse/dae/pkg/proxylink"
+	"github.com/LostAttractor/kaguya/pkg/outbound/common"
+	"github.com/LostAttractor/kaguya/pkg/outbound/dialer"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol"
+	"github.com/LostAttractor/kaguya/pkg/proxylink"
 )
 
 func init() {

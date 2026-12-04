@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package clitable
 
@@ -8,7 +9,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/daeuniverse/dae/pkg/terminaltext"
+	"github.com/LostAttractor/kaguya/pkg/terminaltext"
 	"github.com/jedib0t/go-pretty/v6/table"
 	"github.com/jedib0t/go-pretty/v6/text"
 )

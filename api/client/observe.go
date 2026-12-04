@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package client
 
@@ -19,7 +20,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/daeuniverse/dae/api"
+	"github.com/LostAttractor/kaguya/api"
 	"golang.org/x/net/http2"
 )
 
@@ -196,7 +197,7 @@ func (c *Client) openSSEStream(ctx context.Context, path string, body any, lastE
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "text/event-stream")
 	req.Header.Set("Cache-Control", "no-cache")
-	req.Header.Set("X-Dae-API", "1")
+	req.Header.Set("X-Kaguya-API", "1")
 	if lastEventID != "" {
 		req.Header.Set("Last-Event-ID", lastEventID)
 	}
@@ -215,7 +216,7 @@ func (c *Client) openSSEStream(ctx context.Context, path string, body any, lastE
 			(h2 && (reset.Code == http2.ErrCodeInternal || reset.Code == http2.ErrCodeCancel || reset.Code == http2.ErrCodeRefusedStream)) {
 			return sseReader{}, fmt.Errorf("%w: %w", ErrStreamInterrupted, err)
 		}
-		return sseReader{}, fmt.Errorf("contact dae API: %w", err)
+		return sseReader{}, fmt.Errorf("contact Kaguya API: %w", err)
 	}
 	if resp.StatusCode != http.StatusOK {
 		err := responseError(resp)
@@ -226,7 +227,7 @@ func (c *Client) openSSEStream(ctx context.Context, path string, body any, lastE
 		mediaType, _, parseErr := mime.ParseMediaType(ct)
 		if parseErr != nil || !strings.EqualFold(mediaType, "text/event-stream") {
 			resp.Body.Close()
-			return sseReader{}, fmt.Errorf("dae API returned unexpected stream media type %q", ct)
+			return sseReader{}, fmt.Errorf("Kaguya API returned unexpected stream media type %q", ct)
 		}
 	}
 	startedAt, _ := time.Parse(time.RFC3339Nano, resp.Header.Get(api.ObserveStreamStartHeader))
@@ -509,7 +510,7 @@ func (c *Client) exportDownload(ctx context.Context, path string, body any, acce
 	if accept != "" {
 		req.Header.Set("Accept", accept)
 	}
-	req.Header.Set("X-Dae-API", "1")
+	req.Header.Set("X-Kaguya-API", "1")
 	if c.apiKey != "" {
 		req.Header.Set("Authorization", "Bearer "+c.apiKey)
 	}
@@ -521,7 +522,7 @@ func (c *Client) exportDownload(ctx context.Context, path string, body any, acce
 	}
 	resp, err := downloadClient.Do(req)
 	if err != nil {
-		return fmt.Errorf("contact dae API: %w", err)
+		return fmt.Errorf("contact Kaguya API: %w", err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {

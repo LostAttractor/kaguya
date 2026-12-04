@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package tuic
 
@@ -13,10 +14,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/internal/testutil"
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
-	"github.com/daeuniverse/dae/pkg/outbound/protocol"
-	"github.com/daeuniverse/dae/pkg/outbound/protocol/tuic/common"
+	"github.com/LostAttractor/kaguya/internal/testutil"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol/tuic/common"
 )
 
 func TestNativeDatagramAdmissionDoesNotWait(t *testing.T) {

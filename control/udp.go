@@ -1,6 +1,7 @@
 /*
  * SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (c) 2022-2025, daeuniverse Organization <dae@v2raya.org>
+ * Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
  */
 
 package control
@@ -17,11 +18,11 @@ import (
 	"time"
 
 	"github.com/cilium/ebpf"
-	"github.com/daeuniverse/dae/common"
-	"github.com/daeuniverse/dae/common/consts"
-	"github.com/daeuniverse/dae/common/stats"
-	"github.com/daeuniverse/dae/component/sniffing"
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
+	"github.com/LostAttractor/kaguya/common"
+	"github.com/LostAttractor/kaguya/common/consts"
+	"github.com/LostAttractor/kaguya/common/stats"
+	"github.com/LostAttractor/kaguya/component/sniffing"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy"
 	log "github.com/sirupsen/logrus"
 	"golang.org/x/sys/unix"
 )
@@ -61,9 +62,9 @@ func tryRawUDPFallback(data []byte, from, to netip.AddrPort, mark uint32, oob []
 	}
 	var err error
 	if from.Addr().Is4() || from.Addr().Is4In6() {
-		err = sendUDPv4RawInDaeNetns(data, from, to, mark, oob)
+		err = sendUDPv4RawInKaguyaNetns(data, from, to, mark, oob)
 	} else {
-		err = sendUDPv6RawInDaeNetns(data, from, to, mark, oob)
+		err = sendUDPv6RawInKaguyaNetns(data, from, to, mark, oob)
 	}
 	if err == nil {
 		log.WithFields(log.Fields{"source": from, "destination": to, "operation": reason}).Trace("Sent DNS response through raw UDP fallback")
@@ -87,13 +88,13 @@ func (c *ControlPlane) sendDNSReply(data []byte, from, to netip.AddrPort, packet
 	oob := dnsReplyOOB(packet.cookie)
 	uConn, _, err := DefaultAnyfromPool.GetOrCreate(from, DefaultAnyfromCacheTTL)
 	if err != nil {
-		if tryRawUDPFallback(data, from, to, c.soMarkFromDae, oob, "get-or-create", err) {
+		if tryRawUDPFallback(data, from, to, c.soMarkFromKaguya, oob, "get-or-create", err) {
 			return nil
 		}
 		return err
 	}
 	_, err = uConn.writeDNSReply(data, oob, to, time.Now().Add(consts.DefaultDNSTimeout))
-	if err != nil && tryRawUDPFallback(data, from, to, c.soMarkFromDae, oob, "write-to-udp", err) {
+	if err != nil && tryRawUDPFallback(data, from, to, c.soMarkFromKaguya, oob, "write-to-udp", err) {
 		return nil
 	}
 	return err
@@ -279,7 +280,7 @@ func (c *ControlPlane) handleUDPPacket(ctx context.Context, slot *udpWriteSlot, 
 		if err != nil {
 			return err
 		}
-		replies := &udpReplySender{pool: DefaultAnyfromPool, to: src, mark: c.soMarkFromDae}
+		replies := &udpReplySender{pool: DefaultAnyfromPool, to: src, mark: c.soMarkFromKaguya}
 		ue = &UdpEndpoint{
 			destinationSeed: maphash.MakeSeed(),
 			generation:      c.routingGeneration,

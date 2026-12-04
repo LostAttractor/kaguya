@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
@@ -11,7 +12,7 @@ import (
 
 	"github.com/cilium/ebpf"
 	"github.com/cilium/ebpf/link"
-	"github.com/daeuniverse/dae/component/network"
+	"github.com/LostAttractor/kaguya/component/network"
 )
 
 // Attachments share Runtime's lifetime. Reload stops the old plane's
@@ -323,7 +324,7 @@ func (k *kernelLinks) finishRebind() error {
 }
 
 // Close releases this process's link references. Unless retainPins, it also
-// removes the pinned links, detaching every dae attachment.
+// removes the pinned links, detaching every kaguya attachment.
 func (k *kernelLinks) Close(retainPins bool) error {
 	k.mu.Lock()
 	defer k.mu.Unlock()

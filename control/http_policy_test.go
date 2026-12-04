@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
@@ -14,11 +15,11 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/daeuniverse/dae/component/mitm"
-	"github.com/daeuniverse/dae/component/outbound"
-	"github.com/daeuniverse/dae/component/outbound/dialer"
-	"github.com/daeuniverse/dae/component/plugin"
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
+	"github.com/LostAttractor/kaguya/component/mitm"
+	"github.com/LostAttractor/kaguya/component/outbound"
+	"github.com/LostAttractor/kaguya/component/outbound/dialer"
+	"github.com/LostAttractor/kaguya/component/plugin"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy"
 )
 
 func TestHTTPPolicyOverridesRetainedOutbound(t *testing.T) {
@@ -41,7 +42,7 @@ func TestHTTPPolicyOverridesRetainedOutbound(t *testing.T) {
 		return dial(ctx, network, address)
 	})
 	// Avoid real marked sockets in the test while retaining mark in the plan.
-	plane.soMarkFromDae = 91
+	plane.soMarkFromKaguya = 91
 	retained, err := plane.selectRoutedAddress(t.Context(), "tcp", param.Src, *param.routingResult, param.Domain, param.Dest)
 	if err != nil {
 		t.Fatal(err)
@@ -96,7 +97,7 @@ func TestHTTPPolicyKeepsDestinationPredicates(t *testing.T) {
 	plane, _, param := newHTTPRequestRouteTest(t, "", mitmRoutingPlugin("original.example"), unused)
 	prepared := prepareFlowRulesForTest(t, "sip(192.0.2.10) && dip(192.0.2.20) && dport(80) -> dnat(198.51.100.9)", "dip(198.51.100.9) -> proxy(mark:91)")
 	plane.routingMatcher, _ = routingMatcherForTest(t, prepared)
-	plane.soMarkFromDae = 91
+	plane.soMarkFromKaguya = 91
 	ctx := plugin.WithHTTPPolicy(t.Context(), "DIRECT")
 	for _, test := range []struct {
 		source, destination, want string

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 """Generate or verify the Go parser using the pinned ANTLR compiler."""
 
 import argparse
@@ -15,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 VERSION = "4.13.1"
 SHA256 = "bc13a9c57a8dd7d5196888211e5ede657cb64a3ce968608697e4f668251a8487"
 GRAMMAR = ROOT / "pkg/config_parser/grammar"
-DESTINATION = ROOT / "pkg/config_parser/internal/dae_config"
+DESTINATION = ROOT / "pkg/config_parser/internal/kaguya_config"
 
 
 def main():
@@ -35,15 +36,15 @@ def main():
     if hashlib.sha256(jar.read_bytes()).hexdigest() != SHA256:
         raise SystemExit(f"ANTLR checksum mismatch: {jar}")
 
-    with tempfile.TemporaryDirectory(prefix="dae-config-parser-") as directory:
+    with tempfile.TemporaryDirectory(prefix="kaguya-config-parser-") as directory:
         output = Path(directory)
         subprocess.run([
-            "java", "-jar", str(jar), "-Dlanguage=Go", "-package", "dae_config",
-            "-o", str(output), "dae_config.g4",
+            "java", "-jar", str(jar), "-Dlanguage=Go", "-package", "kaguya_config",
+            "-o", str(output), "kaguya_config.g4",
         ], cwd=GRAMMAR, check=True)
         subprocess.run(["gofmt", "-w", *map(str, sorted(output.glob("*.go")))], check=True)
         generated = {path.name for path in output.iterdir()}
-        existing = {path.name for path in DESTINATION.glob("dae_config*")}
+        existing = {path.name for path in DESTINATION.glob("kaguya_config*")}
         changed = sorted(name for name in generated | existing
                          if name not in generated or name not in existing
                          or (output / name).read_bytes() != (DESTINATION / name).read_bytes())

@@ -1,6 +1,7 @@
 //go:build linux
 
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package processgroup
 
@@ -73,13 +74,13 @@ func TestPoolParentMountRoot(t *testing.T) {
 		memoryMax, want                  bool
 	}{
 		{"hierarchy-root", "mount", "daemon", "memory", false, false},
-		{"hierarchy-root-service-name", "dae.service", "daemon", "memory", false, false},
+		{"hierarchy-root-service-name", "kaguya.service", "daemon", "memory", false, false},
 		{"delegated-root", "mount", "daemon", "memory pids", true, true},
-		{"delegated-service-root", "dae.service", "daemon", "memory", true, true},
+		{"delegated-service-root", "kaguya.service", "daemon", "memory", true, true},
 		{"delegated-scope-root", "test.scope", "daemon", "memory", true, true},
 		{"disabled-memory", "mount", "daemon", "pids", true, false},
-		{"disabled-service-root", "dae.service", "daemon", "pids", true, false},
-		{"root-service-needs-subgroup", "dae.service", ".", "memory", true, false},
+		{"disabled-service-root", "kaguya.service", "daemon", "pids", true, false},
+		{"root-service-needs-subgroup", "kaguya.service", ".", "memory", true, false},
 		{"root-scope-needs-subgroup", "test.scope", ".", "memory", true, false},
 		{"slice-root", "app.slice", "daemon", "memory", true, false},
 	} {
@@ -197,12 +198,12 @@ func TestPoolParentDelegationBoundary(t *testing.T) {
 		writable, unavailable            bool
 		want                             string
 	}{
-		{"service", "app.slice/dae.service", "app.slice/dae.service/daemon", "memory", true, false, "app.slice/dae.service"},
+		{"service", "app.slice/kaguya.service", "app.slice/kaguya.service/daemon", "memory", true, false, "app.slice/kaguya.service"},
 		{"scope", "app.slice/test.scope", "app.slice/test.scope/daemon", "memory cpu", true, false, "app.slice/test.scope"},
-		{"enable-failure", "app.slice/dae.service", "app.slice/dae.service/daemon", "memory", false, false, ""},
-		{"service-without-memory", "app.slice/dae.service", "app.slice/dae.service/daemon", "cpu", false, true, ""},
+		{"enable-failure", "app.slice/kaguya.service", "app.slice/kaguya.service/daemon", "memory", false, false, ""},
+		{"service-without-memory", "app.slice/kaguya.service", "app.slice/kaguya.service/daemon", "cpu", false, true, ""},
 		{"scope-without-memory", "app.slice/test.scope", "app.slice/test.scope/daemon", "", false, true, ""},
-		{"missing-subgroup", "app.slice/dae.service", "app.slice/dae.service", "memory", true, true, ""},
+		{"missing-subgroup", "app.slice/kaguya.service", "app.slice/kaguya.service", "memory", true, true, ""},
 		{"nested-service", "app.slice/outer.service/inner.service", "app.slice/outer.service/inner.service/daemon", "memory", true, false, "app.slice/outer.service/inner.service"},
 		{"slice", "app.slice", "app.slice/daemon", "memory", true, true, ""},
 	} {

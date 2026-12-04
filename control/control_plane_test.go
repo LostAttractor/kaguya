@@ -1,6 +1,7 @@
 /*
  * SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (c) 2022-2025, daeuniverse Organization <dae@v2raya.org>
+ * Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
  */
 
 package control
@@ -19,15 +20,15 @@ import (
 	"time"
 
 	"github.com/cilium/ebpf"
-	"github.com/daeuniverse/dae/common"
-	"github.com/daeuniverse/dae/common/consts"
-	"github.com/daeuniverse/dae/component/network"
-	"github.com/daeuniverse/dae/component/outbound"
-	"github.com/daeuniverse/dae/component/outbound/dialer"
-	"github.com/daeuniverse/dae/component/settings"
-	"github.com/daeuniverse/dae/config"
-	"github.com/daeuniverse/dae/pkg/config_parser"
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
+	"github.com/LostAttractor/kaguya/common"
+	"github.com/LostAttractor/kaguya/common/consts"
+	"github.com/LostAttractor/kaguya/component/network"
+	"github.com/LostAttractor/kaguya/component/outbound"
+	"github.com/LostAttractor/kaguya/component/outbound/dialer"
+	"github.com/LostAttractor/kaguya/component/settings"
+	"github.com/LostAttractor/kaguya/config"
+	"github.com/LostAttractor/kaguya/pkg/config_parser"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy"
 	"github.com/vishvananda/netlink"
 )
 
@@ -115,10 +116,10 @@ func TestSplitWanInterfacesPreservesAutoIntent(t *testing.T) {
 
 func TestPrepareBPFRejectsChangedSoMark(t *testing.T) {
 	state := NewRuntime()
-	state.soMarkFromDae = 0x100
+	state.soMarkFromKaguya = 0x100
 	state.shared["initialized"] = nil
 	if _, err := prepareBPF(t.Context(), state, 0x101, nil, false); err == nil {
-		t.Fatal("changed so_mark_from_dae was accepted")
+		t.Fatal("changed so_mark_from_kaguya was accepted")
 	}
 }
 

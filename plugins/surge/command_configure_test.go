@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package surge_test
 
@@ -19,16 +20,16 @@ import (
 	"testing/iotest"
 	"time"
 
-	"github.com/daeuniverse/dae/client/plugincli"
-	"github.com/daeuniverse/dae/config"
-	"github.com/daeuniverse/dae/pkg/config_parser"
-	"github.com/daeuniverse/dae/plugins/surge"
+	"github.com/LostAttractor/kaguya/client/plugincli"
+	"github.com/LostAttractor/kaguya/config"
+	"github.com/LostAttractor/kaguya/pkg/config_parser"
+	"github.com/LostAttractor/kaguya/plugins/surge"
 	"github.com/spf13/cobra"
 )
 
 func runSurgeConfigure(input io.Reader, args ...string) (output, prompts string, err error) {
 	command := &cobra.Command{Use: "surge"}
-	command.AddCommand(surge.Commands(plugincli.Services{BaseDir: os.Getenv("DAE_LOCATION_CACHE")})...)
+	command.AddCommand(surge.Commands(plugincli.Services{BaseDir: os.Getenv("KAGUYA_LOCATION_CACHE")})...)
 	var stdout, stderr bytes.Buffer
 	command.SetIn(input)
 	command.SetOut(&stdout)
@@ -60,7 +61,7 @@ func parseSurgeConfigureOutput(t *testing.T, output string) []surge.ModuleSource
 
 func TestSurgeConfigureInteractiveArguments(t *testing.T) {
 	dir := t.TempDir()
-	t.Setenv("DAE_LOCATION_CACHE", dir)
+	t.Setenv("KAGUYA_LOCATION_CACHE", dir)
 	t.Chdir(t.TempDir())
 	const contents = `#!name=YouTube 参数示例
 #!desc=模块说明
@@ -113,7 +114,7 @@ hostname=example.test
 
 func TestSurgeConfigureWithoutArgumentsUsesAbsoluteSource(t *testing.T) {
 	cacheDir := filepath.Join(t.TempDir(), "absent-cache")
-	t.Setenv("DAE_LOCATION_CACHE", cacheDir)
+	t.Setenv("KAGUYA_LOCATION_CACHE", cacheDir)
 	path := filepath.Join(t.TempDir(), "plain.sgmodule")
 	if err := os.WriteFile(path, []byte("#!name=Plain module\n[MITM]\nhostname=example.test\n"), 0600); err != nil {
 		t.Fatal(err)
@@ -139,7 +140,7 @@ func TestSurgeConfigureFetchesScriptsWithoutCaching(t *testing.T) {
 	for _, scheme := range []string{"http"} {
 		t.Run(scheme, func(t *testing.T) {
 			cacheDir := filepath.Join(t.TempDir(), "absent-cache")
-			t.Setenv("DAE_LOCATION_CACHE", cacheDir)
+			t.Setenv("KAGUYA_LOCATION_CACHE", cacheDir)
 			var moduleRequests, dependencyRequests atomic.Int32
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				if r.URL.Path == "/script.js" {
@@ -184,7 +185,7 @@ test=type=http-request,pattern=^https://example\.test/,script-path=/script.js
 
 func TestSurgeConfigureInheritsUpdatedDefaults(t *testing.T) {
 	dir := t.TempDir()
-	t.Setenv("DAE_LOCATION_CACHE", dir)
+	t.Setenv("KAGUYA_LOCATION_CACHE", dir)
 	const contents = `#!arguments=language:en
 [Script]
 test=type=http-response,pattern=.,script-path=test.js,argument={{{language}}}
@@ -240,7 +241,7 @@ func TestSurgeConfigureRejectsIncompleteOrInvalidModuleWithoutOutput(t *testing.
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			dir := t.TempDir()
-			t.Setenv("DAE_LOCATION_CACHE", dir)
+			t.Setenv("KAGUYA_LOCATION_CACHE", dir)
 			if err := os.WriteFile(filepath.Join(dir, "test.sgmodule"), []byte(test.contents), 0600); err != nil {
 				t.Fatal(err)
 			}

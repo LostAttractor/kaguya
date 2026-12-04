@@ -1,6 +1,7 @@
 /*
  * SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (c) 2022-2025, daeuniverse Organization <dae@v2raya.org>
+ * Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
  */
 
 package control
@@ -16,10 +17,10 @@ import (
 
 	"github.com/cilium/ebpf"
 	ciliumLink "github.com/cilium/ebpf/link"
-	"github.com/daeuniverse/dae/common/consts"
-	"github.com/daeuniverse/dae/common/selector"
-	"github.com/daeuniverse/dae/component/network"
-	"github.com/daeuniverse/dae/component/outbound"
+	"github.com/LostAttractor/kaguya/common/consts"
+	"github.com/LostAttractor/kaguya/common/selector"
+	"github.com/LostAttractor/kaguya/component/network"
+	"github.com/LostAttractor/kaguya/component/outbound"
 )
 
 type controlPlaneCore struct {
@@ -241,13 +242,13 @@ func (c *controlPlaneCore) setupExitHandler() (err error) {
 	return nil
 }
 
-func (c *controlPlaneCore) bindDaens() (err error) {
+func (c *controlPlaneCore) bindKaguyans() (err error) {
 	c.kernelLinks.mu.Lock()
 	defer c.kernelLinks.mu.Unlock()
 	if len(c.netnsLinks) != 0 {
 		return nil
 	}
-	c.netnsLinks, err = GetDaeNetns().attachPrograms(c.bpf.bpfPrograms)
+	c.netnsLinks, err = GetKaguyaNetns().attachPrograms(c.bpf.bpfPrograms)
 	return err
 }
 

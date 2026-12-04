@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package netutils
 
@@ -11,7 +12,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/daeuniverse/dae/pkg/dnscache"
+	"github.com/LostAttractor/kaguya/pkg/dnscache"
 )
 
 // addressCacheEntries bounds one cache. Keys are node names per DNS transport

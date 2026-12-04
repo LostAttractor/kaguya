@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package daemon
 
@@ -7,7 +8,7 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/daeuniverse/dae/component/plugin"
+	"github.com/LostAttractor/kaguya/component/plugin"
 )
 
 type deferredTestPlugin struct{}
@@ -16,7 +17,7 @@ func (*deferredTestPlugin) Plan() plugin.Plan { panic("live Plan must not run") 
 func (*deferredTestPlugin) Close() error      { return nil }
 
 func TestPluginPreparationDoesNotConstructInstances(t *testing.T) {
-	t.Setenv("DAE_LOCATION_CACHE", t.TempDir())
+	t.Setenv("KAGUYA_LOCATION_CACHE", t.TempDir())
 	loadCtx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	builds := 0

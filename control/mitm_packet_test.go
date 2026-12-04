@@ -1,6 +1,6 @@
 /*
  * SPDX-License-Identifier: AGPL-3.0-only
- * Copyright (c) 2022-2026, daeuniverse Organization <dae@v2raya.org>
+ * Copyright (c) 2022-2026, kaguyauniverse Organization <kaguya@v2raya.org>
  */
 
 package control
@@ -16,7 +16,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/pkg/membuffer"
+	"github.com/LostAttractor/kaguya/pkg/membuffer"
 	"github.com/stretchr/testify/require"
 )
 

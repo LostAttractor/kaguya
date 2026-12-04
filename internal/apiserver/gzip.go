@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package apiserver
 
@@ -10,7 +11,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/daeuniverse/dae/internal/httpencoding"
+	"github.com/LostAttractor/kaguya/internal/httpencoding"
 )
 
 var gzipWriterPool = sync.Pool{

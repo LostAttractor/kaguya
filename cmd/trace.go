@@ -5,6 +5,7 @@
 /*
  * SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (c) 2022-2025, daeuniverse Organization <dae@v2raya.org>
+ * Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
  */
 
 package cmd
@@ -15,8 +16,8 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/daeuniverse/dae/cmd/internal"
-	"github.com/daeuniverse/dae/trace"
+	"github.com/LostAttractor/kaguya/cmd/internal"
+	"github.com/LostAttractor/kaguya/trace"
 	"github.com/spf13/cobra"
 )
 

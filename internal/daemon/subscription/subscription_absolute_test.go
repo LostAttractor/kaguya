@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package subscription
 
@@ -11,8 +12,8 @@ import (
 	"strings"
 	"testing"
 
-	componentoutbound "github.com/daeuniverse/dae/component/outbound"
-	"github.com/daeuniverse/dae/config"
+	componentoutbound "github.com/LostAttractor/kaguya/component/outbound"
+	"github.com/LostAttractor/kaguya/config"
 )
 
 func TestResolveSubscriptionAbsoluteFileOutsideConfigDirectory(t *testing.T) {
@@ -94,9 +95,9 @@ func TestResolveSubscriptionAbsoluteFileReadsRotatedSecrets(t *testing.T) {
 	configDir := filepath.Join(root, "missing-config")
 	runDir := filepath.Join(root, "run")
 	secretsLink := filepath.Join(runDir, "secrets")
-	link := "flowercloud:" + (&url.URL{Scheme: "file", Path: filepath.Join(secretsLink, "dae", "subscription", "flowercloud")}).String()
+	link := "flowercloud:" + (&url.URL{Scheme: "file", Path: filepath.Join(secretsLink, "kaguya", "subscription", "flowercloud")}).String()
 	for _, version := range []string{"1", "2"} {
-		targetDir := filepath.Join(runDir, "secrets.d", version, "dae", "subscription")
+		targetDir := filepath.Join(runDir, "secrets.d", version, "kaguya", "subscription")
 		if err := os.MkdirAll(targetDir, 0700); err != nil {
 			t.Fatal(err)
 		}

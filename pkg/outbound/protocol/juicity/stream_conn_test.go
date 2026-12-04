@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/internal/testutil"
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
-	"github.com/daeuniverse/dae/pkg/outbound/protocol"
+	"github.com/LostAttractor/kaguya/internal/testutil"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol"
 	"github.com/LostAttractor/quic-go"
 	"github.com/LostAttractor/quic-go/qlog"
 	"github.com/LostAttractor/quic-go/qlogwriter"

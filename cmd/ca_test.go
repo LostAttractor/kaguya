@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package cmd
 
@@ -10,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	localca "github.com/daeuniverse/dae/component/ca"
+	localca "github.com/LostAttractor/kaguya/component/ca"
 )
 
 func runCACommand(args ...string) (string, error) {
@@ -70,7 +71,7 @@ func TestCAGenerateInspectAndExport(t *testing.T) {
 
 func TestCAEnvironmentDirectoryDefaults(t *testing.T) {
 	caDir := filepath.Join(t.TempDir(), "surge")
-	t.Setenv("DAE_LOCATION_CACHE", caDir)
+	t.Setenv("KAGUYA_LOCATION_CACHE", caDir)
 	output, err := runCACommand("generate", "--name", "Environment CA", "--valid-days", "1")
 	if err != nil {
 		t.Fatalf("generate with environment defaults: %v\n%s", err, output)
@@ -111,18 +112,18 @@ func TestCAHelpDefaultsDoNotCreateDirectories(t *testing.T) {
 			if value == "absolute" {
 				value = filepath.Join(cwd, "absolute-cache")
 			}
-			t.Setenv("DAE_LOCATION_CACHE", value)
+			t.Setenv("KAGUYA_LOCATION_CACHE", value)
 			if test.unset {
-				if err := os.Unsetenv("DAE_LOCATION_CACHE"); err != nil {
+				if err := os.Unsetenv("KAGUYA_LOCATION_CACHE"); err != nil {
 					t.Fatal(err)
 				}
 			}
 			wantDirectory := value
 			if wantDirectory == "" {
-				wantDirectory = "/var/lib/dae"
+				wantDirectory = "/var/lib/kaguya"
 			}
 			_, directoryBefore := os.Stat(wantDirectory)
-			_, etcBefore := os.Stat("/etc/dae")
+			_, etcBefore := os.Stat("/etc/kaguya")
 			for _, command := range []string{"generate", "info", "export"} {
 				output, err := runCACommand(command, "--help")
 				if err != nil {
@@ -131,7 +132,7 @@ func TestCAHelpDefaultsDoNotCreateDirectories(t *testing.T) {
 				for _, expected := range []string{
 					filepath.Join(wantDirectory, "pki", "ca.pem"),
 					filepath.Join(wantDirectory, "pki", "ca.key"),
-					"DAE_LOCATION_CACHE or /var/lib/dae",
+					"KAGUYA_LOCATION_CACHE or /var/lib/kaguya",
 				} {
 					if !strings.Contains(output, expected) {
 						t.Errorf("%s help did not show %q:\n%s", command, expected, output)
@@ -141,7 +142,7 @@ func TestCAHelpDefaultsDoNotCreateDirectories(t *testing.T) {
 			for _, entry := range []struct {
 				path   string
 				before error
-			}{{wantDirectory, directoryBefore}, {"/etc/dae", etcBefore}} {
+			}{{wantDirectory, directoryBefore}, {"/etc/kaguya", etcBefore}} {
 				if _, after := os.Stat(entry.path); os.IsNotExist(entry.before) && !os.IsNotExist(after) {
 					t.Errorf("help created %s: %v", entry.path, after)
 				}
@@ -172,7 +173,7 @@ func TestCAExplicitPathsOverrideEnvironmentDefaults(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			caDir, cwd := t.TempDir(), t.TempDir()
-			t.Setenv("DAE_LOCATION_CACHE", caDir)
+			t.Setenv("KAGUYA_LOCATION_CACHE", caDir)
 			t.Chdir(cwd)
 			certPath, keyPath := localca.ManagedPaths(filepath.Join(caDir, localca.ManagedDirectory))
 			args := []string{"generate", "--name", "Explicit paths CA", "--valid-days", "1"}
@@ -224,11 +225,11 @@ func TestCAExplicitPathsOverrideEnvironmentDefaults(t *testing.T) {
 
 func TestCAInfoJSONColorAndExportUX(t *testing.T) {
 	caDir := t.TempDir()
-	t.Setenv("DAE_LOCATION_CACHE", caDir)
+	t.Setenv("KAGUYA_LOCATION_CACHE", caDir)
 
 	// Missing default CA gives an actionable generate hint and suppresses usage.
 	output, err := runCACommand("info")
-	if err == nil || !strings.Contains(err.Error(), "dae ca generate") {
+	if err == nil || !strings.Contains(err.Error(), "kaguya ca generate") {
 		t.Fatalf("missing default CA error = %v", err)
 	}
 	if strings.Contains(output, "Usage:") {

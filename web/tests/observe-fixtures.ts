@@ -488,9 +488,9 @@ export function createObserveMockState(): ObserveMockState {
       protocol: "HTTP/2.0",
       kind: "http",
       method: "POST",
-      url: "https://api.github.com/repos/daeuniverse/dae/releases?per_page=5",
+      url: "https://api.github.com/repos/LostAttractor/kaguya/releases?per_page=5",
       host: "api.github.com",
-      path: "/repos/daeuniverse/dae/releases?per_page=5",
+      path: "/repos/LostAttractor/kaguya/releases?per_page=5",
       status: 200,
       outcome: "ok",
       content_type: "application/json; charset=utf-8",
@@ -572,9 +572,9 @@ export function createObserveMockState(): ObserveMockState {
       protocol: "gRPC",
       kind: "grpc",
       method: "POST",
-      url: "https://grpc.internal.dev/dae.observe.v1.Telemetry/GetSnapshot",
+      url: "https://grpc.internal.dev/kaguya.observe.v1.Telemetry/GetSnapshot",
       host: "grpc.internal.dev",
-      path: "/dae.observe.v1.Telemetry/GetSnapshot",
+      path: "/kaguya.observe.v1.Telemetry/GetSnapshot",
       status: 200,
       outcome: "ok",
       content_type: "application/grpc",
@@ -599,7 +599,7 @@ export function createObserveMockState(): ObserveMockState {
         { name: "Authorization", value: "[redacted]", redacted: true, length: 47 },
         { name: "Accept", value: "application/vnd.github+json" },
         { name: "Content-Type", value: "application/json" },
-        { name: "X-Dae-Rewrite", value: "pancake-inspect/1" },
+        { name: "X-Kaguya-Rewrite", value: "pancake-inspect/1" },
       ],
       response_headers: [
         { name: "Content-Type", value: "application/json; charset=utf-8" },
@@ -614,7 +614,7 @@ export function createObserveMockState(): ObserveMockState {
           action: "rewrite",
           duration_ms: 0.42,
           matched_scope: "api.github.com",
-          header_changes: [{ side: "request", action: "add", name: "X-Dae-Rewrite" }],
+          header_changes: [{ side: "request", action: "add", name: "X-Kaguya-Rewrite" }],
           body_action: "none",
         },
         {
@@ -698,7 +698,7 @@ export function createObserveMockState(): ObserveMockState {
         { name: "grpc-message", value: "OK" },
       ],
       grpc: {
-        service: "dae.observe.v1.Telemetry",
+        service: "kaguya.observe.v1.Telemetry",
         method: "GetSnapshot",
         status: "0",
         message: "OK",
@@ -723,7 +723,7 @@ export function createObserveMockState(): ObserveMockState {
         captured_bytes: 112,
         decoded: true,
         data: JSON.stringify({
-          repository: "daeuniverse/dae",
+          repository: "LostAttractor/kaguya",
           branch: "moon-pancake",
           features: ["ebpf-flow-ringbuf", "world-map", "l7-inspector"],
         }),
@@ -2088,7 +2088,7 @@ export async function handleObserveRequest(
 
   if (method === "POST" && url === "/api/moon/keylog/export") {
     const content = [
-      "# dae NSS SSLKEYLOG export (mock fixture)",
+      "# kaguya NSS SSLKEYLOG export (mock fixture)",
       "CLIENT_HANDSHAKE_TRAFFIC_SECRET 4f91c2a0b83e71d4e2058891ac4f02d11a7c9e64083f22b19d66e50134c8ab12 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
       "SERVER_HANDSHAKE_TRAFFIC_SECRET 4f91c2a0b83e71d4e2058891ac4f02d11a7c9e64083f22b19d66e50134c8ab12 fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210",
       "CLIENT_TRAFFIC_SECRET_0 4f91c2a0b83e71d4e2058891ac4f02d11a7c9e64083f22b19d66e50134c8ab12 aabbccddeeff00112233445566778899aabbccddeeff00112233445566778899",
@@ -2097,7 +2097,7 @@ export async function handleObserveRequest(
     res.writeHead(200, {
       "Content-Type": "text/plain; charset=utf-8",
       "Cache-Control": "no-store",
-      "Content-Disposition": 'attachment; filename="dae-sslkeylog.txt"',
+      "Content-Disposition": 'attachment; filename="kaguya-sslkeylog.txt"',
     });
     res.end(content);
     return true;

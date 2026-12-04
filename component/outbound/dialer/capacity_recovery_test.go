@@ -6,11 +6,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/api"
-	"github.com/daeuniverse/dae/common"
-	"github.com/daeuniverse/dae/common/stats"
-	"github.com/daeuniverse/dae/component/outbound/internal/checktime"
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
+	"github.com/LostAttractor/kaguya/api"
+	"github.com/LostAttractor/kaguya/common"
+	"github.com/LostAttractor/kaguya/common/stats"
+	"github.com/LostAttractor/kaguya/component/outbound/internal/checktime"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy"
 )
 
 type testCapacityTransport struct {

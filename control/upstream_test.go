@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
@@ -13,9 +14,9 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/daeuniverse/dae/common"
-	"github.com/daeuniverse/dae/common/stats"
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
+	"github.com/LostAttractor/kaguya/common"
+	"github.com/LostAttractor/kaguya/common/stats"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy"
 	"github.com/prometheus/client_golang/prometheus"
 )
 
@@ -59,7 +60,7 @@ func TestUDPDestinationRecordsEachEstablishedSocketOnce(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if got := upstreamMetric(t, "dae_dial_duration_seconds", t.Name()); got != 2 {
+	if got := upstreamMetric(t, "kaguya_dial_duration_seconds", t.Name()); got != 2 {
 		t.Fatalf("UDP dial samples = %v, want one per new socket", got)
 	}
 }
@@ -75,10 +76,10 @@ func TestUpstreamFailureIsRecordedOnceAcrossRelayHandling(t *testing.T) {
 	if !recordDataPlaneError(nil, upstream.path, fmt.Errorf("send packet: %w", err)) {
 		t.Fatal("recorded failure lost its logging classification")
 	}
-	if got := upstreamMetric(t, "dae_path_errors_total", t.Name()); got != 1 {
+	if got := upstreamMetric(t, "kaguya_path_errors_total", t.Name()); got != 1 {
 		t.Fatalf("path failures = %v, want 1", got)
 	}
-	if got := upstreamMetric(t, "dae_dial_duration_seconds", t.Name()); got != 0 {
+	if got := upstreamMetric(t, "kaguya_dial_duration_seconds", t.Name()); got != 0 {
 		t.Fatalf("failed setup recorded a successful dial: %v", got)
 	}
 }
@@ -111,7 +112,7 @@ func TestUpstreamClosesConnectionReturnedAfterTimeoutOrAbort(t *testing.T) {
 				default:
 					t.Fatal("late connection was not closed")
 				}
-				if got := upstreamMetric(t, "dae_dial_duration_seconds", t.Name()); got != 0 {
+				if got := upstreamMetric(t, "kaguya_dial_duration_seconds", t.Name()); got != 0 {
 					t.Fatalf("aborted setup recorded a successful dial: %v", got)
 				}
 			})

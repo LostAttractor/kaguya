@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/pkg/outbound/protocol"
-	"github.com/daeuniverse/dae/pkg/outbound/protocol/direct"
-	"github.com/daeuniverse/dae/pkg/outbound/protocol/shadowsocks_2022"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol/direct"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol/shadowsocks_2022"
 )
 
 // The client of package shadowsocks_2022 reaches its target through the

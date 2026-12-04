@@ -1,12 +1,13 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
+/* Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net> */
 
-#ifndef DAE_VMLINUX_INCLUDE_H
-#define DAE_VMLINUX_INCLUDE_H
+#ifndef KAGUYA_VMLINUX_INCLUDE_H
+#define KAGUYA_VMLINUX_INCLUDE_H
 
 #if defined(__clang__) && __clang_major__ < 15
 #pragma clang diagnostic push
 #pragma clang diagnostic warning "-W#warnings"
-#warning "dae eBPF is tested with Clang 15 or newer; this compiler is outside the tested range"
+#warning "kaguya eBPF is tested with Clang 15 or newer; this compiler is outside the tested range"
 #pragma clang diagnostic pop
 #endif
 

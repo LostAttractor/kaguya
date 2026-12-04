@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 // Package ca manages the local certificate authority shared by API HTTPS and MITM.
 package ca
@@ -22,8 +23,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/daeuniverse/dae/common/fileio"
-	"github.com/daeuniverse/dae/common/persist"
+	"github.com/LostAttractor/kaguya/common/fileio"
+	"github.com/LostAttractor/kaguya/common/persist"
 )
 
 // Authority holds a root CA and a bounded signing cache of short-lived leaves.
@@ -77,7 +78,7 @@ func Generate(certPath, keyPath, commonName string, validity time.Duration) erro
 	now := time.Now().UTC()
 	root := &x509.Certificate{
 		SerialNumber:          serial,
-		Subject:               pkix.Name{CommonName: commonName, Organization: []string{"dae"}},
+		Subject:               pkix.Name{CommonName: commonName, Organization: []string{"Kaguya"}},
 		NotBefore:             now.Add(-5 * time.Minute),
 		NotAfter:              now.Add(validity),
 		KeyUsage:              x509.KeyUsageCertSign | x509.KeyUsageCRLSign,

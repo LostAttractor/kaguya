@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package cmd
 
@@ -22,9 +23,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/api"
-	"github.com/daeuniverse/dae/internal/handoff"
-	"github.com/daeuniverse/dae/internal/testutil"
+	"github.com/LostAttractor/kaguya/api"
+	"github.com/LostAttractor/kaguya/internal/handoff"
+	"github.com/LostAttractor/kaguya/internal/testutil"
 	"golang.org/x/sys/unix"
 )
 
@@ -32,7 +33,7 @@ func TestReloadCommandsUseConfiguredAPI(t *testing.T) {
 	for _, kind := range []string{"reload", "suspend"} {
 		for _, explicit := range []bool{false, true} {
 			t.Run(kind+map[bool]string{false: "/environment", true: "/flag"}[explicit], func(t *testing.T) {
-				t.Setenv("DAE_API_KEY", "command-test-key")
+				t.Setenv("KAGUYA_API_KEY", "command-test-key")
 				requests := 0
 				server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 					requests++
@@ -58,11 +59,11 @@ func TestReloadCommandsUseConfiguredAPI(t *testing.T) {
 					}
 				}))
 				defer server.Close()
-				t.Setenv("DAE_API_CA", testutil.TLSFile(t, server))
-				t.Setenv("DAE_API_ENDPOINT", server.URL)
+				t.Setenv("KAGUYA_API_CA", testutil.TLSFile(t, server))
+				t.Setenv("KAGUYA_API_ENDPOINT", server.URL)
 				args := []string{"--abort"}
 				if explicit {
-					t.Setenv("DAE_API_ENDPOINT", "unix:///unused/dae.sock")
+					t.Setenv("KAGUYA_API_ENDPOINT", "unix:///unused/kaguya.sock")
 					args = append(args, "--api", server.URL)
 				}
 				command := newReloadCommand(kind == "suspend")
@@ -83,7 +84,7 @@ func TestReloadCommandsUseConfiguredAPI(t *testing.T) {
 
 func unixReloadTestEndpoint(t *testing.T, handler http.HandlerFunc) string {
 	t.Helper()
-	path := filepath.Join(t.TempDir(), "dae.sock")
+	path := filepath.Join(t.TempDir(), "kaguya.sock")
 	listener, err := net.Listen("unix", path)
 	if err != nil {
 		t.Fatal(err)
@@ -97,8 +98,8 @@ func unixReloadTestEndpoint(t *testing.T, handler http.HandlerFunc) string {
 }
 
 func TestBinaryReloadElevatesBeforeOpeningCandidate(t *testing.T) {
-	const child = "DAE_TEST_RELOAD_ELEVATION"
-	const relative = "current/../release/dae"
+	const child = "KAGUYA_TEST_RELOAD_ELEVATION"
+	const relative = "current/../release/kaguya"
 	if os.Getenv(child) == "1" {
 		command := newReloadCommand(false)
 		command.SetArgs([]string{"--abort", "--binary", relative})
@@ -108,7 +109,7 @@ func TestBinaryReloadElevatesBeforeOpeningCandidate(t *testing.T) {
 		t.Skip("requires an unprivileged caller")
 	}
 	dir := t.TempDir()
-	socket := filepath.Join(dir, "dae.sock")
+	socket := filepath.Join(dir, "kaguya.sock")
 	listener, err := net.Listen("unix", socket)
 	if err != nil {
 		t.Fatal(err)
@@ -127,7 +128,7 @@ func TestBinaryReloadElevatesBeforeOpeningCandidate(t *testing.T) {
 	endpoint := "unix://" + socket
 	t.Setenv(child, "1")
 	t.Setenv("PATH", dir)
-	t.Setenv("DAE_API_ENDPOINT", endpoint)
+	t.Setenv("KAGUYA_API_ENDPOINT", endpoint)
 	self, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)
@@ -148,7 +149,7 @@ func TestLocalReloadShowsLogsBeforeAPIResumes(t *testing.T) {
 	}
 	defer logs.Close()
 	defer stderr.Close()
-	candidate := filepath.Join(t.TempDir(), "new-dae")
+	candidate := filepath.Join(t.TempDir(), "new-kaguya")
 	const selectedImage = elf.ELFMAG + "selected"
 	if err := os.WriteFile(candidate, []byte(selectedImage), 0700); err != nil {
 		t.Fatal(err)
@@ -364,7 +365,7 @@ func TestSuspendShowsProgressUntilSubmissionFails(t *testing.T) {
 }
 
 func TestLocalReloadSurvivesStderrPipe(t *testing.T) {
-	const endpointEnv = "DAE_TEST_RELOAD_STDERR_ENDPOINT"
+	const endpointEnv = "KAGUYA_TEST_RELOAD_STDERR_ENDPOINT"
 	if endpoint := os.Getenv(endpointEnv); endpoint != "" {
 		command := newReloadCommand(false)
 		command.SetArgs([]string{"--api", endpoint})

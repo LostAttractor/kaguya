@@ -129,7 +129,7 @@ const EMPTY_FLOW_BY_ID = new Map<string, FlowRecord>();
 const EMPTY_EXCHANGES: L7Exchange[] = [];
 const EMPTY_DNS: DNSQueryRecord[] = [];
 
-const FLOW_COLS_STORAGE_KEY = "dae.observe.flowColWidths.v1";
+const FLOW_COLS_STORAGE_KEY = "kaguya.observe.flowColWidths.v1";
 const COMPACT_TIME_DEFAULT_PX = 72;
 const COMPACT_TRAFFIC_DEFAULT_PX = 88;
 const COMPACT_MIN_SRC_DST_PX = 88;

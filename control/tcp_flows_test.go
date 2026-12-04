@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
@@ -17,8 +18,8 @@ import (
 	"time"
 
 	"github.com/cilium/ebpf"
-	"github.com/daeuniverse/dae/common/consts"
-	"github.com/daeuniverse/dae/component/plugin"
+	"github.com/LostAttractor/kaguya/common/consts"
+	"github.com/LostAttractor/kaguya/component/plugin"
 	"golang.org/x/sys/unix"
 )
 
@@ -285,7 +286,7 @@ func TestTCPFlowStateOwnedByKernel(t *testing.T) {
 				}
 				if closeFirst {
 					closeRelay()
-					// The proxy lifetime ended with dae's socket: late packets are
+					// The proxy lifetime ended with kaguya's socket: late packets are
 					// native and never acquire properties.
 					for _, flags := range []byte{0x10, 0x11, 0x14} {
 						late := slices.Clone(syn)

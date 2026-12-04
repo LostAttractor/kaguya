@@ -10,7 +10,7 @@ import (
 	mathrand "math/rand/v2"
 	"time"
 
-	"github.com/daeuniverse/dae/pkg/outbound/common"
+	"github.com/LostAttractor/kaguya/pkg/outbound/common"
 )
 
 func NewAuthAES128MD5() IProtocol {

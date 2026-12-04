@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package apiserver
 
@@ -10,8 +11,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/daeuniverse/dae/api"
-	"github.com/daeuniverse/dae/internal/handoff"
+	"github.com/LostAttractor/kaguya/api"
+	"github.com/LostAttractor/kaguya/internal/handoff"
 	"golang.org/x/sys/unix"
 )
 

@@ -26,8 +26,8 @@ import (
 	"sync"
 	"time"
 
-	outboundcommon "github.com/daeuniverse/dae/pkg/outbound/common"
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
+	outboundcommon "github.com/LostAttractor/kaguya/pkg/outbound/common"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy"
 	utls "github.com/refraction-networking/utls"
 	"golang.org/x/crypto/hkdf"
 )

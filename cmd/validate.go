@@ -1,6 +1,7 @@
 /*
  * SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (c) 2022-2025, daeuniverse Organization <dae@v2raya.org>
+ * Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
  */
 
 package cmd
@@ -8,8 +9,8 @@ package cmd
 import (
 	"fmt"
 
-	"github.com/daeuniverse/dae/component/plugin"
-	"github.com/daeuniverse/dae/internal/daemon"
+	"github.com/LostAttractor/kaguya/component/plugin"
+	"github.com/LostAttractor/kaguya/internal/daemon"
 
 	"github.com/spf13/cobra"
 )
@@ -18,10 +19,10 @@ func newValidateCommand(definitions map[string]plugin.Definition) *cobra.Command
 	var configFile string
 	command := &cobra.Command{
 		Use:   "validate [config-file]",
-		Short: "Validate a dae configuration file and plugin settings.",
+		Short: "Validate a kaguya configuration file and plugin settings.",
 		Args:  cobra.MaximumNArgs(1),
 		ValidArgsFunction: func(*cobra.Command, []string, string) ([]string, cobra.ShellCompDirective) {
-			return []string{"dae"}, cobra.ShellCompDirectiveFilterFileExt
+			return []string{"kaguya"}, cobra.ShellCompDirectiveFilterFileExt
 		},
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if len(args) == 1 {
@@ -49,7 +50,7 @@ func newValidateCommand(definitions map[string]plugin.Definition) *cobra.Command
 			return err
 		},
 	}
-	command.PersistentFlags().StringVarP(&configFile, "config", "c", "", "Path to dae configuration file")
-	_ = command.MarkPersistentFlagFilename("config", "dae")
+	command.PersistentFlags().StringVarP(&configFile, "config", "c", "", "Path to kaguya configuration file")
+	_ = command.MarkPersistentFlagFilename("config", "kaguya")
 	return command
 }

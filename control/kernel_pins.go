@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
@@ -12,7 +13,7 @@ import (
 
 	"github.com/cilium/ebpf"
 	"github.com/cilium/ebpf/link"
-	"github.com/daeuniverse/dae/common/consts"
+	"github.com/LostAttractor/kaguya/common/consts"
 	log "github.com/sirupsen/logrus"
 )
 
@@ -38,7 +39,7 @@ func parseHostTCXPinName(name string) (int, hostTCXRole, bool) {
 	return index, parsedRole, name == hostTCXPinName(index, parsedRole)
 }
 
-func daeLinkPinName(name string) bool {
+func kaguyaLinkPinName(name string) bool {
 	if name == "exit" || name == "exit_next" {
 		return true
 	}
@@ -83,7 +84,7 @@ func (k *kernelLinks) removePinnedLinks(cleanupErr error) error {
 		if name == "exit" || name == "exit_next" {
 			continue
 		}
-		if !daeLinkPinName(name) {
+		if !kaguyaLinkPinName(name) {
 			cleanupErr = errors.Join(cleanupErr, fmt.Errorf("unknown kernel link pin %s; retaining it", name))
 			continue
 		}
@@ -452,7 +453,7 @@ func pruneTimerDirectory(directory string, needed map[ebpf.MapID]bool) error {
 	return nil
 }
 
-// removePins removes dae's pinned state once its links are gone: every map,
+// removePins removes kaguya's pinned state once its links are gone: every map,
 // this version's or an earlier one's, and the runtime timer pins. The
 // fallback sequence goes last, so a failed removal never pairs surviving
 // grants with reused tokens. Close calls this only when it owns the pins.
@@ -554,7 +555,7 @@ func (r *Runtime) publishReplacementPins() error {
 		return err
 	}
 	for _, entry := range entries {
-		if name, temporary := strings.CutSuffix(entry.Name(), "_next"); temporary && daeLinkPinName(name) {
+		if name, temporary := strings.CutSuffix(entry.Name(), "_next"); temporary && kaguyaLinkPinName(name) {
 			if err := removePinnedLink(filepath.Join(k.pinPath, entry.Name())); err != nil {
 				return err
 			}

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package cli
 
@@ -13,12 +14,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/api"
-	"github.com/daeuniverse/dae/internal/testutil"
+	"github.com/LostAttractor/kaguya/api"
+	"github.com/LostAttractor/kaguya/internal/testutil"
 )
 
 func TestStatusCommandUsesConfiguredAPIAndOutput(t *testing.T) {
-	t.Setenv("DAE_API_KEY", "cli-secret")
+	t.Setenv("KAGUYA_API_KEY", "cli-secret")
 	requests := 0
 	tables := []api.TableUsage{
 		{Name: "tcp_flow_map", Scope: "kernel", OnFull: "evict", Used: 3, Limit: 16, Error: "read map: permission denied", Alert: new(api.TableAlert{Level: api.GroupHealthWarning, Message: "usage unavailable"})},
@@ -34,8 +35,8 @@ func TestStatusCommandUsesConfiguredAPIAndOutput(t *testing.T) {
 		_ = json.MarshalWrite(w, snapshot, jsonv1.FormatDurationAsNano(true))
 	}))
 	defer server.Close()
-	t.Setenv("DAE_API_CA", testutil.TLSFile(t, server))
-	t.Setenv("DAE_API_ENDPOINT", server.URL)
+	t.Setenv("KAGUYA_API_CA", testutil.TLSFile(t, server))
+	t.Setenv("KAGUYA_API_ENDPOINT", server.URL)
 	for _, mode := range []string{"", "-v", "--verbose", "--recent", "--json"} {
 		cmd := NewStatusCommand()
 		var output bytes.Buffer

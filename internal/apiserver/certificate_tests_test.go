@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package apiserver
 
@@ -19,8 +20,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/api"
-	"github.com/daeuniverse/dae/component/ca"
+	"github.com/LostAttractor/kaguya/api"
+	"github.com/LostAttractor/kaguya/component/ca"
 )
 
 func TestCertificateChallengeRequiresFreshHandshake(t *testing.T) {
@@ -59,7 +60,7 @@ func TestCertificateChallengeRequiresFreshHandshake(t *testing.T) {
 		t.Helper()
 		r, _ := http.NewRequestWithContext(t.Context(), method, scheme+"://"+address+path, nil)
 		if method == "POST" {
-			r.Header.Set("X-Dae-API", "1")
+			r.Header.Set("X-Kaguya-API", "1")
 		}
 		if origin != "" {
 			r.Header.Set("Origin", origin)
@@ -258,7 +259,7 @@ func TestAPICertificateSurvivesRestartAndChallenge(t *testing.T) {
 	start := func() api.CertificateTest {
 		t.Helper()
 		request, _ := http.NewRequestWithContext(t.Context(), "POST", "http://"+address+"/api/certificate/tests", nil)
-		request.Header.Set("X-Dae-API", "1")
+		request.Header.Set("X-Kaguya-API", "1")
 		response, err := client.Do(request)
 		if err != nil {
 			t.Fatal(err)
@@ -361,7 +362,7 @@ func TestCertificateChallengeSourceLimit(t *testing.T) {
 			scheme = "https"
 		}
 		r, _ := http.NewRequestWithContext(t.Context(), method, scheme+"://"+server.Addr().String()+path, nil)
-		r.Header.Set("X-Dae-API", "1")
+		r.Header.Set("X-Kaguya-API", "1")
 		r.Header.Set("Origin", "http://"+server.Addr().String())
 		response, err := client.Do(r)
 		if err != nil {
@@ -532,7 +533,7 @@ func TestCertificateChallengeCORSNormalizationAndHead(t *testing.T) {
 
 	// Initiate over HTTP with an uncanonical Origin (:80); verify GET accepts canonicalized equivalent.
 	post, _ := http.NewRequestWithContext(t.Context(), http.MethodPost, "http://"+address+"/api/certificate/tests", nil)
-	post.Header.Set("X-Dae-API", "1")
+	post.Header.Set("X-Kaguya-API", "1")
 	post.Header.Set("Origin", "https://WEB.Example:443")
 	postResp, err := client.Do(post)
 	if err != nil {

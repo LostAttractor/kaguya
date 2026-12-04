@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
@@ -14,9 +15,9 @@ import (
 	"time"
 
 	"github.com/cilium/ebpf"
-	"github.com/daeuniverse/dae/common/consts"
-	"github.com/daeuniverse/dae/component/plugin"
-	"github.com/daeuniverse/dae/component/sniffing"
+	"github.com/LostAttractor/kaguya/common/consts"
+	"github.com/LostAttractor/kaguya/component/plugin"
+	"github.com/LostAttractor/kaguya/component/sniffing"
 	"golang.org/x/crypto/hkdf"
 )
 
@@ -405,7 +406,7 @@ func TestReloadKernelPreservesEstablishedTCP(t *testing.T) {
 				if err := next.Maps["routing_tuples_map"].Delete(key); err != nil {
 					t.Fatal(err)
 				}
-				// After accept consumes the setup, only dae's socket owns the
+				// After accept consumes the setup, only kaguya's socket owns the
 				// flow; this fixture has none, so its packets are native.
 				run(t, next, f.ack, ^uint32(0), 0)
 			}

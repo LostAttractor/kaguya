@@ -1,7 +1,7 @@
 package v2ray
 
 import (
-	"github.com/daeuniverse/dae/pkg/outbound/dialer"
+	"github.com/LostAttractor/kaguya/pkg/outbound/dialer"
 	"strings"
 )
 

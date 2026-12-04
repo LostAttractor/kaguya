@@ -1,6 +1,7 @@
 /*
  * SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (c) 2022-2025, daeuniverse Organization <dae@v2raya.org>
+ * Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
  */
 
 package stats
@@ -11,7 +12,7 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/daeuniverse/dae/api"
+	"github.com/LostAttractor/kaguya/api"
 	"github.com/prometheus/client_golang/prometheus"
 )
 
@@ -134,30 +135,30 @@ func TestRecordNodeCollectorMatchesSnapshot(t *testing.T) {
 	key, subtag, name := t.Name()+"\x1fnode", "sub", "node-c"
 	registerNode(store, key, subtag, name)
 	store.RecordNodeCheck(key, true, time.Time{})
-	if v := nodeMetricValue(t, store, "dae_node_alive", key, subtag, name); v != 1 {
-		t.Errorf("dae_node_alive should be 1, got %v", v)
+	if v := nodeMetricValue(t, store, "kaguya_node_alive", key, subtag, name); v != 1 {
+		t.Errorf("kaguya_node_alive should be 1, got %v", v)
 	}
-	if v := nodeMetricValue(t, store, "dae_node_timestamp_seconds", key, subtag, name, "event", "alive_since"); v == 0 {
+	if v := nodeMetricValue(t, store, "kaguya_node_timestamp_seconds", key, subtag, name, "event", "alive_since"); v == 0 {
 		t.Errorf("node alive_since timestamp should be set")
 	}
-	if v := nodeMetricValue(t, store, "dae_node_timestamp_seconds", key, subtag, name, "event", "last_check"); v == 0 {
+	if v := nodeMetricValue(t, store, "kaguya_node_timestamp_seconds", key, subtag, name, "event", "last_check"); v == 0 {
 		t.Errorf("node last_check timestamp should be set")
 	}
 	store.RecordNodeCheck(key, false, time.Time{})
-	if v := nodeMetricValue(t, store, "dae_node_alive", key, subtag, name); v != 0 {
-		t.Errorf("dae_node_alive should be 0, got %v", v)
+	if v := nodeMetricValue(t, store, "kaguya_node_alive", key, subtag, name); v != 0 {
+		t.Errorf("kaguya_node_alive should be 0, got %v", v)
 	}
-	if v := nodeMetricValue(t, store, "dae_node_timestamp_seconds", key, subtag, name, "event", "alive_since"); v != 0 {
+	if v := nodeMetricValue(t, store, "kaguya_node_timestamp_seconds", key, subtag, name, "event", "alive_since"); v != 0 {
 		t.Error("node alive_since timestamp should be zero while down")
 	}
-	if v := nodeMetricValue(t, store, "dae_node_timestamp_seconds", key, subtag, name, "event", "failure_started"); v == 0 {
+	if v := nodeMetricValue(t, store, "kaguya_node_timestamp_seconds", key, subtag, name, "event", "failure_started"); v == 0 {
 		t.Errorf("node failure_started timestamp should be set")
 	}
 	avail := store.GetNode(key)
-	if got := unixSeconds(avail.LastFailureStartedAt); got != nodeMetricValue(t, store, "dae_node_timestamp_seconds", key, subtag, name, "event", "failure_started") {
+	if got := unixSeconds(avail.LastFailureStartedAt); got != nodeMetricValue(t, store, "kaguya_node_timestamp_seconds", key, subtag, name, "event", "failure_started") {
 		t.Errorf("LastFailureStartedAt disagrees with gauge: %v", got)
 	}
-	if got := unixSeconds(avail.LastCheckAt); got != nodeMetricValue(t, store, "dae_node_timestamp_seconds", key, subtag, name, "event", "last_check") {
+	if got := unixSeconds(avail.LastCheckAt); got != nodeMetricValue(t, store, "kaguya_node_timestamp_seconds", key, subtag, name, "event", "last_check") {
 		t.Errorf("LastCheckAt disagrees with gauge: %v", got)
 	}
 }
@@ -202,7 +203,7 @@ func TestRecordNodeConnFail(t *testing.T) {
 	if !avail.Alive || !avail.LastFailureStartedAt.IsZero() {
 		t.Errorf("conn-fail should not affect aliveness or failure episodes: %+v", avail)
 	}
-	if v := nodeMetricValue(t, store, "dae_node_timestamp_seconds", key, subtag, name, "event", "last_connection_failure"); v == 0 {
+	if v := nodeMetricValue(t, store, "kaguya_node_timestamp_seconds", key, subtag, name, "event", "last_connection_failure"); v == 0 {
 		t.Errorf("node last_connection_failure timestamp should be set")
 	}
 }
@@ -225,7 +226,7 @@ func TestRecordGroup_Snapshot(t *testing.T) {
 	if avail.AliveSince.IsZero() {
 		t.Errorf("alive group should have AliveSince: %+v", avail)
 	}
-	if v, ok := collectedMetricValue(t, store, "dae_group_timestamp_seconds", map[string]string{"outbound": name, "event": "available_since"}); !ok || v == 0 {
+	if v, ok := collectedMetricValue(t, store, "kaguya_group_timestamp_seconds", map[string]string{"outbound": name, "event": "available_since"}); !ok || v == 0 {
 		t.Error("group available_since timestamp should be set")
 	}
 	if !avail.LastCheckAt.IsZero() || !avail.LastConnFailAt.IsZero() {
@@ -239,10 +240,10 @@ func TestRecordGroup_Snapshot(t *testing.T) {
 	if got := avail.Recent.States[len(avail.Recent.States)-1]; got != api.GroupHistoryUnavailable {
 		t.Errorf("latest group history = %q, want unavailable", got)
 	}
-	if v, ok := collectedMetricValue(t, store, "dae_group_available", map[string]string{"outbound": name}); !ok || v != 0 {
-		t.Errorf("dae_group_available should be 0, got %v", v)
+	if v, ok := collectedMetricValue(t, store, "kaguya_group_available", map[string]string{"outbound": name}); !ok || v != 0 {
+		t.Errorf("kaguya_group_available should be 0, got %v", v)
 	}
-	if v, ok := collectedMetricValue(t, store, "dae_group_timestamp_seconds", map[string]string{"outbound": name, "event": "failure_started"}); !ok || v == 0 {
+	if v, ok := collectedMetricValue(t, store, "kaguya_group_timestamp_seconds", map[string]string{"outbound": name, "event": "failure_started"}); !ok || v == 0 {
 		t.Error("group failure_started timestamp should be set")
 	}
 	store.RecordGroupSelectionSwitch(name, api.SelectionSwitchFailover)
@@ -256,13 +257,13 @@ func TestRecordGroup_Snapshot(t *testing.T) {
 		t.Fatalf("group switch timestamps should be set: %+v", avail.Switches)
 	}
 	for _, reason := range []string{"failover", "reselect", "manual"} {
-		if v, ok := collectedMetricValue(t, store, "dae_group_selection_switches_total", map[string]string{"outbound": name, "reason": reason}); !ok || v != 1 {
-			t.Errorf("dae_group_selection_switches_total{reason=%s} = %v (%v), want 1", reason, v, ok)
+		if v, ok := collectedMetricValue(t, store, "kaguya_group_selection_switches_total", map[string]string{"outbound": name, "reason": reason}); !ok || v != 1 {
+			t.Errorf("kaguya_group_selection_switches_total{reason=%s} = %v (%v), want 1", reason, v, ok)
 		}
 	}
 	for _, event := range []string{"last_switch", "last_failover"} {
-		if v, ok := collectedMetricValue(t, store, "dae_group_timestamp_seconds", map[string]string{"outbound": name, "event": event}); !ok || v == 0 {
-			t.Errorf("dae_group_timestamp_seconds{event=%s} = %v (%v), want nonzero", event, v, ok)
+		if v, ok := collectedMetricValue(t, store, "kaguya_group_timestamp_seconds", map[string]string{"outbound": name, "event": event}); !ok || v == 0 {
+			t.Errorf("kaguya_group_timestamp_seconds{event=%s} = %v (%v), want nonzero", event, v, ok)
 		}
 	}
 }
@@ -380,14 +381,14 @@ func TestRecordNode_CheckCounters(t *testing.T) {
 		t.Errorf("want ChecksSinceAlive 2, got %v", avail.ChecksSinceAlive)
 	}
 
-	if v := int64(nodeMetricValue(t, store, "dae_node_checks_total", key, subtag, name, "result", "success")); v != avail.ChecksTotal-avail.ChecksFailed {
-		t.Errorf("successful dae_node_checks_total disagrees: %v", v)
+	if v := int64(nodeMetricValue(t, store, "kaguya_node_checks_total", key, subtag, name, "result", "success")); v != avail.ChecksTotal-avail.ChecksFailed {
+		t.Errorf("successful kaguya_node_checks_total disagrees: %v", v)
 	}
-	if v := int64(nodeMetricValue(t, store, "dae_node_checks_total", key, subtag, name, "result", "failure")); v != avail.ChecksFailed {
-		t.Errorf("failed dae_node_checks_total disagrees: %v", v)
+	if v := int64(nodeMetricValue(t, store, "kaguya_node_checks_total", key, subtag, name, "result", "failure")); v != avail.ChecksFailed {
+		t.Errorf("failed kaguya_node_checks_total disagrees: %v", v)
 	}
-	if v := int64(nodeMetricValue(t, store, "dae_node_checks_since_alive", key, subtag, name)); v != avail.ChecksSinceAlive {
-		t.Errorf("dae_node_checks_since_alive disagrees: %v", v)
+	if v := int64(nodeMetricValue(t, store, "kaguya_node_checks_since_alive", key, subtag, name)); v != avail.ChecksSinceAlive {
+		t.Errorf("kaguya_node_checks_since_alive disagrees: %v", v)
 	}
 }
 
@@ -399,10 +400,10 @@ func TestRecordReload(t *testing.T) {
 	if last.IsZero() || last.Unix() < before {
 		t.Errorf("LastReload should be >= %v, got %v", before, last)
 	}
-	if v, ok := collectedMetricValue(t, store, "dae_process_timestamp_seconds", map[string]string{"event": "start"}); !ok || v != unixSeconds(store.startedAt) {
+	if v, ok := collectedMetricValue(t, store, "kaguya_process_timestamp_seconds", map[string]string{"event": "start"}); !ok || v != unixSeconds(store.startedAt) {
 		t.Errorf("process start timestamp disagrees with Store.startedAt: %v", v)
 	}
-	if v, ok := collectedMetricValue(t, store, "dae_process_timestamp_seconds", map[string]string{"event": "reload"}); !ok || v != float64(last.Unix()) {
+	if v, ok := collectedMetricValue(t, store, "kaguya_process_timestamp_seconds", map[string]string{"event": "reload"}); !ok || v != float64(last.Unix()) {
 		t.Errorf("process reload timestamp disagrees with LastReload: %v", v)
 	}
 }
@@ -542,51 +543,51 @@ func TestAvailabilityDurationAndGroupUnavailableMetrics(t *testing.T) {
 		// Group starts unavailable: unavailable counter stays 0 and available seconds stays 0.
 		store.RecordGroup(groupName, false)
 		time.Sleep(5 * time.Second)
-		if v, ok := collectedMetricValue(t, store, "dae_group_unavailable_total", map[string]string{"outbound": groupName}); !ok || v != 0 {
-			t.Fatalf("initial down dae_group_unavailable_total = %v (%v), want 0", v, ok)
+		if v, ok := collectedMetricValue(t, store, "kaguya_group_unavailable_total", map[string]string{"outbound": groupName}); !ok || v != 0 {
+			t.Fatalf("initial down kaguya_group_unavailable_total = %v (%v), want 0", v, ok)
 		}
-		if v, ok := collectedMetricValue(t, store, "dae_group_available_seconds_total", map[string]string{"outbound": groupName}); !ok || v != 0 {
-			t.Fatalf("initial down dae_group_available_seconds_total = %v (%v), want 0", v, ok)
+		if v, ok := collectedMetricValue(t, store, "kaguya_group_available_seconds_total", map[string]string{"outbound": groupName}); !ok || v != 0 {
+			t.Fatalf("initial down kaguya_group_available_seconds_total = %v (%v), want 0", v, ok)
 		}
 
 		// Group becomes available for 10s, then drops (counted once even on repeated false), then recovers for 4s.
 		store.RecordGroup(groupName, true)
 		time.Sleep(10 * time.Second)
-		if v, ok := collectedMetricValue(t, store, "dae_group_available_seconds_total", map[string]string{"outbound": groupName}); !ok || v != 10 {
-			t.Fatalf("available 10s dae_group_available_seconds_total = %v (%v), want 10", v, ok)
+		if v, ok := collectedMetricValue(t, store, "kaguya_group_available_seconds_total", map[string]string{"outbound": groupName}); !ok || v != 10 {
+			t.Fatalf("available 10s kaguya_group_available_seconds_total = %v (%v), want 10", v, ok)
 		}
 		store.RecordGroup(groupName, false)
 		store.RecordGroup(groupName, false)
 		time.Sleep(6 * time.Second)
-		if v, ok := collectedMetricValue(t, store, "dae_group_unavailable_total", map[string]string{"outbound": groupName}); !ok || v != 1 {
-			t.Fatalf("after outage dae_group_unavailable_total = %v (%v), want 1", v, ok)
+		if v, ok := collectedMetricValue(t, store, "kaguya_group_unavailable_total", map[string]string{"outbound": groupName}); !ok || v != 1 {
+			t.Fatalf("after outage kaguya_group_unavailable_total = %v (%v), want 1", v, ok)
 		}
-		if v, ok := collectedMetricValue(t, store, "dae_group_available_seconds_total", map[string]string{"outbound": groupName}); !ok || v != 10 {
-			t.Fatalf("during outage dae_group_available_seconds_total = %v (%v), want 10", v, ok)
+		if v, ok := collectedMetricValue(t, store, "kaguya_group_available_seconds_total", map[string]string{"outbound": groupName}); !ok || v != 10 {
+			t.Fatalf("during outage kaguya_group_available_seconds_total = %v (%v), want 10", v, ok)
 		}
 		store.RecordGroup(groupName, true)
 		time.Sleep(4 * time.Second)
-		if v, ok := collectedMetricValue(t, store, "dae_group_available_seconds_total", map[string]string{"outbound": groupName}); !ok || v != 14 {
-			t.Fatalf("after recovery dae_group_available_seconds_total = %v (%v), want 14", v, ok)
+		if v, ok := collectedMetricValue(t, store, "kaguya_group_available_seconds_total", map[string]string{"outbound": groupName}); !ok || v != 14 {
+			t.Fatalf("after recovery kaguya_group_available_seconds_total = %v (%v), want 14", v, ok)
 		}
 
 		// Node alive seconds must stay monotonic even when a backdated failure timestamp
 		// falls before an earlier scrape, then catch up to exact cumulative uptime.
 		store.RecordNodeCheck(key, true, time.Time{})
 		time.Sleep(10 * time.Second)
-		if v := nodeMetricValue(t, store, "dae_node_alive_seconds_total", key, subtag, nodeName); v != 10 {
-			t.Fatalf("alive 10s dae_node_alive_seconds_total = %v, want 10", v)
+		if v := nodeMetricValue(t, store, "kaguya_node_alive_seconds_total", key, subtag, nodeName); v != 10 {
+			t.Fatalf("alive 10s kaguya_node_alive_seconds_total = %v, want 10", v)
 		}
 		backdatedFailure := time.Now().Add(-2 * time.Second)
 		time.Sleep(2 * time.Second)
 		store.RecordNodeCheck(key, false, backdatedFailure) // true uptime is 8s, earlier scrape already exported 10s
-		if v := nodeMetricValue(t, store, "dae_node_alive_seconds_total", key, subtag, nodeName); v != 10 {
-			t.Fatalf("backdated failure decreased counter: dae_node_alive_seconds_total = %v, want 10", v)
+		if v := nodeMetricValue(t, store, "kaguya_node_alive_seconds_total", key, subtag, nodeName); v != 10 {
+			t.Fatalf("backdated failure decreased counter: kaguya_node_alive_seconds_total = %v, want 10", v)
 		}
 		store.RecordNodeCheck(key, true, time.Time{})
 		time.Sleep(5 * time.Second) // exact cumulative uptime = 8s + 5s = 13s
-		if v := nodeMetricValue(t, store, "dae_node_alive_seconds_total", key, subtag, nodeName); v != 13 {
-			t.Fatalf("post-recovery dae_node_alive_seconds_total = %v, want 13", v)
+		if v := nodeMetricValue(t, store, "kaguya_node_alive_seconds_total", key, subtag, nodeName); v != 13 {
+			t.Fatalf("post-recovery kaguya_node_alive_seconds_total = %v, want 13", v)
 		}
 	})
 }

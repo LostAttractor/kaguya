@@ -3,6 +3,7 @@
 /*
  * SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (c) 2022-2025, daeuniverse Organization <dae@v2raya.org>
+ * Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
  */
 
 package trace
@@ -27,13 +28,13 @@ import (
 	"github.com/cilium/ebpf"
 	"github.com/cilium/ebpf/btf"
 	"github.com/cilium/ebpf/ringbuf"
-	"github.com/daeuniverse/dae/common"
-	"github.com/daeuniverse/dae/internal/kernel"
+	"github.com/LostAttractor/kaguya/common"
+	"github.com/LostAttractor/kaguya/internal/kernel"
 	log "github.com/sirupsen/logrus"
 )
 
 //go:generate go run -mod=mod github.com/cilium/ebpf/cmd/bpf2go -cc "$BPF_CLANG" "$BPF_STRIP_FLAG" -cflags "$BPF_CFLAGS -mcpu=v3" -tags trace -target "$BPF_TRACE_TARGET" -type event bpf kern/trace.c -- -I../kern
-//go:generate go run ../cmd/dae-bpf-pack bpf_*_bpf*.go
+//go:generate go run ../cmd/kaguya-bpf-pack bpf_*_bpf*.go
 
 type traceEvent struct {
 	Pc         uint64

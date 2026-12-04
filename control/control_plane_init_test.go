@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
@@ -11,8 +12,8 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/daeuniverse/dae/common/consts"
-	"github.com/daeuniverse/dae/component/plugin"
+	"github.com/LostAttractor/kaguya/common/consts"
+	"github.com/LostAttractor/kaguya/component/plugin"
 )
 
 type constructionTestPlugin struct {
@@ -116,7 +117,7 @@ func TestControlPlaneConstructionFailureClosesOwnedHost(t *testing.T) {
 			}
 			scope := shared.NewScope()
 			defer scope.Close()
-			if err := scope.RegisterSync("dae-absent-fixture", nil, nil, nil); err != nil {
+			if err := scope.RegisterSync("kaguya-absent-fixture", nil, nil, nil); err != nil {
 				t.Fatalf("candidate failure closed shared source: %v", err)
 			}
 		})

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (c) 2022-2025, daeuniverse Organization <dae@v2raya.org>
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 // +build ignore
 
@@ -75,8 +76,8 @@ extern void *bpf_cast_to_kern_ctx(void *ctx) __ksym;
 
 #define NDP_REDIRECT 137
 
-/* cb[0] of a reply dae relays back from the dae0 pair, until the reply path. */
-#define DAE_REPLY_MARK 0xdae0dae0
+/* cb[0] of a reply kaguya relays back from the kaguya0 pair, until the reply path. */
+#define KAGUYA_REPLY_MARK 0x4b475941
 
 // Param keys:
 static const __u32 zero_key;
@@ -402,16 +403,16 @@ struct l3_hdr {
 	};
 };
 
-struct dae_param {
+struct kaguya_param {
 	__u32 control_plane_pid;
-	__u32 dae0_ifindex;
-	__u32 dae0peer_ifindex;
-	__u8 dae0peer_mac[6];
+	__u32 kaguya0_ifindex;
+	__u32 kaguya0peer_ifindex;
+	__u8 kaguya0peer_mac[6];
 	__u8 has_bpf_get_current_task;
 	__u8 padding;
 };
 
-volatile const struct dae_param PARAM = {};
+volatile const struct kaguya_param PARAM = {};
 volatile const __s32 proxy_netns_id = BPF_F_CURRENT_NETNS;
 
 /* Updated only when publishing a control plane; zero disables observation. */
@@ -551,7 +552,7 @@ struct udp_conn_state {
 	__u16 generation;
 	// For each flow (echo symmetric path), note the original flow direction.
 	// Mark as true if traffic go through wan ingress.
-	// For traffic from lan that go through wan ingress, dae parse them in lan egress
+	// For traffic from lan that go through wan ingress, kaguya parse them in lan egress
 	bool is_wan_ingress_direction;
 	__u8 traffic_origin;
 
@@ -1623,7 +1624,7 @@ static __always_inline int prep_redirect_to_control_plane_core(
 	}
 
 	if (bpf_skb_store_bytes(skb, offsetof(struct ethhdr, h_dest),
-				(void *)&PARAM.dae0peer_mac,
+				(void *)&PARAM.kaguya0peer_mac,
 				sizeof(ethh->h_dest), 0))
 		return -1;
 
@@ -1823,8 +1824,8 @@ static __always_inline __u32 fill_socket_tuple(struct bpf_sock_tuple *tuple,
 	return sizeof(tuple->ipv6);
 }
 
-/* Whether an inbound packet reaches a local socket other than dae's. dae's
- * own flows never consult their state, since WAN egress passes dae's packets
+/* Whether an inbound packet reaches a local socket other than kaguya's. kaguya's
+ * own flows never consult their state, since WAN egress passes kaguya's packets
  * first. */
 static __noinline bool
 udp_to_local_socket(struct __sk_buff *skb, const struct tuples_key *five)
@@ -1913,7 +1914,7 @@ enum ct_direction {
 	CT_REPLY,
 };
 
-struct sk_buff___dae_ct {
+struct sk_buff___kaguya_ct {
 	unsigned long _nfct;
 } __attribute__((preserve_access_index));
 
@@ -1922,34 +1923,34 @@ struct sk_buff___dae_ct {
 #define NFCT_RELATED_REPLY 4
 #define IPS_DST_NAT_VAL 32UL
 
-union nf_inet_addr___dae_ct {
+union nf_inet_addr___kaguya_ct {
 	__be32 ip;
 	__be32 ip6[4];
 } __attribute__((preserve_access_index));
 
-struct nf_conntrack_tuple___dae_ct {
+struct nf_conntrack_tuple___kaguya_ct {
 	struct {
-		union nf_inet_addr___dae_ct u3;
+		union nf_inet_addr___kaguya_ct u3;
 		union {
 			__be16 all;
 		} u;
 	} dst;
 } __attribute__((preserve_access_index));
 
-struct nf_conntrack_tuple_hash___dae_ct {
-	struct nf_conntrack_tuple___dae_ct tuple;
+struct nf_conntrack_tuple_hash___kaguya_ct {
+	struct nf_conntrack_tuple___kaguya_ct tuple;
 } __attribute__((preserve_access_index));
 
-struct nf_conn___dae_ct {
-	struct nf_conntrack_tuple_hash___dae_ct tuplehash[2];
+struct nf_conn___kaguya_ct {
+	struct nf_conntrack_tuple_hash___kaguya_ct tuplehash[2];
 	unsigned long status;
 } __attribute__((preserve_access_index));
 
 static __always_inline int attached_ct_direction(struct __sk_buff *ctx)
 {
-	if (!bpf_core_field_exists(struct sk_buff___dae_ct, _nfct))
+	if (!bpf_core_field_exists(struct sk_buff___kaguya_ct, _nfct))
 		return CT_UNKNOWN;
-	struct sk_buff___dae_ct *skb = bpf_cast_to_kern_ctx(ctx);
+	struct sk_buff___kaguya_ct *skb = bpf_cast_to_kern_ctx(ctx);
 	unsigned long nfct = skb->_nfct;
 	__u32 info = nfct & NFCT_INFO_MASK;
 
@@ -1967,16 +1968,16 @@ static __always_inline int attached_ct_direction(struct __sk_buff *ctx)
 static __noinline bool
 extract_ct_dnat_orig(struct __sk_buff *ctx, struct inbound_pending_meta *meta)
 {
-	if (!bpf_core_field_exists(struct sk_buff___dae_ct, _nfct) ||
-	    !bpf_core_field_exists(struct nf_conn___dae_ct, status) ||
-	    !bpf_core_field_exists(struct nf_conn___dae_ct, tuplehash))
+	if (!bpf_core_field_exists(struct sk_buff___kaguya_ct, _nfct) ||
+	    !bpf_core_field_exists(struct nf_conn___kaguya_ct, status) ||
+	    !bpf_core_field_exists(struct nf_conn___kaguya_ct, tuplehash))
 		return false;
-	struct sk_buff___dae_ct *skb = bpf_cast_to_kern_ctx(ctx);
+	struct sk_buff___kaguya_ct *skb = bpf_cast_to_kern_ctx(ctx);
 	unsigned long nfct = skb->_nfct & ~NFCT_INFO_MASK;
 
 	if (!nfct)
 		return false;
-	const struct nf_conn___dae_ct *ct = (const void *)nfct;
+	const struct nf_conn___kaguya_ct *ct = (const void *)nfct;
 	unsigned long status = 0;
 
 	if (bpf_core_read(&status, sizeof(status), &ct->status) ||
@@ -2173,7 +2174,7 @@ int conntrack_probe(struct __sk_buff *skb)
 	int ret = parse_transport_pkt(skb, ETH_HLEN, &pkt);
 
 	if (ret || pkt.l4proto != IPPROTO_UDP || pkt.fragment_state != FRAGMENT_NONE ||
-	    !bpf_core_field_exists(struct sk_buff___dae_ct, _nfct))
+	    !bpf_core_field_exists(struct sk_buff___kaguya_ct, _nfct))
 		return -EINVAL;
 	get_tuples(skb, &tuples, &pkt.l3h, &pkt.l4h, pkt.l4proto);
 	return lookup_ct_direction(skb, &tuples.five);
@@ -2785,9 +2786,9 @@ enum tcp_packet_action {
 };
 
 /* tcp_flow_map holds only the properties of kernel-forwarded flows: a SYN
- * that dae routes creates or replaces them, the sender's RST removes them.
- * Proxy ownership is the setup handoff and then dae's socket, which live and
- * end with dae; a packet that neither owns is native and keeps its own mark.
+ * that kaguya routes creates or replaces them, the sender's RST removes them.
+ * Proxy ownership is the setup handoff and then kaguya's socket, which live and
+ * end with kaguya; a packet that neither owns is native and keeps its own mark.
  * LRU eviction thus drops a flow's mark and revocation, never its connection.
  * All SYN, SYN-ACK and RST callers hold the tuple gate. */
 static __noinline int
@@ -3445,7 +3446,7 @@ control_plane:
 		return TCX_DROP;
 	if (udp && udp->traffic_origin)
 		close_udp_flow(&tuples->five, udp);
-	return bpf_redirect(PARAM.dae0_ifindex, 0);
+	return bpf_redirect(PARAM.kaguya0_ifindex, 0);
 
 direct:
 	skb->mark = routing_result->mark;
@@ -3518,7 +3519,7 @@ direct:
 	return TCX_NEXT;
 }
 
-struct sk_buff___dae_mac_header {
+struct sk_buff___kaguya_mac_header {
 	__u16 mac_len;
 	__u16 mac_header;
 	__u16 network_header;
@@ -3528,7 +3529,7 @@ struct sk_buff___dae_mac_header {
 
 static __always_inline bool ingress_mac_in_headroom(struct __sk_buff *ctx)
 {
-	struct sk_buff___dae_mac_header *skb = bpf_cast_to_kern_ctx(ctx);
+	struct sk_buff___kaguya_mac_header *skb = bpf_cast_to_kern_ctx(ctx);
 
 	/* A generic XDP copy can leave the MAC in headroom with mac_len zero.
 	 * In that case TCX exposes the network header at the start of data.
@@ -3610,7 +3611,7 @@ static __always_inline int do_reply_path(struct __sk_buff *skb, u32 link_h_len,
 	}
 
 	if (pkt.l4proto == IPPROTO_TCP && pkt.fragment_state == FRAGMENT_NONE &&
-	    skb->cb[0] != DAE_REPLY_MARK) {
+	    skb->cb[0] != KAGUYA_REPLY_MARK) {
 		__u32 payload_bytes = pkt.offset < pkt.packet_end ?
 			pkt.packet_end - pkt.offset : 0;
 		bool check_close = pkt.l4h.tcph.rst || pkt.l4h.tcph.fin;
@@ -3667,9 +3668,9 @@ static __always_inline int do_reply_path(struct __sk_buff *skb, u32 link_h_len,
 		 * leave directly; its state waits for the answer. On WAN ingress,
 		 * only a local socket can answer: NAT and forwarded flows get their
 		 * state on LAN egress, and WAN egress recognizes replies of local
-		 * sockets behind NAT. dae's relayed replies belong to proxied
+		 * sockets behind NAT. kaguya's relayed replies belong to proxied
 		 * associations and start outbound state. */
-		bool relayed = skb->cb[0] == DAE_REPLY_MARK;
+		bool relayed = skb->cb[0] == KAGUYA_REPLY_MARK;
 
 		if (relayed) {
 			/* Reinjection must not create a reversed original after host CT expired. */
@@ -3769,7 +3770,7 @@ int tproxy_wan_ingress_l3(struct __sk_buff *skb)
 }
 
 // We cannot modify the dest address here.
-// So we redirect to dae0, using ingress path in dae0peer.
+// So we redirect to kaguya0, using ingress path in kaguya0peer.
 static __always_inline int do_tproxy_wan_egress(struct __sk_buff *skb, u32 link_h_len)
 {
 	// Skip packets not from localhost.
@@ -3793,7 +3794,7 @@ int tproxy_wan_egress_l3(struct __sk_buff *skb)
 
 // Proxy traffic. Attached at Netkit primary or veth peer TCX ingress.
 SEC("netkit/primary")
-int tproxy_dae0peer_ingress(struct __sk_buff *skb)
+int tproxy_kaguya0peer_ingress(struct __sk_buff *skb)
 {
 	// Only packets redirected from wan_egress or lan_ingress have this cb mark.
 	__u32 mark = skb->cb[0];
@@ -3828,11 +3829,11 @@ int tproxy_dae0peer_ingress(struct __sk_buff *skb)
 }
 
 /* Move the cookie into the trusted cb channel before qdisc interprets SCM_TXTIME. */
-SEC("tc/dae0peer_egress")
-int tproxy_dae0peer_egress(struct __sk_buff *skb)
+SEC("tc/kaguya0peer_egress")
+int tproxy_kaguya0peer_egress(struct __sk_buff *skb)
 {
 	if (skb->mark != DNS_REPLY_MARK) {
-		skb->cb[0] = DAE_REPLY_MARK;
+		skb->cb[0] = KAGUYA_REPLY_MARK;
 		return TCX_NEXT;
 	}
 	/* Read tstamp_type first so the verifier permits delivery timestamp access. */
@@ -3852,7 +3853,7 @@ int tproxy_dae0peer_egress(struct __sk_buff *skb)
 
 /* Shutdown resets and DNS replies share one parse of the IPv6 extension chain. */
 static __always_inline bool
-valid_dae0_reply(struct __sk_buff *skb, const struct dns_reply *reply)
+valid_kaguya0_reply(struct __sk_buff *skb, const struct dns_reply *reply)
 {
 	struct parsed_pkt pkt;
 	struct tuples tuples;
@@ -3887,7 +3888,7 @@ valid_dae0_reply(struct __sk_buff *skb, const struct dns_reply *reply)
 
 // Reply traffic. Attached at Netkit peer or veth host TCX ingress.
 SEC("netkit/peer")
-int tproxy_dae0_ingress(struct __sk_buff *skb)
+int tproxy_kaguya0_ingress(struct __sk_buff *skb)
 {
 	bool stopping_now = stopping();
 	struct dns_reply *reply = NULL;
@@ -3901,10 +3902,10 @@ int tproxy_dae0_ingress(struct __sk_buff *skb)
 		reply = bpf_map_lookup_elem(&dns_reply_map, &cookie);
 		if (!reply)
 			return TC_ACT_SHOT;
-	} else if (skb->cb[0] != DAE_REPLY_MARK) {
+	} else if (skb->cb[0] != KAGUYA_REPLY_MARK) {
 		return TC_ACT_SHOT;
 	}
-	if ((stopping_now || reply) && !valid_dae0_reply(skb, reply))
+	if ((stopping_now || reply) && !valid_kaguya0_reply(skb, reply))
 		return TC_ACT_SHOT;
 	if (reply) {
 		redirect_entry = &reply->path;
@@ -3951,7 +3952,7 @@ redirect:
 		return TC_ACT_SHOT;
 	__u64 flags = redirect_entry->from_wan ? BPF_F_INGRESS : 0;
 
-	skb->cb[0] = DAE_REPLY_MARK;
+	skb->cb[0] = KAGUYA_REPLY_MARK;
 	skb->cb[1] = 0;
 	skb->cb[2] = 0;
 	return bpf_redirect(redirect_entry->ifindex, flags);
@@ -3964,7 +3965,7 @@ int tproxy_sk_lookup(struct bpf_sk_lookup *ctx)
 	struct bpf_sock *sk;
 	long ret;
 
-	if (ctx->ingress_ifindex != PARAM.dae0peer_ifindex)
+	if (ctx->ingress_ifindex != PARAM.kaguya0peer_ifindex)
 		return SK_PASS;
 	if (stopping())
 		return SK_DROP;
@@ -4088,7 +4089,7 @@ current_comm:
 static __always_inline void current_owner(struct pid_pname *owner)
 {
 	if (get_pid_pname(owner)) {
-		/* Keep the pid: dae's own packets must never loop back to dae. */
+		/* Keep the pid: kaguya's own packets must never loop back to kaguya. */
 		__builtin_memset(owner, 0, sizeof(*owner));
 		owner->pid = bpf_get_current_pid_tgid() >> 32;
 	}
@@ -4105,7 +4106,7 @@ int tproxy_wan_cg_sock_create(struct bpf_sock *sk)
 }
 
 /* Kernels without MPTCP expose an empty mptcp_sock in BTF. */
-struct mptcp_sock___dae {
+struct mptcp_sock___kaguya {
 	struct inet_connection_sock sk;
 };
 
@@ -4120,7 +4121,7 @@ static __always_inline void own_socket(struct bpf_sock_addr *ctx)
 
 	if (bpf_sk_storage_get(&socket_owner_map, sk, 0, 0))
 		return;
-	if (bpf_core_field_exists(struct mptcp_sock___dae, sk)) {
+	if (bpf_core_field_exists(struct mptcp_sock___kaguya, sk)) {
 		struct mptcp_sock *msk = bpf_skc_to_mptcp_sock(sk);
 
 		if (msk)

@@ -11,9 +11,9 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"github.com/daeuniverse/dae/pkg/outbound/common"
-	"github.com/daeuniverse/dae/pkg/outbound/dialer"
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
+	"github.com/LostAttractor/kaguya/pkg/outbound/common"
+	"github.com/LostAttractor/kaguya/pkg/outbound/dialer"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy"
 )
 
 // Protocol is the sing-mux session protocol byte.

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package apiserver
 
@@ -18,8 +19,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/api"
-	"github.com/daeuniverse/dae/component/ca"
+	"github.com/LostAttractor/kaguya/api"
+	"github.com/LostAttractor/kaguya/component/ca"
 )
 
 func setupHTTP2TestServer(t *testing.T, opts Options, web http.Handler) (*tls.Config, string) {
@@ -168,7 +169,7 @@ func TestServerHTTP2ALPNAndGzipSSEStreaming(t *testing.T) {
 	streamReq.Header.Set("Accept", "text/event-stream")
 	streamReq.Header.Set("Accept-Encoding", "gzip")
 	streamReq.Header.Set("Authorization", "Bearer admin-secret")
-	streamReq.Header.Set("X-Dae-API", "1")
+	streamReq.Header.Set("X-Kaguya-API", "1")
 	streamResp, err := streamClient.Do(streamReq)
 	if err != nil {
 		t.Fatal(err)
@@ -289,7 +290,7 @@ func TestCertificateChallengeOverHTTP2(t *testing.T) {
 	}
 	// Create the challenge on a separate connection so the stream's handshake is stale.
 	postReq, _ := http.NewRequestWithContext(t.Context(), http.MethodPost, "https://"+addr+"/api/certificate/tests", nil)
-	postReq.Header.Set("X-Dae-API", "1")
+	postReq.Header.Set("X-Kaguya-API", "1")
 	postResp, err := newClient().Do(postReq)
 	if err != nil {
 		t.Fatal(err)

@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/pkg/outbound/ciphers"
+	"github.com/LostAttractor/kaguya/pkg/outbound/ciphers"
 )
 
 type repeatingUDPResponses struct {

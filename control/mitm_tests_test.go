@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
@@ -15,8 +16,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/api"
-	"github.com/daeuniverse/dae/component/mitm/verify"
+	"github.com/LostAttractor/kaguya/api"
+	"github.com/LostAttractor/kaguya/component/mitm/verify"
 )
 
 func TestCertificateDiagnosticThroughProductionTCPAdmission(t *testing.T) {
@@ -42,7 +43,7 @@ func TestCertificateDiagnosticThroughProductionTCPAdmission(t *testing.T) {
 				}, authority)
 			plane.sniffingTimeout = time.Second
 			plane.deviceRoutes = new(deviceRoutes)
-			plane.soMarkFromDae = 37
+			plane.soMarkFromKaguya = 37
 			if err := setTestMITM(plane.settings, param.routingResult.Mac, new(scenario != "device disabled")); err != nil {
 				t.Fatal(err)
 			}

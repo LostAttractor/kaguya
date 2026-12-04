@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package cli
 
@@ -69,7 +70,7 @@ func downloadKeylogOutput(path string, stdout io.Writer, download func(io.Writer
 		return err
 	}
 	owner := user.User.Sid
-	f, err := openWindowsKeylog(dir, ".dae-keylog-"+rand.Text(), owner, windows.GENERIC_WRITE|windows.DELETE, windows.FILE_CREATE)
+	f, err := openWindowsKeylog(dir, ".kaguya-keylog-"+rand.Text(), owner, windows.GENERIC_WRITE|windows.DELETE, windows.FILE_CREATE)
 	if err != nil {
 		return err
 	}

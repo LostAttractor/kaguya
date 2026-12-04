@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
@@ -12,9 +13,9 @@ import (
 	"testing"
 
 	"github.com/cilium/ebpf"
-	"github.com/daeuniverse/dae/common/consts"
-	"github.com/daeuniverse/dae/component/settings"
-	"github.com/daeuniverse/dae/config"
+	"github.com/LostAttractor/kaguya/common/consts"
+	"github.com/LostAttractor/kaguya/component/settings"
+	"github.com/LostAttractor/kaguya/config"
 	"github.com/google/nftables"
 	"github.com/vishvananda/netlink"
 )
@@ -31,7 +32,7 @@ func (c *ControlPlane) syncClientExports() error {
 }
 
 func TestClientExportAPIAndReload(t *testing.T) {
-	if os.Getenv("DAE_TEST_NETFILTER") != "1" {
+	if os.Getenv("KAGUYA_TEST_NETFILTER") != "1" {
 		t.Skip("requires an isolated network namespace with CAP_NET_ADMIN")
 	}
 	path := filepath.Join(t.TempDir(), "runtime-state.json")
@@ -41,9 +42,9 @@ func TestClientExportAPIAndReload(t *testing.T) {
 	}
 	plane := newAPITestPlane(t, store)
 	plane.clients = map[string]config.Client{
-		"external": {Description: "Firewall devices", NFTSet: "inet/dae_api_test/devices"},
+		"external": {Description: "Firewall devices", NFTSet: "inet/kaguya_api_test/devices"},
 	}
-	table := &nftables.Table{Family: nftables.TableFamilyINet, Name: "dae_api_test"}
+	table := &nftables.Table{Family: nftables.TableFamilyINet, Name: "kaguya_api_test"}
 	conn := &nftables.Conn{}
 	t.Cleanup(func() { conn.DelTable(table); _ = conn.Flush() })
 	mac, _ := testClientMAC(netip.AddrPort{}, netip.AddrPort{})
@@ -110,7 +111,7 @@ func TestClientExportAPIAndReload(t *testing.T) {
 }
 
 func TestClientExportFailureRestoresAllMembers(t *testing.T) {
-	if os.Getenv("DAE_TEST_NETFILTER") != "1" {
+	if os.Getenv("KAGUYA_TEST_NETFILTER") != "1" {
 		t.Skip("requires an isolated network namespace with CAP_NET_ADMIN")
 	}
 	path := filepath.Join(t.TempDir(), "runtime-state.json")
@@ -121,13 +122,13 @@ func TestClientExportFailureRestoresAllMembers(t *testing.T) {
 	plane := newAPITestPlane(t, store)
 	outer := attachClientKernelMaps(t, plane.routingMatcher)
 	plane.clients = map[string]config.Client{
-		"gaming":    {IPSet: "dae_rollback", NFTSet: "inet/dae_rollback/gaming"},
-		"streaming": {NFTSet: "inet/dae_rollback/streaming"},
+		"gaming":    {IPSet: "kaguya_rollback", NFTSet: "inet/kaguya_rollback/gaming"},
+		"streaming": {NFTSet: "inet/kaguya_rollback/streaming"},
 	}
-	table := &nftables.Table{Family: nftables.TableFamilyINet, Name: "dae_rollback"}
+	table := &nftables.Table{Family: nftables.TableFamilyINet, Name: "kaguya_rollback"}
 	conn := &nftables.Conn{}
 	t.Cleanup(func() {
-		_ = netlink.IpsetDestroy("dae_rollback")
+		_ = netlink.IpsetDestroy("kaguya_rollback")
 		conn.DelTable(table)
 		_ = conn.Flush()
 	})
@@ -166,7 +167,7 @@ func TestClientExportFailureRestoresAllMembers(t *testing.T) {
 				t.Fatalf("failed update changed BPF membership for %x: %d, %v", address, value, err)
 			}
 		}
-		ipset, err := netlink.IpsetList("dae_rollback")
+		ipset, err := netlink.IpsetList("kaguya_rollback")
 		if err != nil || len(ipset.Entries) != 1 || [6]byte(ipset.Entries[0].MAC) != previous {
 			t.Fatalf("failed update changed ipset: %+v, %v", ipset, err)
 		}

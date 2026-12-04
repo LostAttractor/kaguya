@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package surge
 
@@ -15,7 +16,7 @@ import (
 )
 
 func TestRuntimeStoreProcessHelper(t *testing.T) {
-	path := os.Getenv("DAE_TEST_STORE_PATH")
+	path := os.Getenv("KAGUYA_TEST_STORE_PATH")
 	if path == "" {
 		t.Skip("subprocess helper")
 	}
@@ -24,7 +25,7 @@ func TestRuntimeStoreProcessHelper(t *testing.T) {
 		t.Fatal(err)
 	}
 	for i := range 16 {
-		key := fmt.Sprintf("%s-%d", os.Getenv("DAE_TEST_STORE_WRITER"), i)
+		key := fmt.Sprintf("%s-%d", os.Getenv("KAGUYA_TEST_STORE_WRITER"), i)
 		if !store.write(t.Context(), testDeviceScope, key, key, false) {
 			t.Fatalf("could not write %s", key)
 		}
@@ -41,7 +42,7 @@ func TestRuntimeStoreMultipleProcesses(t *testing.T) {
 	var outputs []*bytes.Buffer
 	for _, id := range []string{"a", "b"} {
 		command := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestRuntimeStoreProcessHelper$", "-test.timeout=20s")
-		command.Env = append(os.Environ(), "DAE_TEST_STORE_PATH="+path, "DAE_TEST_STORE_WRITER="+id)
+		command.Env = append(os.Environ(), "KAGUYA_TEST_STORE_PATH="+path, "KAGUYA_TEST_STORE_WRITER="+id)
 		output := new(bytes.Buffer)
 		command.Stdout, command.Stderr = output, output
 		if err := command.Start(); err != nil {

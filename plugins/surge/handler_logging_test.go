@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package surge
 
@@ -16,8 +17,8 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/daeuniverse/dae/component/plugin"
-	"github.com/daeuniverse/dae/plugins/surge/internal/processgroup"
+	"github.com/LostAttractor/kaguya/component/plugin"
+	"github.com/LostAttractor/kaguya/plugins/surge/internal/processgroup"
 	log "github.com/sirupsen/logrus"
 )
 

@@ -11,7 +11,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/daeuniverse/dae/pkg/outbound/protocol"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol"
 )
 
 func parseRange(value string, lower, upper int64) (int64, int64, error) {

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package outbound
 
@@ -12,12 +13,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/common/keylog"
-	"github.com/daeuniverse/dae/component/outbound/dialer"
-	outboundcommon "github.com/daeuniverse/dae/pkg/outbound/common"
-	D "github.com/daeuniverse/dae/pkg/outbound/dialer"
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
-	transportTls "github.com/daeuniverse/dae/pkg/outbound/transport/tls"
+	"github.com/LostAttractor/kaguya/common/keylog"
+	"github.com/LostAttractor/kaguya/component/outbound/dialer"
+	outboundcommon "github.com/LostAttractor/kaguya/pkg/outbound/common"
+	D "github.com/LostAttractor/kaguya/pkg/outbound/dialer"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy"
+	transportTls "github.com/LostAttractor/kaguya/pkg/outbound/transport/tls"
 )
 
 func TestPathKeyExcludesKeyLogAndBuildPathWiresDynamicKeyLog(t *testing.T) {

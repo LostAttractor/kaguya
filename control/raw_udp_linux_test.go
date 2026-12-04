@@ -2,7 +2,7 @@
 
 /*
  * SPDX-License-Identifier: AGPL-3.0-only
- * Copyright (c) 2022-2026, daeuniverse Organization <dae@v2raya.org>
+ * Copyright (c) 2022-2026, kaguyauniverse Organization <kaguya@v2raya.org>
  */
 
 package control
@@ -216,9 +216,9 @@ func TestSendRawUDPPacketPollTimeoutIsBounded(t *testing.T) {
 
 func TestRawUDPHostSysctlSettings(t *testing.T) {
 	want := map[string]string{
-		"net.ipv4.conf.dae0.rp_filter":      "2",
-		"net.ipv4.conf.dae0.src_valid_mark": "1",
-		"net.ipv4.conf.dae0.accept_local":   "1",
+		"net.ipv4.conf.kaguya0.rp_filter":      "2",
+		"net.ipv4.conf.kaguya0.src_valid_mark": "1",
+		"net.ipv4.conf.kaguya0.accept_local":   "1",
 	}
 	settings := rawUDPHostSysctlSettings()
 	if len(settings) != len(want) {

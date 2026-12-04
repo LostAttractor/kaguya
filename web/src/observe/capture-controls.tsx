@@ -175,12 +175,12 @@ export function CaptureControls({ store }: CaptureControlsProps) {
       if (detail) detail.handled = true;
       setPopoverOpen(true);
     };
-    window.addEventListener("dae-toggle-capture", onToggleCapture);
-    window.addEventListener("dae-open-capture", onOpenCapture);
-    window.dispatchEvent(new CustomEvent("dae-capture-ready"));
+    window.addEventListener("kaguya-toggle-capture", onToggleCapture);
+    window.addEventListener("kaguya-open-capture", onOpenCapture);
+    window.dispatchEvent(new CustomEvent("kaguya-capture-ready"));
     return () => {
-      window.removeEventListener("dae-toggle-capture", onToggleCapture);
-      window.removeEventListener("dae-open-capture", onOpenCapture);
+      window.removeEventListener("kaguya-toggle-capture", onToggleCapture);
+      window.removeEventListener("kaguya-open-capture", onOpenCapture);
     };
   }, []);
 
@@ -361,7 +361,7 @@ export function CaptureControls({ store }: CaptureControlsProps) {
     setKeylogActionError(null);
     setKeylogFeedback(null);
     try {
-      await downloadKeylog({}, "dae-session.keylog");
+      await downloadKeylog({}, "kaguya-session.keylog");
       if (mountedRef.current) setKeylogFeedback("Downloaded session TLS keylog.");
     } catch (err) {
       if (mountedRef.current) {
@@ -539,7 +539,7 @@ export function CaptureControls({ store }: CaptureControlsProps) {
                     <StatusBanner
                       tone="warning"
                       title="MITM is disabled in router configuration"
-                      description="To inspect encrypted HTTPS/H2/gRPC traffic, add mitm { enabled: true } with a CA in your dae config and enable HTTPS Modules for the target device."
+                      description="To inspect encrypted HTTPS/H2/gRPC traffic, add mitm { enabled: true } with a CA in your Kaguya config and enable HTTPS Modules for the target device."
                     />
                   )}
 

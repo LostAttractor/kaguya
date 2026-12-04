@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package daemon
 
@@ -11,17 +12,17 @@ import (
 	"testing"
 	"time"
 
-	localca "github.com/daeuniverse/dae/component/ca"
-	"github.com/daeuniverse/dae/component/mitm"
-	verify "github.com/daeuniverse/dae/component/mitm/verify"
-	"github.com/daeuniverse/dae/component/plugin"
-	cache "github.com/daeuniverse/dae/plugins/dns-cache"
+	localca "github.com/LostAttractor/kaguya/component/ca"
+	"github.com/LostAttractor/kaguya/component/mitm"
+	verify "github.com/LostAttractor/kaguya/component/mitm/verify"
+	"github.com/LostAttractor/kaguya/component/plugin"
+	cache "github.com/LostAttractor/kaguya/plugins/dns-cache"
 	dns "github.com/miekg/dns"
 )
 
 func TestReloadRetainsDiagnosticAndDNSCache(t *testing.T) {
 	dir := t.TempDir()
-	t.Setenv("DAE_LOCATION_CACHE", dir)
+	t.Setenv("KAGUYA_LOCATION_CACHE", dir)
 	cert, key := filepath.Join(dir, "ca.pem"), filepath.Join(dir, "key.pem")
 	if err := localca.Generate(cert, key, "audit", 24*time.Hour); err != nil {
 		t.Fatal(err)

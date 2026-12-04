@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
@@ -15,7 +16,7 @@ import (
 
 func TestPrepareRulesWithoutGeodata(t *testing.T) {
 	dir := t.TempDir()
-	t.Setenv("DAE_LOCATION_ASSET", dir)
+	t.Setenv("KAGUYA_LOCATION_ASSET", dir)
 	// Invalid files make any accidental eager decode fail even when the host
 	// happens to have usable geodata installed in a default search directory.
 	for _, name := range []string{"geoip.dat", "geosite.dat"} {
@@ -58,7 +59,7 @@ func TestPrepareRulesReportsInvalidGeodata(t *testing.T) {
 		} {
 			t.Run(dataset.name+"/"+fixture.name, func(t *testing.T) {
 				dir := t.TempDir()
-				t.Setenv("DAE_LOCATION_ASSET", dir)
+				t.Setenv("KAGUYA_LOCATION_ASSET", dir)
 				path := filepath.Join(dir, dataset.file)
 				if err := os.WriteFile(path, fixture.data, 0o600); err != nil {
 					t.Fatal(err)

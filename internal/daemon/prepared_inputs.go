@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package daemon
 
@@ -11,14 +12,14 @@ import (
 	"path/filepath"
 	"slices"
 
-	"github.com/daeuniverse/dae/common/fileio"
-	"github.com/daeuniverse/dae/common/keylog"
-	"github.com/daeuniverse/dae/common/resource"
-	"github.com/daeuniverse/dae/component/plugin"
-	"github.com/daeuniverse/dae/config"
-	"github.com/daeuniverse/dae/control"
-	"github.com/daeuniverse/dae/internal/handoff"
-	"github.com/daeuniverse/dae/pkg/logger"
+	"github.com/LostAttractor/kaguya/common/fileio"
+	"github.com/LostAttractor/kaguya/common/keylog"
+	"github.com/LostAttractor/kaguya/common/resource"
+	"github.com/LostAttractor/kaguya/component/plugin"
+	"github.com/LostAttractor/kaguya/config"
+	"github.com/LostAttractor/kaguya/control"
+	"github.com/LostAttractor/kaguya/internal/handoff"
+	"github.com/LostAttractor/kaguya/pkg/logger"
 	"golang.org/x/sys/unix"
 )
 
@@ -66,7 +67,7 @@ func prepareReplacementInputs(ctx context.Context, path string, request prefligh
 	if err := control.CheckKernelFeatures(ctx); err != nil {
 		return nil, err
 	}
-	resolver, err := InstallDefaultResolver(conf.Global.SoMarkFromDae, conf.Global.DNSResolver)
+	resolver, err := InstallDefaultResolver(conf.Global.SoMarkFromKaguya, conf.Global.DNSResolver)
 	if err != nil {
 		return nil, err
 	}

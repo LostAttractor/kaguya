@@ -1,6 +1,7 @@
 /*
  * SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (c) 2022-2025, daeuniverse Organization <dae@v2raya.org>
+ * Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
  */
 
 package common
@@ -10,8 +11,8 @@ import (
 	"fmt"
 	"net/netip"
 
-	"github.com/daeuniverse/dae/common/consts"
-	"github.com/daeuniverse/dae/internal/routingabi"
+	"github.com/LostAttractor/kaguya/common/consts"
+	"github.com/LostAttractor/kaguya/internal/routingabi"
 )
 
 func ConvergeAddrPort(addrPort netip.AddrPort) netip.AddrPort {
@@ -33,12 +34,12 @@ func Ntohs(i uint16) uint16 {
 	return Htons(i)
 }
 
-func ValidateSoMarkFromDae(mark uint32) error {
+func ValidateSoMarkFromKaguya(mark uint32) error {
 	if mark&consts.TproxyMark != 0 {
-		return fmt.Errorf("so_mark_from_dae %#x contains reserved tproxy mark %#x", mark, consts.TproxyMark)
+		return fmt.Errorf("so_mark_from_kaguya %#x contains reserved tproxy mark %#x", mark, consts.TproxyMark)
 	}
 	if mark == routingabi.DNS_REPLY_MARK {
-		return fmt.Errorf("so_mark_from_dae %#x is reserved for internal DNS replies", mark)
+		return fmt.Errorf("so_mark_from_kaguya %#x is reserved for internal DNS replies", mark)
 	}
 	return nil
 }

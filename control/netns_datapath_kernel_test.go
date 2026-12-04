@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
@@ -17,8 +18,8 @@ import (
 	"github.com/cilium/ebpf"
 	"github.com/cilium/ebpf/link"
 	"github.com/cilium/ebpf/rlimit"
-	"github.com/daeuniverse/dae/common"
-	"github.com/daeuniverse/dae/common/consts"
+	"github.com/LostAttractor/kaguya/common"
+	"github.com/LostAttractor/kaguya/common/consts"
 	"github.com/vishvananda/netlink"
 	"github.com/vishvananda/netns"
 	"golang.org/x/sys/unix"
@@ -26,7 +27,7 @@ import (
 
 // Exercise real namespace crossings, SK_LOOKUP and replies through the
 // production programs. Everything, including sysctls and interface names, lives
-// in disposable namespaces; the machine's active dae instance is untouched.
+// in disposable namespaces; the machine's active kaguya instance is untouched.
 func TestInternalLinkDatapathIntegration(t *testing.T) {
 	if os.Geteuid() != 0 {
 		t.Skip("root is required for isolated datapath tests")
@@ -34,7 +35,7 @@ func TestInternalLinkDatapathIntegration(t *testing.T) {
 	for _, linkType := range []string{"netkit", "veth"} {
 		for _, origin := range []string{"WAN", "LAN"} {
 			t.Run(linkType+"/"+origin, func(t *testing.T) {
-				withInternalLinkDatapath(t, linkType, origin == "LAN", func(ns *DaeNetns, objects *bpfObjects, _ []link.Link) {
+				withInternalLinkDatapath(t, linkType, origin == "LAN", func(ns *KaguyaNetns, objects *bpfObjects, _ []link.Link) {
 					for _, family := range []string{"4", "6"} {
 						target := netip.MustParseAddrPort("203.0.113.8:4444")
 						if family == "6" {
@@ -51,7 +52,7 @@ func TestInternalLinkDatapathIntegration(t *testing.T) {
 	}
 }
 
-func withInternalLinkDatapath(t *testing.T, linkType string, lan bool, run func(*DaeNetns, *bpfObjects, []link.Link)) {
+func withInternalLinkDatapath(t *testing.T, linkType string, lan bool, run func(*KaguyaNetns, *bpfObjects, []link.Link)) {
 	t.Helper()
 	must := func(err error) {
 		t.Helper()
@@ -79,7 +80,7 @@ func withInternalLinkDatapath(t *testing.T, linkType string, lan bool, run func(
 	defer peerNS.Close()
 	configureDatapathTestNamespace(t)
 	must(netns.Set(host))
-	err = createDaeLinkPair(hostLinkName, peerLinkName, func(device netlink.Link) error {
+	err = createKaguyaLinkPair(hostLinkName, peerLinkName, func(device netlink.Link) error {
 		if linkType == "veth" && device.Type() == "netkit" {
 			return unix.EOPNOTSUPP
 		}
@@ -105,22 +106,22 @@ func withInternalLinkDatapath(t *testing.T, linkType string, lan bool, run func(
 	must(err)
 	defer decoyNS.Close()
 	must(netlink.SetNetNsIdByFd(int(decoyNS), -1))
-	ns := &DaeNetns{dae0: primary, dae0peer: peer, hostNs: host, daeNs: peerNS}
+	ns := &KaguyaNetns{kaguya0: primary, kaguya0peer: peer, hostNs: host, kaguyaNs: peerNS}
 	must(ns.setupNetnsID())
 	if ns.ID() <= 0 {
-		t.Fatalf("expected non-zero dae netns ID, got %d", ns.ID())
+		t.Fatalf("expected non-zero kaguya netns ID, got %d", ns.ID())
 	}
 	ns.setupDone.Store(true)
 	must(ns.setupIPv4Datapath())
 	must(ns.setupIPv6Datapath())
 	must(ns.setupRoutingPolicy())
 
-	var uplink netlink.Link = &netlink.Dummy{Name: "dae-uplink", HardwareAddr: net.HardwareAddr{2, 1, 2, 3, 4, 5}}
+	var uplink netlink.Link = &netlink.Dummy{Name: "kgy-uplink", HardwareAddr: net.HardwareAddr{2, 1, 2, 3, 4, 5}}
 	if lan {
-		uplink = &netlink.Veth{Name: "dae-uplink", PeerName: "test-client"}
+		uplink = &netlink.Veth{Name: "kgy-uplink", PeerName: "test-client"}
 	}
 	must(netlink.LinkAdd(uplink))
-	uplink, err = netlink.LinkByName("dae-uplink")
+	uplink, err = netlink.LinkByName("kgy-uplink")
 	must(err)
 	must(netlink.LinkSetUp(uplink))
 	clientNS := host
@@ -159,9 +160,9 @@ func withInternalLinkDatapath(t *testing.T, linkType string, lan bool, run func(
 	builder, _ := routingMatcherForTest(t, prepareFlowRulesForTest(t, "dport(4444) -> must", "dport(4444) -> proxy(mark:37)"))
 	must(builder.specializeRouting(t.Context(), spec))
 	must(spec.Variables["proxy_netns_id"].Set(ns.ID()))
-	must(spec.Variables["PARAM"].Set(bpfDaeParam{
-		ControlPlanePid: uint32(os.Getpid()), Dae0Ifindex: uint32(primary.Attrs().Index),
-		Dae0peerIfindex: uint32(peer.Attrs().Index), Dae0peerMac: [6]uint8(peer.Attrs().HardwareAddr),
+	must(spec.Variables["PARAM"].Set(bpfKaguyaParam{
+		ControlPlanePid: uint32(os.Getpid()), Kaguya0Ifindex: uint32(primary.Attrs().Index),
+		Kaguya0peerIfindex: uint32(peer.Attrs().Index), Kaguya0peerMac: [6]uint8(peer.Attrs().HardwareAddr),
 	}))
 	for _, m := range spec.Maps {
 		m.Pinning = ebpf.PinNone
@@ -215,7 +216,7 @@ func configureDatapathTestNamespace(t *testing.T) {
 	}
 }
 
-func testInternalLinkTCP(t *testing.T, ns *DaeNetns, objects *bpfObjects, family string, target netip.AddrPort) {
+func testInternalLinkTCP(t *testing.T, ns *KaguyaNetns, objects *bpfObjects, family string, target netip.AddrPort) {
 	t.Helper()
 	listener, err := ns.With(func() (net.Listener, error) {
 		lc := tproxyListenConfig()
@@ -273,7 +274,7 @@ func testInternalLinkTCP(t *testing.T, ns *DaeNetns, objects *bpfObjects, family
 	if err := <-response; err != nil {
 		t.Fatal(err)
 	}
-	// dae closed its side first. Once the client acknowledges dae's FIN, it is
+	// kaguya closed its side first. Once the client acknowledges kaguya's FIN, it is
 	// reset: it cannot send after the relay, when its flow state is gone.
 	raw, err := client.(*net.TCPConn).SyscallConn()
 	if err != nil {
@@ -281,7 +282,7 @@ func testInternalLinkTCP(t *testing.T, ns *DaeNetns, objects *bpfObjects, family
 	}
 	for state := uint8(0); state != unix.BPF_TCP_CLOSE; time.Sleep(10 * time.Millisecond) {
 		if time.Now().After(deadline) {
-			t.Fatalf("client left in TCP state %d after dae closed", state)
+			t.Fatalf("client left in TCP state %d after kaguya closed", state)
 		}
 		if err := raw.Control(func(fd uintptr) {
 			if info, err := unix.GetsockoptTCPInfo(int(fd), unix.IPPROTO_TCP, unix.TCP_INFO); err == nil {
@@ -294,7 +295,7 @@ func testInternalLinkTCP(t *testing.T, ns *DaeNetns, objects *bpfObjects, family
 	assertInternalLinkRoute(t, objects, client.LocalAddr().(*net.TCPAddr).AddrPort(), target, unix.IPPROTO_TCP)
 }
 
-func testInternalLinkUDP(t *testing.T, ns *DaeNetns, objects *bpfObjects, family string, target netip.AddrPort) {
+func testInternalLinkUDP(t *testing.T, ns *KaguyaNetns, objects *bpfObjects, family string, target netip.AddrPort) {
 	t.Helper()
 	listener, err := ns.With(func() (net.PacketConn, error) {
 		lc := tproxyListenConfig()

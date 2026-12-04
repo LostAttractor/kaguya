@@ -136,7 +136,7 @@ func TestSysdumpPreservesPartialArchiveOnCollectorFailure(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "nftables") || !strings.Contains(err.Error(), "iptables") {
 		t.Fatalf("collector failures did not reach the caller: %v", err)
 	}
-	archives, err := filepath.Glob(filepath.Join(dir, "dae-sysdump.*.tar.gz"))
+	archives, err := filepath.Glob(filepath.Join(dir, "kaguya-sysdump.*.tar.gz"))
 	if err != nil || len(archives) != 1 || !strings.Contains(output.String(), filepath.Base(archives[0])) {
 		t.Fatalf("partial dump was not saved: archives=%v output=%q err=%v", archives, output.String(), err)
 	}

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
@@ -16,7 +17,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/daeuniverse/dae/common/persist"
+	"github.com/LostAttractor/kaguya/common/persist"
 	dnsmessage "github.com/miekg/dns"
 	log "github.com/sirupsen/logrus"
 	"golang.org/x/sys/unix"
@@ -64,8 +65,8 @@ const (
 )
 
 var (
-	domainBaseMagic    = [8]byte{'D', 'A', 'E', 'R', 'E', 'G', 'B', 1}
-	domainJournalMagic = [8]byte{'D', 'A', 'E', 'R', 'E', 'G', 'J', 1}
+	domainBaseMagic    = [8]byte{'K', 'G', 'Y', 'R', 'E', 'G', 'B', 1}
+	domainJournalMagic = [8]byte{'K', 'G', 'Y', 'R', 'E', 'G', 'J', 1}
 	domainCRC          = crc32.MakeTable(crc32.Castagnoli)
 )
 

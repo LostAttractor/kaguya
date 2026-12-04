@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 // Package keylog provides a runtime-toggleable, security-hardened NSS TLS
 // keylog manager with dual sinks: an optional 0600 rotating file sink and a
@@ -20,7 +21,7 @@ import (
 	"golang.org/x/sync/semaphore"
 )
 
-// Leg identifies a TLS handshake capture point in dae.
+// Leg identifies a TLS handshake capture point in kaguya.
 type Leg uint32
 
 const (
@@ -44,7 +45,7 @@ const (
 	DefaultRingMaxBytes = 8 << 20 // 8 MiB
 )
 
-const exportHeader = "# dae keylog export\n"
+const exportHeader = "# kaguya keylog export\n"
 
 // String returns the canonical name(s) of the leg bitmask.
 func (l Leg) String() string {

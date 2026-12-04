@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package surge
 
@@ -12,10 +13,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/daeuniverse/dae/common/resource"
-	"github.com/daeuniverse/dae/component/plugin"
-	surgeapi "github.com/daeuniverse/dae/plugins/surge/api"
-	"github.com/daeuniverse/dae/plugins/surge/internal/jq"
+	"github.com/LostAttractor/kaguya/common/resource"
+	"github.com/LostAttractor/kaguya/component/plugin"
+	surgeapi "github.com/LostAttractor/kaguya/plugins/surge/api"
+	"github.com/LostAttractor/kaguya/plugins/surge/internal/jq"
 	log "github.com/sirupsen/logrus"
 	"golang.org/x/sync/errgroup"
 )

@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/pkg/outbound/dialer"
-	_ "github.com/daeuniverse/dae/pkg/outbound/protocol/juicity"
+	"github.com/LostAttractor/kaguya/pkg/outbound/dialer"
+	_ "github.com/LostAttractor/kaguya/pkg/outbound/protocol/juicity"
 	"github.com/LostAttractor/quic-go"
 )
 

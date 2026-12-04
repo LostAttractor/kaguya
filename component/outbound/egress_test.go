@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package outbound
 
@@ -8,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/daeuniverse/dae/component/outbound/dialer"
-	"github.com/daeuniverse/dae/config"
-	"github.com/daeuniverse/dae/pkg/config_parser"
+	"github.com/LostAttractor/kaguya/component/outbound/dialer"
+	"github.com/LostAttractor/kaguya/config"
+	"github.com/LostAttractor/kaguya/pkg/config_parser"
 )
 
 func dualStackEntry(context.Context, *PathSpec) (uint8, error) { return allFamilies, nil }
@@ -182,7 +183,7 @@ func TestLiteralVariantsAndEntryIdentity(t *testing.T) {
 		for _, entry := range []EntryOptions{{}, {Mark: new(uint32(0))}, {Mark: new(uint32(32))}, {Interface: "wan0"}, {Interface: "wan1"}} {
 			variant := *base
 			variant.Entry = entry
-			d, err := set.BuildPath(&variant, &dialer.GlobalOption{SoMarkFromDae: 0x100}, t.Name())
+			d, err := set.BuildPath(&variant, &dialer.GlobalOption{SoMarkFromKaguya: 0x100}, t.Name())
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package config
 
@@ -7,14 +8,14 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/daeuniverse/dae/pkg/config_parser"
+	"github.com/LostAttractor/kaguya/pkg/config_parser"
 )
 
 func TestPolicyRulesRoundTripAndIncludes(t *testing.T) {
 	dir := t.TempDir()
-	entry := filepath.Join(dir, "config.dae")
+	entry := filepath.Join(dir, "config.kaguya")
 	writeConfigFile(t, entry, `global {}
-include { flow.dae }
+include { flow.kaguya }
 routing {
  policy {
   main {
@@ -30,7 +31,7 @@ routing {
  default: main
  interface { tor0: tor }
 }`)
-	writeConfigFile(t, filepath.Join(dir, "flow.dae"), `routing {
+	writeConfigFile(t, filepath.Join(dir, "flow.kaguya"), `routing {
  rule_set {
   bypass { pname(mosdns) -> must }
   rewrite { dport(53) -> dnat('127.0.0.54:53') }

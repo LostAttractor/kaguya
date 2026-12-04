@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package daemon
 
@@ -16,12 +17,12 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/daeuniverse/dae/common/keylog"
-	"github.com/daeuniverse/dae/common/resource"
-	"github.com/daeuniverse/dae/component/plugin"
-	"github.com/daeuniverse/dae/config"
-	"github.com/daeuniverse/dae/control"
-	"github.com/daeuniverse/dae/internal/handoff"
+	"github.com/LostAttractor/kaguya/common/keylog"
+	"github.com/LostAttractor/kaguya/common/resource"
+	"github.com/LostAttractor/kaguya/component/plugin"
+	"github.com/LostAttractor/kaguya/config"
+	"github.com/LostAttractor/kaguya/control"
+	"github.com/LostAttractor/kaguya/internal/handoff"
 	log "github.com/sirupsen/logrus"
 )
 
@@ -33,7 +34,7 @@ func TestReplacementPreparationRejectsInvalidKeylogFile(t *testing.T) {
 	if err := os.Symlink(filepath.Join(dir, "elsewhere"), sink); err != nil {
 		t.Fatal(err)
 	}
-	path := filepath.Join(dir, "config.dae")
+	path := filepath.Join(dir, "config.kaguya")
 	input := fmt.Sprintf("global { log_level: info }\n observability { keylog { enabled: true\n file: '%s' } }\n routing { fallback: direct }", sink)
 	if err := os.WriteFile(path, []byte(input), 0600); err != nil {
 		t.Fatal(err)
@@ -56,7 +57,7 @@ func TestReplacementPreparationAppliesLogLevel(t *testing.T) {
 	standard.SetOutput(&logs)
 	json := &log.JSONFormatter{}
 	standard.SetFormatter(json)
-	path := filepath.Join(t.TempDir(), "config.dae")
+	path := filepath.Join(t.TempDir(), "config.kaguya")
 	if err := os.WriteFile(path, []byte("global { log_level: debug }\nplugins { fixture {} }\nrouting { fallback: direct }"), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -88,7 +89,7 @@ func TestPreparedInputsRebuildWithoutLiveSources(t *testing.T) {
 	if err := os.Mkdir(dir, 0700); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("DAE_LOCATION_CACHE", dir)
+	t.Setenv("KAGUYA_LOCATION_CACHE", dir)
 	var requests atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		requests.Add(1)
@@ -106,7 +107,7 @@ func TestPreparedInputsRebuildWithoutLiveSources(t *testing.T) {
 	if err := os.WriteFile(local, []byte("socks5://127.0.0.1:1081\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	path := filepath.Join(dir, "config.dae")
+	path := filepath.Join(dir, "config.kaguya")
 	text := fmt.Sprintf(`global { resource_cache: false }
 subscription { '%s/nodes' '%s/missing' 'file:nodes.txt' }
 plugins { fixture {} }
@@ -146,7 +147,7 @@ routing { fallback: direct }`, server.URL, server.URL)
 		if err != nil {
 			t.Fatal(err)
 		}
-		conf.Global.SoMarkFromDae = 0 // Loopback-only, unprivileged fixture.
+		conf.Global.SoMarkFromKaguya = 0 // Loopback-only, unprivileged fixture.
 		inputs, err := loadControlInputs(ctx, conf, false, []string{dir}, path, nil)
 		if err != nil {
 			t.Fatal(err)

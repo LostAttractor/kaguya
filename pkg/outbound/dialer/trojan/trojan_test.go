@@ -5,10 +5,10 @@ import (
 	"net"
 	"testing"
 
-	"github.com/daeuniverse/dae/pkg/outbound/dialer"
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
-	_ "github.com/daeuniverse/dae/pkg/outbound/protocol/shadowsocks"
-	_ "github.com/daeuniverse/dae/pkg/outbound/protocol/trojanc"
+	"github.com/LostAttractor/kaguya/pkg/outbound/dialer"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy"
+	_ "github.com/LostAttractor/kaguya/pkg/outbound/protocol/shadowsocks"
+	_ "github.com/LostAttractor/kaguya/pkg/outbound/protocol/trojanc"
 )
 
 type testParentDialer struct{}

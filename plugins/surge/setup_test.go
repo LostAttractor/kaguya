@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package surge
 
@@ -7,7 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/daeuniverse/dae/component/mitm"
+	"github.com/LostAttractor/kaguya/component/mitm"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -17,14 +18,14 @@ import (
 	"testing"
 	"time"
 
-	localca "github.com/daeuniverse/dae/component/ca"
-	"github.com/daeuniverse/dae/component/plugin"
+	localca "github.com/LostAttractor/kaguya/component/ca"
+	"github.com/LostAttractor/kaguya/component/plugin"
 	log "github.com/sirupsen/logrus"
 )
 
 func TestLoadSurgeProxyDownloadsAndOfflineCache(t *testing.T) {
 	dir := t.TempDir()
-	t.Setenv("DAE_LOCATION_CACHE", dir)
+	t.Setenv("KAGUYA_LOCATION_CACHE", dir)
 	if err := localca.Generate(filepath.Join(dir, "ca.pem"), filepath.Join(dir, "ca.key"), "download test", time.Hour); err != nil {
 		t.Fatal(err)
 	}
@@ -193,7 +194,7 @@ func TestLoadSurgeLocationLoadsScriptsAndPersistsStore(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			configDir, envDir := t.TempDir(), t.TempDir()
-			t.Setenv("DAE_LOCATION_CACHE", envDir)
+			t.Setenv("KAGUYA_LOCATION_CACHE", envDir)
 			t.Chdir(configDir)
 			resourceDir := envDir
 			if test.absolute {

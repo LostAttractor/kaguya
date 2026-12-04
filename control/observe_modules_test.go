@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
@@ -20,11 +21,11 @@ import (
 	"time"
 
 	"github.com/andybalholm/brotli"
-	"github.com/daeuniverse/dae/api"
-	"github.com/daeuniverse/dae/common"
-	"github.com/daeuniverse/dae/common/assets"
-	"github.com/daeuniverse/dae/common/stats"
-	"github.com/daeuniverse/dae/config"
+	"github.com/LostAttractor/kaguya/api"
+	"github.com/LostAttractor/kaguya/common"
+	"github.com/LostAttractor/kaguya/common/assets"
+	"github.com/LostAttractor/kaguya/common/stats"
+	"github.com/LostAttractor/kaguya/config"
 	"github.com/prometheus/client_golang/prometheus"
 )
 
@@ -732,7 +733,7 @@ func TestObserveStatsAggregatorMultiWindowAndArcs(t *testing.T) {
 	agg.RecordFlowOpen(directFlow)
 	agg.RecordFlowClose(directFlow, 500, 1500)
 
-	// Verify Prometheus export of dae_geo_traffic_bytes_total on stats.DefaultStore.
+	// Verify Prometheus export of kaguya_geo_traffic_bytes_total on stats.DefaultStore.
 	reg := prometheus.NewRegistry()
 	reg.MustRegister(store)
 	families, err := reg.Gather()
@@ -741,12 +742,12 @@ func TestObserveStatsAggregatorMultiWindowAndArcs(t *testing.T) {
 	}
 	foundGeoProm := false
 	for _, fam := range families {
-		if fam.GetName() == "dae_geo_traffic_bytes_total" && len(fam.GetMetric()) >= 2 {
+		if fam.GetName() == "kaguya_geo_traffic_bytes_total" && len(fam.GetMetric()) >= 2 {
 			foundGeoProm = true
 		}
 	}
 	if !foundGeoProm {
-		t.Fatal("dae_geo_traffic_bytes_total not exported by stats.DefaultStore")
+		t.Fatal("kaguya_geo_traffic_bytes_total not exported by stats.DefaultStore")
 	}
 
 	resp15m, err := agg.BuildStats(

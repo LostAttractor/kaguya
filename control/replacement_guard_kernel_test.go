@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
@@ -26,7 +27,7 @@ func (l cancelOnInfo) Info() (*link.Info, error) {
 }
 
 func TestReplacementGuardBundleKernel(t *testing.T) {
-	if os.Getenv("DAE_TEST_ISOLATED") != "1" {
+	if os.Getenv("KAGUYA_TEST_ISOLATED") != "1" {
 		t.Skip("requires isolated network/mount namespaces and BPF privileges")
 	}
 	names := []string{"udp_conn_state_map", "udp_routing_cache_map", "daemon_identity_map"}

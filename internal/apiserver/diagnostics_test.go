@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package apiserver
 
@@ -13,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/api"
+	"github.com/LostAttractor/kaguya/api"
 )
 
 type accessDiagnostics struct {
@@ -115,10 +116,10 @@ func TestDiagnosticAuthorizationMatrix(t *testing.T) {
 				r.RemoteAddr = "192.0.2.10:45000"
 				var local net.Addr = &net.TCPAddr{IP: net.ParseIP("192.0.2.1"), Port: 9080}
 				if test.unix {
-					local = &net.UnixAddr{Name: "/run/dae/dae.sock", Net: "unix"}
+					local = &net.UnixAddr{Name: "/run/kaguya/kaguya.sock", Net: "unix"}
 				}
 				r = r.WithContext(context.WithValue(r.Context(), http.LocalAddrContextKey, local))
-				r.Header.Set("X-Dae-API", "1")
+				r.Header.Set("X-Kaguya-API", "1")
 				if route.body != "" {
 					r.Header.Set("Content-Type", "application/json")
 				}
@@ -251,7 +252,7 @@ func TestLANCannotQueryAnyDiagnosticKind(t *testing.T) {
 		return api.ClientIdentity{LinkType: "ip", IfIndex: 5}, nil
 	}})
 	for _, kind := range []string{"flow", "dns", "domain", "outbound", "plugins"} {
-		w := sessionRequest(t, h, "POST", "/api/device/diagnostics/explain", `{"kind":"`+kind+`","compare":{"bindings":[{"ip":"203.0.113.77","domains":["other-device.example"]}]}}`, map[string]string{"X-Dae-API": "1", "Content-Type": "application/json"})
+		w := sessionRequest(t, h, "POST", "/api/device/diagnostics/explain", `{"kind":"`+kind+`","compare":{"bindings":[{"ip":"203.0.113.77","domains":["other-device.example"]}]}}`, map[string]string{"X-Kaguya-API": "1", "Content-Type": "application/json"})
 		if w.Code != 401 || store.calls != 0 {
 			t.Fatalf("kind %s: %d %s", kind, w.Code, w.Body.String())
 		}

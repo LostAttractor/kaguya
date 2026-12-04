@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package plugincli
 
@@ -13,8 +14,8 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/daeuniverse/dae/api"
-	"github.com/daeuniverse/dae/pkg/clitable"
+	"github.com/LostAttractor/kaguya/api"
+	"github.com/LostAttractor/kaguya/pkg/clitable"
 	"github.com/spf13/cobra"
 )
 

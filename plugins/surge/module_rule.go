@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package surge
 
@@ -19,7 +20,7 @@ var errUnsupportedModuleRule = errors.New("unsupported module rule")
 
 // ModuleRule describes the bounded, domain-only subset of Surge [Rule]. Clauses
 // are ORed; predicates within one clause are ANDed. This representation maps to
-// native dae routing without changing its regex or shared-IP bitmap semantics.
+// native Kaguya routing without changing its regex or shared-IP bitmap semantics.
 type ModuleRule struct {
 	Policy      string
 	PreMatching bool
@@ -39,7 +40,7 @@ func (r ModuleRule) RoutingClauses() [][]RuleDomain {
 	return clauses
 }
 
-// DomainParameter returns the corresponding dae domain() key and value.
+// DomainParameter returns the corresponding kaguya domain() key and value.
 func (p RuleDomain) DomainParameter() (key, value string) {
 	switch p.Type {
 	case "DOMAIN":
@@ -100,15 +101,15 @@ func parseModuleRule(line string, warnings *[]string) (*ModuleRule, error) {
 	extendedMatching = extendedMatching || extended
 	rule.clauses = clauses
 	if rule.PreMatching {
-		appendModuleWarning(warnings, "Rule pre-matching uses high-priority dae connection blocking; Surge DNS No Record, TCP RST, and adaptive rejection are not implemented")
+		appendModuleWarning(warnings, "Rule pre-matching uses high-priority kaguya connection blocking; Surge DNS No Record, TCP RST, and adaptive rejection are not implemented")
 	} else if rule.Policy == "REJECT" {
-		appendModuleWarning(warnings, "Rule REJECT maps to dae block, without Surge DNS or adaptive TCP RST behavior")
+		appendModuleWarning(warnings, "Rule REJECT maps to kaguya block, without Surge DNS or adaptive TCP RST behavior")
 	}
 	if extendedMatching {
-		appendModuleWarning(warnings, "Rule extended-matching uses dae DNS and verified connection SNI/HTTP Host recognition; differing URL/Host/SNI values are not independently matched per HTTP request")
+		appendModuleWarning(warnings, "Rule extended-matching uses kaguya DNS and verified connection SNI/HTTP Host recognition; differing URL/Host/SNI values are not independently matched per HTTP request")
 	}
 	if rule.Policy == "DIRECT" {
-		appendModuleWarning(warnings, "Rule DIRECT has lower priority than explicit dae routing rules and does not reroute script-generated $httpClient requests, which retain the current outbound")
+		appendModuleWarning(warnings, "Rule DIRECT has lower priority than explicit Kaguya routing rules and does not reroute script-generated $httpClient requests, which retain the current outbound")
 	}
 	return rule, nil
 }

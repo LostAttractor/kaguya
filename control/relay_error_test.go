@@ -1,6 +1,6 @@
 /*
  * SPDX-License-Identifier: AGPL-3.0-only
- * Copyright (c) 2026, daeuniverse Organization <dae@v2raya.org>
+ * Copyright (c) 2026, kaguyauniverse Organization <kaguya@v2raya.org>
  */
 
 package control
@@ -13,9 +13,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/common/stats"
-	"github.com/daeuniverse/dae/component/outbound/dialer"
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
+	"github.com/LostAttractor/kaguya/common/stats"
+	"github.com/LostAttractor/kaguya/component/outbound/dialer"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy"
 	quic "github.com/LostAttractor/quic-go"
 	"github.com/prometheus/client_golang/prometheus"
 )
@@ -95,7 +95,7 @@ func TestRecordDataPlaneErrorDoesNotLetTimeoutHideFatal(t *testing.T) {
 		}
 		counts := map[string]float64{}
 		for _, family := range families {
-			if family.GetName() != "dae_relay_failures_total" {
+			if family.GetName() != "kaguya_relay_failures_total" {
 				continue
 			}
 			for _, metric := range family.Metric {

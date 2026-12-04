@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
@@ -12,13 +13,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
-	"github.com/daeuniverse/dae/pkg/outbound/protocol"
-	"github.com/daeuniverse/dae/pkg/outbound/protocol/shadowsocks_2022"
-	"github.com/daeuniverse/dae/pkg/outbound/protocol/shadowsocks_2022/ss2022test"
-	"github.com/daeuniverse/dae/pkg/outbound/protocol/socks5"
-	"github.com/daeuniverse/dae/pkg/outbound/transport/singmux"
-	"github.com/daeuniverse/dae/pkg/outbound/transport/singmux/smuxtest"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol/shadowsocks_2022"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol/shadowsocks_2022/ss2022test"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol/socks5"
+	"github.com/LostAttractor/kaguya/pkg/outbound/transport/singmux"
+	"github.com/LostAttractor/kaguya/pkg/outbound/transport/singmux/smuxtest"
 	"golang.org/x/sys/unix"
 )
 
@@ -40,7 +41,7 @@ func (c *bulkCarrier) Write(b []byte) (int, error) {
 func (c *bulkCarrier) ReadPassthrough() net.Conn { return c.Conn }
 
 // BenchmarkSmuxTCPRelayBulk forwards 4 MiB blocks between loopback TCP peers
-// through the userspace relay, smux and SS2022. Carrier counters observe dae's
+// through the userspace relay, smux and SS2022. Carrier counters observe kaguya's
 // TCP calls. CPU and allocation totals include the test peer. Compare B/op
 // using the same peer buffering on both sides of an A/B run.
 func BenchmarkSmuxTCPRelayBulk(b *testing.B) {

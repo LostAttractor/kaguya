@@ -12,8 +12,8 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
-	grpctransport "github.com/daeuniverse/dae/pkg/outbound/transport/grpc"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy"
+	grpctransport "github.com/LostAttractor/kaguya/pkg/outbound/transport/grpc"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/test/bufconn"
 )

@@ -1,6 +1,7 @@
-//go:build linux && dae_bpf_tests
+//go:build linux && kaguya_bpf_tests
 
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package tests
 
@@ -15,12 +16,12 @@ import (
 	"time"
 
 	"github.com/cilium/ebpf"
-	"github.com/daeuniverse/dae/common/consts"
+	"github.com/LostAttractor/kaguya/common/consts"
 	"golang.org/x/sys/unix"
 )
 
-// Matches DAE_REPLY_MARK in tproxy.c.
-const daeReplyMark = 0xdae0dae0
+// Matches KAGUYA_REPLY_MARK in tproxy.c.
+const kaguyaReplyMark = 0x4b475941
 
 const (
 	tcxNext     = math.MaxUint32
@@ -112,7 +113,7 @@ func runUDP(t *testing.T, program *ebpf.Program, source, destination netip.AddrP
 // WAN ingress runs before NAT and the firewall. Only a local socket can answer
 // a packet without state, so only such a packet starts an inbound flow there,
 // which takes state once the socket answers; forwarded flows get their state
-// on LAN egress. Replies that dae relays belong to proxied associations and
+// on LAN egress. Replies that kaguya relays belong to proxied associations and
 // start outbound state.
 func TestUDPInboundStateNeedsLocalSocket(t *testing.T) {
 	obj, err := loadTestObjects(t)
@@ -161,7 +162,7 @@ func TestUDPInboundStateNeedsLocalSocket(t *testing.T) {
 			}
 
 			// A late WAN relay without host CT must not reverse the flow direction.
-			runUDP(t, obj.TproxyWanIngressL2, peer(4003), service, daeReplyMark, 2)
+			runUDP(t, obj.TproxyWanIngressL2, peer(4003), service, kaguyaReplyMark, 2)
 			if _, ok := udpConnState(t, obj, service, peer(4003)); ok {
 				t.Fatal("untracked WAN relay created outbound state")
 			}
@@ -181,7 +182,7 @@ func TestUDPInboundStateNeedsLocalSocket(t *testing.T) {
 			}
 			runUDP(t, obj.TproxyWanIngressL2, peer(4004), service, 0, tcxNext)
 			if _, ok := udpConnState(t, obj, service, peer(4004)); ok || pendingInbound(t, obj, service, peer(4004)) {
-				t.Fatal("datagram to dae's socket started an inbound flow")
+				t.Fatal("datagram to kaguya's socket started an inbound flow")
 			}
 		})
 	}
@@ -189,7 +190,7 @@ func TestUDPInboundStateNeedsLocalSocket(t *testing.T) {
 
 // LAN egress sees forwarded flows after NAT. A datagram without state starts
 // an inbound flow, e.g. a port forward, which takes state once the LAN host
-// answers, unless dae relayed it: then the flow is outbound.
+// answers, unless kaguya relayed it: then the flow is outbound.
 func TestUDPLANEgressInboundState(t *testing.T) {
 	obj, err := loadTestObjects(t)
 	if err != nil {
@@ -204,7 +205,7 @@ func TestUDPLANEgressInboundState(t *testing.T) {
 	peer := func(port uint16) netip.AddrPort { return netip.AddrPortFrom(netip.MustParseAddr("198.51.100.7"), port) }
 
 	testInboundAnswer(t, obj, obj.LanEgressL2, obj.LanIngressL2, host, peer, tcxRedirect)
-	runUDP(t, obj.LanEgressL2, peer(4001), host, daeReplyMark, tcxNext)
+	runUDP(t, obj.LanEgressL2, peer(4001), host, kaguyaReplyMark, tcxNext)
 	if state, ok := udpConnState(t, obj, host, peer(4001)); !ok || state.IsWanIngressDirection {
 		t.Fatalf("relayed reply state = %+v, %v", state, ok)
 	}
@@ -290,7 +291,7 @@ func TestUDPReplyMarkerWithoutConntrack(t *testing.T) {
 				{obj.LanEgressL2, obj.LanIngressL2, tcxNext},
 			} {
 				runUDP(t, obj.ConntrackProbe, localPort, remote, 0, 0)
-				ctx := runUDP(t, path.reply, remote, localPort, daeReplyMark, path.verdict)
+				ctx := runUDP(t, path.reply, remote, localPort, kaguyaReplyMark, path.verdict)
 				if path.verdict == tcxNext && binary.NativeEndian.Uint32(ctx[48:52]) != 0 {
 					t.Fatal("relay marker outlived the reply path")
 				}

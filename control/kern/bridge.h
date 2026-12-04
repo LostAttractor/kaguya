@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
+/* Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net> */
 
-#ifndef DAE_BRIDGE_H
-#define DAE_BRIDGE_H
+#ifndef KAGUYA_BRIDGE_H
+#define KAGUYA_BRIDGE_H
 
 #include "bridge_rx.h"
 
@@ -10,41 +11,41 @@ const volatile __u8 bridge_rx_enabled = 1;
 /* These optional types are absent from some of our minimal vmlinux headers.
  * Use CO-RE flavors, including the enum value, rather than kernel offsets.
  */
-enum skb_ext_id___dae_bridge {
-	SKB_EXT_BRIDGE_NF___dae_bridge,
+enum skb_ext_id___kaguya_bridge {
+	SKB_EXT_BRIDGE_NF___kaguya_bridge,
 };
 
-struct skb_ext___dae_bridge {
+struct skb_ext___kaguya_bridge {
 	__u8 offset[1];
 } __attribute__((preserve_access_index));
 
-struct sk_buff___dae_bridge {
+struct sk_buff___kaguya_bridge {
 	__u8 active_extensions;
-	struct skb_ext___dae_bridge *extensions;
+	struct skb_ext___kaguya_bridge *extensions;
 } __attribute__((preserve_access_index));
 
-struct nf_bridge_info___dae_bridge {
+struct nf_bridge_info___kaguya_bridge {
 	int physinif;
 };
 
 /* br_netfilter saves the bridge member before skb_iif becomes the bridge. */
 static __always_inline __u32 skb_nf_physinif(struct __sk_buff *ctx)
 {
-	struct sk_buff___dae_bridge *skb;
-	struct skb_ext___dae_bridge *ext;
-	struct nf_bridge_info___dae_bridge *bridge;
+	struct sk_buff___kaguya_bridge *skb;
+	struct skb_ext___kaguya_bridge *ext;
+	struct nf_bridge_info___kaguya_bridge *bridge;
 	__u8 offset;
 	int physinif = 0;
 
-	if (!bpf_core_enum_value_exists(enum skb_ext_id___dae_bridge,
-					SKB_EXT_BRIDGE_NF___dae_bridge) ||
-	    !bpf_core_field_exists(struct sk_buff___dae_bridge, active_extensions) ||
-	    !bpf_core_field_exists(struct sk_buff___dae_bridge, extensions) ||
-	    !bpf_core_field_exists(struct skb_ext___dae_bridge, offset) ||
-	    !bpf_core_field_exists(struct nf_bridge_info___dae_bridge, physinif))
+	if (!bpf_core_enum_value_exists(enum skb_ext_id___kaguya_bridge,
+					SKB_EXT_BRIDGE_NF___kaguya_bridge) ||
+	    !bpf_core_field_exists(struct sk_buff___kaguya_bridge, active_extensions) ||
+	    !bpf_core_field_exists(struct sk_buff___kaguya_bridge, extensions) ||
+	    !bpf_core_field_exists(struct skb_ext___kaguya_bridge, offset) ||
+	    !bpf_core_field_exists(struct nf_bridge_info___kaguya_bridge, physinif))
 		return 0;
-	__u32 id = bpf_core_enum_value(enum skb_ext_id___dae_bridge,
-				      SKB_EXT_BRIDGE_NF___dae_bridge);
+	__u32 id = bpf_core_enum_value(enum skb_ext_id___kaguya_bridge,
+				      SKB_EXT_BRIDGE_NF___kaguya_bridge);
 
 	if (id >= 8)
 		return 0;
@@ -91,4 +92,4 @@ static __noinline __u32 skb_bridge_physinif(struct __sk_buff *ctx)
 	return sample->skb == (__u64)skb ? member : 0;
 }
 
-#endif /* DAE_BRIDGE_H */
+#endif /* KAGUYA_BRIDGE_H */

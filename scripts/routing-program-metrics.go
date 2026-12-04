@@ -1,6 +1,7 @@
 //go:build ignore
 
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 // Measure production classifier loading against isolated maps. No maps are
 // pinned or reused from a daemon, and no program is attached to an interface.

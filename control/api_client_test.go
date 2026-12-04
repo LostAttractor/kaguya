@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
@@ -15,12 +16,12 @@ import (
 	"testing"
 	"time"
 
-	apiclient "github.com/daeuniverse/dae/api/client"
-	localca "github.com/daeuniverse/dae/component/ca"
-	"github.com/daeuniverse/dae/component/settings"
-	"github.com/daeuniverse/dae/config"
-	"github.com/daeuniverse/dae/internal/apiserver"
-	"github.com/daeuniverse/dae/internal/testutil"
+	apiclient "github.com/LostAttractor/kaguya/api/client"
+	localca "github.com/LostAttractor/kaguya/component/ca"
+	"github.com/LostAttractor/kaguya/component/settings"
+	"github.com/LostAttractor/kaguya/config"
+	"github.com/LostAttractor/kaguya/internal/apiserver"
+	"github.com/LostAttractor/kaguya/internal/testutil"
 )
 
 func TestPublicClientWithTCPAndUnixAPI(t *testing.T) {
@@ -29,7 +30,7 @@ func TestPublicClientWithTCPAndUnixAPI(t *testing.T) {
 		t.Fatal(err)
 	}
 	plane := newAPITestPlane(t, store)
-	socket := filepath.Join(t.TempDir(), "dae.sock")
+	socket := filepath.Join(t.TempDir(), "kaguya.sock")
 	local, err := apiserver.Listen("unix", socket)
 	if err != nil {
 		t.Fatal(err)
@@ -140,7 +141,7 @@ func TestStatusAdministrationBoundary(t *testing.T) {
 	r := httptest.NewRequest("GET", "https://192.0.2.1:9080/api/status", nil)
 	r = r.WithContext(context.WithValue(r.Context(), http.LocalAddrContextKey, &net.TCPAddr{IP: net.ParseIP("192.0.2.1"), Port: 9080}))
 	r.Header.Set("X-Forwarded-For", "127.0.0.1")
-	r.Header.Set("X-Dae-Local", "1")
+	r.Header.Set("X-Kaguya-Local", "1")
 	w := httptest.NewRecorder()
 	handler.ServeHTTP(w, r)
 	if w.Code != 401 {

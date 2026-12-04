@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
@@ -7,7 +8,7 @@ import (
 	"fmt"
 	"net/netip"
 
-	"github.com/daeuniverse/dae/common/consts"
+	"github.com/LostAttractor/kaguya/common/consts"
 )
 
 // Same truth ordering as match_result in kern/routing.h. OR takes max;

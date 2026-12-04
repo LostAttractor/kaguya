@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package https
 
@@ -8,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	localca "github.com/daeuniverse/dae/component/ca"
+	localca "github.com/LostAttractor/kaguya/component/ca"
 )
 
 func NewTLSAuthority(t testing.TB) (*localca.Authority, *x509.CertPool) {

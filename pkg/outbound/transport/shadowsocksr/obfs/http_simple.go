@@ -8,7 +8,7 @@ import (
 	mathrand "math/rand/v2"
 	"strings"
 
-	"github.com/daeuniverse/dae/pkg/outbound/pool"
+	"github.com/LostAttractor/kaguya/pkg/outbound/pool"
 )
 
 var (

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package cmd
 
@@ -13,13 +14,13 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/daeuniverse/dae/control"
+	"github.com/LostAttractor/kaguya/control"
 )
 
 func emptyRegistryStore(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
-	base := binary.LittleEndian.AppendUint64([]byte("DAEREGB\x01"), 7)
+	base := binary.LittleEndian.AppendUint64([]byte("KGYREGB\x01"), 7)
 	base = binary.LittleEndian.AppendUint32(base, crc32.Checksum(base, crc32.MakeTable(crc32.Castagnoli)))
 	if err := os.WriteFile(filepath.Join(dir, "domain-registry.base"), base, 0600); err != nil {
 		t.Fatal(err)
@@ -33,10 +34,10 @@ func TestRegistryDumpCommand(t *testing.T) {
 		command := newRegistryCommand()
 		args := []string{"dump"}
 		if explicit {
-			t.Setenv("DAE_LOCATION_CACHE", filepath.Join(t.TempDir(), "unused"))
+			t.Setenv("KAGUYA_LOCATION_CACHE", filepath.Join(t.TempDir(), "unused"))
 			args = append(args, dir)
 		} else {
-			t.Setenv("DAE_LOCATION_CACHE", dir)
+			t.Setenv("KAGUYA_LOCATION_CACHE", dir)
 		}
 		command.SetArgs(args)
 		var output bytes.Buffer

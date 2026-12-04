@@ -10,7 +10,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/daeuniverse/dae/pkg/outbound/dialer"
+	"github.com/LostAttractor/kaguya/pkg/outbound/dialer"
 )
 
 func TestHTTPURLPreservesTLSOptions(t *testing.T) {

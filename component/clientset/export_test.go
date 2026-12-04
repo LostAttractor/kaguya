@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package clientset
 
@@ -11,12 +12,12 @@ import (
 	"github.com/vishvananda/netlink"
 )
 
-// Run with DAE_TEST_NETFILTER=1 in an isolated network namespace.
+// Run with KAGUYA_TEST_NETFILTER=1 in an isolated network namespace.
 func TestKernelExports(t *testing.T) {
-	if os.Getenv("DAE_TEST_NETFILTER") != "1" {
+	if os.Getenv("KAGUYA_TEST_NETFILTER") != "1" {
 		t.Skip("requires an isolated network namespace with CAP_NET_ADMIN")
 	}
-	const ipset, nftset = "dae_clients", "inet/dae_test/clients"
+	const ipset, nftset = "kaguya_clients", "inet/kaguya_test/clients"
 	table, name, _ := nftTarget(nftset)
 	t.Cleanup(func() {
 		_ = netlink.IpsetDestroy(ipset)
@@ -73,10 +74,10 @@ func TestKernelExports(t *testing.T) {
 		t.Fatal("zero MAC was accepted by hash:mac")
 	}
 	check(nil)
-	if err := Replace("dae_invalid", "", [][6]byte{{}}); err == nil {
+	if err := Replace("kaguya_invalid", "", [][6]byte{{}}); err == nil {
 		t.Fatal("accepted an invalid MAC in a new ipset")
 	}
-	if _, err := netlink.IpsetList("dae_invalid"); err == nil {
+	if _, err := netlink.IpsetList("kaguya_invalid"); err == nil {
 		t.Fatal("failed staging created a live ipset")
 	}
 
@@ -93,7 +94,7 @@ func TestKernelExports(t *testing.T) {
 	if err := Replace(ipset, nftset, bulk[:1]); err != nil {
 		t.Fatal(err)
 	}
-	if err := Replace(ipset, "inet/dae_test/foreign", bulk[1:2]); err == nil {
+	if err := Replace(ipset, "inet/kaguya_test/foreign", bulk[1:2]); err == nil {
 		t.Fatal("overwrote a foreign set type")
 	}
 	check(bulk[:1])
@@ -110,10 +111,10 @@ func TestKernelExports(t *testing.T) {
 	if err := conn.Flush(); err != nil {
 		t.Fatal(err)
 	}
-	if err := Replace("", "inet/dae_test/limited", bulk[:1]); err != nil {
+	if err := Replace("", "inet/kaguya_test/limited", bulk[:1]); err != nil {
 		t.Fatal(err)
 	}
-	if err := Replace(ipset, "inet/dae_test/limited", bulk); err == nil {
+	if err := Replace(ipset, "inet/kaguya_test/limited", bulk); err == nil {
 		t.Fatal("accepted more members than the set capacity")
 	}
 	check(bulk[:1])

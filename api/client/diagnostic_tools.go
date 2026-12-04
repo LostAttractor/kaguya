@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 package client
 
 import (
@@ -14,7 +15,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/daeuniverse/dae/api"
+	"github.com/LostAttractor/kaguya/api"
 )
 
 func (c *Client) download(ctx context.Context, path string, out io.Writer) error {

@@ -6,10 +6,10 @@ import (
 	"fmt"
 	"net"
 
-	"github.com/daeuniverse/dae/pkg/outbound/ciphers"
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
-	"github.com/daeuniverse/dae/pkg/outbound/protocol"
-	"github.com/daeuniverse/dae/pkg/outbound/protocol/socks5"
+	"github.com/LostAttractor/kaguya/pkg/outbound/ciphers"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol/socks5"
 )
 
 func init() { protocol.Register("shadowsocks_stream", NewDialer) }

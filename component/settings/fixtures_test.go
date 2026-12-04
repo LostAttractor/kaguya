@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package settings
 
@@ -6,8 +7,8 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/daeuniverse/dae/common/macaddr"
-	"github.com/daeuniverse/dae/common/selector"
+	"github.com/LostAttractor/kaguya/common/macaddr"
+	"github.com/LostAttractor/kaguya/common/selector"
 )
 
 // Convenience setters are test fixtures. Production edits use Update with

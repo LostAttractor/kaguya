@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 package apiserver
 
 import (
@@ -6,8 +7,8 @@ import (
 	"encoding/json"
 	"net/netip"
 
-	contract "github.com/daeuniverse/dae/api"
-	"github.com/daeuniverse/dae/component/plugin"
+	contract "github.com/LostAttractor/kaguya/api"
+	"github.com/LostAttractor/kaguya/component/plugin"
 )
 
 // SelectorStore owns live selections and their persistent overrides.

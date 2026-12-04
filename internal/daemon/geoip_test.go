@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package daemon
 
@@ -16,9 +17,9 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/daeuniverse/dae/component/plugin"
-	"github.com/daeuniverse/dae/pkg/geodata"
-	"github.com/daeuniverse/dae/pkg/geoip"
+	"github.com/LostAttractor/kaguya/component/plugin"
+	"github.com/LostAttractor/kaguya/pkg/geodata"
+	"github.com/LostAttractor/kaguya/pkg/geoip"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -565,7 +566,7 @@ func TestPluginGeoIPServiceDoesNotHangOnFIFO(t *testing.T) {
 }
 
 func TestLoadMITMWiresStableGeoIPServiceAcrossReloads(t *testing.T) {
-	t.Setenv("DAE_LOCATION_CACHE", t.TempDir())
+	t.Setenv("KAGUYA_LOCATION_CACHE", t.TempDir())
 	dir := t.TempDir()
 	writeDaemonTestMMDB(t, dir, "GeoLite2-Country.mmdb", "GeoLite2-Country",
 		[]daemonGeoIPNet{{prefix: "1.1.1.0/24", record: 0}},

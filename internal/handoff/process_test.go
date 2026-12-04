@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package handoff
 
@@ -27,7 +28,7 @@ func processFixtureCommand(t *testing.T, ctx context.Context, role, dir string) 
 		t.Fatal(err)
 	}
 	command := exec.CommandContext(ctx, self, "-test.run=^TestProcessFixture$")
-	command.Env = []string{"DAE_HANDOFF_PROCESS_ROLE=" + role, "DAE_HANDOFF_PROCESS_DIR=" + dir}
+	command.Env = []string{"KAGUYA_HANDOFF_PROCESS_ROLE=" + role, "KAGUYA_HANDOFF_PROCESS_DIR=" + dir}
 	return command
 }
 
@@ -84,11 +85,11 @@ func TestChildrenAcrossThreads(t *testing.T) {
 
 // fork exits after starting branch; branch exits on TERM, leaving its stubborn leaf.
 func TestProcessFixture(t *testing.T) {
-	role := os.Getenv("DAE_HANDOFF_PROCESS_ROLE")
+	role := os.Getenv("KAGUYA_HANDOFF_PROCESS_ROLE")
 	if role == "" {
 		t.Skip("subprocess fixture")
 	}
-	dir := os.Getenv("DAE_HANDOFF_PROCESS_DIR")
+	dir := os.Getenv("KAGUYA_HANDOFF_PROCESS_DIR")
 	writePID := func(name string) {
 		t.Helper()
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(strconv.Itoa(os.Getpid())), 0600); err != nil {

@@ -1,6 +1,7 @@
-//go:build linux && dae_bpf_tests
+//go:build linux && kaguya_bpf_tests
 
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package tests
 
@@ -18,7 +19,7 @@ import (
 )
 
 func TestCurrentOwnerPname(t *testing.T) {
-	const child = "DAE_TEST_CURRENT_OWNER"
+	const child = "KAGUYA_TEST_CURRENT_OWNER"
 	want, inChild := os.LookupEnv(child)
 	if !inChild {
 		if err := features.HaveProgramHelper(ebpf.SchedCLS, asm.FnGetCurrentTask); errors.Is(err, ebpf.ErrNotSupported) {
@@ -44,7 +45,7 @@ func TestCurrentOwnerPname(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := spec.Variables["PARAM"].Set(bpftestDaeParam{HasBpfGetCurrentTask: 1}); err != nil {
+	if err := spec.Variables["PARAM"].Set(bpftestKaguyaParam{HasBpfGetCurrentTask: 1}); err != nil {
 		t.Fatal(err)
 	}
 	var obj struct {

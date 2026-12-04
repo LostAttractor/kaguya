@@ -1,6 +1,6 @@
 /*
  * SPDX-License-Identifier: AGPL-3.0-only
- * Copyright (c) 2026, daeuniverse Organization <dae@v2raya.org>
+ * Copyright (c) 2026, kaguyauniverse Organization <kaguya@v2raya.org>
  */
 
 package outbound
@@ -9,10 +9,10 @@ import (
 	"encoding/base64"
 	"testing"
 
-	"github.com/daeuniverse/dae/component/outbound/dialer"
+	"github.com/LostAttractor/kaguya/component/outbound/dialer"
 )
 
-// Use the DAE node parser and path builder, including this package's production
+// Use the KAGUYA node parser and path builder, including this package's production
 // registration imports. Constructing these static clients must not dial a peer.
 func TestClientLinksBuild(t *testing.T) {
 	encode := func(s string) string { return base64.RawURLEncoding.EncodeToString([]byte(s)) }

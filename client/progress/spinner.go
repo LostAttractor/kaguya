@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 // Package progress renders transient feedback while a CLI operation is waiting.
 package progress
@@ -12,7 +13,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/daeuniverse/dae/pkg/terminaltext"
+	"github.com/LostAttractor/kaguya/pkg/terminaltext"
 	"github.com/jedib0t/go-pretty/v6/text"
 	"golang.org/x/term"
 )

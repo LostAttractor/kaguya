@@ -1423,7 +1423,7 @@ function MapLegendStrip({
 }
 
 // Both globe views share the camera preference for the lifetime of this browser tab.
-const globeRotationKey = "dae.globe.autoRotate";
+const globeRotationKey = "kaguya.globe.autoRotate";
 let globeAutoRotate = true;
 try {
   globeAutoRotate = sessionStorage.getItem(globeRotationKey) !== "off";

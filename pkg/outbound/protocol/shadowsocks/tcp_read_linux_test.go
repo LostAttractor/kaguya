@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/pkg/outbound/ciphers"
-	"github.com/daeuniverse/dae/pkg/outbound/transport/simpleobfs"
+	"github.com/LostAttractor/kaguya/pkg/outbound/ciphers"
+	"github.com/LostAttractor/kaguya/pkg/outbound/transport/simpleobfs"
 	"golang.org/x/sys/unix"
 )
 

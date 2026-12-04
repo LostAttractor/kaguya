@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package config
 
@@ -7,18 +8,18 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/daeuniverse/dae/pkg/config_parser"
+	"github.com/LostAttractor/kaguya/pkg/config_parser"
 )
 
 func TestGlobalAPIAndDynamicRoutingRoundTrip(t *testing.T) {
-	conf := parseConfig(t, `global { lan_interface: dae-test-* }
+	conf := parseConfig(t, `global { lan_interface: kaguya-test-* }
 api { listen: 9080 admin_key: 'test-key' }
 group { proxy { filter: subtag(subscription) policy: selector } }
 client {
  gaming {
    description: '游戏加速：加入后使用 "代理"，路径 C:\games'
-   ipset: dae_gaming
-   nftset: 'inet/filter/dae_gaming'
+   ipset: kaguya_gaming
+   nftset: 'inet/filter/kaguya_gaming'
  }
  streaming {}
 }
@@ -32,7 +33,7 @@ routing { client('游戏 加速') && l4proto(udp) -> proxy
 	if len(conf.Client) != 2 || conf.Client[0].Description != `游戏加速：加入后使用 "代理"，路径 C:\games` {
 		t.Fatalf("client descriptions = %#v", conf.Client)
 	}
-	if client := conf.Client[0]; client.IPSet != "dae_gaming" || client.NFTSet != "inet/filter/dae_gaming" {
+	if client := conf.Client[0]; client.IPSet != "kaguya_gaming" || client.NFTSet != "inet/filter/kaguya_gaming" {
 		t.Fatalf("client export = %+v", client)
 	}
 	encoded, err := conf.Marshal(2)
@@ -104,9 +105,9 @@ func TestClientExportsRejectInvalidConfiguration(t *testing.T) {
 
 func TestClientDescriptionsRejectDuplicateAcrossIncludes(t *testing.T) {
 	dir := t.TempDir()
-	entry := filepath.Join(dir, "config.dae")
-	writeConfigFile(t, entry, "include { 'clients.dae' }\nglobal {}\nclient { gaming { description: 'first' } }\nrouting { fallback: direct }")
-	writeConfigFile(t, filepath.Join(dir, "clients.dae"), "client { gaming { description: 'second' } }")
+	entry := filepath.Join(dir, "config.kaguya")
+	writeConfigFile(t, entry, "include { 'clients.kaguya' }\nglobal {}\nclient { gaming { description: 'first' } }\nrouting { fallback: direct }")
+	writeConfigFile(t, filepath.Join(dir, "clients.kaguya"), "client { gaming { description: 'second' } }")
 	sections, _, err := NewMerger(entry).Merge()
 	if err != nil {
 		t.Fatal(err)
@@ -153,7 +154,7 @@ func TestAPILANListenRequiresInterfaces(t *testing.T) {
 	}{
 		{name: "disabled"},
 		{name: "bare port without LAN", listen: "9080", wantError: "global.lan_interface"},
-		{name: "unmatched pattern allowed", global: "lan_interface: dae-test-nonexistent-*", listen: "9080"},
+		{name: "unmatched pattern allowed", global: "lan_interface: kaguya-test-nonexistent-*", listen: "9080"},
 		{name: "explicit IPv4", listen: "127.0.0.1:9080"},
 		{name: "explicit IPv6", listen: "[::1]:9080"},
 		{name: "mapped link-local IPv4", listen: "[::ffff:169.254.1.1]:9080"},

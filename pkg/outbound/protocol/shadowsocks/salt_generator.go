@@ -2,7 +2,7 @@ package shadowsocks
 
 import (
 	"crypto/rand"
-	"github.com/daeuniverse/dae/pkg/outbound/pool"
+	"github.com/LostAttractor/kaguya/pkg/outbound/pool"
 )
 
 type SaltGenerator interface{ Get() []byte }

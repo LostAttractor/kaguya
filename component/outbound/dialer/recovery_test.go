@@ -11,10 +11,10 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/daeuniverse/dae/api"
-	"github.com/daeuniverse/dae/common"
-	"github.com/daeuniverse/dae/common/stats"
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
+	"github.com/LostAttractor/kaguya/api"
+	"github.com/LostAttractor/kaguya/common"
+	"github.com/LostAttractor/kaguya/common/stats"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy"
 	quic "github.com/LostAttractor/quic-go"
 	"github.com/prometheus/client_golang/prometheus"
 )
@@ -202,7 +202,7 @@ func TestUnansweredSuspicionConfirmsWithoutRecordingFailure(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, family := range families {
-			if family.GetName() == "dae_relay_failures_total" && len(family.Metric) != 0 {
+			if family.GetName() == "kaguya_relay_failures_total" && len(family.Metric) != 0 {
 				t.Fatalf("a suspicion was counted as a relay failure: %v", family.Metric)
 			}
 		}
@@ -343,7 +343,7 @@ func TestLibraryRecoveryDoesNotAddDaemonRetryLoop(t *testing.T) {
 		t.Fatal("daemon scheduled a library retry")
 	default:
 	}
-	// The library dependency is ready; the next blocked layer belongs to DAE.
+	// The library dependency is ready; the next blocked layer belongs to KAGUYA.
 	// The chain as a whole remains unavailable until that layer reconnects.
 	event := transport.Snapshot()
 	event.RecoveryExecutor = netproxy.RecoveryDaemon
@@ -496,7 +496,7 @@ func TestInterleavedResourceEpisodesPreserveCurrentFailureAndBackoff(t *testing.
 					t.Fatal(err)
 				}
 				for _, family := range families {
-					if family.GetName() != "dae_resource_failures_total" {
+					if family.GetName() != "kaguya_resource_failures_total" {
 						continue
 					}
 					for _, metric := range family.Metric {

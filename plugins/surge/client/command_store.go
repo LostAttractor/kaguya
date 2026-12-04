@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package client
 
@@ -8,10 +9,10 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/daeuniverse/dae/client/cli"
-	"github.com/daeuniverse/dae/client/plugincli"
-	"github.com/daeuniverse/dae/pkg/terminaltext"
-	surgeapi "github.com/daeuniverse/dae/plugins/surge/api"
+	"github.com/LostAttractor/kaguya/client/cli"
+	"github.com/LostAttractor/kaguya/client/plugincli"
+	"github.com/LostAttractor/kaguya/pkg/terminaltext"
+	surgeapi "github.com/LostAttractor/kaguya/plugins/surge/api"
 	"github.com/spf13/cobra"
 )
 
@@ -23,8 +24,8 @@ func NewSurgeStoreCommand(fetch plugincli.StatusSource, action plugincli.ActionI
 		Long: `Move all persistentStore keys for one device in one Surge instance, without merging or overwriting.
 Stop traffic and background tasks for the old MAC first. Device authorization is not changed.
 A timeout or connection failure does not prove the move was not published; do not automatically retry.`,
-		Example: `  dae plugins surge store migrate 02:00:00:00:00:aa 02:00:00:00:00:bb
-  dae plugins --instance personal surge store migrate 02:00:00:00:00:aa 02:00:00:00:00:bb --json`,
+		Example: `  kaguya plugins surge store migrate 02:00:00:00:00:aa 02:00:00:00:00:bb
+  kaguya plugins --instance personal surge store migrate 02:00:00:00:00:aa 02:00:00:00:00:bb --json`,
 		Args: cobra.ExactArgs(2), SilenceUsage: true,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			from, fromErr := net.ParseMAC(args[0])

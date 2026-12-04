@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package api
 
@@ -6,7 +7,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/daeuniverse/dae/internal/testutil"
+	"github.com/LostAttractor/kaguya/internal/testutil"
 )
 
 // Keep the host wire contract aligned with its editable OpenAPI documents.

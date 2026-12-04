@@ -4,7 +4,7 @@ import (
 	"net/netip"
 	"testing"
 
-	"github.com/daeuniverse/dae/common/consts"
+	"github.com/LostAttractor/kaguya/common/consts"
 )
 
 func TestRoutingOptimizationPreservesNegatedAlternatives(t *testing.T) {

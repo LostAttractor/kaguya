@@ -1,6 +1,7 @@
 /*
  * SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (c) 2022-2025, daeuniverse Organization <dae@v2raya.org>
+ * Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
  */
 
 package config
@@ -10,8 +11,8 @@ import (
 	"reflect"
 	"time"
 
-	"github.com/daeuniverse/dae/common/consts"
-	"github.com/daeuniverse/dae/pkg/config_parser"
+	"github.com/LostAttractor/kaguya/common/consts"
+	"github.com/LostAttractor/kaguya/pkg/config_parser"
 )
 
 var (
@@ -22,7 +23,7 @@ type Global struct {
 	ResourceCache             bool                   `mapstructure:"resource_cache" default:"true" reload:"services"`
 	ResourceUpdateInterval    time.Duration          `mapstructure:"resource_update_interval" default:"24h" reload:"services"`
 	TproxyPort                uint16                 `mapstructure:"tproxy_port" default:"12345" reload:"restart"`
-	SoMarkFromDae             uint32                 `mapstructure:"so_mark_from_dae" default:"0x100" reload:"plane"`
+	SoMarkFromKaguya             uint32                 `mapstructure:"so_mark_from_kaguya" default:"0x100" reload:"plane"`
 	LogLevel                  string                 `mapstructure:"log_level" default:"info" reload:"services"`
 	LogLANHostnames           bool                   `mapstructure:"log_lan_hostnames" default:"true" reload:"services"`
 	LogTrimDomainSuffixes     []string               `mapstructure:"log_trim_domain_suffixes" reload:"services"`

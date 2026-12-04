@@ -1,6 +1,7 @@
 /*
  * SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (c) 2022-2025, daeuniverse Organization <dae@v2raya.org>
+ * Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
  */
 
 package cmd
@@ -19,9 +20,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/daeuniverse/dae/client/progress"
-	"github.com/daeuniverse/dae/pkg/clitable"
-	"github.com/daeuniverse/dae/pkg/terminaltext"
+	"github.com/LostAttractor/kaguya/client/progress"
+	"github.com/LostAttractor/kaguya/pkg/clitable"
+	"github.com/LostAttractor/kaguya/pkg/terminaltext"
 	"github.com/shirou/gopsutil/v4/net"
 	"github.com/spf13/cobra"
 	"github.com/vishvananda/netlink"
@@ -43,7 +44,7 @@ func newSysdumpCommand() *cobra.Command {
 			return dumpNetworkInfoTo(cmd.OutOrStdout(), output, spinner.Stop)
 		},
 	}
-	command.Flags().StringVarP(&output, "output", "o", "", "Output archive path (default dae-sysdump.<timestamp>.tar.gz)")
+	command.Flags().StringVarP(&output, "output", "o", "", "Output archive path (default kaguya-sysdump.<timestamp>.tar.gz)")
 	return command
 }
 
@@ -63,7 +64,7 @@ func dumpNetworkInfoTo(out io.Writer, tarFile string, beforePrint func()) error 
 		dumpSysctl("/proc/sys/net", tempDir), dumpNetfilter(tempDir), dumpIPTables(tempDir))
 
 	if tarFile == "" {
-		tarFile = fmt.Sprintf("dae-sysdump.%d.tar.gz", time.Now().Unix())
+		tarFile = fmt.Sprintf("kaguya-sysdump.%d.tar.gz", time.Now().Unix())
 	}
 	if err := archiveDirectory(tempDir, tarFile); err != nil {
 		return errors.Join(collectErr, fmt.Errorf("create sysdump archive: %w", err))

@@ -1,6 +1,6 @@
 /*
  * SPDX-License-Identifier: AGPL-3.0-only
- * Copyright (c) 2022-2023, daeuniverse Organization <dae@v2raya.org>
+ * Copyright (c) 2022-2023, kaguyauniverse Organization <kaguya@v2raya.org>
  */
 
 package dialer
@@ -9,7 +9,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/daeuniverse/dae/pkg/proxylink"
+	"github.com/LostAttractor/kaguya/pkg/proxylink"
 )
 
 type FromLinkCreator func(link string) (builder Builder, property *Property, err error)

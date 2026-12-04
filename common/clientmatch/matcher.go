@@ -10,7 +10,7 @@ import (
 	"net/netip"
 	"strings"
 
-	"github.com/daeuniverse/dae/common/macaddr"
+	"github.com/LostAttractor/kaguya/common/macaddr"
 )
 
 const MaxRules = 4096

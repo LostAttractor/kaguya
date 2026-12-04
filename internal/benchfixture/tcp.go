@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package benchfixture
 
@@ -13,12 +14,12 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/daeuniverse/dae/component/outbound"
-	"github.com/daeuniverse/dae/internal/testutil"
-	"github.com/daeuniverse/dae/pkg/outbound/protocol/shadowsocks_2022/ss2022test"
-	"github.com/daeuniverse/dae/pkg/outbound/protocol/socks5"
-	"github.com/daeuniverse/dae/pkg/outbound/transport/singmux"
-	"github.com/daeuniverse/dae/pkg/outbound/transport/singmux/smuxtest"
+	"github.com/LostAttractor/kaguya/component/outbound"
+	"github.com/LostAttractor/kaguya/internal/testutil"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol/shadowsocks_2022/ss2022test"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol/socks5"
+	"github.com/LostAttractor/kaguya/pkg/outbound/transport/singmux"
+	"github.com/LostAttractor/kaguya/pkg/outbound/transport/singmux/smuxtest"
 )
 
 // SS2022TCP serves one allowed benchmark destination with the SS2022 test peer.

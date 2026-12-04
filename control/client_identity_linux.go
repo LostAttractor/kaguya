@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
@@ -10,7 +11,7 @@ import (
 	"net/netip"
 	"strconv"
 
-	"github.com/daeuniverse/dae/common/macaddr"
+	"github.com/LostAttractor/kaguya/common/macaddr"
 	"github.com/vishvananda/netlink"
 	"github.com/vishvananda/netlink/nl"
 	"golang.org/x/sys/unix"

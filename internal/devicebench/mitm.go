@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package devicebench
 
@@ -15,16 +16,16 @@ import (
 	"strconv"
 	"sync"
 
-	"github.com/daeuniverse/dae/component/mitm"
-	"github.com/daeuniverse/dae/component/plugin"
-	"github.com/daeuniverse/dae/component/pluginhost"
-	"github.com/daeuniverse/dae/pkg/config_parser"
-	surgeapi "github.com/daeuniverse/dae/plugins/surge/api"
+	"github.com/LostAttractor/kaguya/component/mitm"
+	"github.com/LostAttractor/kaguya/component/plugin"
+	"github.com/LostAttractor/kaguya/component/pluginhost"
+	"github.com/LostAttractor/kaguya/pkg/config_parser"
+	surgeapi "github.com/LostAttractor/kaguya/plugins/surge/api"
 	log "github.com/sirupsen/logrus"
 )
 
 const (
-	mitmBenchName = "dae-device-bench.test"
+	mitmBenchName = "kaguya-device-bench.test"
 	mitmBenchSize = 256 << 10
 )
 
@@ -39,7 +40,7 @@ func NewMITM(ctx context.Context, surge plugin.Definition, warnings io.Writer) (
 	if surge.Configure == nil {
 		return nil, errors.New("MITM benchmark requires Surge in the compiled plugin registry")
 	}
-	dir, err := os.MkdirTemp("", "dae-mitm-bench-")
+	dir, err := os.MkdirTemp("", "kaguya-mitm-bench-")
 	if err != nil {
 		return nil, err
 	}

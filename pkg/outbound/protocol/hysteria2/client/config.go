@@ -8,8 +8,8 @@ import (
 	"net"
 	"time"
 
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
-	"github.com/daeuniverse/dae/pkg/outbound/protocol/hysteria2/internal/pmtud"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol/hysteria2/internal/pmtud"
 	"github.com/LostAttractor/quic-go"
 )
 

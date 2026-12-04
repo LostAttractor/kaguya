@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 // Package plugin defines protocol-independent plugin lifecycle and optional capabilities.
 package plugin
@@ -12,9 +13,9 @@ import (
 	"net/http"
 	"net/netip"
 
-	"github.com/daeuniverse/dae/client/plugincli"
-	"github.com/daeuniverse/dae/pkg/config_parser"
-	"github.com/daeuniverse/dae/pkg/membuffer"
+	"github.com/LostAttractor/kaguya/client/plugincli"
+	"github.com/LostAttractor/kaguya/pkg/config_parser"
+	"github.com/LostAttractor/kaguya/pkg/membuffer"
 	"github.com/prometheus/client_golang/prometheus"
 	logrus "github.com/sirupsen/logrus"
 )
@@ -130,7 +131,7 @@ type Definition struct {
 	// Configure parses and validates Spec.Config without I/O, workers or
 	// mutations to Spec.Config.
 	Configure func(Spec) (Configured, error)
-	// Commands optionally registers CLI subcommands mounted under `dae plugins <type>`.
+	// Commands optionally registers CLI subcommands mounted under `kaguya plugins <type>`.
 	Commands plugincli.CommandBuilder
 }
 

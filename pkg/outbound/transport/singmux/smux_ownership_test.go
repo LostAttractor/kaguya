@@ -10,9 +10,9 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy/fq"
-	"github.com/daeuniverse/dae/pkg/outbound/protocol"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy/fq"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol"
 )
 
 func TestSmuxBlockedCarrierExpires(t *testing.T) {

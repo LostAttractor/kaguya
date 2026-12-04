@@ -11,10 +11,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/pkg/outbound/dialer"
-	"github.com/daeuniverse/dae/pkg/outbound/protocol/direct"
-	_ "github.com/daeuniverse/dae/pkg/outbound/protocol/shadowsocks"
-	"github.com/daeuniverse/dae/pkg/outbound/transport/singmux"
+	"github.com/LostAttractor/kaguya/pkg/outbound/dialer"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol/direct"
+	_ "github.com/LostAttractor/kaguya/pkg/outbound/protocol/shadowsocks"
+	"github.com/LostAttractor/kaguya/pkg/outbound/transport/singmux"
 	"github.com/gorilla/websocket"
 )
 

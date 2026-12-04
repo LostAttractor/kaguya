@@ -12,9 +12,9 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/daeuniverse/dae/pkg/outbound/ciphers"
-	"github.com/daeuniverse/dae/pkg/outbound/protocol"
-	"github.com/daeuniverse/dae/pkg/outbound/transport/simpleobfs"
+	"github.com/LostAttractor/kaguya/pkg/outbound/ciphers"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol"
+	"github.com/LostAttractor/kaguya/pkg/outbound/transport/simpleobfs"
 	"golang.org/x/crypto/hkdf"
 )
 

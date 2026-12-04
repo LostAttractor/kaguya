@@ -35,8 +35,8 @@ if [[ "${OUT_DIR}" != "${EXPECTED_OUT_DIR}" ]]; then
   exit 1
 fi
 OBJECT_PATH="${OUT_DIR}/static/tproxy_reference_${BPF_ENDIAN_TARGET}.o"
-AUDIT_BIN="${OUT_DIR}/dae-ebpf-audit"
-OUTPUT_MARKER="${OUT_DIR}/.dae-ebpf-audit-output"
+AUDIT_BIN="${OUT_DIR}/kaguya-ebpf-audit"
+OUTPUT_MARKER="${OUT_DIR}/.kaguya-ebpf-audit-output"
 
 refuse_nested_mounts() {
   local encoded_target
@@ -105,7 +105,7 @@ if [[ -e "${OUT_DIR}" || -L "${OUT_DIR}" ]]; then
   fi
   refuse_nested_mounts
   if [[ ! -f "${OUTPUT_MARKER}" || -L "${OUTPUT_MARKER}" ]] ||
-    [[ "$(<"${OUTPUT_MARKER}")" != "dae-ebpf-audit-output-v1" ]]; then
+    [[ "$(<"${OUTPUT_MARKER}")" != "kaguya-ebpf-audit-output-v1" ]]; then
     echo "refusing unmarked output directory: ${OUT_DIR}" >&2
     exit 1
   fi
@@ -119,7 +119,7 @@ fi
 
 if [[ "${AUDIT_PHASE}" != run ]]; then
   mkdir -p "${OUT_DIR}/static"
-  printf '%s\n' 'dae-ebpf-audit-output-v1' > "${OUTPUT_MARKER}"
+  printf '%s\n' 'kaguya-ebpf-audit-output-v1' > "${OUTPUT_MARKER}"
   {
     echo "routing_scope=reference-matcher"
     echo "date=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
@@ -142,7 +142,7 @@ if [[ "${AUDIT_PHASE}" != run ]]; then
   "${OBJDUMP_BIN}" -h "${OBJECT_PATH}" > "${OUT_DIR}/static/object-sections.txt"
   "${OBJDUMP_BIN}" -t "${OBJECT_PATH}" > "${OUT_DIR}/static/object-symbols.txt"
   "${OBJDUMP_BIN}" -d --no-show-raw-insn "${OBJECT_PATH}" > "${OUT_DIR}/static/object-disasm.txt"
-  CGO_ENABLED=0 go build -o "${AUDIT_BIN}" ./cmd/dae-ebpf-audit
+  CGO_ENABLED=0 go build -o "${AUDIT_BIN}" ./cmd/kaguya-ebpf-audit
 fi
 if [[ "${AUDIT_PHASE}" == build ]]; then
   exit 0

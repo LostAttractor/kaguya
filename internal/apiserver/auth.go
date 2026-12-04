@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 package apiserver
 
 import (
@@ -13,7 +14,7 @@ func keyMatches(actual, expected string) bool {
 	return expected != "" && subtle.ConstantTimeCompare(got[:], want[:]) == 1
 }
 func authenticationError(w http.ResponseWriter) bool {
-	w.Header().Set("WWW-Authenticate", `Bearer realm="dae"`)
+	w.Header().Set("WWW-Authenticate", `Bearer realm="kaguya"`)
 	apiError(w, 401, "API credentials are missing or incorrect")
 	return false
 }
@@ -34,7 +35,7 @@ func (s *Handler) keyRole(r *http.Request) (accessRole, bool) {
 	// Basic is a tool compatibility encoding for the same administrator key.
 	if strings.HasPrefix(r.URL.Path, "/debug/pprof/") {
 		name, password, ok := r.BasicAuth()
-		if ok && name == "dae" && keyMatches(password, s.options.AdminKey) {
+		if ok && name == "kaguya" && keyMatches(password, s.options.AdminKey) {
 			return roleAdmin, true
 		}
 	}

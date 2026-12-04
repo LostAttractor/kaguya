@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package cmd
 
@@ -7,9 +8,9 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/daeuniverse/dae/client/progress"
-	"github.com/daeuniverse/dae/cmd/internal"
-	"github.com/daeuniverse/dae/control"
+	"github.com/LostAttractor/kaguya/client/progress"
+	"github.com/LostAttractor/kaguya/cmd/internal"
+	"github.com/LostAttractor/kaguya/control"
 	log "github.com/sirupsen/logrus"
 	"github.com/spf13/cobra"
 )

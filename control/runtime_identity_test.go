@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
@@ -11,7 +12,7 @@ import (
 )
 
 func TestHostIdentityPrecedesBusinessMaps(t *testing.T) {
-	if os.Geteuid() != 0 || os.Getenv("DAE_TEST_ISOLATED") != "1" {
+	if os.Geteuid() != 0 || os.Getenv("KAGUYA_TEST_ISOLATED") != "1" {
 		t.Skip("requires root in an isolated network, mount, PID and cgroup environment")
 	}
 	runtime := NewRuntime()

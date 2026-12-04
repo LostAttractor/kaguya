@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package daemon
 
@@ -12,13 +13,13 @@ import (
 )
 
 func TestExitOnPanicSkipsCleanup(t *testing.T) {
-	if os.Getenv("DAE_PANIC_EXIT_CHILD") != "" {
+	if os.Getenv("KAGUYA_PANIC_EXIT_CHILD") != "" {
 		defer fmt.Println("cleanup ran")
 		defer exitOnPanic(nil)
 		panic("boom")
 	}
 	child := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestExitOnPanicSkipsCleanup$")
-	child.Env = append(os.Environ(), "DAE_PANIC_EXIT_CHILD=1")
+	child.Env = append(os.Environ(), "KAGUYA_PANIC_EXIT_CHILD=1")
 	var stdout, stderr strings.Builder
 	child.Stdout, child.Stderr = &stdout, &stderr
 	err := child.Run()

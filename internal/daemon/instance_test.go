@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package daemon
 
@@ -13,7 +14,7 @@ import (
 )
 
 func TestInstanceLockExcludesOwnersAndSurvivesFileReuse(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "dae.lock")
+	path := filepath.Join(t.TempDir(), "kaguya.lock")
 	first, err := acquireDaemonLock(path)
 	if err != nil {
 		t.Fatal(err)
@@ -42,9 +43,9 @@ func TestInstanceLockExcludesOwnersAndSurvivesFileReuse(t *testing.T) {
 }
 
 func TestInstanceLockReleasedOnProcessDeath(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "dae.lock")
+	path := filepath.Join(t.TempDir(), "kaguya.lock")
 	child := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestInstanceLockChild$")
-	child.Env = append(os.Environ(), "DAE_INSTANCE_LOCK_CHILD="+path)
+	child.Env = append(os.Environ(), "KAGUYA_INSTANCE_LOCK_CHILD="+path)
 	stdout, err := child.StdoutPipe()
 	if err != nil {
 		t.Fatal(err)
@@ -77,7 +78,7 @@ func TestInstanceLockReleasedOnProcessDeath(t *testing.T) {
 }
 
 func TestInstanceLockChild(t *testing.T) {
-	path := os.Getenv("DAE_INSTANCE_LOCK_CHILD")
+	path := os.Getenv("KAGUYA_INSTANCE_LOCK_CHILD")
 	if path == "" {
 		t.Skip("subprocess helper")
 	}
@@ -92,7 +93,7 @@ func TestInstanceLockChild(t *testing.T) {
 
 func TestInstanceLockRejectsSymlink(t *testing.T) {
 	dir := t.TempDir()
-	path := filepath.Join(dir, "dae.lock")
+	path := filepath.Join(dir, "kaguya.lock")
 	if err := os.Symlink(filepath.Join(dir, "target"), path); err != nil {
 		t.Fatal(err)
 	}

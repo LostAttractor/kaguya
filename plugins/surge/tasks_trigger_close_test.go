@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package surge
 
@@ -14,9 +15,9 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/daeuniverse/dae/component/mitm"
-	"github.com/daeuniverse/dae/internal/apiserver"
-	surgeapi "github.com/daeuniverse/dae/plugins/surge/api"
+	"github.com/LostAttractor/kaguya/component/mitm"
+	"github.com/LostAttractor/kaguya/internal/apiserver"
+	surgeapi "github.com/LostAttractor/kaguya/plugins/surge/api"
 )
 
 type triggerCloseDevices struct {
@@ -71,7 +72,7 @@ func TestScriptAPIAdmissionCancellationReleasesGeneration(t *testing.T) {
 				r := httptest.NewRequest("POST", "http://localhost/api/plugins/test/actions/scripts/run", strings.NewReader(`{"script":"job","mac":"`+testDeviceName+`"}`))
 				r = r.WithContext(context.WithValue(ctx, http.LocalAddrContextKey, &net.UnixAddr{Name: "api.sock", Net: "unix"}))
 				r.Header.Set("Content-Type", "application/json")
-				r.Header.Set("X-Dae-API", "1")
+				r.Header.Set("X-Kaguya-API", "1")
 				response := httptest.NewRecorder()
 				returned := make(chan struct{})
 				go func() { server.ServeHTTP(response, r); close(returned) }()

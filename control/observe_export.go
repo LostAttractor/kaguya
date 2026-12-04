@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
@@ -17,7 +18,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/daeuniverse/dae/api"
+	"github.com/LostAttractor/kaguya/api"
 )
 
 const (
@@ -67,9 +68,9 @@ func (h *ObserveHub) ExportFlows(ctx context.Context, req api.FlowExportRequest)
 		return nil, "", "", err
 	}
 	if format == "csv" {
-		return buf.Bytes(), "text/csv; charset=utf-8", "dae-flows.csv", nil
+		return buf.Bytes(), "text/csv; charset=utf-8", "kaguya-flows.csv", nil
 	}
-	return buf.Bytes(), "application/x-ndjson; charset=utf-8", "dae-flows.jsonl", nil
+	return buf.Bytes(), "application/x-ndjson; charset=utf-8", "kaguya-flows.jsonl", nil
 }
 
 type flowExportBuffer struct{ bytes.Buffer }
@@ -138,7 +139,7 @@ type harTimings struct {
 	Receive float64 `json:"receive"`
 }
 
-type harDaeMeta struct {
+type harKaguyaMeta struct {
 	ID              string             `json:"id"`
 	FlowID          uint64             `json:"flow_id,string"`
 	Kind            string             `json:"kind"`
@@ -158,7 +159,7 @@ type harEntry struct {
 	Response        harResponse `json:"response"`
 	Cache           struct{}    `json:"cache"`
 	Timings         harTimings  `json:"timings"`
-	Dae             harDaeMeta  `json:"_dae"`
+	Kaguya             harKaguyaMeta  `json:"_kaguya"`
 }
 
 // ExportL7 encodes matching L7 exchanges as HAR 1.2 (default) or NDJSON.
@@ -302,12 +303,12 @@ func (h *ObserveHub) ExportL7(ctx context.Context, req api.L7ExportRequest) ([]b
 			buf.Write(line)
 			buf.WriteByte('\n')
 		}
-		return buf.Bytes(), "application/x-ndjson; charset=utf-8", "dae-l7.jsonl", nil
+		return buf.Bytes(), "application/x-ndjson; charset=utf-8", "kaguya-l7.jsonl", nil
 	}
 
 	// Stream HAR 1.2 entries directly into buf to avoid holding both the entry slice
 	// and the serialized archive concurrently while enforcing exportL7MaxOutputBytes.
-	creator, err := json.Marshal(harCreator{Name: "dae Moon", Version: strconv.Itoa(api.ObserveSchemaVersion)})
+	creator, err := json.Marshal(harCreator{Name: "Kaguya Moon", Version: strconv.Itoa(api.ObserveSchemaVersion)})
 	if err != nil {
 		return nil, "", "", err
 	}
@@ -343,7 +344,7 @@ func (h *ObserveHub) ExportL7(ctx context.Context, req api.L7ExportRequest) ([]b
 	if exportL7MaxOutputBytes > 0 && int64(buf.Len()) > exportL7MaxOutputBytes {
 		return nil, "", "", fmt.Errorf("%w: L7 export output budget (%d bytes) exceeded; narrow filter or disable include_bodies", ErrObserveInvalid, exportL7MaxOutputBytes)
 	}
-	return buf.Bytes(), "application/json; charset=utf-8", "dae-capture.har", nil
+	return buf.Bytes(), "application/json; charset=utf-8", "kaguya-capture.har", nil
 }
 
 func buildHAREntry(detail api.L7ExchangeDetail, body *api.L7BodyResponse) harEntry {
@@ -405,7 +406,7 @@ func buildHAREntry(detail api.L7ExchangeDetail, body *api.L7BodyResponse) harEnt
 		Receive: max(0, detail.Timings.TransferMS),
 	}
 
-	meta := harDaeMeta{
+	meta := harKaguyaMeta{
 		ID:              ex.ID,
 		FlowID:          ex.FlowID,
 		Kind:            ex.Kind,
@@ -446,7 +447,7 @@ func buildHAREntry(detail api.L7ExchangeDetail, body *api.L7BodyResponse) harEnt
 			BodySize:    ex.ResponseBytes,
 		},
 		Timings: timings,
-		Dae:     meta,
+		Kaguya:     meta,
 	}
 }
 

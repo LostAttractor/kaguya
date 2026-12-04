@@ -17,21 +17,18 @@ let
     types
     ;
 
-  cfg = config.services.dae;
-  configPath = if cfg.configFile != null then cfg.configFile else "/etc/dae/config.dae";
+  cfg = config.services.kaguya;
+  configPath = if cfg.configFile != null then cfg.configFile else "/etc/kaguya/config.kaguya";
 in
 {
-  # Replaces the Nixpkgs module of the same name.
-  disabledModules = [ "services/networking/dae.nix" ];
-
-  options.services.dae = {
-    enable = mkEnableOption "dae, a Linux high-performance transparent proxy solution based on eBPF";
+  options.services.kaguya = {
+    enable = mkEnableOption "Kaguya, a Linux high-performance transparent proxy solution based on eBPF";
 
     package = mkOption {
       type = types.package;
-      default = self.packages.${pkgs.stdenv.hostPlatform.system}.dae;
-      defaultText = literalExpression "dae.packages.\${pkgs.stdenv.hostPlatform.system}.dae";
-      description = "The dae package to use.";
+      default = self.packages.${pkgs.stdenv.hostPlatform.system}.kaguya;
+      defaultText = literalExpression "kaguya.packages.\${pkgs.stdenv.hostPlatform.system}.kaguya";
+      description = "The kaguya package to use.";
     };
 
     assets = mkOption {
@@ -48,13 +45,13 @@ in
       type = types.str;
       default = "${
         pkgs.symlinkJoin {
-          name = "dae-assets";
+          name = "kaguya-assets";
           paths = cfg.assets;
         }
       }/share/v2ray";
-      defaultText = literalExpression ''"''${pkgs.symlinkJoin { name = "dae-assets"; paths = assets; }}/share/v2ray"'';
+      defaultText = literalExpression ''"''${pkgs.symlinkJoin { name = "kaguya-assets"; paths = assets; }}/share/v2ray"'';
       description = ''
-        Directory containing Geo data files, exported as `DAE_LOCATION_ASSET`.
+        Directory containing Geo data files, exported as `KAGUYA_LOCATION_ASSET`.
         Setting it overrides `assets`.
       '';
     };
@@ -62,11 +59,11 @@ in
     cachePath = mkOption {
       type = types.nullOr types.str;
       default = null;
-      example = "/var/lib/dae";
+      example = "/var/lib/kaguya";
       description = ''
         Writable state directory for certificates, subscription caches, runtime
-        state and Surge resources, exported as `DAE_LOCATION_CACHE`. When unset,
-        dae uses `/var/lib/dae`. Relative local subscription paths are resolved
+        state and Surge resources, exported as `KAGUYA_LOCATION_CACHE`. When unset,
+        kaguya uses `/var/lib/kaguya`. Relative local subscription paths are resolved
         from the main configuration directory, independently of this option.
       '';
     };
@@ -96,9 +93,9 @@ in
         }
       );
       default = null;
-      example = "/etc/dae/config.dae";
+      example = "/etc/kaguya/config.kaguya";
       description = ''
-        Absolute path of a configuration file outside the Nix store. dae
+        Absolute path of a configuration file outside the Nix store. kaguya
         rejects configuration files accessible by others.
         Exactly one of `configFile` and `config` must be set.
       '';
@@ -108,16 +105,16 @@ in
       type = types.nullOr types.lines;
       default = null;
       description = ''
-        Configuration text, installed as `/etc/dae/config.dae`. The text is
+        Configuration text, installed as `/etc/kaguya/config.kaguya`. The text is
         world-readable in the Nix store; use `configFile` for secrets.
-        See <https://github.com/LostAttractor/dae/blob/next/example.dae>.
+        See <https://github.com/LostAttractor/kaguya/blob/main/example.kaguya>.
       '';
     };
 
     disableTxChecksumIpGeneric = mkEnableOption "" // {
       description = ''
         Disable `tx-checksum-ip-generic` on the default route interface before
-        starting dae. See <https://github.com/daeuniverse/dae/issues/43>.
+        starting kaguya. See <https://github.com/daeuniverse/dae/issues/43>.
       '';
     };
   };
@@ -126,11 +123,11 @@ in
     assertions = [
       {
         assertion = (cfg.config == null) != (cfg.configFile == null);
-        message = "Exactly one of `services.dae.config` and `services.dae.configFile` must be set.";
+        message = "Exactly one of `services.kaguya.config` and `services.kaguya.configFile` must be set.";
       }
     ];
 
-    environment.etc."dae/config.dae" = mkIf (cfg.config != null) {
+    environment.etc."kaguya/config.kaguya" = mkIf (cfg.config != null) {
       mode = "0400";
       text = cfg.config;
     };
@@ -143,14 +140,14 @@ in
       allowedUDPPorts = [ cfg.openFirewall.port ];
     };
 
-    systemd.services.dae = {
+    systemd.services.kaguya = {
       wantedBy = [ "multi-user.target" ];
       reloadTriggers = optional (cfg.config != null) cfg.config;
       path = cfg.package.runtimeInputs or [ ];
       environment = {
-        DAE_LOCATION_ASSET = cfg.assetsPath;
+        KAGUYA_LOCATION_ASSET = cfg.assetsPath;
       }
-      // lib.optionalAttrs (cfg.cachePath != null) { DAE_LOCATION_CACHE = cfg.cachePath; };
+      // lib.optionalAttrs (cfg.cachePath != null) { KAGUYA_LOCATION_CACHE = cfg.cachePath; };
       serviceConfig = {
         ExecStartPre = [
           ""

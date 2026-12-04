@@ -9,10 +9,10 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/daeuniverse/dae/pkg/outbound/dialer"
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
-	tls2 "github.com/daeuniverse/dae/pkg/outbound/transport/tls"
-	"github.com/daeuniverse/dae/pkg/proxylink"
+	"github.com/LostAttractor/kaguya/pkg/outbound/dialer"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy"
+	tls2 "github.com/LostAttractor/kaguya/pkg/outbound/transport/tls"
+	"github.com/LostAttractor/kaguya/pkg/proxylink"
 )
 
 // HttpProxy is an HTTP/HTTPS proxy.

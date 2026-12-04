@@ -2,7 +2,7 @@
 
 First-party plugins live under `plugins/` and share the root Go module and release version. External plugins may use an independent Go module.
 
-To build a plugin, import `github.com/daeuniverse/dae/component/plugin` and export a `Plugin` definition (`plugin.Definition`):
+To build a plugin, import `github.com/LostAttractor/kaguya/component/plugin` and export a `Plugin` definition (`plugin.Definition`):
 
 ```go
 var Plugin = plugin.Definition{Configure: Configure, Commands: Commands}
@@ -26,11 +26,11 @@ func Configure(spec plugin.Spec) (plugin.Configured, error) {
 
 The plugin contract is split into small, dependency-light leaf packages enforced by `make check-boundaries`:
 
-| Package | Responsibility | Allowed `dae` imports |
+| Package | Responsibility | Allowed `kaguya` imports |
 | --- | --- | --- |
 | `component/plugin` | Lifecycle, settings decoding, HTTP/DNS/action/diagnostic contracts, and typed host services | `api`, `client/plugincli`, `pkg/config_parser`, `pkg/dnswire`, `pkg/membuffer` |
 | `component/plugin/codec` | Opt-in memory-budgeted HTTP and gRPC frame codecs | `common/fileio`, `pkg/membuffer` |
-| `client/plugincli` | Daemon-free CLI registration, status decoding, and action helpers shared by `dae` and `dae-client` | `api`, `client/progress`, `pkg/clitable`, `pkg/terminaltext` |
+| `client/plugincli` | Daemon-free CLI registration, status decoding, and action helpers shared by `kaguya` and `kaguya-client` | `api`, `client/progress`, `pkg/clitable`, `pkg/terminaltext` |
 | `pkg/dnswire` | Strict DNS wire sizing, unpacking, and response correlation | None (stdlib + `github.com/miekg/dns` only) |
 
 Host packages depend only on `component/plugin` (never on concrete plugins), and `plugins/` packages may not import `internal/daemon` or `internal/compiledplugins`. Standalone CLI packages (`client/`, `api/`) must not import `component/` (verified by `make client-test`).
@@ -205,9 +205,9 @@ import (
     "net/http"
     "strings"
 
-    "github.com/daeuniverse/dae/component/plugin"
-    "github.com/daeuniverse/dae/component/plugin/codec"
-    "github.com/daeuniverse/dae/pkg/membuffer"
+    "github.com/LostAttractor/kaguya/component/plugin"
+    "github.com/LostAttractor/kaguya/component/plugin/codec"
+    "github.com/LostAttractor/kaguya/pkg/membuffer"
 )
 
 func rewriteUnary(ctx context.Context, r *plugin.Response, limits codec.Limits,
@@ -285,9 +285,9 @@ import (
     "io"
     "strings"
 
-    "github.com/daeuniverse/dae/component/plugin"
-    "github.com/daeuniverse/dae/component/plugin/codec"
-    "github.com/daeuniverse/dae/pkg/membuffer"
+    "github.com/LostAttractor/kaguya/component/plugin"
+    "github.com/LostAttractor/kaguya/component/plugin/codec"
+    "github.com/LostAttractor/kaguya/pkg/membuffer"
 )
 
 func installGRPCStream(ctx context.Context, r *plugin.Response, budget *membuffer.Budget,
@@ -386,7 +386,7 @@ err = services.Storage.Delete(ctx, "state.json")
 | Key format | 1–128 ASCII letters, digits, `.`, `_`, or `-`, starting with a letter or digit; invalid returns `fs.ErrInvalid` |
 | Value limit | Opaque unencrypted bytes up to **8 MiB** on read and write; oversized returns `fs.ErrInvalid`; `Get` returns caller-owned bytes; do not mutate slice during `Put` |
 | Atomicity | Single-key atomic replace honoring `ctx` cancellation (last-commit-wins across concurrent writers and handles); no multi-key transactions or CAS; no open handles between calls (no `Close` needed) |
-| Disk layout | `BaseDir/plugins/state/<namespace>/<key>` (`BaseDir` defaults to `DAE_LOCATION_CACHE` / `/var/lib/dae`). `<namespace>` is `<type>` when `ID == type`, else `<type>@<instance>` (each part URL-path-escaped including `@`, `.`, `..`). Reads/deletes create no dirs; writes create dirs `0700`, files `0600`, fsync temp → rename → fsync dir. Renaming/removing an instance keeps its files. |
+| Disk layout | `BaseDir/plugins/state/<namespace>/<key>` (`BaseDir` defaults to `KAGUYA_LOCATION_CACHE` / `/var/lib/kaguya`). `<namespace>` is `<type>` when `ID == type`, else `<type>@<instance>` (each part URL-path-escaped including `@`, `.`, `..`). Reads/deletes create no dirs; writes create dirs `0700`, files `0600`, fsync temp → rename → fsync dir. Renaming/removing an instance keeps its files. |
 
 ### Instance data directory (`RuntimeServices.DataDir`) and shared states
 
@@ -414,7 +414,7 @@ When `services.SharedStates` is `nil` (such as standalone tests), `AcquireShared
 
 ### Built-in host timing metrics
 
-The host records wall-clock durations in `dae_mitm_http_stage_duration_seconds{stage}` (no debug mode required; intervals overlap and do not sum to CPU time; auxiliary requests are not attributed to the downstream exchange):
+The host records wall-clock durations in `kaguya_mitm_http_stage_duration_seconds{stage}` (no debug mode required; intervals overlap and do not sum to CPU time; auxiliary requests are not attributed to the downstream exchange):
 
 - `upstream`: `transport.RoundTrip` call
 - `response_ready`: request entry through plugin chain return (including errors)
@@ -425,7 +425,7 @@ Trace logs record first body `Read`, first data, first `Write`/`Flush`, and comp
 
 ### Plugin-scoped metrics (`RuntimeServices.Metrics`)
 
-`RuntimeServices.Metrics` is an instance-scoped `prometheus.Registerer` (non-nil in `BuildInstances` regardless of TCP API listener; may be `nil` for direct `Build` callers). The host automatically prepends `dae_plugin_` and attaches constant `plugin_type` and `plugin_instance` labels (reserve these labels and `instance_start_time_seconds`, which the host exports as `dae_plugin_instance_start_time_seconds`):
+`RuntimeServices.Metrics` is an instance-scoped `prometheus.Registerer` (non-nil in `BuildInstances` regardless of TCP API listener; may be `nil` for direct `Build` callers). The host automatically prepends `kaguya_plugin_` and attaches constant `plugin_type` and `plugin_instance` labels (reserve these labels and `instance_start_time_seconds`, which the host exports as `kaguya_plugin_instance_start_time_seconds`):
 
 ```go
 requests := prometheus.NewCounter(prometheus.CounterOpts{
@@ -455,21 +455,21 @@ type ActionHandler interface {
 }
 ```
 
-- **HTTP routing**: Admin clients call `POST /api/plugins/{instance}/actions/{action...}` (requiring administrator authorization and `X-Dae-API: 1`). The host passes `ActionRequest{Name: action, Body: rawJSON}` to the active instance (for example, Surge handles `scripts/run` and `store/migrate`).
+- **HTTP routing**: Admin clients call `POST /api/plugins/{instance}/actions/{action...}` (requiring administrator authorization and `X-Kaguya-API: 1`). The host passes `ActionRequest{Name: action, Body: rawJSON}` to the active instance (for example, Surge handles `scripts/run` and `store/migrate`).
 - **Responses and error mapping**: Return `ActionResult{Status, Body}` (`Status` defaults to `200` when `0`; e.g., `202` for asynchronous admission). Return `*plugin.ActionError{Status, Message, Err}` to map domain failures cleanly to HTTP status codes and safe client-facing messages without hardcoding plugin-specific errors in core. Post-publish persistence errors wrapping `common/persist.AfterPublish` surface as a sanitized `500` so clients know the mutation already took effect and never auto-retry.
 - **Host lifecycle guarantees**: The host manages admission, instance retention, drain synchronization outside its mutex, forced-shutdown cancellation, and the 5-second API context budget. Handlers must honor `ctx` cancellation during lock waits or admission and bind any accepted background work to the instance's `Worker` lifetime rather than the HTTP request context.
 
 ### CLI commands and reports (`client/plugincli`)
 
-`Definition.Commands` has type `plugincli.CommandBuilder` (`func(plugincli.Services) []*cobra.Command`), mounted under `dae plugins <type>` with a shared `--instance <ID>` flag. Do not load config, start workers, query the daemon, or fetch remote resources while building commands — do all work inside `RunE` using Cobra's context and I/O streams. Callbacks on `plugincli.Services` (`BaseDir`, `Status`, `Action`) may be `nil` when running offline or in a restricted client; report unavailability instead of panicking.
+`Definition.Commands` has type `plugincli.CommandBuilder` (`func(plugincli.Services) []*cobra.Command`), mounted under `kaguya plugins <type>` with a shared `--instance <ID>` flag. Do not load config, start workers, query the daemon, or fetch remote resources while building commands — do all work inside `RunE` using Cobra's context and I/O streams. Callbacks on `plugincli.Services` (`BaseDir`, `Status`, `Action`) may be `nil` when running offline or in a restricted client; report unavailability instead of panicking.
 
-- **Typed status commands (`plugincli.NewStatusCommand[Report]`)**: The host transports `Reporter.Report()` as opaque JSON in `api.PluginInstanceStatus.Details`; each plugin owns its report schema and decoding. `NewStatusCommand[Report]` handles `--json`, `--color`, nil-source checks, terminal wait feedback, and decoding `Details` into `[]plugincli.DecodedInstance[Report]` before invoking your renderer. Plugins with a verbose view register `-v`/`--verbose` on the returned `*cobra.Command` themselves; non-verbose plugins leave it unregistered. Plugins without a custom `status` subcommand automatically receive a generic fallback renderer. `dae plugins status -v` queries the daemon once and runs each active type's `status` command against the same snapshot, forwarding `--verbose` only to subcommands that declare it (`--json` always prints raw JSON).
+- **Typed status commands (`plugincli.NewStatusCommand[Report]`)**: The host transports `Reporter.Report()` as opaque JSON in `api.PluginInstanceStatus.Details`; each plugin owns its report schema and decoding. `NewStatusCommand[Report]` handles `--json`, `--color`, nil-source checks, terminal wait feedback, and decoding `Details` into `[]plugincli.DecodedInstance[Report]` before invoking your renderer. Plugins with a verbose view register `-v`/`--verbose` on the returned `*cobra.Command` themselves; non-verbose plugins leave it unregistered. Plugins without a custom `status` subcommand automatically receive a generic fallback renderer. `kaguya plugins status -v` queries the daemon once and runs each active type's `status` command against the same snapshot, forwarding `--verbose` only to subcommands that declare it (`--json` always prints raw JSON).
 - **Action commands**: Invoke plugin RPCs via `services.Action(ctx, instance, action, req, &resp)` (backed by `api/client`'s `InvokePluginAction`).
-- **Standalone clients**: Keep report types in `<plugin>/api` and CLI commands (`func Commands(plugincli.Services) []*cobra.Command`) in `<plugin>/client` with zero `component/` or runtime imports (see Surge's [`api`](../../plugins/surge/api) and [`client`](../../plugins/surge/client) packages). Both `Definition.Commands` (for `dae`) and `cmd/dae-client` register the same `CommandBuilder` directly.
+- **Standalone clients**: Keep report types in `<plugin>/api` and CLI commands (`func Commands(plugincli.Services) []*cobra.Command`) in `<plugin>/client` with zero `component/` or runtime imports (see Surge's [`api`](../../plugins/surge/api) and [`client`](../../plugins/surge/client) packages). Both `Definition.Commands` (for `kaguya`) and `cmd/kaguya-client` register the same `CommandBuilder` directly.
 
 ### CLI formatting and runtime logging
 
-- **Tables**: Use [`clitable.New()`](../../pkg/clitable/table.go) (`github.com/daeuniverse/dae/pkg/clitable`) for host-consistent borderless tables (two spaces between columns, left-aligned text, right-aligned numbers, uppercase headers, no trailing spaces). Align composite metrics across all rows together using `clitable.Parts` and `clitable.AlignRows` (keep units attached to numbers; use empty strings for absent middle fields; `cell.Decorate` for width-preserving ANSI styling; `cell.String()` for compact summaries):
+- **Tables**: Use [`clitable.New()`](../../pkg/clitable/table.go) (`github.com/LostAttractor/kaguya/pkg/clitable`) for host-consistent borderless tables (two spaces between columns, left-aligned text, right-aligned numbers, uppercase headers, no trailing spaces). Align composite metrics across all rows together using `clitable.Parts` and `clitable.AlignRows` (keep units attached to numbers; use empty strings for absent middle fields; `cell.Decorate` for width-preserving ANSI styling; `cell.String()` for compact summaries):
 
 ```go
 rows := []table.Row{

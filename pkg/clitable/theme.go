@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package clitable
 
@@ -11,7 +12,7 @@ import (
 )
 
 // Theme bundles terminal width and ANSI color settings so commands share one
-// cohesive rendering style across dae, dae-client, and plugins.
+// cohesive rendering style across kaguya, kaguya-client, and plugins.
 type Theme struct {
 	Width int
 	Color bool

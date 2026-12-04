@@ -17,7 +17,7 @@ function run(cwd, command, args) {
 }
 
 function fixture(t) {
-  const cwd = mkdtempSync(join(tmpdir(), 'dae-doc-tools-'));
+  const cwd = mkdtempSync(join(tmpdir(), 'kaguya-doc-tools-'));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
   for (const path of ['package.json', 'pnpm-lock.yaml', '.markdownlint.jsonc', 'hack/docs']) {
     cpSync(join(root, path), join(cwd, path), { recursive: true });
@@ -33,7 +33,7 @@ function fixture(t) {
     writeFileSync(join(cwd, directory, 'README.md'), '# Component\n');
   }
   assert.equal(run(cwd, 'git', ['init', '--quiet']).status, 0);
-  assert.equal(run(cwd, 'git', ['remote', 'add', 'origin', 'https://github.com/daeuniverse/dae']).status, 0);
+  assert.equal(run(cwd, 'git', ['remote', 'add', 'origin', 'https://github.com/LostAttractor/kaguya']).status, 0);
   return cwd;
 }
 

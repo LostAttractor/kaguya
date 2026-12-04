@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package plugin
 
@@ -7,7 +8,7 @@ import (
 	"io"
 	"sync"
 
-	"github.com/daeuniverse/dae/pkg/membuffer"
+	"github.com/LostAttractor/kaguya/pkg/membuffer"
 )
 
 func snapshotBody(body *io.ReadCloser, limit int64, budget *membuffer.Budget) (*membuffer.View, error) {

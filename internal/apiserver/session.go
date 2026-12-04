@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 package apiserver
 
 import (
@@ -12,12 +13,12 @@ import (
 	"sync"
 	"time"
 
-	"github.com/daeuniverse/dae/api"
+	"github.com/LostAttractor/kaguya/api"
 )
 
 const (
 	sessionLifetime   = 7 * 24 * time.Hour
-	sessionCookieName = "__Host-dae-session"
+	sessionCookieName = "__Host-kaguya-session"
 )
 
 func sessionCookie(value string, expires time.Time) *http.Cookie {
@@ -38,7 +39,7 @@ func (s *Handler) sessionKey(role accessRole) string {
 }
 func sessionSignature(payload, host, key string) []byte {
 	mac := hmac.New(sha256.New, []byte(key))
-	_, _ = mac.Write([]byte("dae-session\x00" + host + "\x00" + payload))
+	_, _ = mac.Write([]byte("kaguya-session\x00" + host + "\x00" + payload))
 	return mac.Sum(nil)
 }
 func (s *Handler) sessionRole(token, host string) (accessRole, time.Time, bool) {
@@ -47,7 +48,7 @@ func (s *Handler) sessionRole(token, host string) (accessRole, time.Time, bool) 
 		return 0, time.Time{}, false
 	}
 	parts := strings.Split(payload, ".")
-	if len(parts) != 4 || parts[0] != "dae1" {
+	if len(parts) != 4 || parts[0] != "kaguya1" {
 		return 0, time.Time{}, false
 	}
 	role := roleUser
@@ -99,7 +100,7 @@ func (s *Handler) serveLogin(w http.ResponseWriter, r *http.Request, who caller)
 		result.Role = "admin"
 	}
 	result.ExpiresAt = time.Now().Add(sessionLifetime).Truncate(time.Second)
-	payload := "dae1." + result.Role + "." + strconv.FormatInt(result.ExpiresAt.Unix(), 10) + "." + rand.Text()
+	payload := "kaguya1." + result.Role + "." + strconv.FormatInt(result.ExpiresAt.Unix(), 10) + "." + rand.Text()
 	token := payload + "." + base64.RawURLEncoding.EncodeToString(sessionSignature(payload, r.Host, s.sessionKey(who.role)))
 	http.SetCookie(w, sessionCookie(token, result.ExpiresAt))
 	writeAPI(w, result)

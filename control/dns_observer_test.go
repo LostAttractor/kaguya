@@ -1,15 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
 import (
-	"github.com/daeuniverse/dae/common/netutils"
+	"github.com/LostAttractor/kaguya/common/netutils"
 	"net/netip"
 	"slices"
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/component/plugin"
+	"github.com/LostAttractor/kaguya/component/plugin"
 	dns "github.com/miekg/dns"
 )
 

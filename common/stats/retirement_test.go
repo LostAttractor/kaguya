@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package stats
 
@@ -8,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/api"
-	"github.com/daeuniverse/dae/common"
+	"github.com/LostAttractor/kaguya/api"
+	"github.com/LostAttractor/kaguya/common"
 	"github.com/prometheus/client_golang/prometheus"
 )
 
@@ -52,7 +53,7 @@ func TestRetirementPreservesProcessTotalsAndCurrentPaths(t *testing.T) {
 	}
 	registry := prometheus.NewRegistry()
 	registry.MustRegister(store)
-	for _, name := range []string{"dae_connections_total", "dae_traffic_bytes_total", "dae_dial_duration_seconds", "dae_path_errors_total"} {
+	for _, name := range []string{"kaguya_connections_total", "kaguya_traffic_bytes_total", "kaguya_dial_duration_seconds", "kaguya_path_errors_total"} {
 		if _, ok := gatheredPathMetric(t, registry, name, old, nil); ok {
 			t.Fatalf("retired path retained %s", name)
 		}
@@ -63,7 +64,7 @@ func TestRetirementPreservesProcessTotalsAndCurrentPaths(t *testing.T) {
 	}
 	var upload float64
 	for _, family := range families {
-		if family.GetName() != "dae_process_traffic_bytes_total" {
+		if family.GetName() != "kaguya_process_traffic_bytes_total" {
 			continue
 		}
 		for _, metric := range family.Metric {
@@ -212,7 +213,7 @@ func TestRetiredNodeKeepsCurrentGroupTotals(t *testing.T) {
 			for _, label := range metric.Label {
 				labels[label.GetName()] = label.GetValue()
 			}
-			if family.GetName() == "dae_group_traffic_bytes_total" && labels["outbound"] == path.Outbound && labels["network"] == path.Network.String() && labels["direction"] == "upload" {
+			if family.GetName() == "kaguya_group_traffic_bytes_total" && labels["outbound"] == path.Outbound && labels["network"] == path.Network.String() && labels["direction"] == "upload" {
 				upload += metric.GetCounter().GetValue()
 			}
 		}

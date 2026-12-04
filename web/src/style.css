@@ -82,7 +82,7 @@
   }
 }
 
-/* CSPProvider stops Base UI from injecting this rule under dae's style-src 'self'. */
+/* CSPProvider stops Base UI from injecting this rule under Kaguya's style-src 'self'. */
 .base-ui-disable-scrollbar { scrollbar-width: none; }
 .base-ui-disable-scrollbar::-webkit-scrollbar { display: none; }
 

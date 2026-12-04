@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package apiserver
 
 import (
 	"net/http"
 
-	contract "github.com/daeuniverse/dae/api"
+	contract "github.com/LostAttractor/kaguya/api"
 )
 
 func (s *Handler) serveDevice(w http.ResponseWriter, r *http.Request, who caller) {
@@ -49,9 +50,9 @@ func (s *Handler) serveMITM(w http.ResponseWriter, r *http.Request, who caller) 
 		apiError(w, 404, "HTTPS modules are disabled")
 		return
 	}
-	fingerprint := r.Header.Get("X-Dae-MITM")
+	fingerprint := r.Header.Get("X-Kaguya-MITM")
 	if fingerprint == "" {
-		apiError(w, 403, "MITM changes require X-Dae-MITM containing the CA SHA-256 fingerprint")
+		apiError(w, 403, "MITM changes require X-Kaguya-MITM containing the CA SHA-256 fingerprint")
 		return
 	}
 	if fingerprint != device.MITM.CAFingerprint {

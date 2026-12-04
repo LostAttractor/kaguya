@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy"
 	"golang.org/x/net/http2"
 	"golang.org/x/net/http2/hpack"
 )

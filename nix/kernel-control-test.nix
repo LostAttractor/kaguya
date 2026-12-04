@@ -1,12 +1,12 @@
 self: kernelPackages: {
-  name = "dae-kernel-control-${kernelPackages.kernel.version}";
+  name = "kaguya-kernel-control-${kernelPackages.kernel.version}";
 
   nodes.machine =
     { pkgs, ... }:
     let
-      dae = self.packages.${pkgs.stdenv.hostPlatform.system}.dae;
-      suite = dae.overrideAttrs (old: {
-        pname = "dae-kernel-control-suite";
+      kaguya = self.packages.${pkgs.stdenv.hostPlatform.system}.kaguya;
+      suite = kaguya.overrideAttrs (old: {
+        pname = "kaguya-kernel-control-suite";
         postBuild = (old.postBuild or "") + ''
           # Use the package's generated plugins, BPF objects and build tags.
           export CGO_ENABLED=0
@@ -31,7 +31,7 @@ self: kernelPackages: {
         pkgs.nftables
         pkgs.util-linux
       ]
-      ++ dae.runtimeInputs;
+      ++ kaguya.runtimeInputs;
     in
     {
       virtualisation = {
@@ -46,7 +46,7 @@ self: kernelPackages: {
         "ip_set_hash_mac"
         "veth"
       ];
-      environment.etc."dae-kernel-control/run".text = ''
+      environment.etc."kaguya-kernel-control/run".text = ''
         export PATH=${pkgs.lib.makeBinPath tools}
         source ${./kernel-control/run.sh}
       '';
@@ -54,6 +54,6 @@ self: kernelPackages: {
 
   testScript = ''
     machine.wait_for_unit("multi-user.target")
-    print(machine.succeed("bash /etc/dae-kernel-control/run"))
+    print(machine.succeed("bash /etc/kaguya-kernel-control/run"))
   '';
 }

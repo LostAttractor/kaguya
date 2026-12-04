@@ -7,9 +7,9 @@ import (
 	"net"
 	"testing"
 
-	"github.com/daeuniverse/dae/pkg/outbound/ciphers"
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
-	"github.com/daeuniverse/dae/pkg/outbound/protocol/shadowsocks"
+	"github.com/LostAttractor/kaguya/pkg/outbound/ciphers"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol/shadowsocks"
 )
 
 type countedSeal struct {

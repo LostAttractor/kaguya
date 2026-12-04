@@ -45,7 +45,7 @@ jobs:
           case "$BUILD_TYPE" in
             release-build) version=$BUILD_REF ;;
             pr-build)
-              count=$(git rev-list --count origin/next..HEAD)
+              count=$(git rev-list --count origin/main..HEAD)
               version="unstable-${date}.pr-${PR_NUMBER}.r${count}.${commit:0:6}"
               ;;
             main-build|daily-build)
@@ -72,7 +72,7 @@ jobs:
       - name: Build embedded Web assets once
         run: |
           make -C web DIST="$PWD/internal/webui/assets"
-          jq -e '. == {"api_origin": ""}' internal/webui/assets/dae-web.json > /dev/null
+          jq -e '. == {"api_origin": ""}' internal/webui/assets/kaguya-web.json > /dev/null
       - name: Save embedded Web assets
         uses: actions/upload-artifact@v7
         with:
@@ -98,7 +98,7 @@ jobs:
       GOWORK: 'off'
       PLUGINS_CONFIG: plugins.cfg.example
       VERSION: ${{ needs.prepare.outputs.version }}
-      OUTPUT: build/dae-${{ matrix.name }}
+      OUTPUT: build/kaguya-${{ matrix.name }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -123,7 +123,7 @@ jobs:
         uses: ./.github/actions/setup-musl
       - name: Download Go dependencies
         run: go mod download
-      - name: Build dae
+      - name: Build kaguya
         run: |
           test -s internal/webui/assets/index.html
           make -o web-assets
@@ -137,7 +137,7 @@ jobs:
       - name: Save validated binary
         uses: actions/upload-artifact@v7
         with:
-          name: dae-${{ matrix.name }}
+          name: kaguya-${{ matrix.name }}
           path: ${{ env.OUTPUT }}
           archive: false
           if-no-files-found: error
@@ -146,7 +146,7 @@ jobs:
         if: inputs.build-type == 'release-build'
         uses: actions/upload-artifact@v7
         with:
-          name: dae-${{ matrix.name }}.dgst
+          name: kaguya-${{ matrix.name }}.dgst
           path: ${{ env.OUTPUT }}.dgst
           archive: false
           if-no-files-found: error

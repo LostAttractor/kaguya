@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 //go:build !no_webui
 
@@ -29,7 +30,7 @@ func writeMetadata(t *testing.T, dir, origin string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "dae-web.json"), data, 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "kaguya-web.json"), data, 0600); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -205,7 +206,7 @@ func TestBundleMetadataFailsClosed(t *testing.T) {
 		t.Run(metadata, func(t *testing.T) {
 			dir := t.TempDir()
 			if metadata != "" {
-				if err := os.WriteFile(filepath.Join(dir, "dae-web.json"), []byte(metadata), 0600); err != nil {
+				if err := os.WriteFile(filepath.Join(dir, "kaguya-web.json"), []byte(metadata), 0600); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -221,7 +222,7 @@ func TestBundleMetadataFailsClosed(t *testing.T) {
 	}
 	dir, outside := t.TempDir(), t.TempDir()
 	writeMetadata(t, outside, "https://api.example")
-	if err := os.Symlink(filepath.Join(outside, "dae-web.json"), filepath.Join(dir, "dae-web.json")); err != nil {
+	if err := os.Symlink(filepath.Join(outside, "kaguya-web.json"), filepath.Join(dir, "kaguya-web.json")); err != nil {
 		t.Fatal(err)
 	}
 	w := httptest.NewRecorder()

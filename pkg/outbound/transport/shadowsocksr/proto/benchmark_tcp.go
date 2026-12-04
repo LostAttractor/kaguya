@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package proto
 
-import "github.com/daeuniverse/dae/pkg/outbound/protocol/shadowsocks_stream"
+import "github.com/LostAttractor/kaguya/pkg/outbound/protocol/shadowsocks_stream"
 
 // NewBenchmarkAuthConn wraps a memory-only stream with steady-state SSR
 // auth_aes128_sha1 records. The startup authentication is outside this workload.

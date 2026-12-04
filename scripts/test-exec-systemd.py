@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Verify same-PID self-exec with transient units, without BPF or network access.
 
-First run go test -c -o /tmp/dae-handoff.test ./internal/handoff, then:
-sudo python3 -I scripts/test-exec-systemd.py /tmp/dae-handoff.test
+First run go test -c -o /tmp/kaguya-handoff.test ./internal/handoff, then:
+sudo python3 -I scripts/test-exec-systemd.py /tmp/kaguya-handoff.test
 """
 import hashlib
 import json
@@ -42,22 +42,22 @@ def process_stat(pid):
 
 
 def test(binary, kind, stopping):
-    unit = f"dae-exec-test-{uuid.uuid4().hex}.service"
-    with tempfile.TemporaryDirectory(prefix="dae-exec-systemd-") as directory:
+    unit = f"kaguya-exec-test-{uuid.uuid4().hex}.service"
+    with tempfile.TemporaryDirectory(prefix="kaguya-exec-systemd-") as directory:
         directory = Path(directory)
         for generation in (1, 2):
             target = directory / f"image-{generation}"
             shutil.copyfile(binary, target)
             with target.open("ab") as file:
-                file.write(f"\ndae-exec-generation-{generation}\n".encode())
+                file.write(f"\nkaguya-exec-generation-{generation}\n".encode())
             target.chmod(0o700)
         try:
             args = [str(binary), "-test.run=^TestExecFixture$", "--", "fixture argument", "with=equals"]
             run("systemd-run", "--no-block", f"--unit={unit}", f"--property=Type={kind}",
                 "--property=NotifyAccess=main", "--property=Restart=no",
                 "--property=KillMode=control-group", "--property=TimeoutStopSec=10",
-                "--property=RuntimeMaxSec=90", f"--setenv=DAE_EXEC_TEST_DIR={directory}",
-                "--setenv=DAE_EXEC_TEST_VALUE=kept=value with spaces", *args)
+                "--property=RuntimeMaxSec=90", f"--setenv=KAGUYA_EXEC_TEST_DIR={directory}",
+                "--setenv=KAGUYA_EXEC_TEST_VALUE=kept=value with spaces", *args)
             identity = None
             previous = None
             counts = []
@@ -76,7 +76,7 @@ def test(binary, kind, stopping):
                 assert current == identity
                 assert state["Starttime"] == current[1] and state["HeapReset"], state
                 assert state["Args"] == args, state
-                assert "DAE_EXEC_TEST_VALUE=kept=value with spaces" in state["Env"], state
+                assert "KAGUYA_EXEC_TEST_VALUE=kept=value with spaces" in state["Env"], state
                 image = binary if generation == 0 else directory / f"image-{min(generation, 2)}"
                 assert os.path.samefile(f"/proc/{state['PID']}/exe", image)
                 assert state["Digest"] == hashlib.sha256(image.read_bytes()).hexdigest(), state

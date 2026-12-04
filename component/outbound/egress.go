@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package outbound
 
@@ -9,9 +10,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/daeuniverse/dae/common"
-	"github.com/daeuniverse/dae/component/outbound/dialer"
-	"github.com/daeuniverse/dae/pkg/config_parser"
+	"github.com/LostAttractor/kaguya/common"
+	"github.com/LostAttractor/kaguya/component/outbound/dialer"
+	"github.com/LostAttractor/kaguya/pkg/config_parser"
 )
 
 const (
@@ -52,7 +53,7 @@ func parseStageAnnotations(params []*config_parser.Param) (*dialer.Annotation, E
 			if err != nil {
 				return nil, entry, fmt.Errorf("invalid mark %q: %w", param.Val, err)
 			}
-			if err := common.ValidateSoMarkFromDae(uint32(mark)); err != nil {
+			if err := common.ValidateSoMarkFromKaguya(uint32(mark)); err != nil {
 				return nil, entry, err
 			}
 			entry.Mark = new(uint32(mark))

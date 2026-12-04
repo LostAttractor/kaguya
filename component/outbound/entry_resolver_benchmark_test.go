@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package outbound
 
 import (
 	"testing"
 
-	"github.com/daeuniverse/dae/component/outbound/dialer"
+	"github.com/LostAttractor/kaguya/component/outbound/dialer"
 )
 
 // Measure startup/reload construction costs, without socket or DNS latency.
@@ -15,7 +16,7 @@ func BenchmarkEntryResolver(b *testing.B) {
 	} {
 		b.Run(test.name, func(b *testing.B) {
 			path := &PathSpec{Entry: EntryOptions{Interface: "cu"}}
-			option := &dialer.GlobalOption{SoMarkFromDae: 0x100, DNSResolver: test.server}
+			option := &dialer.GlobalOption{SoMarkFromKaguya: 0x100, DNSResolver: test.server}
 			b.ReportAllocs()
 			for b.Loop() {
 				if _, err := path.entryResolver(option); err != nil {

@@ -1,6 +1,7 @@
 //go:build surge_nodejs
 
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package daemon
 
@@ -12,8 +13,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/daeuniverse/dae/component/plugin"
-	"github.com/daeuniverse/dae/plugins/surge"
+	"github.com/LostAttractor/kaguya/component/plugin"
+	"github.com/LostAttractor/kaguya/plugins/surge"
 )
 
 func TestScriptRuntimeFailureRejectsPreparation(t *testing.T) {
@@ -28,7 +29,7 @@ func TestScriptRuntimeFailureRejectsPreparation(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			dir, bin := t.TempDir(), t.TempDir()
-			t.Setenv("DAE_LOCATION_CACHE", dir)
+			t.Setenv("KAGUYA_LOCATION_CACHE", dir)
 			t.Setenv("PATH", bin)
 			path := filepath.Join(bin, "custom-node")
 			if test.contents != "" {
@@ -62,7 +63,7 @@ func TestScriptRuntimeFailureRejectsPreparation(t *testing.T) {
 
 func TestScriptFreeModuleWithoutNode(t *testing.T) {
 	dir := t.TempDir()
-	t.Setenv("DAE_LOCATION_CACHE", dir)
+	t.Setenv("KAGUYA_LOCATION_CACHE", dir)
 	t.Setenv("PATH", t.TempDir())
 	if err := os.WriteFile(filepath.Join(dir, "local.sgmodule"), []byte("[Host]\nexample.test = 192.0.2.1\n"), 0600); err != nil {
 		t.Fatal(err)

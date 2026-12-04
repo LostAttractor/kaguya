@@ -1,6 +1,7 @@
 /*
  * SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (c) 2022-2025, daeuniverse Organization <dae@v2raya.org>
+ * Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
  */
 
 package domain_matcher
@@ -11,8 +12,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/daeuniverse/dae/common/consts"
-	"github.com/daeuniverse/dae/pkg/trie"
+	"github.com/LostAttractor/kaguya/common/consts"
+	"github.com/LostAttractor/kaguya/pkg/trie"
 	log "github.com/sirupsen/logrus"
 	"github.com/v2rayA/ahocorasick-domain"
 )

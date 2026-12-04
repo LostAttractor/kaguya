@@ -13,10 +13,10 @@ import (
 	"sync/atomic"
 	"syscall"
 
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
-	"github.com/daeuniverse/dae/pkg/outbound/pool"
-	"github.com/daeuniverse/dae/pkg/outbound/protocol/infra/socks"
-	"github.com/daeuniverse/dae/pkg/outbound/protocol/socks5"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy"
+	"github.com/LostAttractor/kaguya/pkg/outbound/pool"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol/infra/socks"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol/socks5"
 )
 
 type UDPConn struct {

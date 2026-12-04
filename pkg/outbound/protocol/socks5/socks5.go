@@ -16,7 +16,7 @@ import (
 	"errors"
 	"net/url"
 
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy"
 )
 
 // Version is socks5 version number.

@@ -8,7 +8,7 @@ package http2
 import (
 	"bytes"
 	"fmt"
-	"github.com/daeuniverse/dae/internal/http2/internal/httpcommon"
+	"github.com/LostAttractor/kaguya/internal/http2/internal/httpcommon"
 	"log"
 	"net/url"
 

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package daemon
 
@@ -14,7 +15,7 @@ import (
 )
 
 func TestStartupBlockedIOFixture(t *testing.T) {
-	if os.Getenv("DAE_TEST_BLOCKED_STARTUP") != "1" {
+	if os.Getenv("KAGUYA_TEST_BLOCKED_STARTUP") != "1" {
 		t.Skip("subprocess fixture")
 	}
 	startup, err := OpenStartup()
@@ -37,7 +38,7 @@ func TestStartupBlockedIOFixture(t *testing.T) {
 }
 
 func TestStartupStopBeforeRunKernel(t *testing.T) {
-	if os.Geteuid() != 0 || os.Getenv("DAE_TEST_ISOLATED") != "1" {
+	if os.Geteuid() != 0 || os.Getenv("KAGUYA_TEST_ISOLATED") != "1" {
 		t.Skip("requires root in isolated PID/network/mount namespaces with private /run")
 	}
 	reader, writer, err := os.Pipe()
@@ -57,7 +58,7 @@ func TestStartupStopBeforeRunKernel(t *testing.T) {
 		t.Fatal(err)
 	}
 	command := exec.Command(executable, "-test.run=^TestStartupBlockedIOFixture$", "-test.timeout=30s")
-	command.Env = append(os.Environ(), "DAE_TEST_BLOCKED_STARTUP=1")
+	command.Env = append(os.Environ(), "KAGUYA_TEST_BLOCKED_STARTUP=1")
 	command.ExtraFiles = []*os.File{reader, readyWriter}
 	var output bytes.Buffer
 	command.Stdout, command.Stderr = &output, &output

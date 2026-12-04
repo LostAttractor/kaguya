@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package daemon
 
@@ -17,11 +18,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/api"
-	localca "github.com/daeuniverse/dae/component/ca"
-	"github.com/daeuniverse/dae/component/network"
-	"github.com/daeuniverse/dae/config"
-	"github.com/daeuniverse/dae/internal/apiserver"
+	"github.com/LostAttractor/kaguya/api"
+	localca "github.com/LostAttractor/kaguya/component/ca"
+	"github.com/LostAttractor/kaguya/component/network"
+	"github.com/LostAttractor/kaguya/config"
+	"github.com/LostAttractor/kaguya/internal/apiserver"
 )
 
 func TestSharedAPIListenerPublishesCurrentCA(t *testing.T) {
@@ -110,7 +111,7 @@ func TestSharedAPIListenerPublishesCurrentCA(t *testing.T) {
 	login.Header.Set("Origin", "https://"+current.Addr().String())
 	login.Header.Set("Sec-Fetch-Site", "same-origin")
 	login.Header.Set("Authorization", "Bearer test-key")
-	login.Header.Set("X-Dae-API", "1")
+	login.Header.Set("X-Kaguya-API", "1")
 	session, err := firstClient.Do(login)
 	if err != nil {
 		t.Fatal(err)
@@ -297,7 +298,7 @@ func TestLANAPITransactionPreservesTLSUntilInterfaceRemoval(t *testing.T) {
 		t.Fatal("conflicting cross-binding replacement accepted")
 	}
 	check()
-	next, update, err := prepareAPIServer(current, apiConfig, []string{"dae-test-absent-*"}, manager, false)
+	next, update, err := prepareAPIServer(current, apiConfig, []string{"kaguya-test-absent-*"}, manager, false)
 	if err != nil || next != current {
 		t.Fatalf("remove interface preparation: %v", err)
 	}

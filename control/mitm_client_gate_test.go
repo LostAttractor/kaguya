@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
@@ -21,17 +22,17 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/common"
-	"github.com/daeuniverse/dae/common/clientmatch"
-	"github.com/daeuniverse/dae/common/consts"
-	localca "github.com/daeuniverse/dae/component/ca"
-	"github.com/daeuniverse/dae/component/mitm"
-	"github.com/daeuniverse/dae/component/outbound"
-	"github.com/daeuniverse/dae/component/outbound/dialer"
-	"github.com/daeuniverse/dae/component/plugin"
-	"github.com/daeuniverse/dae/component/settings"
-	"github.com/daeuniverse/dae/component/sniffing"
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
+	"github.com/LostAttractor/kaguya/common"
+	"github.com/LostAttractor/kaguya/common/clientmatch"
+	"github.com/LostAttractor/kaguya/common/consts"
+	localca "github.com/LostAttractor/kaguya/component/ca"
+	"github.com/LostAttractor/kaguya/component/mitm"
+	"github.com/LostAttractor/kaguya/component/outbound"
+	"github.com/LostAttractor/kaguya/component/outbound/dialer"
+	"github.com/LostAttractor/kaguya/component/plugin"
+	"github.com/LostAttractor/kaguya/component/settings"
+	"github.com/LostAttractor/kaguya/component/sniffing"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy"
 	log "github.com/sirupsen/logrus"
 	logtest "github.com/sirupsen/logrus/hooks/test"
 )
@@ -47,7 +48,7 @@ func mitmClientTestHost(t *testing.T, authority *localca.Authority, upstreamTLS 
 		}
 		response, err := next(e)
 		if err == nil {
-			response.Head.Header.Set("X-Dae-Mitm", "selected")
+			response.Head.Header.Set("X-Kaguya-Mitm", "selected")
 		}
 		return response, err
 	}
@@ -212,9 +213,9 @@ func TestMITMClientTLSBypassReplaysClientHello(t *testing.T) {
 		outbound     consts.OutboundIndex
 		selected     bool
 	}{
-		{name: "excluded direct client without dae CA", source: "192.0.2.5:12345", outbound: consts.OutboundDirect},
+		{name: "excluded direct client without kaguya CA", source: "192.0.2.5:12345", outbound: consts.OutboundDirect},
 		{name: "excluded MAC with allowed IP keeps proxy", source: "10.0.0.5:12345", mac: [6]byte{2, 0, 0, 0, 0, 2}, outbound: consts.OutboundUserDefinedMin},
-		{name: "allowed MAC uses dae CA and marked direct", source: "192.0.2.5:12345", mac: [6]byte{2, 0, 0, 0, 0, 1}, outbound: consts.OutboundDirect, selected: true},
+		{name: "allowed MAC uses kaguya CA and marked direct", source: "192.0.2.5:12345", mac: [6]byte{2, 0, 0, 0, 0, 1}, outbound: consts.OutboundDirect, selected: true},
 		{name: "unknown MAC reaches later IP allowance", source: "[::ffff:10.0.0.5]:12345", outbound: consts.OutboundUserDefinedMin, selected: true},
 		{name: "unknown MAC without IP allowance bypasses", source: "192.0.2.5:12345", outbound: consts.OutboundUserDefinedMin},
 		{name: "allowed client cannot bypass block", source: "10.0.0.5:12345", mac: [6]byte{2, 0, 0, 0, 0, 1}, outbound: consts.OutboundBlock},
@@ -344,7 +345,7 @@ func TestMITMClientTLSBypassReplaysClientHello(t *testing.T) {
 				state := client.ConnectionState()
 				if test.selected {
 					if err := state.PeerCertificates[0].CheckSignatureFrom(ca); err != nil {
-						t.Fatalf("selected client did not receive the dae CA certificate: %v", err)
+						t.Fatalf("selected client did not receive the Kaguya CA certificate: %v", err)
 					}
 				} else if !bytes.Equal(state.PeerCertificates[0].Raw, upstream.Certificate().Raw) {
 					t.Fatal("bypassed client did not receive the original upstream certificate")
@@ -358,7 +359,7 @@ func TestMITMClientTLSBypassReplaysClientHello(t *testing.T) {
 				}
 				body, err := io.ReadAll(response.Body)
 				_ = response.Body.Close()
-				if err != nil || string(body) != "upstream response" || (response.Header.Get("X-Dae-Mitm") == "selected") != test.selected {
+				if err != nil || string(body) != "upstream response" || (response.Header.Get("X-Kaguya-Mitm") == "selected") != test.selected {
 					t.Fatalf("wrong plugin treatment: body=%q headers=%v err=%v", body, response.Header, err)
 				}
 				// Drain close_notify before closing the raw socket: unread TLS

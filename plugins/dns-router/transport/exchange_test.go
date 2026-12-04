@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package transport
 
@@ -14,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	policy "github.com/daeuniverse/dae/plugins/dns-router/policy"
+	policy "github.com/LostAttractor/kaguya/plugins/dns-router/policy"
 	dns "github.com/miekg/dns"
 )
 

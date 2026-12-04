@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package outbound
 
@@ -11,7 +12,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/daeuniverse/dae/component/outbound/dialer"
+	"github.com/LostAttractor/kaguya/component/outbound/dialer"
 )
 
 func TestEntryDiscoveryCacheIsolation(t *testing.T) {
@@ -111,7 +112,7 @@ func TestEntryVariantLabelsAndIdentity(t *testing.T) {
 
 func TestEntryDiscoveriesShareOnlyPreparationAndEffectiveEgress(t *testing.T) {
 	var cache EntryDiscoveries
-	option := &dialer.GlobalOption{SoMarkFromDae: 9, DNSResolver: "127.0.0.1:53"}
+	option := &dialer.GlobalOption{SoMarkFromKaguya: 9, DNSResolver: "127.0.0.1:53"}
 	calls := 0
 	discover := func(context.Context, *PathSpec) (uint8, error) { calls++; return family4, nil }
 	path := &PathSpec{Nodes: []*NodeInfo{{Property: &dialer.Property{Address: "entry.test:443"}}}}
@@ -134,7 +135,7 @@ func TestEntryDiscoveriesShareOnlyPreparationAndEffectiveEgress(t *testing.T) {
 	lookup(&cache, &second, option)
 	second.Entry.Interface = "wan0"
 	lookup(&cache, &second, option)
-	otherOption := &dialer.GlobalOption{SoMarkFromDae: option.SoMarkFromDae, DNSResolver: "127.0.0.2:53"}
+	otherOption := &dialer.GlobalOption{SoMarkFromKaguya: option.SoMarkFromKaguya, DNSResolver: "127.0.0.2:53"}
 	lookup(&cache, &second, otherOption)
 	lookup(new(EntryDiscoveries), path, option)
 	if calls != 5 {

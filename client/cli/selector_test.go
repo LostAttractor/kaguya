@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package cli
 
@@ -10,9 +11,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/daeuniverse/dae/api"
-	"github.com/daeuniverse/dae/internal/testutil"
-	"github.com/daeuniverse/dae/pkg/clitable"
+	"github.com/LostAttractor/kaguya/api"
+	"github.com/LostAttractor/kaguya/internal/testutil"
+	"github.com/LostAttractor/kaguya/pkg/clitable"
 	"github.com/jedib0t/go-pretty/v6/text"
 )
 
@@ -43,7 +44,7 @@ func TestSelectorCLIUsesCanonicalHealth(t *testing.T) {
 }
 
 func TestSelectorCLIListsSelectsAndResets(t *testing.T) {
-	t.Setenv("DAE_API_KEY", "selector-secret")
+	t.Setenv("KAGUYA_API_KEY", "selector-secret")
 	state := api.SelectorState{Name: "proxy/香港", NodeID: "one", DefaultNodeID: "one", Nodes: []api.SelectorNode{
 		{ID: "one", Name: "First"}, {ID: "two", Name: "香港 01"},
 		{ID: "duplicate-a", Name: "Duplicate"}, {ID: "duplicate-b", Name: "Duplicate"},
@@ -58,7 +59,7 @@ func TestSelectorCLIListsSelectsAndResets(t *testing.T) {
 			_ = json.MarshalWrite(w, api.SelectorsResponse{Selectors: []api.SelectorState{state}, AdminEnabled: true})
 			return
 		}
-		if r.URL.EscapedPath() != "/api/selectors/proxy%2F%E9%A6%99%E6%B8%AF" || r.Header.Get("X-Dae-API") != "1" {
+		if r.URL.EscapedPath() != "/api/selectors/proxy%2F%E9%A6%99%E6%B8%AF" || r.Header.Get("X-Kaguya-API") != "1" {
 			t.Errorf("wrong selector mutation: %s %s", r.Method, r.URL.EscapedPath())
 		}
 		switch r.Method {
@@ -77,9 +78,9 @@ func TestSelectorCLIListsSelectsAndResets(t *testing.T) {
 		_ = json.MarshalWrite(w, state)
 	}))
 	defer server.Close()
-	t.Setenv("DAE_API_CA", testutil.TLSFile(t, server))
-	t.Setenv("DAE_API_ENDPOINT", server.URL)
-	t.Setenv("DAE_API_CA", testutil.TLSFile(t, server))
+	t.Setenv("KAGUYA_API_CA", testutil.TLSFile(t, server))
+	t.Setenv("KAGUYA_API_ENDPOINT", server.URL)
+	t.Setenv("KAGUYA_API_CA", testutil.TLSFile(t, server))
 	run := func(args ...string) (string, error) {
 		cmd := NewSelectorCommand()
 		var output bytes.Buffer
@@ -173,7 +174,7 @@ func TestSelectorCLISavedFallbackAndAPIFailure(t *testing.T) {
 		}}})
 	}))
 	defer server.Close()
-	t.Setenv("DAE_API_CA", testutil.TLSFile(t, server))
+	t.Setenv("KAGUYA_API_CA", testutil.TLSFile(t, server))
 	cmd := NewSelectorCommand()
 	var output bytes.Buffer
 	cmd.SetOut(&output)

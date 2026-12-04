@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 // Package apiserver serves the daemon API over TCP and Unix sockets. It owns
 // routing, request validation, and draining across reloads. Runtime operations
@@ -20,8 +21,8 @@ import (
 	"syscall"
 	"time"
 
-	localca "github.com/daeuniverse/dae/component/ca"
-	"github.com/daeuniverse/dae/internal/handoff"
+	localca "github.com/LostAttractor/kaguya/component/ca"
+	"github.com/LostAttractor/kaguya/internal/handoff"
 	log "github.com/sirupsen/logrus"
 	"golang.org/x/sync/semaphore"
 	"golang.org/x/sys/unix"

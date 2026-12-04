@@ -1,6 +1,7 @@
 //go:build linux
 
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package outbound
 
@@ -15,9 +16,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/component/outbound/dialer"
-	D "github.com/daeuniverse/dae/pkg/outbound/dialer"
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
+	"github.com/LostAttractor/kaguya/component/outbound/dialer"
+	D "github.com/LostAttractor/kaguya/pkg/outbound/dialer"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy"
 	"github.com/miekg/dns"
 	"golang.org/x/sys/unix"
 )
@@ -81,7 +82,7 @@ func TestEntrySockets(t *testing.T) {
 						Nodes: []*NodeInfo{{Property: &dialer.Property{Name: "entry", Address: "entry.test.:" + port}}},
 						Entry: EntryOptions{Mark: mark, Interface: "lo"}, IPVersion: family,
 					}
-					created, err := new(DialerSet).BuildPath(spec, &dialer.GlobalOption{DNSResolver: server, SoMarkFromDae: 0x100}, t.Name())
+					created, err := new(DialerSet).BuildPath(spec, &dialer.GlobalOption{DNSResolver: server, SoMarkFromKaguya: 0x100}, t.Name())
 					if err != nil {
 						t.Fatal(err)
 					}
@@ -179,7 +180,7 @@ func TestEntryDNSBindingAndFamilyRecovery(t *testing.T) {
 		}
 	}
 	count := queries.Load()
-	spec.Entry.Interface = "dae-no-such-if"
+	spec.Entry.Interface = "kgy-no-such-if"
 	// External DNS must fail closed when the interface cannot be bound. A local
 	// stub intentionally uses loopback independently of the proxy interface.
 	option.DNSResolver = "192.0.2.53:53"

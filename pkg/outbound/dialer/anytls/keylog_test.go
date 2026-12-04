@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package anytls
 
@@ -14,8 +15,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/pkg/outbound/dialer"
-	_ "github.com/daeuniverse/dae/pkg/outbound/protocol/anytls"
+	"github.com/LostAttractor/kaguya/pkg/outbound/dialer"
+	_ "github.com/LostAttractor/kaguya/pkg/outbound/protocol/anytls"
 )
 
 type anytlsKeyLogBuf struct {

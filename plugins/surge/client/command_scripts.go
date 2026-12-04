@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package client
 
@@ -8,11 +9,11 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/daeuniverse/dae/client/cli"
-	"github.com/daeuniverse/dae/client/plugincli"
-	"github.com/daeuniverse/dae/pkg/clitable"
-	"github.com/daeuniverse/dae/pkg/terminaltext"
-	surgeapi "github.com/daeuniverse/dae/plugins/surge/api"
+	"github.com/LostAttractor/kaguya/client/cli"
+	"github.com/LostAttractor/kaguya/client/plugincli"
+	"github.com/LostAttractor/kaguya/pkg/clitable"
+	"github.com/LostAttractor/kaguya/pkg/terminaltext"
+	surgeapi "github.com/LostAttractor/kaguya/plugins/surge/api"
 	"github.com/spf13/cobra"
 )
 
@@ -25,9 +26,9 @@ func NewSurgeListCommand(fetch plugincli.StatusSource) *cobra.Command {
 		Use: "list", Short: "List configured cron and generic scripts.",
 		Long: `List manually runnable scripts from the daemon, including their instance, module, type and current state.
 Use --instance and --module to narrow the list, then run a script by its SCRIPT name.`,
-		Example: `  dae plugins surge list
-  dae plugins surge list --module tools
-  dae plugins --instance personal surge list --json`,
+		Example: `  kaguya plugins surge list
+  kaguya plugins surge list --module tools
+  kaguya plugins --instance personal surge list --json`,
 		Args: cobra.NoArgs, SilenceUsage: true,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			theme, err := clitable.NewTheme(cmd.OutOrStdout(), colorMode)
@@ -69,8 +70,8 @@ func NewSurgeRunCommand(fetch plugincli.StatusSource, action plugincli.ActionInv
 Use list to discover script names and status to inspect completion.
 --module and --instance select ambiguous names. Without --mac, execution is always local.
 --mac selects a MITM-enabled device only for scripts with LAN isolation enabled.`,
-		Example: `  dae plugins surge run daily-checkin
-  dae plugins surge run daily-checkin --module tools --mac 02:00:00:00:00:50`,
+		Example: `  kaguya plugins surge run daily-checkin
+  kaguya plugins surge run daily-checkin --module tools --mac 02:00:00:00:00:50`,
 		Args: func(cmd *cobra.Command, args []string) error {
 			if len(args) == 0 {
 				return fmt.Errorf("script name is required; use %q to list configured script tasks", strings.TrimSuffix(cmd.CommandPath(), "run")+"list")

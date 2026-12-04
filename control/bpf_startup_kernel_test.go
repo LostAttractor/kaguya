@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
@@ -39,7 +40,7 @@ func TestBPFStartupVerifierLoad(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if err := spec.Variables["PARAM"].Set(bpfDaeParam{
+			if err := spec.Variables["PARAM"].Set(bpfKaguyaParam{
 				ControlPlanePid:      uint32(os.Getpid()),
 				HasBpfGetCurrentTask: currentTask,
 			}); err != nil {

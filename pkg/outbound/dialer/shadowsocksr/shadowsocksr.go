@@ -10,11 +10,11 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/daeuniverse/dae/pkg/outbound/dialer"
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
-	"github.com/daeuniverse/dae/pkg/outbound/protocol"
-	"github.com/daeuniverse/dae/pkg/outbound/transport/shadowsocksr/obfs"
-	"github.com/daeuniverse/dae/pkg/outbound/transport/shadowsocksr/proto"
+	"github.com/LostAttractor/kaguya/pkg/outbound/dialer"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol"
+	"github.com/LostAttractor/kaguya/pkg/outbound/transport/shadowsocksr/obfs"
+	"github.com/LostAttractor/kaguya/pkg/outbound/transport/shadowsocksr/proto"
 )
 
 func init() {

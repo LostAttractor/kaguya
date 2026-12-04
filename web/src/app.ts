@@ -31,7 +31,7 @@ let authorizedObserveScope: string | undefined;
 // A newly opened window can inherit a copy of its opener's sessionStorage.
 const initialNavigation = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
 let allowObserveRestore = !window.opener || initialNavigation?.type === "reload" || initialNavigation?.type === "back_forward";
-const sessionChanges = typeof BroadcastChannel === "function" ? new BroadcastChannel("dae.observe.session") : null;
+const sessionChanges = typeof BroadcastChannel === "function" ? new BroadcastChannel("kaguya.observe.session") : null;
 if (sessionChanges) sessionChanges.onmessage = event => {
   if (typeof event.data !== "string" || !event.data) return;
   if (event.data !== authorizedObserveScope && savedHistoryScope() !== JSON.stringify([apiOrigin(), "admin_key", event.data])) return;
@@ -440,9 +440,9 @@ async function loadGlobalStatus({ background = false } = {}) {
     if (version !== globalRequestVersion || authMode == null) return;
     if (snapshot.schema !== 19) throw new Error("Unsupported daemon status schema. Use matching Web and daemon versions.");
     status.setGlobal(snapshot);
-    byId("daemon-version").textContent = `dae · ${snapshot.version}`;
+    byId("daemon-version").textContent = `Kaguya · ${snapshot.version}`;
     byId("daemon-version").hidden = !snapshot.version;
-    byId("page-title").title = snapshot.version ? `dae · ${snapshot.version}` : "";
+    byId("page-title").title = snapshot.version ? `Kaguya · ${snapshot.version}` : "";
     setHeaderMeta({ version: snapshot.version || "" });
   } catch (error) {
     if (version !== globalRequestVersion) return;
@@ -546,7 +546,7 @@ window.addEventListener("pagehide", flushObserveHistory);
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) flushObserveHistory();
 });
-window.addEventListener("dae-observe-access-denied", () => {
+window.addEventListener("kaguya-observe-access-denied", () => {
   if (moonAvailable) void loadSession({ allowGuest: true, background: true });
 });
 window.addEventListener("pageshow", event => {
@@ -560,7 +560,7 @@ function openCaptureSettings() {
   const needsLiveSwitch = activePage !== "observe" || observeSection !== "topology";
   if (needsLiveSwitch) navigation.show("observe/topology");
   const dispatchOpen = () => {
-    const ev = new CustomEvent("dae-open-capture", { detail: { handled: false } });
+    const ev = new CustomEvent("kaguya-open-capture", { detail: { handled: false } });
     window.dispatchEvent(ev);
     return Boolean(ev.detail.handled);
   };
@@ -569,7 +569,7 @@ function openCaptureSettings() {
   const cleanup = () => {
     if (finished) return;
     finished = true;
-    window.removeEventListener("dae-capture-ready", onReady);
+    window.removeEventListener("kaguya-capture-ready", onReady);
     clearTimeout(timer);
     if (cancelPendingCaptureOpen === cleanup) cancelPendingCaptureOpen = null;
   };
@@ -577,7 +577,7 @@ function openCaptureSettings() {
     if (activePage === "observe" && observeSection === "topology" && dispatchOpen()) cleanup();
   };
   cancelPendingCaptureOpen = cleanup;
-  window.addEventListener("dae-capture-ready", onReady);
+  window.addEventListener("kaguya-capture-ready", onReady);
   const timer = setTimeout(cleanup, 10_000);
   requestAnimationFrame(() => {
     if (!finished && activePage === "observe" && observeSection === "topology" && dispatchOpen()) {

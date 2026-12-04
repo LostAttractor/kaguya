@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 // Package checktime supplies the scheduling bounds shared by health checks and
 // automatic path discovery. Retry multipliers remain with each owning policy.

@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"encoding/binary"
 
-	"github.com/daeuniverse/dae/pkg/outbound/pool"
+	"github.com/LostAttractor/kaguya/pkg/outbound/pool"
 )
 
 const ( // cmds

@@ -89,7 +89,7 @@ def probe(tag, address, protocol, port, blocked):
         if blocked:
             return
         raise
-    assert not blocked, "target replied without dae"
+    assert not blocked, "target replied without kaguya"
     assert reply == expected, (reply.hex(), expected.hex())
 
 

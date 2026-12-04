@@ -1,6 +1,7 @@
 #
 #  SPDX-License-Identifier: AGPL-3.0-only
 #  Copyright (c) 2022-2025, daeuniverse Organization <dae@v2raya.org>
+#  Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 #
 
 # Host eBPF compiler: Clang 15+ recommended. CC selects the target cgo
@@ -10,7 +11,7 @@ STRIP ?= llvm-strip
 LLVM_OBJDUMP ?= llvm-objdump
 CFLAGS := -O2 -Wall -Werror $(CFLAGS)
 TARGET ?= bpfel,bpfeb
-OUTPUT ?= dae
+OUTPUT ?= kaguya
 TEST_ARGS ?=
 MAX_MATCH_SET_LEN ?= 1024
 # Workload-sized tables; internal layout and metadata limits stay in tproxy.c.
@@ -69,7 +70,7 @@ endif
 
 GOARCH ?= $(shell go env GOARCH)
 GO_VERSION ?= $(shell go env GOVERSION 2>/dev/null)
-.DEFAULT_GOAL := dae
+.DEFAULT_GOAL := kaguya
 
 BIG_ENDIAN_GOARCHES := mips mips64 mips64p32 ppc64 s390 s390x sparc sparc64
 
@@ -88,9 +89,9 @@ ifeq ($(CGO_ENABLED),1)
 STATIC_LDFLAGS := -linkmode=external -extldflags '-static -Wl,-z,stack-size=2097152'
 endif
 endif
-BUILD_ARGS := $(GO_TRIMPATH_FLAG) $(GO_DEBUG_FLAGS) -ldflags "$(GO_STRIP_FLAGS) -X github.com/daeuniverse/dae/cmd.Version=$(VERSION) $(STATIC_LDFLAGS)" $(BUILD_ARGS)
+BUILD_ARGS := $(GO_TRIMPATH_FLAG) $(GO_DEBUG_FLAGS) -ldflags "$(GO_STRIP_FLAGS) -X github.com/LostAttractor/kaguya/cmd.Version=$(VERSION) $(STATIC_LDFLAGS)" $(BUILD_ARGS)
 
-.PHONY: check-go-arch check-go-version check-bpf-capacities print-bpf-capacity-flags clean-ebpf dae ebpf ebpf-audit ebpf-lint ebpf-test ebpf-test-build fmt plugins submodule submodules test
+.PHONY: check-go-arch check-go-version check-bpf-capacities print-bpf-capacity-flags clean-ebpf kaguya ebpf ebpf-audit ebpf-lint ebpf-test ebpf-test-build fmt plugins submodule submodules test
 
 check-bpf-capacities:
 	@for entry in $(foreach name,$(BPF_CAPACITIES),'$(name)=$($(name))'); do \
@@ -107,7 +108,7 @@ print-bpf-capacity-flags: check-bpf-capacities
 
 check-go-arch:
 	@if [ -n "$(filter $(GOARCH),$(BIG_ENDIAN_GOARCHES))" ]; then \
-		echo "ERROR: dae does not support big-endian GOARCH=$(GOARCH); use a little-endian target." >&2; \
+		echo "ERROR: kaguya does not support big-endian GOARCH=$(GOARCH); use a little-endian target." >&2; \
 		exit 1; \
 	fi
 
@@ -147,17 +148,17 @@ check-go-version:
 		exit 1; \
 	fi
 
-## Begin Dae Build
-dae: export GOOS=linux
-dae: check-go-arch check-go-version plugins ebpf $(WEB_ASSETS)
+## Begin Kaguya Build
+kaguya: export GOOS=linux
+kaguya: check-go-arch check-go-version plugins ebpf $(WEB_ASSETS)
 	@echo $(CFLAGS)
 	go build -tags=$(GO_BUILD_TAGS),$(shell cat $(BUILD_TAGS_FILE)) -o $(OUTPUT) $(BUILD_ARGS) .
-## End Dae Build
+## End Kaguya Build
 
 # Refresh even after removing a plugin; run the generator on the build host.
 plugins: check-go-version
 	@unset GOOS GOARCH GOARM GOARM64 GOAMD64 GO386 GOMIPS GOMIPS64 GOPPC64 GORISCV64; \
-	GOWORK=off CGO_ENABLED=0 go run ./cmd/dae-plugin-gen -config="$(PLUGINS_CONFIG)"
+	GOWORK=off CGO_ENABLED=0 go run ./cmd/kaguya-plugin-gen -config="$(PLUGINS_CONFIG)"
 
 ## Begin Git Submodules
 SUBMODULE_PATHS := $(shell sed -n 's/^[[:space:]]*path[[:space:]]*=[[:space:]]*//p' .gitmodules)
@@ -178,7 +179,7 @@ FORCE:
 
 BPF_INPUTS := Makefile go.mod go.sum control/control.go trace/trace.go \
 	$(shell find control/kern trace/kern kern -type f \( -name '*.c' -o -name '*.h' \) ! -path 'control/kern/tests/*') \
-	$(filter-out %_test.go,$(wildcard cmd/dae-bpf-pack/*.go cmd/dae-routing-abi/*.go))
+	$(filter-out %_test.go,$(wildcard cmd/kaguya-bpf-pack/*.go cmd/kaguya-routing-abi/*.go))
 
 .PHONY: clean-ebpf-production clean-ebpf-test
 clean-ebpf: clean-ebpf-production clean-ebpf-test
@@ -203,7 +204,7 @@ ebpf: export BPF_STRIP_FLAG := $(STRIP_FLAG)
 ebpf: export BPF_CFLAGS := $(BPF_CAPACITY_FLAGS) $(CFLAGS)
 ebpf: export BPF_TARGET := $(TARGET)
 ebpf: export BPF_TRACE_TARGET = $(GOARCH)
-# bpf2go uses -mod=mod, so generate BPF from dae's pinned module outside any
+# bpf2go uses -mod=mod, so generate BPF from kaguya's pinned module outside any
 # plugin workspace. The final Go build still uses the caller's workspace.
 ebpf: $(BUILD_TAGS_FILE)
 
@@ -256,22 +257,22 @@ config-parser-check: check-go-version
 check-boundaries: check-go-version
 	@dependencies=$$(CGO_ENABLED=0 go list -deps ./control) && \
 		printf '%s\n' "$$dependencies" | \
-		awk '/^github.com\/daeuniverse\/dae\/(internal\/(apiserver|daemon|webui)|(api\/)?client)(\/|$$)/ && !/^github.com\/daeuniverse\/dae\/client\/(plugincli|progress)$$/ { print "Forbidden control dependency: " $$0; bad=1 } END { exit bad }'
+		awk '/^github.com\/kaguyauniverse\/kaguya\/(internal\/(apiserver|daemon|webui)|(api\/)?client)(\/|$$)/ && !/^github.com\/kaguyauniverse\/kaguya\/client\/(plugincli|progress)$$/ { print "Forbidden control dependency: " $$0; bad=1 } END { exit bad }'
 	@dependencies=$$(CGO_ENABLED=0 go list -deps ./internal/apiserver) && \
 		printf '%s\n' "$$dependencies" | \
-		awk '/^github.com\/daeuniverse\/dae\/(control|(api\/)?client|plugins|internal\/(daemon|webui))(\/|$$)/ && !/^github.com\/daeuniverse\/dae\/client\/(plugincli|progress)$$/ { print "Forbidden API server dependency: " $$0; bad=1 } END { exit bad }'
+		awk '/^github.com\/kaguyauniverse\/kaguya\/(control|(api\/)?client|plugins|internal\/(daemon|webui))(\/|$$)/ && !/^github.com\/kaguyauniverse\/kaguya\/client\/(plugincli|progress)$$/ { print "Forbidden API server dependency: " $$0; bad=1 } END { exit bad }'
 	@dependencies=$$(CGO_ENABLED=0 go list -deps ./pkg/outbound/...) && \
 		printf '%s\n' "$$dependencies" | \
-		awk '/^github.com\/daeuniverse\/dae\// && !/^github.com\/daeuniverse\/dae\/pkg\/(outbound|proxylink|membuffer)(\/|$$)/ { print "Forbidden outbound dependency: " $$0; bad=1 } END { exit bad }'
+		awk '/^github.com\/kaguyauniverse\/kaguya\// && !/^github.com\/kaguyauniverse\/kaguya\/pkg\/(outbound|proxylink|membuffer)(\/|$$)/ { print "Forbidden outbound dependency: " $$0; bad=1 } END { exit bad }'
 	@dependencies=$$(CGO_ENABLED=0 go list -deps ./component/plugin/... ./component/pluginhost/... ./component/mitm ./control) && \
 		printf '%s\n' "$$dependencies" | \
-		awk '/^github.com\/daeuniverse\/dae\/plugins\// { print "Forbidden host dependency: " $$0; bad=1 } END { exit bad }'
+		awk '/^github.com\/kaguyauniverse\/kaguya\/plugins\// { print "Forbidden host dependency: " $$0; bad=1 } END { exit bad }'
 	@dependencies=$$(CGO_ENABLED=0 go list -deps ./component/plugin/...) && \
 		printf '%s\n' "$$dependencies" | \
-		awk '/^github.com\/daeuniverse\/dae\// && !/^github.com\/daeuniverse\/dae\/(api|client\/(plugincli|progress)|component\/plugin(\/.*)?|pkg\/(config_parser(\/.*)?|dnswire|membuffer|clitable|terminaltext)|common\/fileio)$$/ { print "Forbidden plugin contract dependency: " $$0; bad=1 } END { exit bad }'
+		awk '/^github.com\/kaguyauniverse\/kaguya\// && !/^github.com\/kaguyauniverse\/kaguya\/(api|client\/(plugincli|progress)|component\/plugin(\/.*)?|pkg\/(config_parser(\/.*)?|dnswire|membuffer|clitable|terminaltext)|common\/fileio)$$/ { print "Forbidden plugin contract dependency: " $$0; bad=1 } END { exit bad }'
 	@dependencies=$$(go list -test -deps -tags=$(GO_BUILD_TAGS) ./plugins/...) && \
 		printf '%s\n' "$$dependencies" | \
-		awk '/^github.com\/daeuniverse\/dae\/internal\/(daemon|compiledplugins|pluginctx)(\/|$$)/ { print "Forbidden plugin internal dependency: " $$0; bad=1 } END { exit bad }'
+		awk '/^github.com\/kaguyauniverse\/kaguya\/internal\/(daemon|compiledplugins|pluginctx)(\/|$$)/ { print "Forbidden plugin internal dependency: " $$0; bad=1 } END { exit bad }'
 
 ebpf-lint:
 	./scripts/checkpatch.pl --no-tree --strict --no-summary --show-types --color=always $(wildcard control/kern/*.c control/kern/*.h kern/*.h) --ignore COMMIT_COMMENT_SYMBOL,NOT_UNIFIED_DIFF,COMMIT_LOG_LONG_LINE,LONG_LINE_COMMENT,VOLATILE,ASSIGN_IN_IF,PREFER_DEFINED_ATTRIBUTE_MACRO,CAMELCASE,LEADING_SPACE,OPEN_ENDED_LINE,SPACING,BLOCK_COMMENT_STYLE
@@ -293,7 +294,7 @@ ebpf-test-build: ebpf check-go-version check-bpf-capacities submodule clean-ebpf
     echo $(STRIP_FLAG) && \
     GOWORK=off go generate ./control/kern/tests/bpf_test.go && \
     mkdir -p build/ebpf-test && \
-    CGO_ENABLED=0 go test $(GO_DEBUG_FLAGS) -c -tags dae_bpf_tests -o build/ebpf-test/kernel.test ./control/kern/tests
+    CGO_ENABLED=0 go test $(GO_DEBUG_FLAGS) -c -tags kaguya_bpf_tests -o build/ebpf-test/kernel.test ./control/kern/tests
 
 ebpf-test: ebpf-test-build
 	./build/ebpf-test/kernel.test -test.v -test.timeout=10m
@@ -304,11 +305,11 @@ ebpf-audit: check-go-version check-bpf-capacities
 ## End Ebpf
 
 # API consumers build without native runtime dependencies or eBPF generation.
-CLIENT_OUTPUT ?= dae-client
+CLIENT_OUTPUT ?= kaguya-client
 WEB_OUTPUT ?= build/web
 .PHONY: client web web-assets client-test
 client: check-go-version
-	CGO_ENABLED=0 go build $(GO_TRIMPATH_FLAG) $(GO_DEBUG_FLAGS) -o $(CLIENT_OUTPUT) ./cmd/dae-client
+	CGO_ENABLED=0 go build $(GO_TRIMPATH_FLAG) $(GO_DEBUG_FLAGS) -o $(CLIENT_OUTPUT) ./cmd/kaguya-client
 
 web:
 	$(MAKE) -C web DIST="$(abspath $(WEB_OUTPUT))"
@@ -323,11 +324,11 @@ web-assets: web
 client-test: check-go-version
 	@dependencies=$$(CGO_ENABLED=0 go list -deps ./api/... ./client/...) && \
 		printf '%s\n' "$$dependencies" | \
-		awk '/^github.com\/daeuniverse\/dae\/component\// { print "Forbidden core client dependency: " $$0; bad=1 } END { exit bad }'
+		awk '/^github.com\/kaguyauniverse\/kaguya\/component\// { print "Forbidden core client dependency: " $$0; bad=1 } END { exit bad }'
 	@dependencies=$$(CGO_ENABLED=0 go list -test -deps ./api/... ./client/...) && \
 		printf '%s\n' "$$dependencies" | \
-		awk '/^github.com\/daeuniverse\/dae\/(component|control|config|internal\/apiserver)(\/|$$)/ { print "Forbidden core client test dependency: " $$0; bad=1 } END { exit bad }'
-	CGO_ENABLED=0 go test $(GO_DEBUG_FLAGS) ./api/... ./client/... ./plugins/surge/api ./plugins/surge/client ./cmd/dae-client
-	@dependencies=$$(CGO_ENABLED=0 go list -deps ./api/... ./client/... ./plugins/surge/api ./plugins/surge/client ./cmd/dae-client) && \
+		awk '/^github.com\/kaguyauniverse\/kaguya\/(component|control|config|internal\/apiserver)(\/|$$)/ { print "Forbidden core client test dependency: " $$0; bad=1 } END { exit bad }'
+	CGO_ENABLED=0 go test $(GO_DEBUG_FLAGS) ./api/... ./client/... ./plugins/surge/api ./plugins/surge/client ./cmd/kaguya-client
+	@dependencies=$$(CGO_ENABLED=0 go list -deps ./api/... ./client/... ./plugins/surge/api ./plugins/surge/client ./cmd/kaguya-client) && \
 		printf '%s\n' "$$dependencies" | \
-		awk '/^github.com\/daeuniverse\/dae\// && !/^github.com\/daeuniverse\/dae\/(api|client)\// && $$0 != "github.com/daeuniverse/dae/api" && $$0 != "github.com/daeuniverse/dae/cmd/dae-client" && $$0 != "github.com/daeuniverse/dae/pkg/clitable" && $$0 != "github.com/daeuniverse/dae/pkg/terminaltext" && $$0 != "github.com/daeuniverse/dae/plugins/surge/api" && $$0 != "github.com/daeuniverse/dae/plugins/surge/client" { print "Forbidden client dependency: " $$0; bad=1 } END { exit bad }'
+		awk '/^github.com\/kaguyauniverse\/kaguya\// && !/^github.com\/kaguyauniverse\/kaguya\/(api|client)\// && $$0 != "github.com/LostAttractor/kaguya/api" && $$0 != "github.com/LostAttractor/kaguya/cmd/kaguya-client" && $$0 != "github.com/LostAttractor/kaguya/pkg/clitable" && $$0 != "github.com/LostAttractor/kaguya/pkg/terminaltext" && $$0 != "github.com/LostAttractor/kaguya/plugins/surge/api" && $$0 != "github.com/LostAttractor/kaguya/plugins/surge/client" { print "Forbidden client dependency: " $$0; bad=1 } END { exit bad }'

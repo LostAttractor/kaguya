@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package apiserver
 
@@ -18,9 +19,9 @@ func TestHandlerRoutesMatchOpenAPI(t *testing.T) {
 		Required bool
 	}
 	type operation struct {
-		Access     string                `json:"x-dae-access"`
-		Connection string                `json:"x-dae-connection"`
-		Bootstrap  bool                  `json:"x-dae-http-bootstrap"`
+		Access     string                `json:"x-kaguya-access"`
+		Connection string                `json:"x-kaguya-connection"`
+		Bootstrap  bool                  `json:"x-kaguya-http-bootstrap"`
 		Security   []map[string][]string `json:"security"`
 		Parameters []parameter
 	}
@@ -119,7 +120,7 @@ func TestHandlerRoutesMatchOpenAPI(t *testing.T) {
 			if !reflect.DeepEqual(op.Security, wantSecurity) {
 				t.Errorf("%s security = %v, want %v", route, op.Security, wantSecurity)
 			}
-			for header, required := range map[string]bool{"X-Dae-API": method != "get" && strings.HasPrefix(path, "/api/"), "X-Dae-MITM": method != "get" && strings.HasSuffix(path, "/mitm")} {
+			for header, required := range map[string]bool{"X-Kaguya-API": method != "get" && strings.HasPrefix(path, "/api/"), "X-Kaguya-MITM": method != "get" && strings.HasSuffix(path, "/mitm")} {
 				if slices.ContainsFunc(op.Parameters, func(p parameter) bool { return p.Name == header && p.In == "header" && p.Required }) != required {
 					t.Errorf("%s: required header %s should be %v", route, header, required)
 				}

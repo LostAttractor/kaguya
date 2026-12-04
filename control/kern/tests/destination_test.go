@@ -1,4 +1,4 @@
-//go:build linux && dae_bpf_tests
+//go:build linux && kaguya_bpf_tests
 
 package tests
 
@@ -8,8 +8,8 @@ import (
 	"testing"
 
 	"github.com/cilium/ebpf"
-	"github.com/daeuniverse/dae/common/consts"
-	"github.com/daeuniverse/dae/component/plugin"
+	"github.com/LostAttractor/kaguya/common/consts"
+	"github.com/LostAttractor/kaguya/component/plugin"
 )
 
 func TestDestinationCaptureDefersRoute(t *testing.T) {

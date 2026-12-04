@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 package apiserver
 
 import (
@@ -15,7 +16,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/api"
+	"github.com/LostAttractor/kaguya/api"
 )
 
 func verifiedTestLAN(netip.AddrPort, netip.AddrPort) (api.ClientIdentity, error) {
@@ -31,7 +32,7 @@ func accessRequest(t *testing.T, h http.Handler, method, path, key, origin strin
 	r.RemoteAddr = "192.0.2.2:12345"
 	var addr net.Addr = &net.TCPAddr{IP: net.ParseIP("192.0.2.1"), Port: 9080}
 	if local {
-		addr = &net.UnixAddr{Net: "unix", Name: "dae.sock"}
+		addr = &net.UnixAddr{Net: "unix", Name: "kaguya.sock"}
 	}
 	r = r.WithContext(context.WithValue(t.Context(), http.LocalAddrContextKey, addr))
 	if key != "" {
@@ -40,7 +41,7 @@ func accessRequest(t *testing.T, h http.Handler, method, path, key, origin strin
 	if origin != "" {
 		r.Header.Set("Origin", origin)
 	}
-	r.Header.Set("X-Dae-API", "1")
+	r.Header.Set("X-Kaguya-API", "1")
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, r)
 	return w
@@ -74,8 +75,8 @@ func TestUserAdminAndLANWebBoundaries(t *testing.T) {
 		{name: "HTTP credentials rejected", path: "/metrics", key: "Bearer admin", want: 403},
 		{name: "anonymous cannot profile", path: "/debug/pprof/heap", tls: true, want: 401},
 		{name: "user cannot profile", path: "/debug/pprof/heap", key: "Bearer user", tls: true, want: 403},
-		{name: "Basic profiling", path: "/debug/pprof/goroutine?debug=1", key: "Basic " + base64.StdEncoding.EncodeToString([]byte("dae:admin")), tls: true, want: 200},
-		{name: "Basic limited to profiling", path: "/metrics", key: "Basic " + base64.StdEncoding.EncodeToString([]byte("dae:admin")), tls: true, want: 401},
+		{name: "Basic profiling", path: "/debug/pprof/goroutine?debug=1", key: "Basic " + base64.StdEncoding.EncodeToString([]byte("kaguya:admin")), tls: true, want: 200},
+		{name: "Basic limited to profiling", path: "/metrics", key: "Basic " + base64.StdEncoding.EncodeToString([]byte("kaguya:admin")), tls: true, want: 401},
 		{name: "Unix bypasses keys", path: "/metrics", key: "Bearer wrong", local: true, want: 200},
 		{name: "Unix rejects unapproved browser", path: "/metrics", origin: "https://other.example", local: true, want: 403},
 	} {
@@ -117,7 +118,7 @@ func TestUserAdminAndLANWebBoundaries(t *testing.T) {
 func TestPreflightDoesNotAuthorizeCredentiallessRequests(t *testing.T) {
 	h := NewHandler(Options{UserKey: "user", WebOrigins: []string{"https://web.example"}, Metrics: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(200) })})
 	for _, origin := range []string{"https://web.example", "https://other.example"} {
-		for _, headers := range []string{"authorization", "x-dae-api"} {
+		for _, headers := range []string{"authorization", "x-kaguya-api"} {
 			w := sessionRequest(t, h, "OPTIONS", "/metrics", "", map[string]string{"Origin": origin, "Access-Control-Request-Method": "GET", "Access-Control-Request-Headers": headers})
 			want := 403
 			if origin == "https://web.example" {
@@ -187,7 +188,7 @@ func waitCaptures(t *testing.T, path string, want int) {
 }
 
 func TestPprofRecordsContentionOnlyDuringCaptures(t *testing.T) {
-	server, err := Listen("unix", filepath.Join(t.TempDir(), "dae.sock"))
+	server, err := Listen("unix", filepath.Join(t.TempDir(), "kaguya.sock"))
 	if err != nil {
 		t.Fatal(err)
 	}

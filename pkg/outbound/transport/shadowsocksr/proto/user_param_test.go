@@ -6,8 +6,8 @@ import (
 	"strconv"
 	"testing"
 
-	"github.com/daeuniverse/dae/pkg/outbound/ciphers"
-	"github.com/daeuniverse/dae/pkg/outbound/protocol/shadowsocks_stream"
+	"github.com/LostAttractor/kaguya/pkg/outbound/ciphers"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol/shadowsocks_stream"
 )
 
 func TestProtocolRejectsInvalidUserIDs(t *testing.T) {

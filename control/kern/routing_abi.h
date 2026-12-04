@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
-#ifndef DAE_ROUTING_ABI_H
-#define DAE_ROUTING_ABI_H
+/* Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net> */
+#ifndef KAGUYA_ROUTING_ABI_H
+#define KAGUYA_ROUTING_ABI_H
 
 /* Numeric routing ABI. Go constants use the same build-time capacities as BPF. */
 #if !defined(MAX_MATCH_SET_LEN) || MAX_MATCH_SET_LEN < 32 || \
@@ -201,4 +202,4 @@ enum __attribute__((packed)) MatchAction {
 	MatchAction_Miss,
 };
 
-#endif /* DAE_ROUTING_ABI_H */
+#endif /* KAGUYA_ROUTING_ABI_H */

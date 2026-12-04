@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package devicebench
 
@@ -10,9 +11,9 @@ import (
 	"io"
 	"net"
 
-	"github.com/daeuniverse/dae/pkg/outbound/protocol/anytls"
-	"github.com/daeuniverse/dae/pkg/outbound/protocol/vless/encryption"
-	"github.com/daeuniverse/dae/pkg/outbound/protocol/vless/vision"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol/anytls"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol/vless/encryption"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol/vless/vision"
 )
 
 const tunnelPayloadSize = 16 << 10

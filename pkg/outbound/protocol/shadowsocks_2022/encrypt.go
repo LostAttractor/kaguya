@@ -3,8 +3,8 @@ package shadowsocks_2022
 import (
 	"crypto/cipher"
 
-	"github.com/daeuniverse/dae/pkg/outbound/ciphers"
-	"github.com/daeuniverse/dae/pkg/outbound/pool"
+	"github.com/LostAttractor/kaguya/pkg/outbound/ciphers"
+	"github.com/LostAttractor/kaguya/pkg/outbound/pool"
 	"lukechampine.com/blake3"
 )
 

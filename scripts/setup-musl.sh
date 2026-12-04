@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 # Install the target selected by Go and print an executable suitable for CC.
 set -euo pipefail
 die() { echo "ERROR: $*" >&2; exit 1; }
@@ -93,7 +94,7 @@ else
     fi
 fi
 # cgo hashes unstripped objects, including header paths in their DWARF.
-flags+=("-ffile-prefix-map=$install=/usr/src/dae-musl")
+flags+=("-ffile-prefix-map=$install=/usr/src/kaguya-musl")
 {
     printf '#!/usr/bin/env bash\nexec'
     printf ' %q' "${cc[@]}" "${flags[@]}"

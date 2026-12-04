@@ -1,6 +1,6 @@
 import type { ObserveHistory } from "./session-history.ts";
 
-export const PREFIX = "dae.observe.v1/";
+export const PREFIX = "kaguya.observe.v1/";
 export const SCOPE_KEY = PREFIX + "scope";
 
 export function storageKeys(storage: Storage) {

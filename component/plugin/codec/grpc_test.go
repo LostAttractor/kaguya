@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package codec
 
@@ -14,7 +15,7 @@ import (
 	"testing/iotest"
 	"testing/synctest"
 
-	"github.com/daeuniverse/dae/pkg/membuffer"
+	"github.com/LostAttractor/kaguya/pkg/membuffer"
 )
 
 func grpcFixture(payload []byte, compressed bool) []byte {

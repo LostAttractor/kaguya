@@ -126,7 +126,7 @@ async function runCertificateTest(caAttempt: number, mitmAttempt: number): Promi
       state("certificate-trust-result", "Verification unavailable", "warning");
       state("certificate-mitm-result", "Verification unavailable", "warning");
       byId<HTMLButtonElement>("test-certificate").disabled = errorStatus(error) === 403;
-      byId("certificate-test-info").textContent = "Browser verification requires an authorized direct connection to dae. Proxy TLS trust is not browser trust in the dae CA.";
+      byId("certificate-test-info").textContent = "Browser verification requires an authorized direct connection to Kaguya. Proxy TLS trust is not browser trust in the Kaguya CA.";
       return { tone: "warning", text: "Browser verification is unavailable on this connection." };
     }
     // Browsers do not expose the TLS/network failure reason.
@@ -202,7 +202,7 @@ async function runCertificateTest(caAttempt: number, mitmAttempt: number): Promi
   intercepted = intercepted && observation.mitm_observed;
   state("certificate-mitm-result", intercepted ? "Transparent MITM verified" : "Verification incomplete", intercepted ? "success" : "warning");
   if (!intercepted) {
-    byId("certificate-test-info").textContent += "\nThe virtual target did not complete a verified MITM challenge. Check that its traffic reaches dae; it has no upstream service.";
+    byId("certificate-test-info").textContent += "\nThe virtual target did not complete a verified MITM challenge. Check that its traffic reaches Kaguya; it has no upstream service.";
     return { tone: "warning", text: "CA trust verified, but interception could not be verified. See the results below." };
   }
   return { tone: "success", text: "CA trust and interception verified." };

@@ -10,7 +10,7 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-func TestDaeNetnsCloseWaitsForCallbacksAndReleasesHandles(t *testing.T) {
+func TestKaguyaNetnsCloseWaitsForCallbacksAndReleasesHandles(t *testing.T) {
 	host, err := netns.Get()
 	if err != nil {
 		t.Fatal(err)
@@ -22,7 +22,7 @@ func TestDaeNetnsCloseWaitsForCallbacksAndReleasesHandles(t *testing.T) {
 	}
 	// Both handles reference the existing namespace. No named namespace or
 	// network interface is created or removed by this lifecycle test.
-	ns := &DaeNetns{hostNs: host, daeNs: peer}
+	ns := &KaguyaNetns{hostNs: host, kaguyaNs: peer}
 	ns.setupDone.Store(true)
 	defer ns.Close()
 	started, release := make(chan struct{}), make(chan struct{})

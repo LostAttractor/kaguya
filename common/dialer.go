@@ -1,11 +1,12 @@
 /*
 *  SPDX-License-Identifier: AGPL-3.0-only
 *  Copyright (c) 2022-2025, daeuniverse Organization <dae@v2raya.org>
+*  Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
  */
 
 package common
 
-import "github.com/daeuniverse/dae/common/consts"
+import "github.com/LostAttractor/kaguya/common/consts"
 
 type NetworkType struct {
 	L4Proto   consts.L4ProtoStr

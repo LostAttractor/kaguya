@@ -1,6 +1,6 @@
 /*
  * SPDX-License-Identifier: AGPL-3.0-only
- * Copyright (c) 2026, daeuniverse Organization <dae@v2raya.org>
+ * Copyright (c) 2026, kaguyauniverse Organization <kaguya@v2raya.org>
  */
 
 package outbound
@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/common"
-	"github.com/daeuniverse/dae/common/consts"
-	"github.com/daeuniverse/dae/component/outbound/dialer"
+	"github.com/LostAttractor/kaguya/common"
+	"github.com/LostAttractor/kaguya/common/consts"
+	"github.com/LostAttractor/kaguya/component/outbound/dialer"
 )
 
 func TestManualSelectorPublishesConnectivityAndRetainsUnavailableChoice(t *testing.T) {

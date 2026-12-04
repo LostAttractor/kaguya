@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
@@ -16,9 +17,9 @@ import (
 	"time"
 
 	"github.com/cilium/ebpf"
-	"github.com/daeuniverse/dae/common/stats"
-	"github.com/daeuniverse/dae/component/sniffing"
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
+	"github.com/LostAttractor/kaguya/common/stats"
+	"github.com/LostAttractor/kaguya/component/sniffing"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy"
 	"golang.org/x/sys/unix"
 )
 

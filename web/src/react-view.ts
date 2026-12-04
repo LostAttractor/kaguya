@@ -6,7 +6,7 @@ import { CSPProvider } from "@cloudflare/kumo/primitives/csp-provider";
 
 // Native controllers own the host; React exclusively owns its children.
 // Commit before returning so native action completion can safely restore focus.
-// dae's CSP forbids inline <style>; style.css carries the rules Base UI would inject.
+// Kaguya's CSP forbids inline <style>; style.css carries the rules Base UI would inject.
 export function createView(container: HTMLElement) {
   const root = createRoot(container);
   const render = (content: ReactNode) => {

@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package daemon
 
 import (
 	"net"
 
-	"github.com/daeuniverse/dae/common/netutils"
-	outbound "github.com/daeuniverse/dae/pkg/outbound/common"
+	"github.com/LostAttractor/kaguya/common/netutils"
+	outbound "github.com/LostAttractor/kaguya/pkg/outbound/common"
 )
 
 // InstallDefaultResolver runs once during single-threaded process startup,

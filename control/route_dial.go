@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
@@ -9,13 +10,13 @@ import (
 	"net"
 	"net/netip"
 
-	"github.com/daeuniverse/dae/common"
-	"github.com/daeuniverse/dae/common/consts"
-	"github.com/daeuniverse/dae/common/stats"
-	"github.com/daeuniverse/dae/component/outbound"
-	"github.com/daeuniverse/dae/component/outbound/dialer"
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
-	protocolDirect "github.com/daeuniverse/dae/pkg/outbound/protocol/direct"
+	"github.com/LostAttractor/kaguya/common"
+	"github.com/LostAttractor/kaguya/common/consts"
+	"github.com/LostAttractor/kaguya/common/stats"
+	"github.com/LostAttractor/kaguya/component/outbound"
+	"github.com/LostAttractor/kaguya/component/outbound/dialer"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy"
+	protocolDirect "github.com/LostAttractor/kaguya/pkg/outbound/protocol/direct"
 )
 
 type DialOption struct {
@@ -204,7 +205,7 @@ func (c *ControlPlane) outboundAvailable(id uint8, l4proto consts.L4ProtoType, i
 }
 
 func (c *ControlPlane) directDialerForMark(outboundIndex consts.OutboundIndex, mark uint32) netproxy.Dialer {
-	if outboundIndex != consts.OutboundDirect || mark == 0 || mark == c.soMarkFromDae {
+	if outboundIndex != consts.OutboundDirect || mark == 0 || mark == c.soMarkFromKaguya {
 		return nil
 	}
 	if cached, ok := c.markedDirectDialers.Load(mark); ok {

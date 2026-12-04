@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package daemon
 
@@ -16,10 +17,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/api"
-	"github.com/daeuniverse/dae/component/plugin"
-	"github.com/daeuniverse/dae/internal/handoff"
-	"github.com/daeuniverse/dae/pkg/logger"
+	"github.com/LostAttractor/kaguya/api"
+	"github.com/LostAttractor/kaguya/component/plugin"
+	"github.com/LostAttractor/kaguya/internal/handoff"
+	"github.com/LostAttractor/kaguya/pkg/logger"
 	log "github.com/sirupsen/logrus"
 	"golang.org/x/sys/unix"
 )
@@ -69,7 +70,7 @@ func TestStartupLogMirrorStopsBeforeDaemonWork(t *testing.T) {
 }
 
 func TestStartupErrorThroughExec(t *testing.T) {
-	const fixture = "DAE_TEST_STARTUP_ERROR_EXEC"
+	const fixture = "KAGUYA_TEST_STARTUP_ERROR_EXEC"
 	failures := map[string]struct {
 		message string
 		change  func(*replacementManifest)
@@ -154,7 +155,7 @@ func TestReplacementPreflightProcess(t *testing.T) {
 					}, nil
 				},
 				Preflight: func(ctx context.Context) error {
-					path := os.Getenv("DAE_REPLACEMENT_TEST_CONTROL")
+					path := os.Getenv("KAGUYA_REPLACEMENT_TEST_CONTROL")
 					if path == "" {
 						return nil
 					}
@@ -178,13 +179,13 @@ func TestReplacementPreflightProcess(t *testing.T) {
 			}, nil
 		},
 	}}
-	if handled, err := startup.Preflight(os.Getenv("DAE_REPLACEMENT_TEST_CONFIG"), definitions); !handled || err != nil {
+	if handled, err := startup.Preflight(os.Getenv("KAGUYA_REPLACEMENT_TEST_CONFIG"), definitions); !handled || err != nil {
 		t.Fatalf("real preflight startup failed: handled=%v error=%v", handled, err)
 	}
 }
 
 func TestReplacementCandidateProcess(t *testing.T) {
-	switch os.Getenv("DAE_TEST_REPLACEMENT_PROCESS") {
+	switch os.Getenv("KAGUYA_TEST_REPLACEMENT_PROCESS") {
 	case "wait":
 		time.Sleep(time.Hour)
 	case "exit":
@@ -210,7 +211,7 @@ func TestStopReplacementCandidate(t *testing.T) {
 				mode = "exit"
 			}
 			command := exec.Command(os.Args[0], "-test.run=^TestReplacementCandidateProcess$")
-			command.Env = append(os.Environ(), "DAE_TEST_REPLACEMENT_PROCESS="+mode)
+			command.Env = append(os.Environ(), "KAGUYA_TEST_REPLACEMENT_PROCESS="+mode)
 			command.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 			if err := command.Start(); err != nil {
 				t.Fatal(err)
@@ -317,7 +318,7 @@ func TestReadReplacementRejectsInvalidState(t *testing.T) {
 }
 
 func TestStopReplacementCandidateBeforeStart(t *testing.T) {
-	command := exec.Command("/nonexistent/dae-replacement")
+	command := exec.Command("/nonexistent/kaguya-replacement")
 	if err := command.Start(); err == nil {
 		t.Fatal("unexpected candidate start")
 	}

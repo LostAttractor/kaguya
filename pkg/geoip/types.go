@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 // Package geoip provides a zero-copy mmap MaxMind DB (MMDB) and geoip.dat
 // geolocation engine with lock-free offset caching, zero-reflection decoding,
 // and atomic hot-reload.
 package geoip
 
-import "github.com/daeuniverse/dae/common/assets"
+import "github.com/LostAttractor/kaguya/common/assets"
 
 // GeoInfo contains resolved country and ASN metadata and optional location details.
 type GeoInfo struct {
@@ -111,7 +112,7 @@ type Config struct {
 	// GeoIPDat is an explicit path to a geoip.dat fallback database.
 	GeoIPDat string
 
-	// LocationFinder is used to discover database files in DAE_LOCATION_ASSET
+	// LocationFinder is used to discover database files in KAGUYA_LOCATION_ASSET
 	// and standard asset directories when explicit paths are empty.
 	LocationFinder *assets.LocationFinder
 

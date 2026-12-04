@@ -35,7 +35,7 @@ on:
       - "internal/http2/**"
   push:
     branches:
-      - next
+      - main
     paths:
       - "**/*.go"
       - "plugins/**"
@@ -241,7 +241,7 @@ jobs:
             env "PATH=$PATH" "HOME=$HOME" "CC=$CLANG" \
             "CLANG=$CLANG" "STRIP=$STRIP" "LLVM_OBJDUMP=$LLVM_OBJDUMP" \
             "SURGE_RUNTIME=$SURGE_RUNTIME" "PLUGINS_CONFIG=$PLUGINS_CONFIG" \
-            GOWORK=off DAE_TEST_NODE_MEMORY_MODE=cgroup make -o web-assets test "TEST_ARGS=${test_args[*]}"
+            GOWORK=off KAGUYA_TEST_NODE_MEMORY_MODE=cgroup make -o web-assets test "TEST_ARGS=${test_args[*]}"
 
       - name: Test Node.js workers with V8-only memory limits
         if: matrix.surge-runtime == 'nodejs' && matrix.plugins == 'example'
@@ -249,7 +249,7 @@ jobs:
           test_workers() {
             sudo systemd-run --wait --pipe --collect --uid="$(id -u)" \
               --working-directory="$PWD" "$@" \
-              env "PATH=$PATH" "HOME=$HOME" GOWORK=off DAE_TEST_NODE_MEMORY_MODE=v8 \
+              env "PATH=$PATH" "HOME=$HOME" GOWORK=off KAGUYA_TEST_NODE_MEMORY_MODE=v8 \
               go test -count=1 -tags=surge_nodejs ./plugins/surge/internal/nodejs
           }
           test_workers -p Delegate=no
@@ -264,7 +264,7 @@ jobs:
         run: |
           if [[ "$SURGE_RUNTIME" == nodejs ]]; then
             rm -rf third_party/quickjs-go
-            CGO_ENABLED=0 go build -tags=surge_nodejs -o /tmp/dae-nodejs .
+            CGO_ENABLED=0 go build -tags=surge_nodejs -o /tmp/kaguya-nodejs .
             deps=$(CGO_ENABLED=0 go list -tags=surge_nodejs -deps -f '{{if or .CgoFiles (eq .ImportPath "github.com/buke/quickjs-go")}}{{.ImportPath}}{{end}}' .)
             test -z "$deps"
           else

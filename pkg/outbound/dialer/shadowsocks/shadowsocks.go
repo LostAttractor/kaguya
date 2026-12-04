@@ -9,14 +9,14 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/daeuniverse/dae/pkg/outbound/dialer"
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
-	"github.com/daeuniverse/dae/pkg/outbound/protocol"
-	"github.com/daeuniverse/dae/pkg/outbound/transport/mux"
-	"github.com/daeuniverse/dae/pkg/outbound/transport/simpleobfs"
-	"github.com/daeuniverse/dae/pkg/outbound/transport/tls"
-	"github.com/daeuniverse/dae/pkg/outbound/transport/ws"
-	"github.com/daeuniverse/dae/pkg/proxylink"
+	"github.com/LostAttractor/kaguya/pkg/outbound/dialer"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol"
+	"github.com/LostAttractor/kaguya/pkg/outbound/transport/mux"
+	"github.com/LostAttractor/kaguya/pkg/outbound/transport/simpleobfs"
+	"github.com/LostAttractor/kaguya/pkg/outbound/transport/tls"
+	"github.com/LostAttractor/kaguya/pkg/outbound/transport/ws"
+	"github.com/LostAttractor/kaguya/pkg/proxylink"
 )
 
 func init() {

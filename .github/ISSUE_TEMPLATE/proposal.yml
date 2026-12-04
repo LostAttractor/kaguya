@@ -6,7 +6,7 @@ body:
   - type: textarea
     attributes:
       label: Proposal
-      description: What new feature you would like to integrate into the dae project.
+      description: What new feature you would like to integrate into the Kaguya project.
     validations:
       required: true
 

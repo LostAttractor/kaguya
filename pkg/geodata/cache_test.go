@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package geodata
 
@@ -14,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/common/resource"
+	"github.com/LostAttractor/kaguya/common/resource"
 	"google.golang.org/protobuf/encoding/protowire"
 	"google.golang.org/protobuf/proto"
 )

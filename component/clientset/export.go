@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 // Package clientset exports device membership to netfilter MAC sets.
 package clientset
@@ -6,7 +7,7 @@ package clientset
 import (
 	"errors"
 
-	"github.com/daeuniverse/dae/config"
+	"github.com/LostAttractor/kaguya/config"
 
 	"github.com/google/nftables"
 	log "github.com/sirupsen/logrus"

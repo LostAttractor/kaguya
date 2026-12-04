@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package daemon
 
@@ -8,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/daeuniverse/dae/common/netutils"
+	"github.com/LostAttractor/kaguya/common/netutils"
 	"golang.org/x/sys/unix"
 )
 
@@ -23,9 +24,9 @@ func TestKernelPreflightBeforeStartupResources(t *testing.T) {
 		t.Skip("this test needs an unprivileged process to reject kernel probes")
 	}
 	dir := t.TempDir()
-	t.Setenv("DAE_LOCATION_CACHE", dir)
+	t.Setenv("KAGUYA_LOCATION_CACHE", dir)
 	conf := mitmConfigForTest(t, "")
-	err := Run(conf, nil, nil, &netutils.InternalResolver{}, Options{ConfigFile: filepath.Join(dir, "config.dae"), Startup: startup})
+	err := Run(conf, nil, nil, &netutils.InternalResolver{}, Options{ConfigFile: filepath.Join(dir, "config.kaguya"), Startup: startup})
 	if err == nil || !strings.Contains(err.Error(), "kernel preflight") {
 		t.Fatalf("startup did not reject kernel prerequisites first: %v", err)
 	}

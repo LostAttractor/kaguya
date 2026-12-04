@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package jq
 
@@ -13,8 +14,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/daeuniverse/dae/pkg/membuffer"
-	"github.com/daeuniverse/dae/plugins/surge/internal/processgroup"
+	"github.com/LostAttractor/kaguya/pkg/membuffer"
+	"github.com/LostAttractor/kaguya/plugins/surge/internal/processgroup"
 )
 
 // The pool is shared by Surge instances and overlapping configuration generations.

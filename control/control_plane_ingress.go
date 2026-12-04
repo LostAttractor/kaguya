@@ -1,6 +1,7 @@
 /*
  * SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (c) 2022-2025, daeuniverse Organization <dae@v2raya.org>
+ * Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
  */
 
 package control
@@ -18,8 +19,8 @@ import (
 	"unsafe"
 
 	"github.com/cilium/ebpf"
-	"github.com/daeuniverse/dae/common"
-	"github.com/daeuniverse/dae/pkg/outbound/pool"
+	"github.com/LostAttractor/kaguya/common"
+	"github.com/LostAttractor/kaguya/pkg/outbound/pool"
 	"golang.org/x/sys/unix"
 )
 
@@ -251,8 +252,8 @@ func (r *Runtime) Serve(readyChan chan<- bool, listener *Listener) (err error) {
 // tproxyListenConfig creates the transparent listeners. It declares TCP:
 // Go listeners default to MPTCP since Go 1.24, but SOCKMAP and
 // bpf_sk_assign accept only IPPROTO_TCP sockets. An accepted TCP socket
-// that dae closes before the client has closed its side resets the client
-// once dae's FIN is acknowledged (TCP_LINGER2 < 0), instead of leaving it open.
+// that kaguya closes before the client has closed its side resets the client
+// once kaguya's FIN is acknowledged (TCP_LINGER2 < 0), instead of leaving it open.
 // The UDP socket reports its receive queue's drops with each datagram.
 func tproxyListenConfig() net.ListenConfig {
 	config := net.ListenConfig{Control: func(network, _ string, c syscall.RawConn) error {

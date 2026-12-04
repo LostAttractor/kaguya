@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package resource
 
@@ -7,8 +8,8 @@ import (
 	"errors"
 	"os"
 
-	"github.com/daeuniverse/dae/common/fileio"
-	"github.com/daeuniverse/dae/common/persist"
+	"github.com/LostAttractor/kaguya/common/fileio"
+	"github.com/LostAttractor/kaguya/common/persist"
 	"golang.org/x/sys/unix"
 )
 
@@ -26,7 +27,7 @@ func openCacheDir(path string, create bool) (*os.File, error) {
 	var stat unix.Stat_t
 	err = unix.Fstat(fd, &stat)
 	if err == nil && (stat.Uid != uint32(os.Geteuid()) || stat.Mode&0022 != 0) {
-		err = errors.New("resource cache directory must be owned by dae and not writable by group or others")
+		err = errors.New("resource cache directory must be owned by kaguya and not writable by group or others")
 	}
 	if err != nil {
 		dir.Close()

@@ -13,10 +13,10 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy/fq"
-	"github.com/daeuniverse/dae/pkg/outbound/pool"
-	"github.com/daeuniverse/dae/pkg/outbound/protocol"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy/fq"
+	"github.com/LostAttractor/kaguya/pkg/outbound/pool"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol"
 )
 
 // smux v1 as sing-box servers speak it (xtaci/smux with its default

@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/daeuniverse/dae/common/clientmatch"
+	"github.com/LostAttractor/kaguya/common/clientmatch"
 )
 
 func TestMatcherDefault(t *testing.T) {

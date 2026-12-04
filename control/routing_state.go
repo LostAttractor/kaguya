@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
@@ -11,7 +12,7 @@ import (
 	"sync"
 
 	"github.com/cilium/ebpf"
-	"github.com/daeuniverse/dae/pkg/trie"
+	"github.com/LostAttractor/kaguya/pkg/trie"
 )
 
 // routingState owns live instruction bindings and client tries. Each matcher

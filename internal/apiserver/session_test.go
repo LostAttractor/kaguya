@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 package apiserver
 
 import (
@@ -14,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/api"
+	"github.com/LostAttractor/kaguya/api"
 )
 
 type sessionSelectors struct{ state api.SelectorState }
@@ -42,7 +43,7 @@ func sessionRequest(t *testing.T, handler http.Handler, method, path, body strin
 
 func loginCookie(t *testing.T, h http.Handler, key string) *http.Cookie {
 	t.Helper()
-	w := sessionRequest(t, h, "PUT", "/api/session", "", map[string]string{"Authorization": "Bearer " + key, "X-Dae-API": "1", "Origin": "https://192.0.2.1:9080"})
+	w := sessionRequest(t, h, "PUT", "/api/session", "", map[string]string{"Authorization": "Bearer " + key, "X-Kaguya-API": "1", "Origin": "https://192.0.2.1:9080"})
 	var session api.Session
 	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &session) != nil {
 		t.Fatal(w.Code, w.Body.String())
@@ -174,7 +175,7 @@ func TestScopedSessionsAndRotation(t *testing.T) {
 		if _, _, ok := NewHandler(updated).sessionRole(cookie.Value, "192.0.2.1:9080"); !ok {
 			t.Fatal("unrelated role rotation invalidated session")
 		}
-		w := sessionRequest(t, NewHandler(options), "DELETE", "/api/selectors/proxy", "", map[string]string{"Cookie": cookie.Name + "=" + cookie.Value, "Sec-Fetch-Site": "same-origin", "X-Dae-API": "1"})
+		w := sessionRequest(t, NewHandler(options), "DELETE", "/api/selectors/proxy", "", map[string]string{"Cookie": cookie.Name + "=" + cookie.Value, "Sec-Fetch-Site": "same-origin", "X-Kaguya-API": "1"})
 		want := 200
 		if role == roleUser {
 			want = 403
@@ -187,21 +188,21 @@ func TestScopedSessionsAndRotation(t *testing.T) {
 
 func TestSessionCannotRenewAndLogoutClearsExpiredCookie(t *testing.T) {
 	h := NewHandler(Options{AdminKey: "admin", AllowLANAnonymous: true, ResolveClient: verifiedTestLAN, Selectors: &sessionSelectors{}})
-	payload := "dae1.admin." + strconv.FormatInt(time.Now().Add(time.Minute).Unix(), 10) + ".nonce"
+	payload := "kaguya1.admin." + strconv.FormatInt(time.Now().Add(time.Minute).Unix(), 10) + ".nonce"
 	token := payload + "." + base64.RawURLEncoding.EncodeToString(sessionSignature(payload, "192.0.2.1:9080", "admin"))
 	for _, headers := range []map[string]string{
 		{"Cookie": sessionCookieName + "=" + token},
 		{"Authorization": "Bearer " + token},
 		{},
 	} {
-		headers["Sec-Fetch-Site"], headers["X-Dae-API"] = "same-origin", "1"
+		headers["Sec-Fetch-Site"], headers["X-Kaguya-API"] = "same-origin", "1"
 		w := sessionRequest(t, h, "PUT", "/api/session", "", headers)
 		if w.Code != 401 || w.Header().Get("Set-Cookie") != "" {
 			t.Fatal("login without raw key minted a session", w.Code, w.Body.String())
 		}
 	}
 	for _, cookie := range []string{token, "expired"} {
-		w := sessionRequest(t, h, "DELETE", "/api/session", "", map[string]string{"Cookie": sessionCookieName + "=" + cookie, "Sec-Fetch-Site": "same-origin", "X-Dae-API": "1"})
+		w := sessionRequest(t, h, "DELETE", "/api/session", "", map[string]string{"Cookie": sessionCookieName + "=" + cookie, "Sec-Fetch-Site": "same-origin", "X-Kaguya-API": "1"})
 		cookies := w.Result().Cookies()
 		if w.Code != 204 || len(cookies) != 1 || cookies[0].MaxAge != -1 || cookies[0].Value != "" || cookies[0].Path != "/" || !cookies[0].Secure || !cookies[0].HttpOnly {
 			t.Fatal("logout did not clear the cookie", w.Code, w.Header())
@@ -240,8 +241,8 @@ func TestSessionCredentialPrecedenceAndBrowserBoundary(t *testing.T) {
 			}
 		})
 	}
-	for _, header := range []string{"Origin", "X-Dae-API"} {
-		headers := map[string]string{"Cookie": value, "Origin": "https://192.0.2.1:9080", "X-Dae-API": "1"}
+	for _, header := range []string{"Origin", "X-Kaguya-API"} {
+		headers := map[string]string{"Cookie": value, "Origin": "https://192.0.2.1:9080", "X-Kaguya-API": "1"}
 		delete(headers, header)
 		if w := sessionRequest(t, h, "DELETE", "/api/selectors/proxy", "", headers); w.Code != 403 {
 			t.Fatal("cookie mutation accepted without browser boundary", header, w.Code)
@@ -252,7 +253,7 @@ func TestSessionCredentialPrecedenceAndBrowserBoundary(t *testing.T) {
 func TestSessionRejectsExpiredAndTamperedCookies(t *testing.T) {
 	h := NewHandler(Options{AdminKey: "admin"})
 	for _, expires := range []int64{time.Now().Unix() - 1, time.Now().Add(time.Hour).Unix()} {
-		payload := "dae1.admin." + strconv.FormatInt(expires, 10) + ".nonce"
+		payload := "kaguya1.admin." + strconv.FormatInt(expires, 10) + ".nonce"
 		token := payload + "." + base64.RawURLEncoding.EncodeToString(sessionSignature(payload, "192.0.2.1:9080", "admin"))
 		if expires > time.Now().Unix() {
 			token += "tampered"
@@ -271,11 +272,11 @@ func TestStaleSessionCanBeClearedWithoutAKey(t *testing.T) {
 	h := NewHandler(options)
 	headers := map[string]string{"Origin": origin, "Sec-Fetch-Site": "same-site", "Cookie": cookie.Name + "=" + cookie.Value}
 	w := sessionRequest(t, h, "GET", "/api/selectors", "", headers)
-	if w.Code != 401 || w.Header().Get("X-Dae-Session-Invalid") != "1" ||
-		w.Header().Get("Access-Control-Expose-Headers") != "X-Dae-Session-Invalid" || w.Header().Get("Set-Cookie") != "" {
+	if w.Code != 401 || w.Header().Get("X-Kaguya-Session-Invalid") != "1" ||
+		w.Header().Get("Access-Control-Expose-Headers") != "X-Kaguya-Session-Invalid" || w.Header().Get("Set-Cookie") != "" {
 		t.Fatal("expired cookie must stay unauthorized and disclose only its invalidity", w.Code, w.Header())
 	}
-	headers["X-Dae-API"] = "1"
+	headers["X-Kaguya-API"] = "1"
 	w = sessionRequest(t, h, "DELETE", "/api/session", "", headers)
 	cookies := w.Result().Cookies()
 	if w.Code != 204 || len(cookies) != 1 || cookies[0].Name != cookie.Name || cookies[0].MaxAge != -1 {
@@ -283,7 +284,7 @@ func TestStaleSessionCanBeClearedWithoutAKey(t *testing.T) {
 	}
 	delete(headers, "Cookie")
 	w = sessionRequest(t, h, "GET", "/api/selectors", "", headers)
-	if w.Code != 200 || w.Header().Get("X-Dae-Session-Invalid") != "" {
+	if w.Code != 200 || w.Header().Get("X-Kaguya-Session-Invalid") != "" {
 		t.Fatal("anonymous LAN access did not recover", w.Code, w.Header())
 	}
 }

@@ -1,6 +1,7 @@
 //go:build cgo && linux && !surge_nodejs
 
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package quickjs
 
@@ -14,7 +15,7 @@ func TestBytecodeKeepsFreshRuntimeAndLimits(t *testing.T) {
 	t.Run("compile", func(t *testing.T) {
 		vm := testVM(t, 16<<20)
 		var err error
-		bytecode, err = vm.Compile(`if (globalThis.previous) throw Error("leaked global"); globalThis.previous = true; __daeHost("fresh");`)
+		bytecode, err = vm.Compile(`if (globalThis.previous) throw Error("leaked global"); globalThis.previous = true; __kaguyaHost("fresh");`)
 		if err != nil {
 			t.Fatal(err)
 		}

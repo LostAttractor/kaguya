@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package geoip
 
@@ -12,7 +13,7 @@ import (
 	"slices"
 	"sync"
 
-	"github.com/daeuniverse/dae/common/assets"
+	"github.com/LostAttractor/kaguya/common/assets"
 )
 
 var (

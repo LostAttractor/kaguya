@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package geoip
 
@@ -8,7 +9,7 @@ import (
 	"io"
 	"net/netip"
 
-	"github.com/daeuniverse/dae/common/fileio"
+	"github.com/LostAttractor/kaguya/common/fileio"
 	"google.golang.org/protobuf/encoding/protowire"
 )
 
@@ -19,7 +20,7 @@ type datDB struct {
 	codes    []string // 1-based: index i -> canonical ISO-3166 alpha-2 code
 }
 
-// loadGeoIPDat parses a v2ray/dae geoip.dat protobuf file directly from the
+// loadGeoIPDat parses a v2ray/kaguya geoip.dat protobuf file directly from the
 // wire format into a compact in-memory radix trie mapping CIDRs to canonical
 // ISO-3166-1 alpha-2 country codes with zero protobuf struct allocations.
 // Non-ISO vendor/special tags (such as PRIVATE, CLOUDFLARE, GOOGLE) and

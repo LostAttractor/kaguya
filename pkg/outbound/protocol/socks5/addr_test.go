@@ -9,7 +9,7 @@ import (
 	"testing"
 	"testing/iotest"
 
-	"github.com/daeuniverse/dae/pkg/outbound/protocol/infra/socks"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol/infra/socks"
 )
 
 func TestAddressFragmentsAndTruncation(t *testing.T) {

@@ -1,6 +1,7 @@
 /*
  * SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (c) 2022-2025, daeuniverse Organization <dae@v2raya.org>
+ * Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
  */
 
 package stats
@@ -9,7 +10,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/daeuniverse/dae/api"
+	"github.com/LostAttractor/kaguya/api"
 	"github.com/prometheus/client_golang/prometheus"
 )
 
@@ -22,10 +23,10 @@ type availabilityMetrics struct {
 
 func newAvailabilityMetrics() availabilityMetrics {
 	return availabilityMetrics{
-		relayFailures:    prometheus.NewCounterVec(prometheus.CounterOpts{Name: "dae_relay_failures_total", Help: "Independent relay failure causes by bounded classification."}, []string{"id", "subtag", "dialer", "scope", "layer", "reason"}),
-		resourceFailures: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "dae_resource_failures_total", Help: "Authoritative shared resource failure episodes."}, nodeLabels),
-		reconnects:       prometheus.NewCounterVec(prometheus.CounterOpts{Name: "dae_reconnect_attempts_total", Help: "Background session connection requests by recovery executor."}, []string{"id", "subtag", "dialer", "executor"}),
-		nodeUnavailable:  prometheus.NewCounterVec(prometheus.CounterOpts{Name: "dae_node_unavailable_total", Help: "Transitions from available to unavailable."}, nodeLabels),
+		relayFailures:    prometheus.NewCounterVec(prometheus.CounterOpts{Name: "kaguya_relay_failures_total", Help: "Independent relay failure causes by bounded classification."}, []string{"id", "subtag", "dialer", "scope", "layer", "reason"}),
+		resourceFailures: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "kaguya_resource_failures_total", Help: "Authoritative shared resource failure episodes."}, nodeLabels),
+		reconnects:       prometheus.NewCounterVec(prometheus.CounterOpts{Name: "kaguya_reconnect_attempts_total", Help: "Background session connection requests by recovery executor."}, []string{"id", "subtag", "dialer", "executor"}),
+		nodeUnavailable:  prometheus.NewCounterVec(prometheus.CounterOpts{Name: "kaguya_node_unavailable_total", Help: "Transitions from available to unavailable."}, nodeLabels),
 	}
 }
 
@@ -79,61 +80,61 @@ var (
 	nodeResultLabels = []string{"id", "subtag", "dialer", "result"}
 
 	nodeAliveDesc = prometheus.NewDesc(
-		"dae_node_alive",
+		"kaguya_node_alive",
 		"Whether the node is currently considered alive.",
 		nodeLabels,
 		nil,
 	)
 	nodeAliveSecondsDesc = prometheus.NewDesc(
-		"dae_node_alive_seconds_total",
+		"kaguya_node_alive_seconds_total",
 		"Cumulative seconds the node has been considered alive.",
 		nodeLabels,
 		nil,
 	)
 	nodeTimestampDesc = prometheus.NewDesc(
-		"dae_node_timestamp_seconds",
+		"kaguya_node_timestamp_seconds",
 		"Unix timestamp of a node availability event.",
 		nodeEventLabels,
 		nil,
 	)
 	nodeChecksDesc = prometheus.NewDesc(
-		"dae_node_checks_total",
+		"kaguya_node_checks_total",
 		"Cumulative node connectivity checks by result.",
 		nodeResultLabels,
 		nil,
 	)
 	nodeChecksSinceAliveDesc = prometheus.NewDesc(
-		"dae_node_checks_since_alive",
+		"kaguya_node_checks_since_alive",
 		"Number of connectivity checks since the node most recently became alive.",
 		nodeLabels,
 		nil,
 	)
 	groupAvailableDesc = prometheus.NewDesc(
-		"dae_group_available",
+		"kaguya_group_available",
 		"Whether the outbound group is currently available.",
 		[]string{"outbound"},
 		nil,
 	)
 	groupAvailableSecondsDesc = prometheus.NewDesc(
-		"dae_group_available_seconds_total",
+		"kaguya_group_available_seconds_total",
 		"Cumulative seconds the outbound group has been available.",
 		[]string{"outbound"},
 		nil,
 	)
 	groupUnavailableDesc = prometheus.NewDesc(
-		"dae_group_unavailable_total",
+		"kaguya_group_unavailable_total",
 		"Transitions of the outbound group from available to unavailable.",
 		[]string{"outbound"},
 		nil,
 	)
 	groupTimestampDesc = prometheus.NewDesc(
-		"dae_group_timestamp_seconds",
+		"kaguya_group_timestamp_seconds",
 		"Unix timestamp of an outbound group availability or selection switch event.",
 		[]string{"outbound", "event"},
 		nil,
 	)
 	groupSelectionSwitchesDesc = prometheus.NewDesc(
-		"dae_group_selection_switches_total",
+		"kaguya_group_selection_switches_total",
 		"Cumulative outbound group node selection switches by reason.",
 		[]string{"outbound", "reason"},
 		nil,

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package client
 
@@ -13,9 +14,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/internal/testutil"
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
-	"github.com/daeuniverse/dae/pkg/outbound/protocol/hysteria2/internal/protocol"
+	"github.com/LostAttractor/kaguya/internal/testutil"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol/hysteria2/internal/protocol"
 )
 
 func TestDatagramAdmissionDoesNotWait(t *testing.T) {

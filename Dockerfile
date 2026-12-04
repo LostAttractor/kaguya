@@ -12,7 +12,7 @@ RUN ln -s ../lib/node_modules/corepack/dist/pnpm.js /usr/local/bin/pnpm
 ARG LLVM_VERSION=23
 ENV PATH="/usr/local/go/bin:${PATH}" \
     CLANG=clang-${LLVM_VERSION} STRIP=llvm-strip-${LLVM_VERSION} LLVM_OBJDUMP=llvm-objdump-${LLVM_VERSION} \
-    CC=/usr/local/bin/dae-musl-cc CGO_ENABLED=1
+    CC=/usr/local/bin/kaguya-musl-cc CGO_ENABLED=1
 WORKDIR /build/
 # The Debian image records the signed archive snapshot used to produce its rootfs.
 RUN set -eu; \
@@ -35,17 +35,17 @@ RUN pnpm install --frozen-lockfile
 ARG TARGETARCH
 ARG TARGETVARIANT
 COPY scripts/setup-musl.sh scripts/setup-mips64-softfloat.sh scripts/musl-cross.sha256 scripts/
-RUN cc=$(GOARCH="$TARGETARCH" GOARM="${TARGETVARIANT#v}" scripts/setup-musl.sh /opt/dae-musl) \
+RUN cc=$(GOARCH="$TARGETARCH" GOARM="${TARGETVARIANT#v}" scripts/setup-musl.sh /opt/kaguya-musl) \
     && ln -s "$cc" "$CC"
 COPY . .
 ARG VERSION=unstable-0.nogit
 ARG SOURCE_DATE_EPOCH
 RUN export GOARCH="$TARGETARCH" GOARM="${TARGETVARIANT#v}" \
-    && GOWORK=off make OUTPUT=dae VERSION="$VERSION" GOFLAGS="-buildvcs=false" STATIC=y PLUGINS_CONFIG=plugins.cfg.example \
-    && scripts/check-static.sh dae
+    && GOWORK=off make OUTPUT=kaguya VERSION="$VERSION" GOFLAGS="-buildvcs=false" STATIC=y PLUGINS_CONFIG=plugins.cfg.example \
+    && scripts/check-static.sh kaguya
 
 FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
-COPY --from=builder /build/dae /usr/local/bin/dae
+COPY --from=builder /build/kaguya /usr/local/bin/kaguya
 
-ENTRYPOINT ["dae"]
-CMD ["run", "-c", "/etc/dae/config.dae"]
+ENTRYPOINT ["kaguya"]
+CMD ["run", "-c", "/etc/kaguya/config.kaguya"]

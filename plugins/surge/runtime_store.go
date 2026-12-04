@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package surge
 
@@ -16,9 +17,9 @@ import (
 	"sync/atomic"
 	"weak"
 
-	"github.com/daeuniverse/dae/common/fileio"
-	"github.com/daeuniverse/dae/common/macaddr"
-	"github.com/daeuniverse/dae/common/persist"
+	"github.com/LostAttractor/kaguya/common/fileio"
+	"github.com/LostAttractor/kaguya/common/macaddr"
+	"github.com/LostAttractor/kaguya/common/persist"
 )
 
 // ctxRWLock is a context-cancellable reader-writer lock with writer priority.

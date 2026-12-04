@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package apiserver
 
@@ -14,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/api"
+	"github.com/LostAttractor/kaguya/api"
 )
 
 func trafficSeriesRequest(t *testing.T, h http.Handler, path, body, auth string, local bool) *httptest.ResponseRecorder {
@@ -29,10 +30,10 @@ func trafficSeriesRequest(t *testing.T, h http.Handler, path, body, auth string,
 	req.RemoteAddr = "192.0.2.2:45000"
 	var addr net.Addr = &net.TCPAddr{IP: net.ParseIP("192.0.2.1"), Port: 9080}
 	if local {
-		addr = &net.UnixAddr{Net: "unix", Name: "dae.sock"}
+		addr = &net.UnixAddr{Net: "unix", Name: "kaguya.sock"}
 	}
 	req = req.WithContext(context.WithValue(t.Context(), http.LocalAddrContextKey, addr))
-	req.Header.Set("X-Dae-API", "1")
+	req.Header.Set("X-Kaguya-API", "1")
 	if auth != "" {
 		req.Header.Set("Authorization", auth)
 	}

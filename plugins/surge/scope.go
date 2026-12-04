@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package surge
 
@@ -10,7 +11,7 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/daeuniverse/dae/component/plugin"
+	"github.com/LostAttractor/kaguya/component/plugin"
 )
 
 // Keep Surge's ordered exclusions, :0 wildcard and HTTP-port exception inside

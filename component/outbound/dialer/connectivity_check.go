@@ -1,19 +1,20 @@
 /*
  * SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (c) 2022-2025, daeuniverse Organization <dae@v2raya.org>
+ * Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
  */
 
 package dialer
 
 import (
 	"context"
-	"github.com/daeuniverse/dae/component/outbound/internal/checktime"
+	"github.com/LostAttractor/kaguya/component/outbound/internal/checktime"
 	mathrand "math/rand/v2"
 	"time"
 
-	"github.com/daeuniverse/dae/api"
-	"github.com/daeuniverse/dae/common"
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
+	"github.com/LostAttractor/kaguya/api"
+	"github.com/LostAttractor/kaguya/common"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy"
 	log "github.com/sirupsen/logrus"
 )
 

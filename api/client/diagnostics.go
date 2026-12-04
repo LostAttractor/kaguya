@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package client
 
@@ -7,7 +8,7 @@ import (
 	"fmt"
 	"net/url"
 
-	"github.com/daeuniverse/dae/api"
+	"github.com/LostAttractor/kaguya/api"
 )
 
 func (c *Client) Explain(ctx context.Context, request api.ExplainRequest, self bool) (*api.ExplainResponse, error) {

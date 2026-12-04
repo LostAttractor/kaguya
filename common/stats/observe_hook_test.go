@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package stats
 
@@ -6,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/api"
-	"github.com/daeuniverse/dae/common"
+	"github.com/LostAttractor/kaguya/api"
+	"github.com/LostAttractor/kaguya/common"
 	"github.com/prometheus/client_golang/prometheus"
 )
 
@@ -72,7 +73,7 @@ func TestRecordGeoTrafficExportsBoundedISOPrometheusMetrics(t *testing.T) {
 	}
 	got := map[string]float64{}
 	for _, fam := range families {
-		if fam.GetName() != "dae_geo_traffic_bytes_total" {
+		if fam.GetName() != "kaguya_geo_traffic_bytes_total" {
 			continue
 		}
 		for _, m := range fam.GetMetric() {

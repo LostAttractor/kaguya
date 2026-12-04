@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package outbound
 
@@ -9,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/component/outbound/dialer"
-	"github.com/daeuniverse/dae/config"
+	"github.com/LostAttractor/kaguya/component/outbound/dialer"
+	"github.com/LostAttractor/kaguya/config"
 )
 
 func TestBuildPathIgnoresEmbeddedVMessDisplayName(t *testing.T) {
@@ -93,7 +94,7 @@ func TestBuildPathSharesEquivalentRuntime(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	option := &dialer.GlobalOption{SoMarkFromDae: 0x100, CheckInterval: time.Minute}
+	option := &dialer.GlobalOption{SoMarkFromKaguya: 0x100, CheckInterval: time.Minute}
 	first, err := set.BuildPath(NodePath(set.nodeInfos[0]), option, "first-group")
 	if err != nil {
 		t.Fatal(err)
@@ -102,7 +103,7 @@ func TestBuildPathSharesEquivalentRuntime(t *testing.T) {
 	path := NodePath(set.nodeInfos[1])
 	path.Entry.Mark = new(uint32(0x100))
 	path.Annotation = &dialer.Annotation{Priority: 2, AddLatency: time.Second}
-	otherOption := &dialer.GlobalOption{SoMarkFromDae: 0x100, CheckInterval: time.Minute, CheckTolerance: time.Second}
+	otherOption := &dialer.GlobalOption{SoMarkFromKaguya: 0x100, CheckInterval: time.Minute, CheckTolerance: time.Second}
 	second, err := set.BuildPath(path, otherOption, "second-group")
 	if err != nil {
 		t.Fatal(err)

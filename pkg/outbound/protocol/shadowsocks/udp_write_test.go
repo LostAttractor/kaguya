@@ -8,7 +8,7 @@ import (
 	"net"
 	"testing"
 
-	"github.com/daeuniverse/dae/pkg/outbound/ciphers"
+	"github.com/LostAttractor/kaguya/pkg/outbound/ciphers"
 	"golang.org/x/crypto/hkdf"
 )
 

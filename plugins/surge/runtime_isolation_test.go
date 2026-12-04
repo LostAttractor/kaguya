@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package surge
 
@@ -200,7 +201,7 @@ func TestRuntimeNativeModulesAndFilesystemUnavailable(t *testing.T) {
 	r := testRuntime(t, RuntimeOptions{})
 	result, err := r.Run(context.Background(), fmt.Sprintf(`
 (async () => {
-  for (const name of ["std", "os", "require", "process", "Deno", "readFile", "loadScript", "__daeHost"])
+  for (const name of ["std", "os", "require", "process", "Deno", "readFile", "loadScript", "__kaguyaHost"])
     if (typeof globalThis[name] !== "undefined") throw Error("unexpected native capability: " + name);
   for (const name of ["std", "os", "fs", "node:fs", %q]) {
     let loaded = false;

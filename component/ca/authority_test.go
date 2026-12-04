@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package ca
 
@@ -25,7 +26,7 @@ func testAuthority(t *testing.T) (*Authority, string, string) {
 	t.Helper()
 	dir := t.TempDir()
 	certPath, keyPath := filepath.Join(dir, "ca.pem"), filepath.Join(dir, "ca.key")
-	if err := Generate(certPath, keyPath, "dae test CA", 48*time.Hour); err != nil {
+	if err := Generate(certPath, keyPath, "Kaguya test CA", 48*time.Hour); err != nil {
 		t.Fatal(err)
 	}
 	a, err := Load(certPath, keyPath)

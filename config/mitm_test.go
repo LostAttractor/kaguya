@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/daeuniverse/dae/common/consts"
-	"github.com/daeuniverse/dae/pkg/config_parser"
+	"github.com/LostAttractor/kaguya/common/consts"
+	"github.com/LostAttractor/kaguya/pkg/config_parser"
 )
 
 func TestMITMConfigRoundTrip(t *testing.T) {

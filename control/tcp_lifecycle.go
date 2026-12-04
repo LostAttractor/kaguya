@@ -1,6 +1,6 @@
 /*
  * SPDX-License-Identifier: AGPL-3.0-only
- * Copyright (c) 2022-2026, daeuniverse Organization <dae@v2raya.org>
+ * Copyright (c) 2022-2026, kaguyauniverse Organization <kaguya@v2raya.org>
  */
 
 package control
@@ -10,7 +10,7 @@ import (
 	"net"
 	"sync"
 
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy"
 	log "github.com/sirupsen/logrus"
 )
 

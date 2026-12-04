@@ -27,7 +27,7 @@ let
     };
 in
 {
-  name = "dae-kernel-proxy";
+  name = "kaguya-kernel-proxy";
 
   defaults = { pkgs, ... }: {
     networking.firewall.enable = false;
@@ -40,7 +40,7 @@ in
 
     gateway = { pkgs, lib, ... }: {
       imports = [
-        self.nixosModules.dae
+        self.nixosModules.kaguya
         (listener {
           inherit pkgs lib;
           addresses = [
@@ -61,8 +61,8 @@ in
         "net.ipv4.ip_forward" = 1;
         "net.ipv6.conf.all.forwarding" = 1;
       };
-      systemd.services.dae.wantedBy = lib.mkForce [ ];
-      services.dae = {
+      systemd.services.kaguya.wantedBy = lib.mkForce [ ];
+      services.kaguya = {
         enable = true;
         config = ''
           global {
@@ -179,8 +179,8 @@ in
             probe(source, targets, 3, source.succeed, mode="blocked")
 
     with subtest("LAN ingress and WAN egress after daemon readiness"):
-        gateway.succeed("systemctl start dae.service")
-        gateway.wait_for_unit("dae.service")
+        gateway.succeed("systemctl start kaguya.service")
+        gateway.wait_for_unit("kaguya.service")
         probe(client, ("${lan4}", "${lan6}"), 2, client.wait_until_succeeds)
         for source in (client, gateway):
             probe(source, targets, 3, source.succeed)
@@ -188,18 +188,18 @@ in
     with subtest("kernel and userspace decisions reach the default traffic log"):
         client.succeed("python3 /etc/datapath.py blocked 3 ${peer4} tcp 18081")
         def expect_route(*fields):
-            gateway.wait_until_succeeds("journalctl -u dae.service -o cat --no-pager | " +
+            gateway.wait_until_succeeds("journalctl -u kaguya.service -o cat --no-pager | " +
                 " | ".join(f"grep -F '{field}'" for field in ("level=info", "msg=route", *fields)), timeout=20)
         expect_route("datapath=kernel", "outbound=direct", "destination=${lan4}:${toString echoPort}")
         expect_route("datapath=kernel", "action=block", "destination=${peer4}:18081")
         expect_route("outbound=relay", "destination=${peer4}:${toString echoPort}")
 
     with subtest("reload removes IPv6 proxying but preserves IPv4 proxying"):
-        pid = gateway.succeed("systemctl show -p MainPID --value dae.service").strip()
-        gateway.succeed("sed -i \"s/, '${peer6}'//\" /etc/dae/config.dae")
-        gateway.succeed("systemctl reload dae.service")
-        gateway.wait_for_unit("dae.service")
-        assert gateway.succeed("systemctl show -p MainPID --value dae.service").strip() == pid
+        pid = gateway.succeed("systemctl show -p MainPID --value kaguya.service").strip()
+        gateway.succeed("sed -i \"s/, '${peer6}'//\" /etc/kaguya/config.kaguya")
+        gateway.succeed("systemctl reload kaguya.service")
+        gateway.wait_for_unit("kaguya.service")
+        assert gateway.succeed("systemctl show -p MainPID --value kaguya.service").strip() == pid
         for source in (client, gateway):
             probe(source, ("${peer4}",), 3, source.succeed)
             probe(source, ("${peer6}",), 3, source.succeed, mode="blocked")

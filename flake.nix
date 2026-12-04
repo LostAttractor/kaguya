@@ -1,5 +1,5 @@
 {
-  description = "dae, a Linux high-performance transparent proxy solution based on eBPF";
+  description = "Kaguya, a Linux high-performance transparent proxy solution based on eBPF";
 
   inputs = {
     # Kernel headers and the Go forks are pinned as submodules.
@@ -23,12 +23,12 @@
     in
     {
       packages = forAllSystems (system: rec {
-        dae = nixpkgs.legacyPackages.${system}.callPackage ./nix/package.nix { inherit version; };
-        default = dae;
+        kaguya = nixpkgs.legacyPackages.${system}.callPackage ./nix/package.nix { inherit version; };
+        default = kaguya;
       });
 
-      nixosModules.dae = import ./nix/module.nix self;
-      nixosModules.default = self.nixosModules.dae;
+      nixosModules.kaguya = import ./nix/module.nix self;
+      nixosModules.default = self.nixosModules.kaguya;
 
       checks = forAllSystems (
         system:

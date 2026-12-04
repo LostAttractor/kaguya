@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
@@ -13,8 +14,8 @@ import (
 
 	"github.com/cilium/ebpf"
 	"github.com/cilium/ebpf/link"
-	"github.com/daeuniverse/dae/common"
-	"github.com/daeuniverse/dae/component/plugin"
+	"github.com/LostAttractor/kaguya/common"
+	"github.com/LostAttractor/kaguya/component/plugin"
 	"github.com/vishvananda/netlink"
 	"github.com/vishvananda/netns"
 	"golang.org/x/sys/unix"
@@ -27,9 +28,9 @@ func TestDNSMetadataChannelIntegration(t *testing.T) {
 	for _, kind := range []string{"netkit", "veth"} {
 		for _, lan := range []bool{false, true} {
 			t.Run(fmt.Sprintf("%s/LAN=%v", kind, lan), func(t *testing.T) {
-				withInternalLinkDatapath(t, kind, lan, func(ns *DaeNetns, objects *bpfObjects, _ []link.Link) {
+				withInternalLinkDatapath(t, kind, lan, func(ns *KaguyaNetns, objects *bpfObjects, _ []link.Link) {
 					if _, err := ns.With(func() (struct{}, error) {
-						return struct{}{}, netlink.LinkSetMTU(ns.dae0peer, 1280)
+						return struct{}{}, netlink.LinkSetMTU(ns.kaguya0peer, 1280)
 					}); err != nil {
 						t.Fatal(err)
 					}
@@ -58,7 +59,7 @@ func TestDNSLargeRequestIntegration(t *testing.T) {
 	for _, kind := range []string{"netkit", "veth"} {
 		for _, lan := range []bool{false, true} {
 			t.Run(fmt.Sprintf("%s/LAN=%v", kind, lan), func(t *testing.T) {
-				withInternalLinkDatapath(t, kind, lan, func(ns *DaeNetns, objects *bpfObjects, _ []link.Link) {
+				withInternalLinkDatapath(t, kind, lan, func(ns *KaguyaNetns, objects *bpfObjects, _ []link.Link) {
 					must := func(err error) {
 						t.Helper()
 						if err != nil {
@@ -70,7 +71,7 @@ func TestDNSLargeRequestIntegration(t *testing.T) {
 					defer clientNS.Close()
 					defer func() { must(netns.Set(clientNS)) }()
 					// Test complete large requests without widening fragment support; veth does not fragment oversized packets.
-					for _, namespace := range []netns.NsHandle{ns.hostNs, ns.daeNs, clientNS} {
+					for _, namespace := range []netns.NsHandle{ns.hostNs, ns.kaguyaNs, clientNS} {
 						must(netns.Set(namespace))
 						links, err := netlink.LinkList()
 						must(err)
@@ -94,7 +95,7 @@ func TestDNSQueuedSourceIntegration(t *testing.T) {
 	for _, kind := range []string{"netkit", "veth"} {
 		for _, family := range []string{"4", "6"} {
 			t.Run(kind+"/IPv"+family, func(t *testing.T) {
-				withInternalLinkDatapath(t, kind, true, func(ns *DaeNetns, objects *bpfObjects, _ []link.Link) {
+				withInternalLinkDatapath(t, kind, true, func(ns *KaguyaNetns, objects *bpfObjects, _ []link.Link) {
 					testDNSQueuedSources(t, ns, objects, family)
 				})
 			})
@@ -102,7 +103,7 @@ func TestDNSQueuedSourceIntegration(t *testing.T) {
 	}
 }
 
-func testDNSQueuedSources(t *testing.T, ns *DaeNetns, objects *bpfObjects, family string) {
+func testDNSQueuedSources(t *testing.T, ns *KaguyaNetns, objects *bpfObjects, family string) {
 	t.Helper()
 	must := func(err error) {
 		t.Helper()
@@ -186,7 +187,7 @@ func testDNSQueuedSources(t *testing.T, ns *DaeNetns, objects *bpfObjects, famil
 	}
 }
 
-func dnsMetadataListener(t *testing.T, ns *DaeNetns, objects *bpfObjects, family string) *net.UDPConn {
+func dnsMetadataListener(t *testing.T, ns *KaguyaNetns, objects *bpfObjects, family string) *net.UDPConn {
 	t.Helper()
 	listener, err := ns.With(func() (net.PacketConn, error) {
 		lc := tproxyListenConfig()
@@ -229,10 +230,10 @@ func receiveDNSMetadata(t *testing.T, listener *net.UDPConn, objects *bpfObjects
 	return buf[:n], source, identity
 }
 
-func dnsMetadataReplyPlane(ns *DaeNetns, objects *bpfObjects) (*ControlPlane, func()) {
-	previousNS, previousPool := daeNetns, DefaultAnyfromPool
+func dnsMetadataReplyPlane(ns *KaguyaNetns, objects *bpfObjects) (*ControlPlane, func()) {
+	previousNS, previousPool := kaguyaNetns, DefaultAnyfromPool
 	pool := NewAnyfromPool()
-	daeNetns, DefaultAnyfromPool = ns, pool
+	kaguyaNetns, DefaultAnyfromPool = ns, pool
 	return &ControlPlane{core: &controlPlaneCore{bpf: &BPFState{bpfObjects: objects}}}, func() {
 		pool.mu.Lock()
 		for _, socket := range pool.pool {
@@ -240,11 +241,11 @@ func dnsMetadataReplyPlane(ns *DaeNetns, objects *bpfObjects) (*ControlPlane, fu
 			socket.Close()
 		}
 		pool.mu.Unlock()
-		daeNetns, DefaultAnyfromPool = previousNS, previousPool
+		kaguyaNetns, DefaultAnyfromPool = previousNS, previousPool
 	}
 }
 
-func testDNSMetadataChannel(t *testing.T, ns *DaeNetns, objects *bpfObjects, family string, lan, raw bool, size, querySize int) {
+func testDNSMetadataChannel(t *testing.T, ns *KaguyaNetns, objects *bpfObjects, family string, lan, raw bool, size, querySize int) {
 	t.Helper()
 	plane, cleanup := dnsMetadataReplyPlane(ns, objects)
 	defer cleanup()

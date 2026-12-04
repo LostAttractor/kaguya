@@ -12,8 +12,8 @@ import (
 	"os"
 	"testing"
 
-	"github.com/daeuniverse/dae/pkg/outbound/common"
-	"github.com/daeuniverse/dae/pkg/outbound/protocol"
+	"github.com/LostAttractor/kaguya/pkg/outbound/common"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol"
 )
 
 func testAEAD(t testing.TB) cipher.AEAD {

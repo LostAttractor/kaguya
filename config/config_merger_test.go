@@ -1,6 +1,6 @@
 /*
  * SPDX-License-Identifier: AGPL-3.0-only
- * Copyright (c) 2022-2026, daeuniverse Organization <dae@v2raya.org>
+ * Copyright (c) 2022-2026, kaguyauniverse Organization <kaguya@v2raya.org>
  */
 
 package config
@@ -17,7 +17,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/daeuniverse/dae/common/resource"
+	"github.com/LostAttractor/kaguya/common/resource"
 )
 
 func writeConfigFile(t *testing.T, path, content string) {
@@ -32,9 +32,9 @@ func writeConfigFile(t *testing.T, path, content string) {
 
 func TestMergerSyntaxErrorPreservesLocationWithoutSecrets(t *testing.T) {
 	dir := t.TempDir()
-	entry := filepath.Join(dir, "config.dae")
-	child := filepath.Join(dir, "nodes.dae")
-	writeConfigFile(t, entry, "include { nodes.dae }\n")
+	entry := filepath.Join(dir, "config.kaguya")
+	child := filepath.Join(dir, "nodes.kaguya")
+	writeConfigFile(t, entry, "include { nodes.kaguya }\n")
 	writeConfigFile(t, child, "node {\n 'trojan://password-secret@example.com:443' (\n}\n")
 	_, _, err := NewMerger(entry).Merge()
 	if err == nil || !strings.Contains(err.Error(), child) || !strings.Contains(err.Error(), "line 3:") {
@@ -46,7 +46,7 @@ func TestMergerSyntaxErrorPreservesLocationWithoutSecrets(t *testing.T) {
 }
 
 func TestMergerInvalidIncludeDoesNotEchoConfiguration(t *testing.T) {
-	entry := filepath.Join(t.TempDir(), "config.dae")
+	entry := filepath.Join(t.TempDir(), "config.kaguya")
 	writeConfigFile(t, entry, "include { nested { api_key: 'password-secret' } }\n")
 	_, _, err := NewMerger(entry).Merge()
 	if err == nil || !strings.Contains(err.Error(), entry) || !strings.Contains(err.Error(), "expected a configuration file path or glob pattern") {
@@ -59,13 +59,13 @@ func TestMergerInvalidIncludeDoesNotEchoConfiguration(t *testing.T) {
 
 func TestMergerSupportsAbsoluteIncludeWithinEntryDirectory(t *testing.T) {
 	dir := t.TempDir()
-	child := filepath.Join(dir, "config.d", "global.dae")
-	entry := filepath.Join(dir, "config.dae")
+	child := filepath.Join(dir, "config.d", "global.kaguya")
+	entry := filepath.Join(dir, "config.kaguya")
 	writeConfigFile(t, child, "global {}\n")
 	writeConfigFile(t, entry, fmt.Sprintf("include {\n%s\n}\nrouting { fallback: direct }\n", child))
 	t.Chdir(dir)
 
-	merger := NewMerger(filepath.Join(".", "config.dae"))
+	merger := NewMerger(filepath.Join(".", "config.kaguya"))
 	if !filepath.IsAbs(merger.entry) || merger.entry != filepath.Clean(merger.entry) || merger.entryDir != filepath.Clean(dir) {
 		t.Fatalf("merger paths were not normalized: entry=%q entryDir=%q", merger.entry, merger.entryDir)
 	}
@@ -85,8 +85,8 @@ func TestMergerSupportsAbsoluteIncludeWithinEntryDirectory(t *testing.T) {
 
 func TestMergerRejectsAbsoluteIncludeOutsideEntryDirectory(t *testing.T) {
 	dir := t.TempDir()
-	outside := filepath.Join(t.TempDir(), "outside.dae")
-	entry := filepath.Join(dir, "config.dae")
+	outside := filepath.Join(t.TempDir(), "outside.kaguya")
+	entry := filepath.Join(dir, "config.kaguya")
 	writeConfigFile(t, outside, "global {}\n")
 	writeConfigFile(t, entry, fmt.Sprintf("include {\n%s\n}\nrouting { fallback: direct }\n", outside))
 
@@ -98,9 +98,9 @@ func TestMergerRejectsAbsoluteIncludeOutsideEntryDirectory(t *testing.T) {
 func TestMergerRejectsRelativeParentInclude(t *testing.T) {
 	base := t.TempDir()
 	dir := filepath.Join(base, "config")
-	entry := filepath.Join(dir, "config.dae")
-	writeConfigFile(t, filepath.Join(base, "outside.dae"), "global {}\n")
-	writeConfigFile(t, entry, "include { ../outside.dae }\nrouting { fallback: direct }\n")
+	entry := filepath.Join(dir, "config.kaguya")
+	writeConfigFile(t, filepath.Join(base, "outside.kaguya"), "global {}\n")
+	writeConfigFile(t, entry, "include { ../outside.kaguya }\nrouting { fallback: direct }\n")
 
 	if _, _, err := NewMerger(entry).Merge(); err == nil {
 		t.Fatal("relative parent include was accepted")
@@ -109,9 +109,9 @@ func TestMergerRejectsRelativeParentInclude(t *testing.T) {
 
 func TestMergerPreservesRelativeIncludes(t *testing.T) {
 	dir := t.TempDir()
-	entry := filepath.Join(dir, "config.dae")
-	writeConfigFile(t, filepath.Join(dir, "config.d", "global.dae"), "global {}\n")
-	writeConfigFile(t, entry, "include { config.d/*.dae }\nrouting { fallback: direct }\n")
+	entry := filepath.Join(dir, "config.kaguya")
+	writeConfigFile(t, filepath.Join(dir, "config.d", "global.kaguya"), "global {}\n")
+	writeConfigFile(t, entry, "include { config.d/*.kaguya }\nrouting { fallback: direct }\n")
 
 	sections, _, err := NewMerger(entry).Merge()
 	if err != nil {
@@ -124,9 +124,9 @@ func TestMergerPreservesRelativeIncludes(t *testing.T) {
 
 func TestMergerAllowsDotDotPrefixedPathComponent(t *testing.T) {
 	dir := t.TempDir()
-	entry := filepath.Join(dir, "config.dae")
-	writeConfigFile(t, filepath.Join(dir, "..foo", "global.dae"), "global {}\n")
-	writeConfigFile(t, entry, "include { ..foo/*.dae }\nrouting { fallback: direct }\n")
+	entry := filepath.Join(dir, "config.kaguya")
+	writeConfigFile(t, filepath.Join(dir, "..foo", "global.kaguya"), "global {}\n")
+	writeConfigFile(t, entry, "include { ..foo/*.kaguya }\nrouting { fallback: direct }\n")
 
 	sections, _, err := NewMerger(entry).Merge()
 	if err != nil {
@@ -140,12 +140,12 @@ func TestMergerAllowsDotDotPrefixedPathComponent(t *testing.T) {
 func TestMergerRejectsSymlinkEscape(t *testing.T) {
 	dir := t.TempDir()
 	outside := t.TempDir()
-	entry := filepath.Join(dir, "config.dae")
-	writeConfigFile(t, filepath.Join(outside, "global.dae"), "global {}\n")
+	entry := filepath.Join(dir, "config.kaguya")
+	writeConfigFile(t, filepath.Join(outside, "global.kaguya"), "global {}\n")
 	if err := os.Symlink(outside, filepath.Join(dir, "config.d")); err != nil {
 		t.Fatal(err)
 	}
-	writeConfigFile(t, entry, "include { config.d/*.dae }\nrouting { fallback: direct }\n")
+	writeConfigFile(t, entry, "include { config.d/*.kaguya }\nrouting { fallback: direct }\n")
 
 	if _, _, err := NewMerger(entry).Merge(); err == nil {
 		t.Fatal("include through a symlink outside the entry directory was accepted")
@@ -154,12 +154,12 @@ func TestMergerRejectsSymlinkEscape(t *testing.T) {
 
 func TestMergerAllowsSymlinkWithinEntryDirectory(t *testing.T) {
 	dir := t.TempDir()
-	entry := filepath.Join(dir, "config.dae")
-	writeConfigFile(t, filepath.Join(dir, "config.d", "global.dae"), "global {}\n")
-	if err := os.Symlink(filepath.Join("config.d", "global.dae"), filepath.Join(dir, "global.dae")); err != nil {
+	entry := filepath.Join(dir, "config.kaguya")
+	writeConfigFile(t, filepath.Join(dir, "config.d", "global.kaguya"), "global {}\n")
+	if err := os.Symlink(filepath.Join("config.d", "global.kaguya"), filepath.Join(dir, "global.kaguya")); err != nil {
 		t.Fatal(err)
 	}
-	writeConfigFile(t, entry, "include { global.dae }\nrouting { fallback: direct }\n")
+	writeConfigFile(t, entry, "include { global.kaguya }\nrouting { fallback: direct }\n")
 
 	sections, _, err := NewMerger(entry).Merge()
 	if err != nil {
@@ -172,13 +172,13 @@ func TestMergerAllowsSymlinkWithinEntryDirectory(t *testing.T) {
 
 func TestMergerAllowsAbsoluteSymlinkWithinEntryDirectory(t *testing.T) {
 	dir := t.TempDir()
-	entry := filepath.Join(dir, "config.dae")
-	child := filepath.Join(dir, "config.d", "global.dae")
+	entry := filepath.Join(dir, "config.kaguya")
+	child := filepath.Join(dir, "config.d", "global.kaguya")
 	writeConfigFile(t, child, "global {}\n")
-	if err := os.Symlink(child, filepath.Join(dir, "global.dae")); err != nil {
+	if err := os.Symlink(child, filepath.Join(dir, "global.kaguya")); err != nil {
 		t.Fatal(err)
 	}
-	writeConfigFile(t, entry, "include { global.dae }\nrouting { fallback: direct }\n")
+	writeConfigFile(t, entry, "include { global.kaguya }\nrouting { fallback: direct }\n")
 
 	sections, _, err := NewMerger(entry).Merge()
 	if err != nil {
@@ -191,10 +191,10 @@ func TestMergerAllowsAbsoluteSymlinkWithinEntryDirectory(t *testing.T) {
 
 func TestMergerAllowsEntrySymlinkOutsideEntryDirectory(t *testing.T) {
 	dir := t.TempDir()
-	target := filepath.Join(t.TempDir(), "generated.dae")
-	writeConfigFile(t, filepath.Join(dir, "global.dae"), "global {}\n")
-	writeConfigFile(t, target, "include { global.dae }\nrouting { fallback: direct }\n")
-	entry := filepath.Join(dir, "config.dae")
+	target := filepath.Join(t.TempDir(), "generated.kaguya")
+	writeConfigFile(t, filepath.Join(dir, "global.kaguya"), "global {}\n")
+	writeConfigFile(t, target, "include { global.kaguya }\nrouting { fallback: direct }\n")
+	entry := filepath.Join(dir, "config.kaguya")
 	if err := os.Symlink(target, entry); err != nil {
 		t.Fatal(err)
 	}
@@ -214,20 +214,20 @@ func TestMergerIncludesEachFileOnce(t *testing.T) {
 		want                          []string
 		files                         int
 	}{
-		{name: "duplicate", includes: "shared.dae shared.dae", want: []string{"root", "shared"}, files: 2},
-		{name: "normalized duplicate", includes: "shared.dae ./shared.dae", want: []string{"root", "shared"}, files: 2},
-		{name: "normalized duplicate glob", includes: "s*.dae ./s*.dae s*.dae", want: []string{"root", "shared"}, files: 2},
-		{name: "overlapping glob", includes: "shared.dae s*.dae", want: []string{"root", "shared"}, files: 2},
-		{name: "diamond", includes: "left.dae right.dae shared.dae", want: []string{"root", "left", "shared", "right"}, files: 4},
-		{name: "repeated sections", includes: "left.dae", extraSections: "global { lan_interface: second }\ninclude { right.dae }\n", want: []string{"root", "second", "left", "shared", "right"}, files: 4},
+		{name: "duplicate", includes: "shared.kaguya shared.kaguya", want: []string{"root", "shared"}, files: 2},
+		{name: "normalized duplicate", includes: "shared.kaguya ./shared.kaguya", want: []string{"root", "shared"}, files: 2},
+		{name: "normalized duplicate glob", includes: "s*.kaguya ./s*.kaguya s*.kaguya", want: []string{"root", "shared"}, files: 2},
+		{name: "overlapping glob", includes: "shared.kaguya s*.kaguya", want: []string{"root", "shared"}, files: 2},
+		{name: "diamond", includes: "left.kaguya right.kaguya shared.kaguya", want: []string{"root", "left", "shared", "right"}, files: 4},
+		{name: "repeated sections", includes: "left.kaguya", extraSections: "global { lan_interface: second }\ninclude { right.kaguya }\n", want: []string{"root", "second", "left", "shared", "right"}, files: 4},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			dir := t.TempDir()
-			entry := filepath.Join(dir, "config.dae")
+			entry := filepath.Join(dir, "config.kaguya")
 			writeConfigFile(t, entry, "include { "+test.includes+" }\nglobal { lan_interface: root }\n"+test.extraSections+"routing { fallback: direct }\n")
-			writeConfigFile(t, filepath.Join(dir, "shared.dae"), "global { lan_interface: shared }\n")
-			writeConfigFile(t, filepath.Join(dir, "left.dae"), "include { shared.dae }\nglobal { lan_interface: left }\n")
-			writeConfigFile(t, filepath.Join(dir, "right.dae"), "include { shared.dae }\nglobal { lan_interface: right }\n")
+			writeConfigFile(t, filepath.Join(dir, "shared.kaguya"), "global { lan_interface: shared }\n")
+			writeConfigFile(t, filepath.Join(dir, "left.kaguya"), "include { shared.kaguya }\nglobal { lan_interface: left }\n")
+			writeConfigFile(t, filepath.Join(dir, "right.kaguya"), "include { shared.kaguya }\nglobal { lan_interface: right }\n")
 			merger := NewMerger(entry)
 			for range 2 {
 				sections, entries, err := merger.Merge()
@@ -248,9 +248,9 @@ func TestMergerIncludesEachFileOnce(t *testing.T) {
 
 func TestMergerPreservesEmptySections(t *testing.T) {
 	dir := t.TempDir()
-	entry := filepath.Join(dir, "config.dae")
-	writeConfigFile(t, entry, "include { child.dae }\nglobal {}\ngroup {}\ngroup {}\n")
-	writeConfigFile(t, filepath.Join(dir, "child.dae"), "node {}\n")
+	entry := filepath.Join(dir, "config.kaguya")
+	writeConfigFile(t, entry, "include { child.kaguya }\nglobal {}\ngroup {}\ngroup {}\n")
+	writeConfigFile(t, filepath.Join(dir, "child.kaguya"), "node {}\n")
 	sections, _, err := NewMerger(entry).Merge()
 	if err != nil || len(sections) != 4 {
 		t.Fatalf("empty sections: count=%d error=%v", len(sections), err)
@@ -267,10 +267,10 @@ func TestMergerPreservesEmptySections(t *testing.T) {
 
 func TestMergerPreservesCircularIncludeDetection(t *testing.T) {
 	dir := t.TempDir()
-	entry := filepath.Join(dir, "config.dae")
-	child := filepath.Join(dir, "config.d", "child.dae")
-	writeConfigFile(t, child, "include { config.dae ./config.dae }\n")
-	writeConfigFile(t, entry, "include { config.d/child.dae ./config.d/*.dae config.d/*.dae }\nglobal {}\nrouting { fallback: direct }\n")
+	entry := filepath.Join(dir, "config.kaguya")
+	child := filepath.Join(dir, "config.d", "child.kaguya")
+	writeConfigFile(t, child, "include { config.kaguya ./config.kaguya }\n")
+	writeConfigFile(t, entry, "include { config.d/child.kaguya ./config.d/*.kaguya config.d/*.kaguya }\nglobal {}\nrouting { fallback: direct }\n")
 
 	merger := NewMerger(entry)
 	if _, _, err := merger.Merge(); !errors.Is(err, ErrCircularInclude) {
@@ -292,21 +292,21 @@ func TestMergerPreservesCircularIncludeDetection(t *testing.T) {
 
 func TestMergerCountsDistinctFilesAtLimit(t *testing.T) {
 	dir := t.TempDir()
-	entry := filepath.Join(dir, "config.dae")
-	writeConfigFile(t, entry, "include { parts/*.dae parts/0000.dae }\nrouting { fallback: direct }\n")
+	entry := filepath.Join(dir, "config.kaguya")
+	writeConfigFile(t, entry, "include { parts/*.kaguya parts/0000.kaguya }\nrouting { fallback: direct }\n")
 	for i := range maxConfigFiles - 1 {
 		content := ""
 		if i == 0 {
 			content = "global {}\n"
 		} else if i == maxConfigFiles-2 {
-			content = "include { parts/0000.dae }\n"
+			content = "include { parts/0000.kaguya }\n"
 		}
-		writeConfigFile(t, filepath.Join(dir, "parts", fmt.Sprintf("%04d.dae", i)), content)
+		writeConfigFile(t, filepath.Join(dir, "parts", fmt.Sprintf("%04d.kaguya", i)), content)
 	}
 	if _, entries, err := Load(entry); err != nil || len(entries) != maxConfigFiles {
 		t.Fatalf("Load at file limit: %d entries, %v", len(entries), err)
 	}
-	writeConfigFile(t, filepath.Join(dir, "parts", "extra.dae"), "")
+	writeConfigFile(t, filepath.Join(dir, "parts", "extra.kaguya"), "")
 	if _, _, err := Load(entry); err == nil || !strings.Contains(err.Error(), "more than") {
 		t.Fatalf("Load over file limit error = %v, want file limit", err)
 	}
@@ -315,22 +315,22 @@ func TestMergerCountsDistinctFilesAtLimit(t *testing.T) {
 func TestMergerRejectsExcessiveIncludeDepth(t *testing.T) {
 	dir := t.TempDir()
 	for depth := 0; depth <= maxIncludeDepth+1; depth++ {
-		path := filepath.Join(dir, fmt.Sprintf("%d.dae", depth))
+		path := filepath.Join(dir, fmt.Sprintf("%d.kaguya", depth))
 		content := "global {}\n"
 		if depth <= maxIncludeDepth {
-			content = fmt.Sprintf("include { %d.dae }\n", depth+1)
+			content = fmt.Sprintf("include { %d.kaguya }\n", depth+1)
 		}
 		writeConfigFile(t, path, content)
 	}
-	if _, _, err := NewMerger(filepath.Join(dir, "0.dae")).Merge(); err == nil || !strings.Contains(err.Error(), "depth exceeds") {
+	if _, _, err := NewMerger(filepath.Join(dir, "0.kaguya")).Merge(); err == nil || !strings.Contains(err.Error(), "depth exceeds") {
 		t.Fatalf("Merge deep include error = %v, want depth limit", err)
 	}
 }
 
 func TestMergeEntryCountsBytesAcrossReads(t *testing.T) {
 	dir := t.TempDir()
-	entry := filepath.Join(dir, "config.dae")
-	child := filepath.Join(dir, "child.dae")
+	entry := filepath.Join(dir, "config.kaguya")
+	child := filepath.Join(dir, "child.kaguya")
 	writeConfigFile(t, entry, "#x")
 	writeConfigFile(t, child, "#y")
 	merge := configMerge{Merger: NewMerger(entry), mergedBytes: maxMergedConfigSize - 2}
@@ -349,23 +349,23 @@ func TestMergeEntryCountsBytesAcrossReads(t *testing.T) {
 
 func TestUnsqueezeEntriesEnforcesFileLimit(t *testing.T) {
 	dir := t.TempDir()
-	writeConfigFile(t, filepath.Join(dir, "a.dae"), "global {}\n")
-	writeConfigFile(t, filepath.Join(dir, "b.dae"), "global {}\n")
-	if _, err := unsqueezeEntries([]string{filepath.Join(dir, "*.dae")}, 1); err == nil || !strings.Contains(err.Error(), "more than") {
+	writeConfigFile(t, filepath.Join(dir, "a.kaguya"), "global {}\n")
+	writeConfigFile(t, filepath.Join(dir, "b.kaguya"), "global {}\n")
+	if _, err := unsqueezeEntries([]string{filepath.Join(dir, "*.kaguya")}, 1); err == nil || !strings.Contains(err.Error(), "more than") {
 		t.Fatalf("unsqueezeEntries error = %v, want file limit", err)
 	}
 }
 
 func TestUnsqueezeEntriesPreservesGlobOrderingWithoutDuplicates(t *testing.T) {
 	dir := t.TempDir()
-	a := filepath.Join(dir, "a.dae")
-	b := filepath.Join(dir, "nested", "b.dae")
+	a := filepath.Join(dir, "a.kaguya")
+	b := filepath.Join(dir, "nested", "b.kaguya")
 	writeConfigFile(t, a, "global {}\n")
 	writeConfigFile(t, b, "global {}\n")
 	writeConfigFile(t, filepath.Join(dir, "nested", "ignored.txt"), "ignored\n")
 
-	nestedPattern := filepath.Join(dir, "*", "*.dae")
-	got, err := unsqueezeEntries([]string{b, nestedPattern, filepath.Join(dir, "*.dae"), nestedPattern}, 2)
+	nestedPattern := filepath.Join(dir, "*", "*.kaguya")
+	got, err := unsqueezeEntries([]string{b, nestedPattern, filepath.Join(dir, "*.kaguya"), nestedPattern}, 2)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -377,14 +377,14 @@ func TestUnsqueezeEntriesPreservesGlobOrderingWithoutDuplicates(t *testing.T) {
 
 func BenchmarkUnsqueezeEntriesRepeatedPatterns(b *testing.B) {
 	dir := b.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "a.dae"), nil, 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "a.kaguya"), nil, 0600); err != nil {
 		b.Fatal(err)
 	}
 	for _, count := range []int{1, 100} {
 		b.Run(fmt.Sprintf("patterns=%d", count), func(b *testing.B) {
 			patterns := make([]string, count)
 			for i := range patterns {
-				patterns[i] = filepath.Join(dir, "*.dae")
+				patterns[i] = filepath.Join(dir, "*.kaguya")
 			}
 			for b.Loop() {
 				entries, err := unsqueezeEntries(patterns, 1)
@@ -398,13 +398,13 @@ func BenchmarkUnsqueezeEntriesRepeatedPatterns(b *testing.B) {
 
 func TestUnsqueezeEntriesAllowsExactFileLimit(t *testing.T) {
 	dir := t.TempDir()
-	writeConfigFile(t, filepath.Join(dir, "b.dae"), "global {}\n")
-	writeConfigFile(t, filepath.Join(dir, "a.dae"), "global {}\n")
-	got, err := unsqueezeEntries([]string{filepath.Join(dir, "*.dae")}, 2)
+	writeConfigFile(t, filepath.Join(dir, "b.kaguya"), "global {}\n")
+	writeConfigFile(t, filepath.Join(dir, "a.kaguya"), "global {}\n")
+	got, err := unsqueezeEntries([]string{filepath.Join(dir, "*.kaguya")}, 2)
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{filepath.Join(dir, "a.dae"), filepath.Join(dir, "b.dae")}
+	want := []string{filepath.Join(dir, "a.kaguya"), filepath.Join(dir, "b.kaguya")}
 	if !slices.Equal(got, want) {
 		t.Fatalf("unsqueezeEntries = %v, want %v", got, want)
 	}
@@ -412,9 +412,9 @@ func TestUnsqueezeEntriesAllowsExactFileLimit(t *testing.T) {
 
 func TestLoadContextFreezesFilesAndIncludeSelection(t *testing.T) {
 	dir := t.TempDir()
-	entry := filepath.Join(dir, "config.dae")
-	child := filepath.Join(dir, "parts", "global.dae")
-	writeConfigFile(t, entry, "include { parts/*.dae future/*.dae }\nrouting { fallback:direct }\n")
+	entry := filepath.Join(dir, "config.kaguya")
+	child := filepath.Join(dir, "parts", "global.kaguya")
+	writeConfigFile(t, entry, "include { parts/*.kaguya future/*.kaguya }\nrouting { fallback:direct }\n")
 	writeConfigFile(t, child, "global { log_level: info }\n")
 	ctx, inputs := resource.WithInputRecording(t.Context())
 	want, files, err := LoadContext(ctx, entry)
@@ -431,8 +431,8 @@ func TestLoadContextFreezesFilesAndIncludeSelection(t *testing.T) {
 	}
 	writeConfigFile(t, entry, "invalid replacement")
 	writeConfigFile(t, child, "global { log_level: warn }\n")
-	writeConfigFile(t, filepath.Join(dir, "parts", "new.dae"), "invalid new include")
-	writeConfigFile(t, filepath.Join(dir, "future", "new.dae"), "invalid previously unmatched include")
+	writeConfigFile(t, filepath.Join(dir, "parts", "new.kaguya"), "invalid new include")
+	writeConfigFile(t, filepath.Join(dir, "future", "new.kaguya"), "invalid previously unmatched include")
 	replay := resource.WithInputReplay(t.Context(), saved)
 	for _, remove := range []bool{false, true} {
 		if remove {
@@ -452,10 +452,10 @@ func TestLoadContextFreezesFilesAndIncludeSelection(t *testing.T) {
 
 func TestConfigPathsAndGlobPreserveNonUTF8Bytes(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "parent-\xff")
-	entry := filepath.Join(dir, "config-\xfe.dae")
-	first := filepath.Join(dir, "parts", "part-\xff.dae")
-	second := filepath.Join(dir, "parts", "part-\xfe.dae")
-	writeConfigFile(t, entry, "include { parts/*.dae absent/*.dae }\n")
+	entry := filepath.Join(dir, "config-\xfe.kaguya")
+	first := filepath.Join(dir, "parts", "part-\xff.kaguya")
+	second := filepath.Join(dir, "parts", "part-\xfe.kaguya")
+	writeConfigFile(t, entry, "include { parts/*.kaguya absent/*.kaguya }\n")
 	writeConfigFile(t, first, "global { log_level: info }\n")
 	writeConfigFile(t, second, "routing { fallback: direct }\n")
 	want, files, err := Load(entry)
@@ -482,7 +482,7 @@ func TestConfigPathsAndGlobPreserveNonUTF8Bytes(t *testing.T) {
 		t.Fatal(err)
 	}
 	writeConfigFile(t, entry, "invalid replacement")
-	writeConfigFile(t, filepath.Join(dir, "parts", "unexpected-\xfd.dae"), "invalid new include")
+	writeConfigFile(t, filepath.Join(dir, "parts", "unexpected-\xfd.kaguya"), "invalid new include")
 	replay := resource.WithInputReplay(t.Context(), saved)
 	for _, remove := range []bool{false, true} {
 		if remove {
@@ -510,7 +510,7 @@ func (c *cancelConfigReadContext) Err() error {
 }
 
 func TestLiveConfigLoadHonorsCancellationDuringMerge(t *testing.T) {
-	entry := filepath.Join(t.TempDir(), "config.dae")
+	entry := filepath.Join(t.TempDir(), "config.kaguya")
 	writeConfigFile(t, entry, "global {}\nrouting { fallback: direct }")
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
@@ -521,7 +521,7 @@ func TestLiveConfigLoadHonorsCancellationDuringMerge(t *testing.T) {
 }
 
 func TestRecordingPreservesConfigPermissionAndSizeChecks(t *testing.T) {
-	entry := filepath.Join(t.TempDir(), "config.dae")
+	entry := filepath.Join(t.TempDir(), "config.kaguya")
 	writeConfigFile(t, entry, "global {}\nrouting { fallback:direct }")
 	if err := os.Chmod(entry, 0644); err != nil {
 		t.Fatal(err)

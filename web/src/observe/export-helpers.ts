@@ -35,7 +35,7 @@ async function postExportDownload(path: string, body: unknown, filename: string)
   try {
     const response = await fetch(url, {
       method: "POST",
-      headers: body === undefined ? { "X-Dae-API": "1" } : { "X-Dae-API": "1", "Content-Type": "application/json" },
+      headers: body === undefined ? { "X-Kaguya-API": "1" } : { "X-Kaguya-API": "1", "Content-Type": "application/json" },
       body: JSON.stringify(body),
       cache: "no-store",
       credentials: loginAvailable ? "include" : "omit",
@@ -61,7 +61,7 @@ async function postExportDownload(path: string, body: unknown, filename: string)
   }
 }
 
-export function downloadKeylog(filter: KeylogExportRequest = {}, filename = "dae-sslkeylog.txt"): Promise<void> {
+export function downloadKeylog(filter: KeylogExportRequest = {}, filename = "kaguya-sslkeylog.txt"): Promise<void> {
   return postExportDownload("/api/moon/keylog/export", Object.keys(filter).length ? filter : undefined, filename);
 }
 
@@ -75,7 +75,7 @@ export async function downloadServerL7Export(
   await postExportDownload(
     "/api/moon/l7/export",
     { exchange_ids: exchangeIds, format, include_bodies: includeBodies },
-    `dae-l7-${stamp}.${format}`,
+    `kaguya-l7-${stamp}.${format}`,
   );
 }
 
@@ -84,10 +84,10 @@ export function downloadClientFlowsExport(flows: readonly FlowRecord[], format: 
   const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
   if (format === "jsonl") {
     const content = flows.map(flow => JSON.stringify(flow)).join("\n") + (flows.length ? "\n" : "");
-    triggerBlobDownload(new Blob([content], { type: "application/x-ndjson" }), `dae-flows-${stamp}.jsonl`);
+    triggerBlobDownload(new Blob([content], { type: "application/x-ndjson" }), `kaguya-flows-${stamp}.jsonl`);
     return;
   }
-  triggerBlobDownload(new Blob([formatClientFlowsCsv(flows)], { type: "text/csv;charset=utf-8" }), `dae-flows-${stamp}.csv`);
+  triggerBlobDownload(new Blob([formatClientFlowsCsv(flows)], { type: "text/csv;charset=utf-8" }), `kaguya-flows-${stamp}.csv`);
 }
 
 export function formatClientFlowsCsv(flows: readonly FlowRecord[]): string {

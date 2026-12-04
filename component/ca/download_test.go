@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package ca
 
@@ -22,8 +23,8 @@ func TestCertificateDownloadsContainOnlyPublicCertificate(t *testing.T) {
 		disposition string
 		body        []byte
 	}{
-		{"/ca.cer", "application/pkix-cert", `attachment; filename="dae-ca.cer"`, a.certificate.Raw},
-		{"/ca.pem", "application/x-pem-file", `attachment; filename="dae-ca.pem"`, CertificatePEM(a.certificate)},
+		{"/ca.cer", "application/pkix-cert", `attachment; filename="kaguya-ca.cer"`, a.certificate.Raw},
+		{"/ca.pem", "application/x-pem-file", `attachment; filename="kaguya-ca.pem"`, CertificatePEM(a.certificate)},
 		{"/ca.mobileconfig", "application/x-apple-aspen-config", "", MobileConfig(a.certificate)},
 	} {
 		t.Run(test.path, func(t *testing.T) {

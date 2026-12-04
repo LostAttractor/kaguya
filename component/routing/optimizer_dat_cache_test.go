@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package routing
 
@@ -14,10 +15,10 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/daeuniverse/dae/common/assets"
-	"github.com/daeuniverse/dae/common/resource"
-	"github.com/daeuniverse/dae/pkg/config_parser"
-	"github.com/daeuniverse/dae/pkg/geodata"
+	"github.com/LostAttractor/kaguya/common/assets"
+	"github.com/LostAttractor/kaguya/common/resource"
+	"github.com/LostAttractor/kaguya/pkg/config_parser"
+	"github.com/LostAttractor/kaguya/pkg/geodata"
 	"google.golang.org/protobuf/proto"
 )
 

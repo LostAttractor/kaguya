@@ -5,7 +5,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy"
 	"io"
 	"net"
 	"net/http"

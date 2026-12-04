@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package handoff
 
@@ -11,7 +12,7 @@ import (
 	"os"
 	"runtime"
 
-	"github.com/daeuniverse/dae/common/fileio"
+	"github.com/LostAttractor/kaguya/common/fileio"
 	"golang.org/x/sys/unix"
 )
 
@@ -78,7 +79,7 @@ func SealedFileSize(file *os.File, maxBytes int64) (int64, error) {
 
 // SealState writes at most 64 KiB of JSON into an immutable, CLOEXEC memfd.
 func SealState(value any) (_ *os.File, resultErr error) {
-	file, err := NewSealableFile("dae-handoff")
+	file, err := NewSealableFile("kaguya-handoff")
 	if err != nil {
 		return nil, err
 	}

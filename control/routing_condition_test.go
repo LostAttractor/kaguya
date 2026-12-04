@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
@@ -12,10 +13,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/daeuniverse/dae/api"
-	"github.com/daeuniverse/dae/common/consts"
-	"github.com/daeuniverse/dae/config"
-	"github.com/daeuniverse/dae/pkg/geodata"
+	"github.com/LostAttractor/kaguya/api"
+	"github.com/LostAttractor/kaguya/common/consts"
+	"github.com/LostAttractor/kaguya/config"
+	"github.com/LostAttractor/kaguya/pkg/geodata"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -123,9 +124,9 @@ func TestConditionalUseSharesBodyAcrossConditions(t *testing.T) {
 
 func TestConditionalUseKeepsEachCallSiteSource(t *testing.T) {
 	dir := t.TempDir()
-	entry, included := filepath.Join(dir, "main.dae"), filepath.Join(dir, "extra.dae")
+	entry, included := filepath.Join(dir, "main.kaguya"), filepath.Join(dir, "extra.kaguya")
 	for path, contents := range map[string]string{
-		entry: `include { extra.dae }
+		entry: `include { extra.kaguya }
 global {}
 routing {
   rule_set { shared { dport(443) -> block } }
@@ -234,7 +235,7 @@ routing {
 }
 
 func TestConditionalFlowUseKeepsEachCallSiteSource(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "main.dae")
+	path := filepath.Join(t.TempDir(), "main.kaguya")
 	if err := os.WriteFile(path, []byte(`global {}
 routing {
   rule_set {

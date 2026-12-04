@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package surge
 
@@ -7,8 +8,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/daeuniverse/dae/pkg/membuffer"
-	"github.com/daeuniverse/dae/plugins/surge/internal/jq"
+	"github.com/LostAttractor/kaguya/pkg/membuffer"
+	"github.com/LostAttractor/kaguya/plugins/surge/internal/jq"
 )
 
 // BodyRewrite applies a jq filter or consecutive text replacements before scripts.

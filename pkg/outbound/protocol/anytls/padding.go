@@ -22,7 +22,7 @@ var (
 6=500-1000
 7=500-1000`)
 	settingsBytes = func(padding *paddingFactory) []byte {
-		return fmt.Appendf(nil, "v=2\nclient=dae\npadding-md5=%s", padding.Md5)
+		return fmt.Appendf(nil, "v=2\nclient=kaguya\npadding-md5=%s", padding.Md5)
 	}
 )
 

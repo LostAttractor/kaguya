@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
@@ -12,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/component/outbound"
-	"github.com/daeuniverse/dae/component/plugin"
+	"github.com/LostAttractor/kaguya/component/outbound"
+	"github.com/LostAttractor/kaguya/component/plugin"
 	"golang.org/x/sys/unix"
 )
 
@@ -77,7 +78,7 @@ func TestInternalDNSDirectMark(t *testing.T) {
 		return nil, net.ErrClosed
 	})
 	c := downloadTestPlane(t, "dip(127.0.0.1) -> direct(mark:9029)", group)
-	c.soMarkFromDae = 0x100
+	c.soMarkFromKaguya = 0x100
 	conn, err := c.DNSResolverDialer()(context.Background(), "udp", netip.MustParseAddrPort(server.LocalAddr().String()))
 	if errors.Is(err, unix.EPERM) || errors.Is(err, unix.EACCES) {
 		t.Skipf("SO_MARK needs privileges: %v", err)

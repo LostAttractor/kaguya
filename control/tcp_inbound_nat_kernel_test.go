@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
@@ -19,9 +20,9 @@ import (
 
 	"github.com/cilium/ebpf"
 	"github.com/cilium/ebpf/link"
-	"github.com/daeuniverse/dae/api"
-	"github.com/daeuniverse/dae/common"
-	"github.com/daeuniverse/dae/common/consts"
+	"github.com/LostAttractor/kaguya/api"
+	"github.com/LostAttractor/kaguya/common"
+	"github.com/LostAttractor/kaguya/common/consts"
 	"github.com/vishvananda/netlink"
 	"github.com/vishvananda/netns"
 	"golang.org/x/sys/unix"
@@ -187,7 +188,7 @@ func testTCPInboundNativeNAT(t *testing.T, nft string, ipv6 bool, mode string) {
 	}
 	if mode == "local-dnat" || mode == "forwarded-dnat" {
 		target = netip.AddrPortFrom(wan.Addr(), 43000)
-		rules := fmt.Sprintf("table %s dae_test {\n chain prerouting {\n  type nat hook prerouting priority dstnat; policy accept;\n  %s daddr %s tcp dport %d dnat to %s;\n }\n}\n", nftFamily, nftFamily, wan.Addr(), target.Port(), listener.Addr())
+		rules := fmt.Sprintf("table %s kaguya_test {\n chain prerouting {\n  type nat hook prerouting priority dstnat; policy accept;\n  %s daddr %s tcp dport %d dnat to %s;\n }\n}\n", nftFamily, nftFamily, wan.Addr(), target.Port(), listener.Addr())
 		cmd := exec.Command(nft, "-f", "-")
 		cmd.Stdin = strings.NewReader(rules)
 		if output, err := cmd.CombinedOutput(); err != nil {

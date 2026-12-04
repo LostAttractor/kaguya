@@ -1,6 +1,7 @@
 /*
  * SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (c) 2022-2025, daeuniverse Organization <dae@v2raya.org>
+ * Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
  */
 
 package control
@@ -149,12 +150,12 @@ func fullLoadBpfObjects(
 		return 0, err
 	}
 	constants := map[string]any{
-		"proxy_netns_id": GetDaeNetns().ID(),
-		"PARAM": bpfDaeParam{
+		"proxy_netns_id": GetKaguyaNetns().ID(),
+		"PARAM": bpfKaguyaParam{
 			ControlPlanePid:      kernelPID,
-			Dae0Ifindex:          uint32(GetDaeNetns().Dae0().Attrs().Index),
-			Dae0peerIfindex:      uint32(GetDaeNetns().Dae0Peer().Attrs().Index),
-			Dae0peerMac:          [6]byte(GetDaeNetns().Dae0Peer().Attrs().HardwareAddr),
+			Kaguya0Ifindex:          uint32(GetKaguyaNetns().Kaguya0().Attrs().Index),
+			Kaguya0peerIfindex:      uint32(GetKaguyaNetns().Kaguya0Peer().Attrs().Index),
+			Kaguya0peerMac:          [6]byte(GetKaguyaNetns().Kaguya0Peer().Attrs().HardwareAddr),
 			HasBpfGetCurrentTask: hasBpfGetCurrentTask,
 		},
 	}
@@ -185,7 +186,7 @@ func explainBPFLoadError(err error) error {
 	if strings.Contains(err.Error(), "no BTF found for kernel version") {
 		return fmt.Errorf("%w: compile the kernel with CONFIG_DEBUG_INFO_BTF=y", err)
 	} else if strings.Contains(err.Error(), "unknown func bpf_trace_printk") {
-		return fmt.Errorf("%w: compile dae without bpf_printk", err)
+		return fmt.Errorf("%w: compile kaguya without bpf_printk", err)
 	} else if strings.Contains(err.Error(), "unknown func bpf_probe_read") {
 		return fmt.Errorf("%w: compile the kernel with CONFIG_BPF_EVENTS=y and CONFIG_KPROBE_EVENTS=y", err)
 	}

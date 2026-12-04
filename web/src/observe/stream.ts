@@ -10,7 +10,7 @@ export type BrowserStreamOptions = Omit<ObserveStreamOptions, "originFn" | "cred
 
 export function createBrowserObserveStream(options: BrowserStreamOptions): ObserveStreamClient {
   return new ObserveStreamClient({
-    onAccessDenied: () => window.dispatchEvent(new Event("dae-observe-access-denied")),
+    onAccessDenied: () => window.dispatchEvent(new Event("kaguya-observe-access-denied")),
     ...options,
     originFn: options.originFn ?? apiOrigin,
     credentialsMode: options.credentialsMode ?? (loginAvailable ? "include" : "omit"),

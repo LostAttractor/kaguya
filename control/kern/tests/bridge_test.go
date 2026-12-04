@@ -1,6 +1,7 @@
-//go:build linux && dae_bpf_tests
+//go:build linux && kaguya_bpf_tests
 
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package tests
 
@@ -19,10 +20,10 @@ import (
 	"github.com/cilium/ebpf"
 	"github.com/cilium/ebpf/asm"
 	"github.com/cilium/ebpf/link"
-	"github.com/daeuniverse/dae/common/consts"
-	"github.com/daeuniverse/dae/component/plugin"
-	"github.com/daeuniverse/dae/internal/bridgeorigin"
-	"github.com/daeuniverse/dae/internal/routingabi"
+	"github.com/LostAttractor/kaguya/common/consts"
+	"github.com/LostAttractor/kaguya/component/plugin"
+	"github.com/LostAttractor/kaguya/internal/bridgeorigin"
+	"github.com/LostAttractor/kaguya/internal/routingabi"
 	"github.com/vishvananda/netlink"
 	"github.com/vishvananda/netns"
 	"golang.org/x/sys/unix"

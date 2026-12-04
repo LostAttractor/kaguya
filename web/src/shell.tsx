@@ -66,7 +66,7 @@ function NetworkControls() {
   const popupLayer = typeof document !== "undefined" ? document.getElementById("popup-layer") ?? undefined : undefined;
   const deviceTooltip = meta.reason
     ? meta.reason
-    : [meta.ip, meta.mac, meta.version ? `dae · ${meta.version}` : ""].filter(Boolean).join(" · ") || "This device";
+    : [meta.ip, meta.mac, meta.version ? `Kaguya · ${meta.version}` : ""].filter(Boolean).join(" · ") || "This device";
   const refreshTooltip = meta.updatedLabel ? `Refresh (r) · ${meta.updatedLabel}` : "Refresh (r)";
 
   return (
@@ -131,8 +131,8 @@ function NetworkControls() {
                   <ThemeToggle />
                   <CommandPaletteTrigger
                     className="order-last xl:order-first"
-                    onOpenPalette={() => window.dispatchEvent(new CustomEvent("dae-open-command-palette"))}
-                    onOpenShortcuts={() => window.dispatchEvent(new CustomEvent("dae-open-shortcuts"))}
+                    onOpenPalette={() => window.dispatchEvent(new CustomEvent("kaguya-open-command-palette"))}
+                    onOpenShortcuts={() => window.dispatchEvent(new CustomEvent("kaguya-open-shortcuts"))}
                   />
                 </div>
               </TooltipProvider>
@@ -215,7 +215,7 @@ function NetworkControls() {
                               <h4 id="certificate-test-title" className="min-w-0 text-base font-semibold">Browser verification</h4>
                               <Button id="test-certificate" type="button">Test certificate</Button>
                             </div>
-                            <p className="text-sm text-kumo-subtle">Verification requires a direct API connection; a proxy’s TLS connection does not prove this browser trusts the dae CA.</p>
+                            <p className="text-sm text-kumo-subtle">Verification requires a direct API connection; a proxy’s TLS connection does not prove this browser trusts the Kaguya CA.</p>
                           </div>
                           <dl className="certificate-results grid grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))] gap-x-6 gap-y-3" aria-live="polite">
                             <div className="min-w-0"><dt className="text-sm text-kumo-subtle">CA trust</dt><dd className="mt-1.5"><span id="certificate-trust-result" className={result}>Not tested</span></dd></div>

@@ -6,10 +6,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/daeuniverse/dae/common/consts"
-	"github.com/daeuniverse/dae/common/resource"
-	"github.com/daeuniverse/dae/config"
-	"github.com/daeuniverse/dae/control"
+	"github.com/LostAttractor/kaguya/common/consts"
+	"github.com/LostAttractor/kaguya/common/resource"
+	"github.com/LostAttractor/kaguya/config"
+	"github.com/LostAttractor/kaguya/control"
 )
 
 func TestNewControlPlaneHonorsCanceledContext(t *testing.T) {
@@ -34,7 +34,7 @@ func TestNewControlPlaneRejectsInitializationReaderLifetime(t *testing.T) {
 
 func TestNewControlPlaneRejectsEffectiveTproxyMark(t *testing.T) {
 	conf := &config.Config{
-		Global: config.Global{SoMarkFromDae: consts.TproxyMark | 0x42},
+		Global: config.Global{SoMarkFromKaguya: consts.TproxyMark | 0x42},
 	}
 	if _, err := newControlPlane(t.Context(), t.Context(), nil, conf, nil, nil, nil); err == nil {
 		t.Fatal("newControlPlane accepted an effective mark containing TproxyMark")

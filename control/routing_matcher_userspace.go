@@ -1,6 +1,7 @@
 /*
  * SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (c) 2022-2025, daeuniverse Organization <dae@v2raya.org>
+ * Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
  */
 
 package control
@@ -11,12 +12,12 @@ import (
 	"net/netip"
 	"slices"
 
-	"github.com/daeuniverse/dae/common/consts"
-	"github.com/daeuniverse/dae/component/network"
-	"github.com/daeuniverse/dae/component/routing"
-	"github.com/daeuniverse/dae/component/routing/domain_matcher"
-	"github.com/daeuniverse/dae/internal/routingabi"
-	"github.com/daeuniverse/dae/pkg/trie"
+	"github.com/LostAttractor/kaguya/common/consts"
+	"github.com/LostAttractor/kaguya/component/network"
+	"github.com/LostAttractor/kaguya/component/routing"
+	"github.com/LostAttractor/kaguya/component/routing/domain_matcher"
+	"github.com/LostAttractor/kaguya/internal/routingabi"
+	"github.com/LostAttractor/kaguya/pkg/trie"
 )
 
 type RoutingMatcher struct {

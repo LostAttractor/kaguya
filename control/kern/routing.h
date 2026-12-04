@@ -1,8 +1,9 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 // Copyright (c) 2022-2025, daeuniverse Organization <dae@v2raya.org>
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
-#ifndef DAE_ROUTING_H
-#define DAE_ROUTING_H
+#ifndef KAGUYA_ROUTING_H
+#define KAGUYA_ROUTING_H
 
 #include "routing_maps.h"
 
@@ -455,4 +456,4 @@ __noinline __s64 route(struct route_params *params, struct route_state *state)
 	return -EPERM;
 }
 
-#endif /* DAE_ROUTING_H */
+#endif /* KAGUYA_ROUTING_H */

@@ -13,7 +13,7 @@ import (
 )
 
 func TestMergerRejectsFifoWithoutBlocking(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "config.dae")
+	path := filepath.Join(t.TempDir(), "config.kaguya")
 	if err := unix.Mkfifo(path, 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -33,7 +33,7 @@ func TestMergerRejectsFifoWithoutBlocking(t *testing.T) {
 }
 
 func TestMergerRejectsOversizedEntry(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "config.dae")
+	path := filepath.Join(t.TempDir(), "config.kaguya")
 	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY, 0o600)
 	if err != nil {
 		t.Fatal(err)

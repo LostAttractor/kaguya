@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package cli
 
@@ -10,14 +11,14 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/daeuniverse/dae/api"
-	"github.com/daeuniverse/dae/pkg/clitable"
+	"github.com/LostAttractor/kaguya/api"
+	"github.com/LostAttractor/kaguya/pkg/clitable"
 	"github.com/spf13/cobra"
 )
 
 func TestExplainCLIContextAndComparison(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/api/device/diagnostics/explain" || r.Method != "POST" || r.Header.Get("X-Dae-API") != "1" {
+		if r.URL.Path != "/api/device/diagnostics/explain" || r.Method != "POST" || r.Header.Get("X-Kaguya-API") != "1" {
 			t.Errorf("unexpected request: %s %s", r.Method, r.URL.Path)
 		}
 		var request api.ExplainRequest
@@ -77,7 +78,7 @@ func TestExplainCLIResolveFlag(t *testing.T) {
 
 func TestClientCLIAdministratorMembership(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != "PUT" || r.URL.Path != "/api/clients/work/members/02:00:00:00:00:10" || r.Header.Get("X-Dae-API") != "1" {
+		if r.Method != "PUT" || r.URL.Path != "/api/clients/work/members/02:00:00:00:00:10" || r.Header.Get("X-Kaguya-API") != "1" {
 			t.Errorf("unexpected request: %s %s", r.Method, r.URL.Path)
 		}
 		_ = json.MarshalWrite(w, api.ClientGroup{Name: "work", Members: []string{"02:00:00:00:00:10"}})
@@ -98,7 +99,7 @@ func TestClientCLIAdministratorMembership(t *testing.T) {
 func TestClientImpactCLIForwardsResolveFlag(t *testing.T) {
 	var got api.ClientImpactRequest
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != "POST" || r.URL.Path != "/api/clients/work/impact" || r.Header.Get("X-Dae-API") != "1" {
+		if r.Method != "POST" || r.URL.Path != "/api/clients/work/impact" || r.Header.Get("X-Kaguya-API") != "1" {
 			t.Errorf("unexpected request: %s %s", r.Method, r.URL.Path)
 		}
 		if err := json.UnmarshalRead(r.Body, &got); err != nil {

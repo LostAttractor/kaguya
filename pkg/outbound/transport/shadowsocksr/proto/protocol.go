@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/daeuniverse/dae/pkg/outbound/transport/shadowsocksr/internal/crypto"
+	"github.com/LostAttractor/kaguya/pkg/outbound/transport/shadowsocksr/internal/crypto"
 )
 
 var constructors = map[string]func() IProtocol{

@@ -1,8 +1,9 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 // Copyright (c) 2022-2025, daeuniverse Organization <dae@v2raya.org>
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
-#ifndef DAE_ROUTING_MAPS_H
-#define DAE_ROUTING_MAPS_H
+#ifndef KAGUYA_ROUTING_MAPS_H
+#define KAGUYA_ROUTING_MAPS_H
 
 #include "routing_policy.h"
 
@@ -212,4 +213,4 @@ struct {
 	__uint(max_entries, 1);
 } domain_activity_losses SEC(".maps");
 
-#endif /* DAE_ROUTING_MAPS_H */
+#endif /* KAGUYA_ROUTING_MAPS_H */

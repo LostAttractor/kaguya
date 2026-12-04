@@ -5,7 +5,7 @@ runs:
   steps:
     - shell: bash
       run: |
-        cc=$(scripts/setup-musl.sh "$RUNNER_TEMP/dae-musl")
+        cc=$(scripts/setup-musl.sh "$RUNNER_TEMP/kaguya-musl")
         echo "CC=$cc" >> "$GITHUB_ENV"
         echo "CGO_ENABLED=1" >> "$GITHUB_ENV"
         echo "STATIC=y" >> "$GITHUB_ENV"

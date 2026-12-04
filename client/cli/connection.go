@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package cli
 
@@ -12,9 +13,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/daeuniverse/dae/api"
-	"github.com/daeuniverse/dae/api/client"
-	"github.com/daeuniverse/dae/pkg/terminaltext"
+	"github.com/LostAttractor/kaguya/api"
+	"github.com/LostAttractor/kaguya/api/client"
+	"github.com/LostAttractor/kaguya/pkg/terminaltext"
 	"github.com/spf13/pflag"
 )
 
@@ -28,13 +29,13 @@ type Connection struct {
 }
 
 func (c *Connection) Bind(flags *pflag.FlagSet) {
-	endpoint := os.Getenv("DAE_API_ENDPOINT")
+	endpoint := os.Getenv("KAGUYA_API_ENDPOINT")
 	if endpoint == "" {
 		endpoint = client.DefaultEndpoint
 	}
-	flags.StringVar(&c.endpoint, "api", endpoint, "API origin or unix:///absolute/socket/path (DAE_API_ENDPOINT)")
-	flags.StringVar(&c.keyFile, "api-key-file", os.Getenv("DAE_API_KEY_FILE"), "Read the user or administrator API key from a file (DAE_API_KEY_FILE; or set DAE_API_KEY)")
-	flags.StringVar(&c.caFile, "api-ca", os.Getenv("DAE_API_CA"), "Trusted API CA PEM file (DAE_API_CA)")
+	flags.StringVar(&c.endpoint, "api", endpoint, "API origin or unix:///absolute/socket/path (KAGUYA_API_ENDPOINT)")
+	flags.StringVar(&c.keyFile, "api-key-file", os.Getenv("KAGUYA_API_KEY_FILE"), "Read the user or administrator API key from a file (KAGUYA_API_KEY_FILE; or set KAGUYA_API_KEY)")
+	flags.StringVar(&c.caFile, "api-ca", os.Getenv("KAGUYA_API_CA"), "Trusted API CA PEM file (KAGUYA_API_CA)")
 	defaultTimeout := cmp.Or(c.timeout, client.DefaultTimeout)
 	useSDKDefault := c.timeout == 0
 	flags.DurationVar(&c.timeout, "timeout", defaultTimeout, "API request timeout")
@@ -71,9 +72,9 @@ func (c *Connection) wrapError(err error) error {
 	socket := strings.TrimPrefix(rest, "//")
 	switch {
 	case errors.Is(err, os.ErrPermission):
-		return fmt.Errorf("cannot access dae API socket %s (try running as root or check socket permissions): %w", socket, err)
+		return fmt.Errorf("cannot access Kaguya API socket %s (try running as root or check socket permissions): %w", socket, err)
 	case errors.Is(err, os.ErrNotExist), strings.Contains(strings.ToLower(err.Error()), "connection refused"):
-		return fmt.Errorf("cannot connect to dae API socket %s (is dae running?): %w", socket, err)
+		return fmt.Errorf("cannot connect to Kaguya API socket %s (is kaguya running?): %w", socket, err)
 	default:
 		return err
 	}
@@ -116,7 +117,7 @@ func (c *Connection) Open() (*client.Client, error) {
 	if c.endpoint == "" || strings.EqualFold(scheme, "unix") {
 		return client.New(options)
 	}
-	key := os.Getenv("DAE_API_KEY")
+	key := os.Getenv("KAGUYA_API_KEY")
 	if c.keyFile != "" {
 		data, err := os.ReadFile(c.keyFile)
 		if err != nil {

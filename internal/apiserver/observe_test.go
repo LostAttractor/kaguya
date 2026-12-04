@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package apiserver
 
@@ -22,7 +23,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/api"
+	"github.com/LostAttractor/kaguya/api"
 )
 
 type stubObserveStore struct {
@@ -94,9 +95,9 @@ func (s *stubObserveStore) ExportFlows(_ context.Context, req api.FlowExportRequ
 	s.lastFlowExport = req
 	s.mu.Unlock()
 	if strings.EqualFold(req.Format, "csv") {
-		return []byte("id,flow_id\nflow-1,1\n"), "text/csv; charset=utf-8", "dae-flows.csv", nil
+		return []byte("id,flow_id\nflow-1,1\n"), "text/csv; charset=utf-8", "kaguya-flows.csv", nil
 	}
-	return []byte("{\"id\":\"flow-1\"}\n"), "application/x-ndjson; charset=utf-8", "dae-flows.jsonl", nil
+	return []byte("{\"id\":\"flow-1\"}\n"), "application/x-ndjson; charset=utf-8", "kaguya-flows.jsonl", nil
 }
 
 func (s *stubObserveStore) ClearL7(context.Context) (api.InspectStatus, error) {
@@ -108,9 +109,9 @@ func (s *stubObserveStore) ExportL7(_ context.Context, req api.L7ExportRequest) 
 	s.lastL7Export = req
 	s.mu.Unlock()
 	if strings.EqualFold(req.Format, "jsonl") {
-		return []byte("{\"id\":\"l7-1\"}\n"), "application/x-ndjson; charset=utf-8", "dae-l7.jsonl", nil
+		return []byte("{\"id\":\"l7-1\"}\n"), "application/x-ndjson; charset=utf-8", "kaguya-l7.jsonl", nil
 	}
-	return []byte(`{"log":{"version":"1.2","entries":[]}}`), "application/json; charset=utf-8", "dae-capture.har", nil
+	return []byte(`{"log":{"version":"1.2","entries":[]}}`), "application/json; charset=utf-8", "kaguya-capture.har", nil
 }
 
 func (s *stubObserveStore) QueryFlows(context.Context, api.FlowQueryRequest) (api.FlowQueryResponse, error) {
@@ -284,7 +285,7 @@ func (s *stubObserveStore) ExportKeylog(_ context.Context, req api.KeylogExportR
 	if s.keylogExport != nil {
 		return bytes.Clone(s.keylogExport), nil
 	}
-	return []byte("# dae keylog export\nCLIENT_RANDOM aabb ccdd\n"), nil
+	return []byte("# kaguya keylog export\nCLIENT_RANDOM aabb ccdd\n"), nil
 }
 
 func observeHTTPSRequest(method, path, body, token string) *http.Request {
@@ -302,7 +303,7 @@ func observeHTTPSRequest(method, path, body, token string) *http.Request {
 		req.Header.Set("Content-Type", "application/json")
 	}
 	if method != http.MethodGet {
-		req.Header.Set("X-Dae-API", "1")
+		req.Header.Set("X-Kaguya-API", "1")
 	}
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
@@ -381,14 +382,14 @@ func TestObserveEndpointsStrictlyAdminOnlyAndCSRFProtected(t *testing.T) {
 				t.Fatalf("cross-site %s %s = %d, want 403", ep.method, ep.path, rec.Code)
 			}
 
-			// Missing X-Dae-API: 1 on non-GET must fail with 403.
+			// Missing X-Kaguya-API: 1 on non-GET must fail with 403.
 			if ep.method != http.MethodGet {
 				req = observeHTTPSRequest(ep.method, ep.path, ep.body, "admin-secret")
-				req.Header.Del("X-Dae-API")
+				req.Header.Del("X-Kaguya-API")
 				rec = httptest.NewRecorder()
 				handler.ServeHTTP(rec, req)
 				if rec.Code != http.StatusForbidden {
-					t.Fatalf("missing X-Dae-API %s %s = %d, want 403", ep.method, ep.path, rec.Code)
+					t.Fatalf("missing X-Kaguya-API %s %s = %d, want 403", ep.method, ep.path, rec.Code)
 				}
 			}
 
@@ -411,7 +412,7 @@ func TestObserveEndpointsStrictlyAdminOnlyAndCSRFProtected(t *testing.T) {
 }
 
 func TestObserveKeylogExportHeadersAndOptionalBodiesAndErrorMapping(t *testing.T) {
-	store := &stubObserveStore{keylogExport: []byte("# dae keylog export\nCLIENT_RANDOM 1122 3344\n")}
+	store := &stubObserveStore{keylogExport: []byte("# kaguya keylog export\nCLIENT_RANDOM 1122 3344\n")}
 	handler := NewHandler(Options{MoonEnabled: true, Observe: store, AdminKey: "admin-secret"})
 
 	// Optional empty body on POST /api/moon/keylog/export
@@ -426,7 +427,7 @@ func TestObserveKeylogExportHeadersAndOptionalBodiesAndErrorMapping(t *testing.T
 	if cc := rec.Header().Get("Cache-Control"); cc != "no-store" {
 		t.Fatalf("Cache-Control = %q", cc)
 	}
-	if cd := rec.Header().Get("Content-Disposition"); cd != `attachment; filename="dae-sslkeylog.txt"` {
+	if cd := rec.Header().Get("Content-Disposition"); cd != `attachment; filename="kaguya-sslkeylog.txt"` {
 		t.Fatalf("Content-Disposition = %q", cd)
 	}
 	if !strings.Contains(rec.Body.String(), "CLIENT_RANDOM 1122 3344") {
@@ -528,7 +529,7 @@ func TestObserveStreamDoesNotBlockReloadAndSendsKeepaliveAndCancels(t *testing.T
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "text/event-stream")
-	req.Header.Set("X-Dae-API", "1")
+	req.Header.Set("X-Kaguya-API", "1")
 	req.Header.Set("Last-Event-ID", "41")
 	requestStart := time.Now()
 
@@ -660,7 +661,7 @@ func TestObserveStreamConcurrencyCap(t *testing.T) {
 			return nil, err
 		}
 		req.Header.Set("Content-Type", "application/json")
-		req.Header.Set("X-Dae-API", "1")
+		req.Header.Set("X-Kaguya-API", "1")
 		return httpClient.Do(req)
 	}
 
@@ -703,10 +704,10 @@ func TestObserveStreamSlowBodyDoesNotBlockPauseAndCORSAllowsLastEventID(t *testi
 		WebOrigins:  []string{"https://panel.example.com"},
 	})
 	pre := observeHTTPSRequest(http.MethodOptions, "/api/moon/stream", "", "")
-	pre.Header.Del("X-Dae-API")
+	pre.Header.Del("X-Kaguya-API")
 	pre.Header.Set("Origin", "https://panel.example.com")
 	pre.Header.Set("Access-Control-Request-Method", http.MethodPost)
-	pre.Header.Set("Access-Control-Request-Headers", "Authorization, Content-Type, Last-Event-ID, X-Dae-API")
+	pre.Header.Set("Access-Control-Request-Headers", "Authorization, Content-Type, Last-Event-ID, X-Kaguya-API")
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, pre)
 	if rec.Code != http.StatusNoContent {
@@ -733,7 +734,7 @@ func TestObserveStreamSlowBodyDoesNotBlockPauseAndCORSAllowsLastEventID(t *testi
 	defer conn.Close()
 
 	// Send headers claiming a 100-byte body, but write only 1 byte and stall.
-	_, err = io.WriteString(conn, "POST /api/moon/stream HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\nX-Dae-API: 1\r\nContent-Length: 100\r\n\r\n{")
+	_, err = io.WriteString(conn, "POST /api/moon/stream HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\nX-Kaguya-API: 1\r\nContent-Length: 100\r\n\r\n{")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -948,7 +949,7 @@ func TestObserveCookieStreamHasSessionDeadline(t *testing.T) {
 	opts := Options{AdminKey: "local-test", MoonEnabled: true}
 	req := observeHTTPSRequest("POST", "/api/moon/stream", "{}", "")
 	req.Header.Set("Sec-Fetch-Site", "same-origin")
-	payload := fmt.Sprintf("dae1.admin.%d.nonce", expires.Unix())
+	payload := fmt.Sprintf("kaguya1.admin.%d.nonce", expires.Unix())
 	sig := base64.RawURLEncoding.EncodeToString(sessionSignature(payload, req.Host, opts.AdminKey))
 	req.AddCookie(sessionCookie(payload+"."+sig, expires))
 	opts.Observe = &stubObserveStore{subscribeFn: func(ctx context.Context, _ api.ObserveStreamRequest, _ string) (<-chan api.ObserveStreamEvent, error) {
@@ -1071,7 +1072,7 @@ func TestObserveKeylogStreamSSEPlainReloadCapAndRevocation(t *testing.T) {
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "text/event-stream")
-	req.Header.Set("X-Dae-API", "1")
+	req.Header.Set("X-Kaguya-API", "1")
 	req.Header.Set("Last-Event-ID", "10")
 
 	resp, err := httpClient.Do(req)
@@ -1188,7 +1189,7 @@ func TestObserveKeylogStreamSSEPlainReloadCapAndRevocation(t *testing.T) {
 	}
 	body := rec.Body.String()
 	for _, want := range []string{
-		"# dae keylog stream\n",
+		"# kaguya keylog stream\n",
 		"CLIENT_RANDOM 1111 2222\n",
 		"# dropped 3 (epoch_mismatch)\n",
 		"# status enabled=true legs=proxy_outbound\n",
@@ -1228,7 +1229,7 @@ func TestObserveKeylogStreamSSEPlainReloadCapAndRevocation(t *testing.T) {
 		if err != nil {
 			return nil, err
 		}
-		r.Header.Set("X-Dae-API", "1")
+		r.Header.Set("X-Kaguya-API", "1")
 		return httpClient.Do(r)
 	}
 	for i := range MaxConcurrentKeylogStreams {
@@ -1311,13 +1312,13 @@ func TestObserveClearExportAndIncrementalInspect(t *testing.T) {
 	rec = httptest.NewRecorder()
 	h.ServeHTTP(rec, observeHTTPSRequest(http.MethodPost, "/api/moon/flows/export", "", "admin-secret"))
 	if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "application/x-ndjson; charset=utf-8" ||
-		rec.Header().Get("Content-Disposition") != `attachment; filename="dae-flows.jsonl"` {
+		rec.Header().Get("Content-Disposition") != `attachment; filename="kaguya-flows.jsonl"` {
 		t.Fatalf("default flow export = %d %v", rec.Code, rec.Header())
 	}
 	rec = httptest.NewRecorder()
 	h.ServeHTTP(rec, observeHTTPSRequest(http.MethodPost, "/api/moon/flows/export", `{"format":"csv"}`, "admin-secret"))
 	if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "text/csv; charset=utf-8" ||
-		rec.Header().Get("Content-Disposition") != `attachment; filename="dae-flows.csv"` {
+		rec.Header().Get("Content-Disposition") != `attachment; filename="kaguya-flows.csv"` {
 		t.Fatalf("csv flow export = %d %v", rec.Code, rec.Header())
 	}
 
@@ -1325,13 +1326,13 @@ func TestObserveClearExportAndIncrementalInspect(t *testing.T) {
 	rec = httptest.NewRecorder()
 	h.ServeHTTP(rec, observeHTTPSRequest(http.MethodPost, "/api/moon/l7/export", "", "admin-secret"))
 	if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "application/json; charset=utf-8" ||
-		rec.Header().Get("Content-Disposition") != `attachment; filename="dae-capture.har"` {
+		rec.Header().Get("Content-Disposition") != `attachment; filename="kaguya-capture.har"` {
 		t.Fatalf("default l7 export = %d %v", rec.Code, rec.Header())
 	}
 	rec = httptest.NewRecorder()
 	h.ServeHTTP(rec, observeHTTPSRequest(http.MethodPost, "/api/moon/l7/export", `{"format":"jsonl","include_bodies":true}`, "admin-secret"))
 	if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "application/x-ndjson; charset=utf-8" ||
-		rec.Header().Get("Content-Disposition") != `attachment; filename="dae-l7.jsonl"` {
+		rec.Header().Get("Content-Disposition") != `attachment; filename="kaguya-l7.jsonl"` {
 		t.Fatalf("jsonl l7 export = %d %v", rec.Code, rec.Header())
 	}
 
@@ -1402,7 +1403,7 @@ func TestObserveStreamSurvivesInvalidUTF8AndBadFrameAndHighRate(t *testing.T) {
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "text/event-stream")
-	req.Header.Set("X-Dae-API", "1")
+	req.Header.Set("X-Kaguya-API", "1")
 
 	resp, err := httpClient.Do(req)
 	if err != nil {

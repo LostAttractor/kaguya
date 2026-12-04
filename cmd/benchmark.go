@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package cmd
 
@@ -14,9 +15,9 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/daeuniverse/dae/component/plugin"
-	"github.com/daeuniverse/dae/internal/devicebench"
-	"github.com/daeuniverse/dae/pkg/outbound/protocol/vless/encryption"
+	"github.com/LostAttractor/kaguya/component/plugin"
+	"github.com/LostAttractor/kaguya/internal/devicebench"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol/vless/encryption"
 	"github.com/spf13/cobra"
 )
 

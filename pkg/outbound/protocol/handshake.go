@@ -7,7 +7,7 @@ import (
 	"net"
 	"time"
 
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy"
 )
 
 // Handshake owns conn until the exchange succeeds. Cancellation interrupts only

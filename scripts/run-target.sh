@@ -1,5 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 # Run a release smoke test natively or with qemu-user. The executable is static.
 set -eu
 
@@ -24,7 +25,7 @@ fi
 # QEMU user mode can make musl's initial-thread stack-size probe repeatedly
 # fail mremap. The test-only harness pins that initial thread and runs tests on
 # real pthread workers with known stack bounds. Native runs keep normal startup.
-export DAE_QEMU_TEST_WORKER=1
+export KAGUYA_QEMU_TEST_WORKER=1
 case "$arch" in
     amd64) exec qemu-x86_64 -cpu max "$@" ;;
     386) exec qemu-i386 "$@" ;;

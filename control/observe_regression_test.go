@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
@@ -15,9 +16,9 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/daeuniverse/dae/api"
-	"github.com/daeuniverse/dae/common/keylog"
-	"github.com/daeuniverse/dae/config"
+	"github.com/LostAttractor/kaguya/api"
+	"github.com/LostAttractor/kaguya/common/keylog"
+	"github.com/LostAttractor/kaguya/config"
 )
 
 func TestObserveFlowQueryCursorSizeLimit(t *testing.T) {
@@ -890,7 +891,7 @@ func TestObserveFlowQueryPaginatesImmutableRecords(t *testing.T) {
 	h := NewObserveHub(ObserveHubOptions{FlowHistorySize: 32})
 	defer h.Close()
 	for _, uploaded := range []uint64{32, 16, 48} {
-		id := h.OpenUserspaceFlow(api.FlowRecord{Rule: &api.FlowRuleAttribution{Sources: []api.DiagnosticSource{{File: "test.dae"}}}})
+		id := h.OpenUserspaceFlow(api.FlowRecord{Rule: &api.FlowRuleAttribution{Sources: []api.DiagnosticSource{{File: "test.kaguya"}}}})
 		h.CloseUserspaceFlow(id, uploaded, 0, "fin")
 	}
 	query := api.FlowQueryRequest{Limit: 1, SortBy: "upload_bytes", Order: "asc"}
@@ -901,7 +902,7 @@ func TestObserveFlowQueryPaginatesImmutableRecords(t *testing.T) {
 			t.Fatalf("query page = %+v: %v", page, err)
 		}
 		sizes = append(sizes, page.Flows[0].UploadBytes)
-		page.Flows[0].Rule.Sources[0].File = "mutated.dae"
+		page.Flows[0].Rule.Sources[0].File = "mutated.kaguya"
 		if page.NextCursor == "" {
 			break
 		}
@@ -911,7 +912,7 @@ func TestObserveFlowQueryPaginatesImmutableRecords(t *testing.T) {
 		t.Fatalf("paged sizes = %v", sizes)
 	}
 	page, err := h.QueryFlows(t.Context(), api.FlowQueryRequest{Limit: 1})
-	if err != nil || page.Flows[0].Rule.Sources[0].File != "test.dae" {
+	if err != nil || page.Flows[0].Rule.Sources[0].File != "test.kaguya" {
 		t.Fatalf("query mutated retained flow: %+v: %v", page, err)
 	}
 }

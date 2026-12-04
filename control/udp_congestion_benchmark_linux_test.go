@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
@@ -12,10 +13,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/pkg/outbound/ciphers"
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
-	"github.com/daeuniverse/dae/pkg/outbound/protocol/direct"
-	ss2022 "github.com/daeuniverse/dae/pkg/outbound/protocol/shadowsocks_2022"
+	"github.com/LostAttractor/kaguya/pkg/outbound/ciphers"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol/direct"
+	ss2022 "github.com/LostAttractor/kaguya/pkg/outbound/protocol/shadowsocks_2022"
 	"github.com/vishvananda/netlink"
 	"github.com/vishvananda/netns"
 )

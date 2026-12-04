@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/pkg/outbound/dialer"
+	"github.com/LostAttractor/kaguya/pkg/outbound/dialer"
 )
 
 func TestUnsupportedObfuscationIsNotSilentlyDisabled(t *testing.T) {

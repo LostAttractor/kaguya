@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package daemon
 
@@ -14,16 +15,16 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/daeuniverse/dae/api"
-	apiclient "github.com/daeuniverse/dae/api/client"
-	"github.com/daeuniverse/dae/component/plugin"
-	"github.com/daeuniverse/dae/component/routing"
-	"github.com/daeuniverse/dae/component/settings"
-	"github.com/daeuniverse/dae/config"
-	"github.com/daeuniverse/dae/control"
-	"github.com/daeuniverse/dae/internal/apiserver"
-	"github.com/daeuniverse/dae/pkg/config_parser"
-	"github.com/daeuniverse/dae/pkg/geodata"
+	"github.com/LostAttractor/kaguya/api"
+	apiclient "github.com/LostAttractor/kaguya/api/client"
+	"github.com/LostAttractor/kaguya/component/plugin"
+	"github.com/LostAttractor/kaguya/component/routing"
+	"github.com/LostAttractor/kaguya/component/settings"
+	"github.com/LostAttractor/kaguya/config"
+	"github.com/LostAttractor/kaguya/control"
+	"github.com/LostAttractor/kaguya/internal/apiserver"
+	"github.com/LostAttractor/kaguya/pkg/config_parser"
+	"github.com/LostAttractor/kaguya/pkg/geodata"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -66,7 +67,7 @@ func serveKernelTestIngress(t *testing.T, datapath *control.Runtime, port uint16
 	ready := make(chan bool, 1)
 	stopped := make(chan error, 1)
 	go func() {
-		_, err := control.GetDaeNetns().With(func() (*control.Listener, error) {
+		_, err := control.GetKaguyaNetns().With(func() (*control.Listener, error) {
 			return datapath.ListenAndServe(ready, port)
 		})
 		stopped <- err
@@ -85,12 +86,12 @@ func serveKernelTestIngress(t *testing.T, datapath *control.Runtime, port uint16
 // the daemon owns a process-lifetime netns. Exercise the real loader and
 // publication boundary, including the no-op/abort decision.
 func TestDaemonDifferentialReloadKernel(t *testing.T) {
-	if os.Getenv("DAE_TEST_ISOLATED") != "1" {
+	if os.Getenv("KAGUYA_TEST_ISOLATED") != "1" {
 		t.Skip("requires isolated network/mount namespaces and BPF privileges")
 	}
 	dir := t.TempDir()
-	t.Setenv("DAE_LOCATION_CACHE", dir)
-	t.Setenv("DAE_LOCATION_ASSET", dir)
+	t.Setenv("KAGUYA_LOCATION_CACHE", dir)
+	t.Setenv("KAGUYA_LOCATION_ASSET", dir)
 	writeGeodata := func(subnet, domain, unused string) {
 		t.Helper()
 		prefix := netip.MustParsePrefix(subnet)
@@ -119,7 +120,7 @@ func TestDaemonDifferentialReloadKernel(t *testing.T) {
 		},
 		To: []netip.Addr{netip.MustParseAddr("192.0.2.20")},
 	}}}
-	path := filepath.Join(dir, "config.dae")
+	path := filepath.Join(dir, "config.kaguya")
 	write := func(body string) *config.Config {
 		t.Helper()
 		if err := os.WriteFile(path, []byte(body), 0600); err != nil {
@@ -155,7 +156,7 @@ func TestDaemonDifferentialReloadKernel(t *testing.T) {
 			},
 		}, nil
 	}}}
-	resolver, err := InstallDefaultResolver(conf.Global.SoMarkFromDae, conf.Global.DNSResolver)
+	resolver, err := InstallDefaultResolver(conf.Global.SoMarkFromKaguya, conf.Global.DNSResolver)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -202,7 +203,7 @@ func TestDaemonDifferentialReloadKernel(t *testing.T) {
 	if app.plane != original || app.plane.MITMHost() != host || built.Load() != 1 {
 		t.Fatal("unchanged reload reconstructed running resources")
 	}
-	socket := filepath.Join(dir, "dae.sock")
+	socket := filepath.Join(dir, "kaguya.sock")
 	app.localAPI, err = apiserver.Listen("unix", socket)
 	if err != nil {
 		t.Fatal(err)

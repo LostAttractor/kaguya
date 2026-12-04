@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package dnscache
 
@@ -7,10 +8,10 @@ import (
 	"math/bits"
 	"strings"
 
-	"github.com/daeuniverse/dae/api"
-	"github.com/daeuniverse/dae/client/plugincli"
-	"github.com/daeuniverse/dae/pkg/clitable"
-	"github.com/daeuniverse/dae/pkg/terminaltext"
+	"github.com/LostAttractor/kaguya/api"
+	"github.com/LostAttractor/kaguya/client/plugincli"
+	"github.com/LostAttractor/kaguya/pkg/clitable"
+	"github.com/LostAttractor/kaguya/pkg/terminaltext"
 	"github.com/jedib0t/go-pretty/v6/table"
 	"github.com/jedib0t/go-pretty/v6/text"
 	"github.com/spf13/cobra"
@@ -26,7 +27,7 @@ type Report struct {
 	Misses      uint64 `json:"misses"`
 }
 
-// Commands provides the dns-cache status subcommand for `dae plugins dns-cache`.
+// Commands provides the dns-cache status subcommand for `kaguya plugins dns-cache`.
 func Commands(services plugincli.Services) []*cobra.Command {
 	return []*cobra.Command{newStatusCommand(services.Status)}
 }
@@ -41,9 +42,9 @@ func newStatusCommand(fetch plugincli.StatusSource) *cobra.Command {
 		return err
 	})
 	command.Short = "Show DNS cache occupancy, memory usage, and hit rate."
-	command.Example = `  dae plugins dns-cache status
-  dae plugins dns-cache status --json
-  dae plugins --instance dns-cache dns-cache status`
+	command.Example = `  kaguya plugins dns-cache status
+  kaguya plugins dns-cache status --json
+  kaguya plugins --instance dns-cache dns-cache status`
 	return command
 }
 

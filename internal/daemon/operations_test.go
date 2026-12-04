@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package daemon
 
@@ -13,11 +14,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/api"
-	"github.com/daeuniverse/dae/api/client"
-	"github.com/daeuniverse/dae/component/plugin"
-	"github.com/daeuniverse/dae/internal/apiserver"
-	"github.com/daeuniverse/dae/internal/testutil"
+	"github.com/LostAttractor/kaguya/api"
+	"github.com/LostAttractor/kaguya/api/client"
+	"github.com/LostAttractor/kaguya/component/plugin"
+	"github.com/LostAttractor/kaguya/internal/apiserver"
+	"github.com/LostAttractor/kaguya/internal/testutil"
 )
 
 func TestOperationNotifyFailure(t *testing.T) {

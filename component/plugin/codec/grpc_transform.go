@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package codec
 
@@ -11,7 +12,7 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"github.com/daeuniverse/dae/pkg/membuffer"
+	"github.com/LostAttractor/kaguya/pkg/membuffer"
 )
 
 func (c *Codec) GRPCTransform(source io.ReadCloser, httpEncoding, grpcEncoding string, rewrite func(*Message) (*membuffer.View, error)) (io.ReadCloser, error) {

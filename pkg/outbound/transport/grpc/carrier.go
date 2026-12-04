@@ -5,7 +5,7 @@ import (
 	"net"
 	"sync"
 
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy"
 )
 
 // gRPC retains RemoteAddr in each RPC's peer context, including across TLS.

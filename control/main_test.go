@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
@@ -6,7 +7,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/daeuniverse/dae/internal/testutil"
+	"github.com/LostAttractor/kaguya/internal/testutil"
 )
 
 func TestMain(m *testing.M) {

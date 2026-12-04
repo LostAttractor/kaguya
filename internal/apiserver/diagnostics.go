@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package apiserver
 
@@ -10,8 +11,8 @@ import (
 	"net/netip"
 	"time"
 
-	"github.com/daeuniverse/dae/api"
-	"github.com/daeuniverse/dae/common/macaddr"
+	"github.com/LostAttractor/kaguya/api"
+	"github.com/LostAttractor/kaguya/common/macaddr"
 )
 
 type DiagnosticStore interface {
@@ -159,8 +160,8 @@ func (s *Handler) serveManagedMITM(w http.ResponseWriter, r *http.Request, who c
 		apiError(w, 404, "HTTPS modules are disabled")
 		return
 	}
-	if r.Header.Get("X-Dae-MITM") != device.MITM.CAFingerprint {
-		apiError(w, 409, "MITM changes require the current CA fingerprint in X-Dae-MITM")
+	if r.Header.Get("X-Kaguya-MITM") != device.MITM.CAFingerprint {
+		apiError(w, 409, "MITM changes require the current CA fingerprint in X-Kaguya-MITM")
 		return
 	}
 	var enabled *bool

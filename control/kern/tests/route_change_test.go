@@ -1,4 +1,4 @@
-//go:build linux && dae_bpf_tests
+//go:build linux && kaguya_bpf_tests
 
 package tests
 
@@ -12,7 +12,7 @@ import (
 	"testing"
 
 	"github.com/cilium/ebpf"
-	"github.com/daeuniverse/dae/internal/routingabi"
+	"github.com/LostAttractor/kaguya/internal/routingabi"
 	"golang.org/x/sys/unix"
 )
 

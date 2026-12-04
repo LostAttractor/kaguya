@@ -1,6 +1,7 @@
 /*
  * SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (c) 2022-2025, daeuniverse Organization <dae@v2raya.org>
+ * Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
  */
 
 package control
@@ -11,7 +12,7 @@ import (
 	"net"
 	"time"
 
-	"github.com/daeuniverse/dae/component/outbound"
+	"github.com/LostAttractor/kaguya/component/outbound"
 	log "github.com/sirupsen/logrus"
 )
 
@@ -84,8 +85,8 @@ func (c *ControlPlane) activateLinks(old *ControlPlane) error {
 	if err := core.setupExitHandler(); err != nil {
 		return fmt.Errorf("failed to setup exit handler: %w", err)
 	}
-	if err := core.bindDaens(); err != nil {
-		return fmt.Errorf("bindDaens: %w", err)
+	if err := core.bindKaguyans(); err != nil {
+		return fmt.Errorf("bindKaguyans: %w", err)
 	}
 	core.beginRebind()
 	if err := c.bindHostInterfaces(old); err != nil {
@@ -98,7 +99,7 @@ func (c *ControlPlane) activateLinks(old *ControlPlane) error {
 	if c.domainRegistryDir != "" && !c.Runtime().staged {
 		core.domainRegistry.EnablePersistence(c.domainRegistryDir)
 	}
-	SetAnyfromSoMark(c.soMarkFromDae)
+	SetAnyfromSoMark(c.soMarkFromKaguya)
 	log.WithField("duration", time.Since(started)).Debug("Control plane activated")
 	return nil
 }

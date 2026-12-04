@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
 import (
-	"github.com/daeuniverse/dae/api"
-	"github.com/daeuniverse/dae/component/outbound/dialer"
+	"github.com/LostAttractor/kaguya/api"
+	"github.com/LostAttractor/kaguya/component/outbound/dialer"
 )
 
 func nodeHealthStatus(checks bool, runtime dialer.RuntimeSnapshot) api.NodeHealth {

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package surge
 
@@ -14,10 +15,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/daeuniverse/dae/client/plugincli"
-	"github.com/daeuniverse/dae/common/resource"
-	surgeclient "github.com/daeuniverse/dae/plugins/surge/client"
-	"github.com/daeuniverse/dae/plugins/surge/internal/jq"
+	"github.com/LostAttractor/kaguya/client/plugincli"
+	"github.com/LostAttractor/kaguya/common/resource"
+	surgeclient "github.com/LostAttractor/kaguya/plugins/surge/client"
+	"github.com/LostAttractor/kaguya/plugins/surge/internal/jq"
 	"github.com/spf13/cobra"
 )
 
@@ -31,7 +32,7 @@ settings only for statically recognized $persistentStore.read/write calls.
 Aliases and dynamic access may remain unconfirmed; existing isolation defaults are unchanged.
 Prompts go to stderr. Place the generated module section inside a Surge plugin instance.
 This command does not read or modify existing configuration or stored script data.
-Relative file: paths use DAE_LOCATION_CACHE or /var/lib/dae. No cache files are written.`,
+Relative file: paths use KAGUYA_LOCATION_CACHE or /var/lib/kaguya. No cache files are written.`,
 		Args: cobra.ExactArgs(1), SilenceUsage: true,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if !regexp.MustCompile(`^[a-zA-Z_][a-zA-Z0-9_]*$`).MatchString(name) {

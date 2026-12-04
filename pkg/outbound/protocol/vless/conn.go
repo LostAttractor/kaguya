@@ -7,8 +7,8 @@ import (
 	"net"
 	"sync"
 
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
-	"github.com/daeuniverse/dae/pkg/outbound/protocol"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol"
 )
 
 // Conn sends the request header with the first write and removes the one

@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package mitm
 
 import (
-	"github.com/daeuniverse/dae/api"
-	"github.com/daeuniverse/dae/pkg/membuffer"
+	"github.com/LostAttractor/kaguya/api"
+	"github.com/LostAttractor/kaguya/pkg/membuffer"
 )
 
 const DefaultBufferMemoryLimit int64 = 256 << 20

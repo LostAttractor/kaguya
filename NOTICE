@@ -1,0 +1,31 @@
+Kaguya
+https://github.com/LostAttractor/kaguya
+
+Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
+Copyright (c) 2022-2025, daeuniverse Organization <dae@v2raya.org>
+
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU Affero General Public License version 3 only (AGPL-3.0-only),
+as published by the Free Software Foundation. See LICENSE for the full license text.
+
+Notice of Modification and Project Lineage (GNU AGPLv3 Section 5(a)):
+Kaguya originated as a derivative work of dae (https://github.com/daeuniverse/dae)
+and was substantially modified, extended, and restructured during 2025-2026 by
+ChaosAttractor into an independent project. Major modifications include:
+  - Redesigned Linux 6.13+ eBPF data plane built on Netkit/TCX, persistent BPF
+    guard links, and in-place daemon exec handoff without dropping active flows.
+  - Persistent domain-IP evidence registry with crash-safe baseline/journal
+    storage and bounded kernel map projection.
+  - Shared local CA authority, transparent HTTP/1.1, HTTP/2, and HTTP/3 MITM
+    pipeline, compiled Go plugin host, DNS plugins (dns-router, dns-cache), and
+    Surge module runtime (QuickJS-NG and Node.js backends).
+  - Authenticated HTTP/HTTPS/Unix management API, Moon L4/L7 observability engine,
+    standalone kaguya-client CLI/TUI, and embedded Web UI.
+  - Standalone module path, CLI, configuration extension (.kaguya), runtime
+    state layout, metrics namespace, and NixOS module.
+
+Bundled Submodules and Third-Party Notices:
+  - kern/headers (https://github.com/LostAttractor/kaguya_bpf_headers): Linux
+    kernel BTF/BPF headers under GPL-2.0 (see kern/headers/LICENSE).
+  - third_party/quic-go, third_party/quickjs-go, third_party/go-yamux: see each
+    submodule directory for its respective license and notices.

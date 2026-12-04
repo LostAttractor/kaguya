@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package surge
 
@@ -11,10 +12,10 @@ import (
 	"testing"
 	"testing/synctest"
 
-	"github.com/daeuniverse/dae/component/plugin"
-	"github.com/daeuniverse/dae/component/pluginhost"
-	"github.com/daeuniverse/dae/pkg/config_parser"
-	surgeapi "github.com/daeuniverse/dae/plugins/surge/api"
+	"github.com/LostAttractor/kaguya/component/plugin"
+	"github.com/LostAttractor/kaguya/component/pluginhost"
+	"github.com/LostAttractor/kaguya/pkg/config_parser"
+	surgeapi "github.com/LostAttractor/kaguya/plugins/surge/api"
 	log "github.com/sirupsen/logrus"
 )
 

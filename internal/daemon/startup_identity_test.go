@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package daemon
 
@@ -11,19 +12,19 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/daeuniverse/dae/config"
-	"github.com/daeuniverse/dae/control"
-	"github.com/daeuniverse/dae/pkg/config_parser"
+	"github.com/LostAttractor/kaguya/config"
+	"github.com/LostAttractor/kaguya/control"
+	"github.com/LostAttractor/kaguya/pkg/config_parser"
 	"golang.org/x/sys/unix"
 )
 
 func TestRestoredProcessNameRoutesInternalRequests(t *testing.T) {
-	name, child := os.LookupEnv("DAE_TEST_PROCESS_NAME")
+	name, child := os.LookupEnv("KAGUYA_TEST_PROCESS_NAME")
 	if !child {
-		for _, name := range []string{"dae-name-test", " dae name ", "   "} {
+		for _, name := range []string{"kgy-name-test", " kaguya name ", "   "} {
 			t.Run(name, func(t *testing.T) {
 				command := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestRestoredProcessNameRoutesInternalRequests$")
-				command.Env = append(os.Environ(), "DAE_TEST_PROCESS_NAME="+name)
+				command.Env = append(os.Environ(), "KAGUYA_TEST_PROCESS_NAME="+name)
 				if output, err := command.CombinedOutput(); err != nil {
 					t.Fatalf("restore %q: %v\n%s", name, err, output)
 				}
@@ -45,7 +46,7 @@ func TestRestoredProcessNameRoutesInternalRequests(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, invalid := range []string{"", strings.Repeat("x", 16), "dae\x00other"} {
+	for _, invalid := range []string{"", strings.Repeat("x", 16), "kaguya\x00other"} {
 		if err := restoreProcessName(invalid); err == nil {
 			t.Fatalf("accepted invalid process name %q", invalid)
 		}
@@ -62,7 +63,7 @@ func TestRestoredProcessNameRoutesInternalRequests(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	conf.Global.SoMarkFromDae = 0
+	conf.Global.SoMarkFromKaguya = 0
 	rules, err := control.PrepareRules(t.Context(), &conf.Routing, nil)
 	if err != nil {
 		t.Fatal(err)

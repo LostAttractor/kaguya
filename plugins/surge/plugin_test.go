@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	localca "github.com/daeuniverse/dae/component/ca"
-	"github.com/daeuniverse/dae/component/mitm"
+	localca "github.com/LostAttractor/kaguya/component/ca"
+	"github.com/LostAttractor/kaguya/component/mitm"
 )
 
 func TestSurgePluginsShareHostAndKeepIndependentState(t *testing.T) {

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
@@ -16,11 +17,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/api"
-	localca "github.com/daeuniverse/dae/component/ca"
-	"github.com/daeuniverse/dae/config"
-	"github.com/daeuniverse/dae/internal/apiserver"
-	"github.com/daeuniverse/dae/pkg/config_parser"
+	"github.com/LostAttractor/kaguya/api"
+	localca "github.com/LostAttractor/kaguya/component/ca"
+	"github.com/LostAttractor/kaguya/config"
+	"github.com/LostAttractor/kaguya/internal/apiserver"
+	"github.com/LostAttractor/kaguya/pkg/config_parser"
 )
 
 func TestPluginConfigurationStatusWithoutHost(t *testing.T) {
@@ -142,7 +143,7 @@ func TestAPIPluginsFollowPublishedPlane(t *testing.T) {
 		}
 		response := httptest.NewRecorder()
 		request := httptest.NewRequest(http.MethodGet, "http://unix/api/status", nil)
-		request = request.WithContext(context.WithValue(request.Context(), http.LocalAddrContextKey, &net.UnixAddr{Name: "dae.sock", Net: "unix"}))
+		request = request.WithContext(context.WithValue(request.Context(), http.LocalAddrContextKey, &net.UnixAddr{Name: "kaguya.sock", Net: "unix"}))
 		server.ServeHTTP(response, request)
 		if test.plane == nil {
 			if response.Code != http.StatusServiceUnavailable {

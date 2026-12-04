@@ -11,10 +11,10 @@ import (
 	"sync"
 	"sync/atomic"
 
-	outboundcommon "github.com/daeuniverse/dae/pkg/outbound/common"
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
-	"github.com/daeuniverse/dae/pkg/outbound/pool"
-	"github.com/daeuniverse/dae/pkg/outbound/protocol"
+	outboundcommon "github.com/LostAttractor/kaguya/pkg/outbound/common"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy"
+	"github.com/LostAttractor/kaguya/pkg/outbound/pool"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol"
 )
 
 func init() {

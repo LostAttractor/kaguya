@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package daemon
 
@@ -12,7 +13,7 @@ import (
 func TestReplacementEnvironmentKeepsDaemonValues(t *testing.T) {
 	t.Setenv("PATH", "/daemon/tools")
 	t.Setenv("NOTIFY_SOCKET", "@daemon-notifications")
-	t.Setenv("DAE_LOCATION_CACHE", "/daemon/cache")
+	t.Setenv("KAGUYA_LOCATION_CACHE", "/daemon/cache")
 	t.Setenv(replacementEnv, "obsolete-exec")
 	t.Setenv(preflightEnv, "obsolete-preflight")
 	t.Setenv(preflightLogEnv, "obsolete-pipe")

@@ -3,8 +3,8 @@ package outbound
 import (
 	"cmp"
 
-	"github.com/daeuniverse/dae/common"
-	"github.com/daeuniverse/dae/component/outbound/dialer"
+	"github.com/LostAttractor/kaguya/common"
+	"github.com/LostAttractor/kaguya/component/outbound/dialer"
 	log "github.com/sirupsen/logrus"
 )
 

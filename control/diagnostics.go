@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
@@ -13,12 +14,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/daeuniverse/dae/api"
-	"github.com/daeuniverse/dae/common"
-	"github.com/daeuniverse/dae/common/consts"
-	"github.com/daeuniverse/dae/component/outbound/dialer"
-	"github.com/daeuniverse/dae/component/plugin"
-	"github.com/daeuniverse/dae/pkg/trie"
+	"github.com/LostAttractor/kaguya/api"
+	"github.com/LostAttractor/kaguya/common"
+	"github.com/LostAttractor/kaguya/common/consts"
+	"github.com/LostAttractor/kaguya/component/outbound/dialer"
+	"github.com/LostAttractor/kaguya/component/plugin"
+	"github.com/LostAttractor/kaguya/pkg/trie"
 )
 
 type diagnosticDomain struct {
@@ -553,7 +554,7 @@ func (c *ControlPlane) explainState(ctx context.Context, request api.ExplainRequ
 }
 
 func (c *ControlPlane) explainFlow(ctx context.Context, request api.ExplainRequest, s *diagnosticState, input routingInput, missing map[string]bool, result api.ExplainResult) (api.ExplainResult, error) {
-	result.Notes = append(result.Notes, "Fresh unfragmented flow at a configured dae hook; existing connection and UDP-source lifetimes may retain a prior decision.")
+	result.Notes = append(result.Notes, "Fresh unfragmented flow at a configured kaguya hook; existing connection and UDP-source lifetimes may retain a prior decision.")
 	missing = cloneMissing(missing)
 	missing["mitm_client_identity"] = !s.mitmKnown
 	input.diagnosticInspect = s.inspect

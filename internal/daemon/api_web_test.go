@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 //go:build !no_webui
 
 package daemon
@@ -15,8 +16,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/api"
-	"github.com/daeuniverse/dae/internal/apiserver"
+	"github.com/LostAttractor/kaguya/api"
+	"github.com/LostAttractor/kaguya/internal/apiserver"
 )
 
 func TestAPIPortServesWebAndReservesAPIRoutes(t *testing.T) {
@@ -25,7 +26,7 @@ func TestAPIPortServesWebAndReservesAPIRoutes(t *testing.T) {
 			directory := ""
 			if external {
 				directory = t.TempDir()
-				if err := os.WriteFile(filepath.Join(directory, "dae-web.json"), []byte(`{"api_origin":""}`), 0644); err != nil {
+				if err := os.WriteFile(filepath.Join(directory, "kaguya-web.json"), []byte(`{"api_origin":""}`), 0644); err != nil {
 					t.Fatal(err)
 				}
 				if err := os.WriteFile(filepath.Join(directory, "index.html"), []byte("independent UI"), 0644); err != nil {
@@ -42,7 +43,7 @@ func TestAPIPortServesWebAndReservesAPIRoutes(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			t.Setenv("DAE_WEB_ROOT", directory)
+			t.Setenv("KAGUYA_WEB_ROOT", directory)
 			server := prepareAPIOnUnusedPort(t, nil)
 			defer server.Close()
 			server.SetHandler(daemonAPIHandler(apiserver.NewHandler(apiserver.Options{

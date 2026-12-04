@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package outbound
 
 import (
 	"sync"
 
-	"github.com/daeuniverse/dae/common/keylog"
+	"github.com/LostAttractor/kaguya/common/keylog"
 )
 
 // Resources owns group references held by active and prepared control planes.

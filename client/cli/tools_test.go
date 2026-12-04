@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 package cli
 
 import (
@@ -35,9 +36,9 @@ func TestDownloadCommandsPreserveOutputOnFailure(t *testing.T) {
 	} {
 		for _, failure := range []string{"invalid", "unauthorized", "interrupted", "unreachable", "success"} {
 			t.Run(tool.name+"/"+failure, func(t *testing.T) {
-				t.Setenv("DAE_API_KEY", "")
-				t.Setenv("DAE_API_KEY_FILE", "")
-				t.Setenv("DAE_API_CA", "")
+				t.Setenv("KAGUYA_API_KEY", "")
+				t.Setenv("KAGUYA_API_KEY_FILE", "")
+				t.Setenv("KAGUYA_API_CA", "")
 				server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 					switch failure {
 					case "invalid":
@@ -191,7 +192,7 @@ func TestCertificateAndOperationFormattingAndHelp(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/api/certificate":
-			io.WriteString(w, `{"name":"dae CA","fingerprint":"aa:bb","mitm_test_generation":"g1","mitm_test_origins":["https://mitm.test"]}`)
+			io.WriteString(w, `{"name":"Kaguya CA","fingerprint":"aa:bb","mitm_test_generation":"g1","mitm_test_origins":["https://mitm.test"]}`)
 		case "/api/operations":
 			w.WriteHeader(http.StatusAccepted)
 			io.WriteString(w, `{"id":"op-1","kind":"reload","state":"queued","trigger":"api"}`)
@@ -215,7 +216,7 @@ func TestCertificateAndOperationFormattingAndHelp(t *testing.T) {
 	}
 
 	certText := run(NewCertificateCommand(), "info")
-	for _, want := range []string{"Name:", "dae CA", "SHA-256:", "aa:bb", "Origins:", "https://mitm.test"} {
+	for _, want := range []string{"Name:", "Kaguya CA", "SHA-256:", "aa:bb", "Origins:", "https://mitm.test"} {
 		if !strings.Contains(certText, want) {
 			t.Fatalf("certificate info missing %q:\n%s", want, certText)
 		}

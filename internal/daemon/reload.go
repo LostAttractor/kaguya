@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package daemon
 
@@ -13,18 +14,18 @@ import (
 	"reflect"
 	"slices"
 
-	"github.com/daeuniverse/dae/common"
-	"github.com/daeuniverse/dae/common/assets"
-	"github.com/daeuniverse/dae/common/netutils"
-	"github.com/daeuniverse/dae/common/resource"
-	"github.com/daeuniverse/dae/common/stats"
-	"github.com/daeuniverse/dae/component/mitm"
-	"github.com/daeuniverse/dae/component/plugin"
-	"github.com/daeuniverse/dae/component/settings"
-	"github.com/daeuniverse/dae/config"
-	"github.com/daeuniverse/dae/control"
-	"github.com/daeuniverse/dae/internal/apiserver"
-	"github.com/daeuniverse/dae/pkg/logger"
+	"github.com/LostAttractor/kaguya/common"
+	"github.com/LostAttractor/kaguya/common/assets"
+	"github.com/LostAttractor/kaguya/common/netutils"
+	"github.com/LostAttractor/kaguya/common/resource"
+	"github.com/LostAttractor/kaguya/common/stats"
+	"github.com/LostAttractor/kaguya/component/mitm"
+	"github.com/LostAttractor/kaguya/component/plugin"
+	"github.com/LostAttractor/kaguya/component/settings"
+	"github.com/LostAttractor/kaguya/config"
+	"github.com/LostAttractor/kaguya/control"
+	"github.com/LostAttractor/kaguya/internal/apiserver"
+	"github.com/LostAttractor/kaguya/pkg/logger"
 	log "github.com/sirupsen/logrus"
 )
 
@@ -104,7 +105,7 @@ func (a *application) reload(ctx context.Context, suspend, abort bool) (string, 
 		return "", fmt.Errorf("load configuration: %w", err)
 	}
 	log.WithField("files", includes).Debug("Loaded configuration files")
-	// What dae learned about nodes lasts until the user reloads, also when
+	// What kaguya learned about nodes lasts until the user reloads, also when
 	// nothing changed. Resource refreshes keep it.
 	a.datapath.RelearnNodes()
 	return a.apply(ctx, next, suspend, abort, false)
@@ -130,7 +131,7 @@ func (a *application) apply(ctx context.Context, next *config.Config, suspend, a
 	if err := a.conf.Global.CheckReload(next.Global); err != nil {
 		return "", err
 	}
-	if err := a.datapath.CheckSocketMark(next.Global.SoMarkFromDae); err != nil {
+	if err := a.datapath.CheckSocketMark(next.Global.SoMarkFromKaguya); err != nil {
 		return "", err
 	}
 	if !suspend {

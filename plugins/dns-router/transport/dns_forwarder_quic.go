@@ -1,6 +1,7 @@
 /*
 *  SPDX-License-Identifier: AGPL-3.0-only
 *  Copyright (c) 2022-2025, daeuniverse Organization <dae@v2raya.org>
+*  Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
  */
 
 package transport
@@ -17,10 +18,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/daeuniverse/dae/common/consts"
-	"github.com/daeuniverse/dae/pkg/dnswire"
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
-	dns "github.com/daeuniverse/dae/plugins/dns-router/policy"
+	"github.com/LostAttractor/kaguya/common/consts"
+	"github.com/LostAttractor/kaguya/pkg/dnswire"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy"
+	dns "github.com/LostAttractor/kaguya/plugins/dns-router/policy"
 	"github.com/LostAttractor/quic-go"
 	dnsmessage "github.com/miekg/dns"
 )

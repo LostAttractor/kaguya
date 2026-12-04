@@ -1,8 +1,9 @@
-//go:build linux && dae_bpf_tests
+//go:build linux && kaguya_bpf_tests
 
 /*
  * SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (c) 2022-2025, daeuniverse Organization <dae@v2raya.org>
+ * Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
  */
 
 package tests
@@ -23,7 +24,7 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-//go:generate go run -mod=mod github.com/cilium/ebpf/cmd/bpf2go -type routing_result -type device_route_state -cc "$BPF_CLANG" "$BPF_STRIP_FLAG" -cflags "$BPF_CFLAGS" -tags "linux,dae_bpf_tests" -target "$BPF_TARGET" bpftest ./bpf_test.c -- -I../../../kern -I.
+//go:generate go run -mod=mod github.com/cilium/ebpf/cmd/bpf2go -type routing_result -type device_route_state -cc "$BPF_CLANG" "$BPF_STRIP_FLAG" -cflags "$BPF_CFLAGS" -tags "linux,kaguya_bpf_tests" -target "$BPF_TARGET" bpftest ./bpf_test.c -- -I../../../kern -I.
 
 func runBpfProgram(prog *ebpf.Program, data, ctx []byte) (statusCode uint32, dataOut, ctxOut []byte, err error) {
 	dataOut = make([]byte, len(data))
@@ -81,7 +82,7 @@ func loadTestObjectsWithMaps(t testing.TB, replacements map[string]*ebpf.Map, pr
 	spec, err := loadBpftest()
 	// Ablation experiments load separately compiled test objects, keeping
 	// experimental switches out of the production classifier.
-	if path := os.Getenv("DAE_BPF_TEST_OBJECT"); path != "" {
+	if path := os.Getenv("KAGUYA_BPF_TEST_OBJECT"); path != "" {
 		spec, err = ebpf.LoadCollectionSpec(path)
 	}
 	if err != nil {
@@ -91,7 +92,7 @@ func loadTestObjectsWithMaps(t testing.TB, replacements map[string]*ebpf.Map, pr
 	if !ok {
 		return nil, errors.New("missing PARAM constant")
 	}
-	if err := param.Set(bpftestDaeParam{
+	if err := param.Set(bpftestKaguyaParam{
 		ControlPlanePid: uint32(os.Getpid()),
 	}); err != nil {
 		return nil, err

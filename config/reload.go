@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package config
 
@@ -27,7 +28,7 @@ func (g Global) CheckReload(next Global) error {
 	for i := range before.NumField() {
 		field := before.Type().Field(i)
 		if field.Tag.Get("reload") == "restart" && !reflect.DeepEqual(before.Field(i).Interface(), after.Field(i).Interface()) {
-			return fmt.Errorf("%s (%v -> %v) cannot be changed by reload; restart dae to apply it", field.Tag.Get("mapstructure"), before.Field(i).Interface(), after.Field(i).Interface())
+			return fmt.Errorf("%s (%v -> %v) cannot be changed by reload; restart kaguya to apply it", field.Tag.Get("mapstructure"), before.Field(i).Interface(), after.Field(i).Interface())
 		}
 	}
 	return nil

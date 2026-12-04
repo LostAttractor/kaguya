@@ -1,7 +1,7 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "dae Moon observability API",
+    "title": "Kaguya Moon observability API",
     "description": "Administrator access required. These routes are available when Moon is enabled; otherwise they return 404.",
     "version": "1"
   },
@@ -10,7 +10,7 @@
       "get": {
         "operationId": "getObserveCapabilities",
         "summary": "Read active observability capabilities and runtime telemetry toggles",
-        "x-dae-access": "admin",
+        "x-kaguya-access": "admin",
         "security": [
           {"bearerAuth": []},
           {"browserSession": []}
@@ -33,15 +33,15 @@
       "put": {
         "operationId": "updateObserveSettings",
         "summary": "Update runtime observability toggles such as kernel flow telemetry",
-        "x-dae-access": "admin",
+        "x-kaguya-access": "admin",
         "security": [
           {"bearerAuth": []},
           {"browserSession": []}
         ],
         "parameters": [
-          {"name": "X-Dae-API", "in": "header", "required": true, "schema": {"type": "string", "const": "1"}}
+          {"name": "X-Kaguya-API", "in": "header", "required": true, "schema": {"type": "string", "const": "1"}}
         ],
-        "description": "Administrator access and X-Dae-API: 1 required. Changes permission for eBPF flow telemetry without reloading the control plane. With zero history, kernel telemetry runs only while an eligible flow, topology or stats subscriber is connected.",
+        "description": "Administrator access and X-Kaguya-API: 1 required. Changes permission for eBPF flow telemetry without reloading the control plane. With zero history, kernel telemetry runs only while an eligible flow, topology or stats subscriber is connected.",
         "requestBody": {
           "required": true,
           "content": {
@@ -67,15 +67,15 @@
       "post": {
         "operationId": "streamObserve",
         "summary": "Stream live flows, topology, stats, DNS and L7 metadata over Server-Sent Events",
-        "x-dae-access": "admin",
+        "x-kaguya-access": "admin",
         "security": [
           {"bearerAuth": []},
           {"browserSession": []}
         ],
         "parameters": [
-          {"name": "X-Dae-API", "in": "header", "required": true, "schema": {"type": "string", "const": "1"}}
+          {"name": "X-Kaguya-API", "in": "header", "required": true, "schema": {"type": "string", "const": "1"}}
         ],
-        "description": "Administrator access and X-Dae-API: 1 required. Accepts a JSON filter and channel subscription body (zero URL query parameters) and responds with text/event-stream frames whose data payload is an ObserveStreamEvent JSON object. Survives configuration reloads. Reconnecting starts a new live subscription. With zero history, flows, stats and topology subscribers share collection until the last disconnects. DNS and L7 metadata subscriptions are independent. Ordinary frames carry summaries. Captured bodies and TLS secrets use separate administrator endpoints. Retained records can be queried when explicit retention or scoped Inspect provides them.",
+        "description": "Administrator access and X-Kaguya-API: 1 required. Accepts a JSON filter and channel subscription body (zero URL query parameters) and responds with text/event-stream frames whose data payload is an ObserveStreamEvent JSON object. Survives configuration reloads. Reconnecting starts a new live subscription. With zero history, flows, stats and topology subscribers share collection until the last disconnects. DNS and L7 metadata subscriptions are independent. Ordinary frames carry summaries. Captured bodies and TLS secrets use separate administrator endpoints. Retained records can be queried when explicit retention or scoped Inspect provides them.",
         "requestBody": {
           "required": true,
           "content": {
@@ -88,7 +88,7 @@
           "200": {
             "description": "Server-Sent Events stream of ObserveStreamEvent JSON frames",
             "headers": {
-              "X-Dae-Stream-Started-At": {
+              "X-Kaguya-Stream-Started-At": {
                 "description": "Daemon timestamp at the start of this subscription, used to filter pre-subscription flow history.",
                 "schema": {"type": "string", "format": "date-time"}
               }
@@ -110,15 +110,15 @@
       "delete": {
         "operationId": "clearObserveFlows",
         "summary": "Clear completed flow history and observed DNS records",
-        "x-dae-access": "admin",
+        "x-kaguya-access": "admin",
         "security": [
           {"bearerAuth": []},
           {"browserSession": []}
         ],
         "parameters": [
-          {"name": "X-Dae-API", "in": "header", "required": true, "schema": {"type": "string", "const": "1"}}
+          {"name": "X-Kaguya-API", "in": "header", "required": true, "schema": {"type": "string", "const": "1"}}
         ],
-        "description": "Administrator access, X-Dae-API: 1, and an empty request body required. Clears completed flows in the history ring and retained DNS records without disturbing active connections.",
+        "description": "Administrator access, X-Kaguya-API: 1, and an empty request body required. Clears completed flows in the history ring and retained DNS records without disturbing active connections.",
         "responses": {
           "200": {
             "description": "Count of cleared records",
@@ -136,15 +136,15 @@
       "post": {
         "operationId": "queryObserveFlows",
         "summary": "Query active and recently completed flows",
-        "x-dae-access": "admin",
+        "x-kaguya-access": "admin",
         "security": [
           {"bearerAuth": []},
           {"browserSession": []}
         ],
         "parameters": [
-          {"name": "X-Dae-API", "in": "header", "required": true, "schema": {"type": "string", "const": "1"}}
+          {"name": "X-Kaguya-API", "in": "header", "required": true, "schema": {"type": "string", "const": "1"}}
         ],
-        "description": "Administrator access and X-Dae-API: 1 required. Filters active flows and the bounded completed-flow ring buffer using structured fields and/or an optional routing-style predicate expression.",
+        "description": "Administrator access and X-Kaguya-API: 1 required. Filters active flows and the bounded completed-flow ring buffer using structured fields and/or an optional routing-style predicate expression.",
         "requestBody": {
           "required": true,
           "content": {
@@ -170,15 +170,15 @@
       "post": {
         "operationId": "exportObserveFlows",
         "summary": "Export filtered flows as JSONL or CSV",
-        "x-dae-access": "admin",
+        "x-kaguya-access": "admin",
         "security": [
           {"bearerAuth": []},
           {"browserSession": []}
         ],
         "parameters": [
-          {"name": "X-Dae-API", "in": "header", "required": true, "schema": {"type": "string", "const": "1"}}
+          {"name": "X-Kaguya-API", "in": "header", "required": true, "schema": {"type": "string", "const": "1"}}
         ],
-        "description": "Administrator access and X-Dae-API: 1 required. Exports matching active and retained completed flows in NDJSON (default) or CSV format.",
+        "description": "Administrator access and X-Kaguya-API: 1 required. Exports matching active and retained completed flows in NDJSON (default) or CSV format.",
         "requestBody": {
           "required": false,
           "content": {
@@ -206,7 +206,7 @@
       "get": {
         "operationId": "getObserveFlow",
         "summary": "Read a single flow with rule attribution, GeoIP metadata, and linked L7 summaries",
-        "x-dae-access": "admin",
+        "x-kaguya-access": "admin",
         "security": [
           {"bearerAuth": []},
           {"browserSession": []}
@@ -232,15 +232,15 @@
       "post": {
         "operationId": "explainObserveFlow",
         "summary": "Replay an observed flow against the current routing policy alongside its original matched rule",
-        "x-dae-access": "admin",
+        "x-kaguya-access": "admin",
         "security": [
           {"bearerAuth": []},
           {"browserSession": []}
         ],
         "parameters": [
-          {"name": "X-Dae-API", "in": "header", "required": true, "schema": {"type": "string", "const": "1"}}
+          {"name": "X-Kaguya-API", "in": "header", "required": true, "schema": {"type": "string", "const": "1"}}
         ],
-        "description": "Administrator access and X-Dae-API: 1 required. Replays the flow's captured tuple, identity, SNI/HTTP, and DNS evidence into the current Explain engine, returning the historical rule, drift status, full ExplainResponse, and any recorded L7 plugin steps.",
+        "description": "Administrator access and X-Kaguya-API: 1 required. Replays the flow's captured tuple, identity, SNI/HTTP, and DNS evidence into the current Explain engine, returning the historical rule, drift status, full ExplainResponse, and any recorded L7 plugin steps.",
         "requestBody": {
           "required": false,
           "content": {
@@ -266,15 +266,15 @@
       "post": {
         "operationId": "getObserveStats",
         "summary": "Read multi-window traffic time-series, GeoIP breakdown, node locations, and top-K tables",
-        "x-dae-access": "admin",
+        "x-kaguya-access": "admin",
         "security": [
           {"bearerAuth": []},
           {"browserSession": []}
         ],
         "parameters": [
-          {"name": "X-Dae-API", "in": "header", "required": true, "schema": {"type": "string", "const": "1"}}
+          {"name": "X-Kaguya-API", "in": "header", "required": true, "schema": {"type": "string", "const": "1"}}
         ],
-        "description": "Administrator access and X-Dae-API: 1 required. Supports 1m, 15m, 1h, 24h, and all windows with optional FlowFilter scoping.",
+        "description": "Administrator access and X-Kaguya-API: 1 required. Supports 1m, 15m, 1h, 24h, and all windows with optional FlowFilter scoping.",
         "requestBody": {
           "required": true,
           "content": {
@@ -300,15 +300,15 @@
       "post": {
         "operationId": "getObserveTopology",
         "summary": "Read the live traffic topology graph snapshot",
-        "x-dae-access": "admin",
+        "x-kaguya-access": "admin",
         "security": [
           {"bearerAuth": []},
           {"browserSession": []}
         ],
         "parameters": [
-          {"name": "X-Dae-API", "in": "header", "required": true, "schema": {"type": "string", "const": "1"}}
+          {"name": "X-Kaguya-API", "in": "header", "required": true, "schema": {"type": "string", "const": "1"}}
         ],
-        "description": "Administrator access and X-Dae-API: 1 required. Returns a topology DAG (source -> policy -> [mitm] -> outbound -> destination) computed from active and recent flows.",
+        "description": "Administrator access and X-Kaguya-API: 1 required. Returns a topology DAG (source -> policy -> [mitm] -> outbound -> destination) computed from active and recent flows.",
         "requestBody": {
           "required": true,
           "content": {
@@ -334,15 +334,15 @@
       "delete": {
         "operationId": "clearObserveL7",
         "summary": "Clear captured L7 HTTP, WebSocket, and gRPC exchanges",
-        "x-dae-access": "admin",
+        "x-kaguya-access": "admin",
         "security": [
           {"bearerAuth": []},
           {"browserSession": []}
         ],
         "parameters": [
-          {"name": "X-Dae-API", "in": "header", "required": true, "schema": {"type": "string", "const": "1"}}
+          {"name": "X-Kaguya-API", "in": "header", "required": true, "schema": {"type": "string", "const": "1"}}
         ],
-        "description": "Administrator access, X-Dae-API: 1, and an empty request body required. Releases all retained L7 exchanges and body buffers.",
+        "description": "Administrator access, X-Kaguya-API: 1, and an empty request body required. Releases all retained L7 exchanges and body buffers.",
         "responses": {
           "200": {
             "description": "Updated MITM L7 inspect status",
@@ -360,15 +360,15 @@
       "post": {
         "operationId": "queryObserveL7",
         "summary": "Query captured L7 HTTP, WebSocket, and gRPC exchanges",
-        "x-dae-access": "admin",
+        "x-kaguya-access": "admin",
         "security": [
           {"bearerAuth": []},
           {"browserSession": []}
         ],
         "parameters": [
-          {"name": "X-Dae-API", "in": "header", "required": true, "schema": {"type": "string", "const": "1"}}
+          {"name": "X-Kaguya-API", "in": "header", "required": true, "schema": {"type": "string", "const": "1"}}
         ],
-        "description": "Administrator access and X-Dae-API: 1 required. Queries the bounded in-memory L7 exchange ring.",
+        "description": "Administrator access and X-Kaguya-API: 1 required. Queries the bounded in-memory L7 exchange ring.",
         "requestBody": {
           "required": true,
           "content": {
@@ -394,15 +394,15 @@
       "post": {
         "operationId": "exportObserveL7",
         "summary": "Export captured L7 exchanges as HAR 1.2 or JSONL",
-        "x-dae-access": "admin",
+        "x-kaguya-access": "admin",
         "security": [
           {"bearerAuth": []},
           {"browserSession": []}
         ],
         "parameters": [
-          {"name": "X-Dae-API", "in": "header", "required": true, "schema": {"type": "string", "const": "1"}}
+          {"name": "X-Kaguya-API", "in": "header", "required": true, "schema": {"type": "string", "const": "1"}}
         ],
-        "description": "Administrator access and X-Dae-API: 1 required. Exports matching captured L7 exchanges as HAR 1.2 (default) or NDJSON, optionally including lazily decompressed bodies while preserving header redaction.",
+        "description": "Administrator access and X-Kaguya-API: 1 required. Exports matching captured L7 exchanges as HAR 1.2 (default) or NDJSON, optionally including lazily decompressed bodies while preserving header redaction.",
         "requestBody": {
           "required": false,
           "content": {
@@ -431,7 +431,7 @@
       "get": {
         "operationId": "getObserveL7Exchange",
         "summary": "Read detailed headers, timings, plugin mutations, and WS/gRPC metadata for an L7 exchange",
-        "x-dae-access": "admin",
+        "x-kaguya-access": "admin",
         "security": [
           {"bearerAuth": []},
           {"browserSession": []}
@@ -457,7 +457,7 @@
       "get": {
         "operationId": "getObserveL7Body",
         "summary": "Read lazily decoded request and response bodies captured for an L7 exchange",
-        "x-dae-access": "admin",
+        "x-kaguya-access": "admin",
         "security": [
           {"bearerAuth": []},
           {"browserSession": []}
@@ -480,15 +480,15 @@
       "post": {
         "operationId": "queryObserveDNS",
         "summary": "Query recently observed DNS queries and answers",
-        "x-dae-access": "admin",
+        "x-kaguya-access": "admin",
         "security": [
           {"bearerAuth": []},
           {"browserSession": []}
         ],
         "parameters": [
-          {"name": "X-Dae-API", "in": "header", "required": true, "schema": {"type": "string", "const": "1"}}
+          {"name": "X-Kaguya-API", "in": "header", "required": true, "schema": {"type": "string", "const": "1"}}
         ],
-        "description": "Administrator access and X-Dae-API: 1 required. Queries the bounded in-memory DNS query ring buffer with structured filters and cursor pagination (zero URL query parameters).",
+        "description": "Administrator access and X-Kaguya-API: 1 required. Queries the bounded in-memory DNS query ring buffer with structured filters and cursor pagination (zero URL query parameters).",
         "requestBody": {
           "required": true,
           "content": {
@@ -514,7 +514,7 @@
       "get": {
         "operationId": "getObserveInspect",
         "summary": "Read current MITM L7 inspection scope and buffer budget status",
-        "x-dae-access": "admin",
+        "x-kaguya-access": "admin",
         "security": [
           {"bearerAuth": []},
           {"browserSession": []}
@@ -535,15 +535,15 @@
       "put": {
         "operationId": "updateObserveInspect",
         "summary": "Dynamically update MITM L7 inspection scope and body capture settings",
-        "x-dae-access": "admin",
+        "x-kaguya-access": "admin",
         "security": [
           {"bearerAuth": []},
           {"browserSession": []}
         ],
         "parameters": [
-          {"name": "X-Dae-API", "in": "header", "required": true, "schema": {"type": "string", "const": "1"}}
+          {"name": "X-Kaguya-API", "in": "header", "required": true, "schema": {"type": "string", "const": "1"}}
         ],
-        "description": "Administrator access and X-Dae-API: 1 required. Updates the supplied fields atomically without reloading the control plane. An enabled scope needs an allow rule.",
+        "description": "Administrator access and X-Kaguya-API: 1 required. Updates the supplied fields atomically without reloading the control plane. An enabled scope needs an allow rule.",
         "requestBody": {
           "required": true,
           "content": {
@@ -569,7 +569,7 @@
       "get": {
         "operationId": "getObserveKeylog",
         "summary": "Read TLS keylog capture state, enabled legs, and ring buffer usage",
-        "x-dae-access": "admin",
+        "x-kaguya-access": "admin",
         "security": [
           {"bearerAuth": []},
           {"browserSession": []}
@@ -590,15 +590,15 @@
       "put": {
         "operationId": "updateObserveKeylog",
         "summary": "Enable, disable, or update captured TLS legs for the keylog manager",
-        "x-dae-access": "admin",
+        "x-kaguya-access": "admin",
         "security": [
           {"bearerAuth": []},
           {"browserSession": []}
         ],
         "parameters": [
-          {"name": "X-Dae-API", "in": "header", "required": true, "schema": {"type": "string", "const": "1"}}
+          {"name": "X-Kaguya-API", "in": "header", "required": true, "schema": {"type": "string", "const": "1"}}
         ],
-        "description": "Administrator access and X-Dae-API: 1 required. Takes effect immediately on subsequent TLS handshakes without rebuilding proxy dialers.",
+        "description": "Administrator access and X-Kaguya-API: 1 required. Takes effect immediately on subsequent TLS handshakes without rebuilding proxy dialers.",
         "requestBody": {
           "required": true,
           "content": {
@@ -622,15 +622,15 @@
       "delete": {
         "operationId": "clearObserveKeylog",
         "summary": "Zero and clear all buffered TLS secrets in the in-memory keylog ring",
-        "x-dae-access": "admin",
+        "x-kaguya-access": "admin",
         "security": [
           {"bearerAuth": []},
           {"browserSession": []}
         ],
         "parameters": [
-          {"name": "X-Dae-API", "in": "header", "required": true, "schema": {"type": "string", "const": "1"}}
+          {"name": "X-Kaguya-API", "in": "header", "required": true, "schema": {"type": "string", "const": "1"}}
         ],
-        "description": "Administrator access, X-Dae-API: 1, and an empty request body required.",
+        "description": "Administrator access, X-Kaguya-API: 1, and an empty request body required.",
         "responses": {
           "200": {
             "description": "Cleared TLS keylog status",
@@ -648,15 +648,15 @@
       "post": {
         "operationId": "exportObserveKeylog",
         "summary": "Export buffered TLS handshakes in NSS Key Log format",
-        "x-dae-access": "admin",
+        "x-kaguya-access": "admin",
         "security": [
           {"bearerAuth": []},
           {"browserSession": []}
         ],
         "parameters": [
-          {"name": "X-Dae-API", "in": "header", "required": true, "schema": {"type": "string", "const": "1"}}
+          {"name": "X-Kaguya-API", "in": "header", "required": true, "schema": {"type": "string", "const": "1"}}
         ],
-        "description": "Administrator access and X-Dae-API: 1 required. Accepts optional JSON filters (flow_id, conn_id, client_random, legs, since) with zero URL query parameters. Responds with Cache-Control: no-store and Content-Disposition: attachment; filename=\"dae-sslkeylog.txt\".",
+        "description": "Administrator access and X-Kaguya-API: 1 required. Accepts optional JSON filters (flow_id, conn_id, client_random, legs, since) with zero URL query parameters. Responds with Cache-Control: no-store and Content-Disposition: attachment; filename=\"kaguya-sslkeylog.txt\".",
         "requestBody": {
           "required": false,
           "content": {
@@ -690,15 +690,15 @@
       "post": {
         "operationId": "streamObserveKeylog",
         "summary": "Stream live NSS TLS keylog lines for real-time Wireshark decryption",
-        "x-dae-access": "admin",
+        "x-kaguya-access": "admin",
         "security": [
           {"bearerAuth": []},
           {"browserSession": []}
         ],
         "parameters": [
-          {"name": "X-Dae-API", "in": "header", "required": true, "schema": {"type": "string", "const": "1"}}
+          {"name": "X-Kaguya-API", "in": "header", "required": true, "schema": {"type": "string", "const": "1"}}
         ],
-        "description": "Administrator access and X-Dae-API: 1 required. Streams buffered and live NSS TLS keylog lines over Server-Sent Events (default, with epoch-scoped Last-Event-ID '<epoch>:<seq>' resume) or raw text/plain NSS lines when Accept: text/plain is sent. Read-only by default; when auto_enable is true, acquires a daemon-managed capture lease that keeps requested legs enabled while active and restores base configuration cleanly on disconnect without clobbering concurrent admin edits. Survives configuration reloads.",
+        "description": "Administrator access and X-Kaguya-API: 1 required. Streams buffered and live NSS TLS keylog lines over Server-Sent Events (default, with epoch-scoped Last-Event-ID '<epoch>:<seq>' resume) or raw text/plain NSS lines when Accept: text/plain is sent. Read-only by default; when auto_enable is true, acquires a daemon-managed capture lease that keeps requested legs enabled while active and restores base configuration cleanly on disconnect without clobbering concurrent admin edits. Survives configuration reloads.",
         "requestBody": {
           "required": false,
           "content": {
@@ -741,8 +741,8 @@
       "browserSession": {"$ref": "./openapi.json#/components/securitySchemes/browserSession"}
     },
     "parameters": {
-      "DaeAPIHeader": {
-        "name": "X-Dae-API",
+      "KaguyaAPIHeader": {
+        "name": "X-Kaguya-API",
         "in": "header",
         "required": true,
         "schema": {"type": "string", "const": "1"}

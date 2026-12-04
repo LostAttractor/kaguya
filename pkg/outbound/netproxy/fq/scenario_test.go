@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy"
 )
 
 // These scenarios report policy effects under a deterministic carrier clock.

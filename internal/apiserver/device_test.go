@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package apiserver
 
@@ -12,7 +13,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/daeuniverse/dae/api"
+	"github.com/LostAttractor/kaguya/api"
 )
 
 // Only reads are expected in this rejection suite. State changes must never
@@ -100,8 +101,8 @@ func TestMITMDeviceAPIRejectsCrossOriginAndMalformedChanges(t *testing.T) {
 			if test.host != "" {
 				request.Host = test.host
 			}
-			request.Header.Set("X-Dae-API", "1")
-			for key, value := range map[string]string{"Origin": test.origin, "Sec-Fetch-Site": test.site, "Content-Type": test.contentType, "X-Dae-MITM": test.marker} {
+			request.Header.Set("X-Kaguya-API", "1")
+			for key, value := range map[string]string{"Origin": test.origin, "Sec-Fetch-Site": test.site, "Content-Type": test.contentType, "X-Kaguya-MITM": test.marker} {
 				if value != "" {
 					request.Header.Set(key, value)
 				}

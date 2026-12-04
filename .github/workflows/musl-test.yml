@@ -23,7 +23,7 @@ on:
       - ".github/actions/**"
       - ".github/workflows/musl-test.yml"
   push:
-    branches: [next]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -55,10 +55,10 @@ jobs:
       - run: make
       - uses: ./.github/actions/smoke-musl
         with:
-          executable: ./dae
+          executable: ./kaguya
       - name: Reject a mismatched floating-point ABI
         run: |
-          if GOMIPS64=hardfloat scripts/check-static.sh dae; then exit 1; fi
+          if GOMIPS64=hardfloat scripts/check-static.sh kaguya; then exit 1; fi
 
   alpine:
     runs-on: ubuntu-24.04
@@ -99,7 +99,7 @@ jobs:
           go test -c -tags=netgo,osusergo \
             -ldflags="-s -w -linkmode=external -extldflags '-static -Wl,-z,stack-size=2097152'" \
             -o quickjs.test ./plugins/surge/internal/quickjs
-          scripts/check-static.sh dae surgemodule.test quickjs.test
+          scripts/check-static.sh kaguya surgemodule.test quickjs.test
       - name: Run on Alpine without host libraries
         run: |
           # jq workers need a writable delegated subtree inside the Alpine environment.
@@ -113,4 +113,4 @@ jobs:
             --property="RootDirectory=$root" --property="BindReadOnlyPaths=$PWD:/work" \
             --working-directory=/work/plugins/surge --property=MountAPIVFS=yes --property=PrivateNetwork=yes \
             --property=ProtectSystem=strict --property=PrivateTmp=yes \
-            /bin/sh -ec '/work/dae --version; /work/surgemodule.test -test.timeout 3m; /work/quickjs.test -test.timeout 3m'
+            /bin/sh -ec '/work/kaguya --version; /work/surgemodule.test -test.timeout 3m; /work/quickjs.test -test.timeout 3m'

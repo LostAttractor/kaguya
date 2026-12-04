@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"testing"
 
-	"github.com/daeuniverse/dae/pkg/outbound/ciphers"
+	"github.com/LostAttractor/kaguya/pkg/outbound/ciphers"
 )
 
 func TestUDPDecryptErasesPlaintext(t *testing.T) {

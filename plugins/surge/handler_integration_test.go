@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package surge
 
@@ -21,11 +22,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/component/mitm"
-	"github.com/daeuniverse/dae/component/plugin"
-	"github.com/daeuniverse/dae/internal/benchfixture"
-	"github.com/daeuniverse/dae/internal/mitmtest"
-	"github.com/daeuniverse/dae/internal/testutil/https"
+	"github.com/LostAttractor/kaguya/component/mitm"
+	"github.com/LostAttractor/kaguya/component/plugin"
+	"github.com/LostAttractor/kaguya/internal/benchfixture"
+	"github.com/LostAttractor/kaguya/internal/mitmtest"
+	"github.com/LostAttractor/kaguya/internal/testutil/https"
 	"github.com/sirupsen/logrus"
 )
 

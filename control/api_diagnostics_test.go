@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
@@ -11,10 +12,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/api"
-	apiclient "github.com/daeuniverse/dae/api/client"
-	"github.com/daeuniverse/dae/config"
-	"github.com/daeuniverse/dae/internal/testutil"
+	"github.com/LostAttractor/kaguya/api"
+	apiclient "github.com/LostAttractor/kaguya/api/client"
+	"github.com/LostAttractor/kaguya/config"
+	"github.com/LostAttractor/kaguya/internal/testutil"
 )
 
 func TestDiagnosticsAPIAndClientAdministration(t *testing.T) {

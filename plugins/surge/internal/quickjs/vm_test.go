@@ -1,6 +1,7 @@
 //go:build cgo && linux && !surge_nodejs
 
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package quickjs
 
@@ -40,14 +41,14 @@ func TestStringBridge(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := vm.Eval(`if (__daeHost("", "a\u0000你好🚀") !== "reply\u0000你好🚀") throw Error("return string corrupted");`); err != nil {
+	if err := vm.Eval(`if (__kaguyaHost("", "a\u0000你好🚀") !== "reply\u0000你好🚀") throw Error("return string corrupted");`); err != nil {
 		t.Fatal(err)
 	}
 	want := []string{"", "a\x00你好🚀"}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("host arguments = %#v, want %#v", got, want)
 	}
-	if err := vm.Eval(`function __daeDispatch(id, data) { __daeHost(String(id), data); }`); err != nil {
+	if err := vm.Eval(`function __kaguyaDispatch(id, data) { __kaguyaHost(String(id), data); }`); err != nil {
 		t.Fatal(err)
 	}
 	if err := vm.Dispatch(7, "payload\x00中文"); err != nil {
@@ -78,8 +79,8 @@ func TestInputJSON(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := vm.Eval(`
-      if (__daeInput.body !== "你好\x00🚀") throw Error("input string corrupted");
-      if (__daeInput.inherited || !Object.hasOwn(__daeInput, "__proto__")) throw Error("input must be data");
+      if (__kaguyaInput.body !== "你好\x00🚀") throw Error("input string corrupted");
+      if (__kaguyaInput.inherited || !Object.hasOwn(__kaguyaInput, "__proto__")) throw Error("input must be data");
     `); err != nil {
 		t.Fatal(err)
 	}
@@ -117,11 +118,11 @@ func TestHostErrorsAndStringArguments(t *testing.T) {
 	if err := vm.Eval(`
 		let converted = false;
 		const cases = [
-			() => __daeHost("failure"), () => __daeHost("panic"), () => __daeHost("badResult"),
-			() => __daeHost({toString() { converted = true; return "bad"; }}),
-			() => __daeHost(Symbol("x")), () => __daeHost(1n), () => __daeHost(true),
-			() => __daeHost(1), () => __daeHost(null), () => __daeHost(undefined),
-			() => __daeHost(...Array(6).fill("x"))
+			() => __kaguyaHost("failure"), () => __kaguyaHost("panic"), () => __kaguyaHost("badResult"),
+			() => __kaguyaHost({toString() { converted = true; return "bad"; }}),
+			() => __kaguyaHost(Symbol("x")), () => __kaguyaHost(1n), () => __kaguyaHost(true),
+			() => __kaguyaHost(1), () => __kaguyaHost(null), () => __kaguyaHost(undefined),
+			() => __kaguyaHost(...Array(6).fill("x"))
 		];
 		for (const run of cases) {
 			let caught = false;
@@ -129,11 +130,11 @@ func TestHostErrorsAndStringArguments(t *testing.T) {
 			if (!caught) throw Error("missing catchable TypeError");
 		}
 		if (converted) throw Error("object conversion executed user code");
-		if (__daeHost("bool") !== true || __daeHost("null") !== null) throw Error("host result corrupted");
+		if (__kaguyaHost("bool") !== true || __kaguyaHost("null") !== null) throw Error("host result corrupted");
 	`); err != nil {
 		t.Fatal(err)
 	}
-	if err := vm.Eval(`__daeHost("failure")`); err == nil || !strings.Contains(err.Error(), "TypeError: host failed") {
+	if err := vm.Eval(`__kaguyaHost("failure")`); err == nil || !strings.Contains(err.Error(), "TypeError: host failed") {
 		t.Fatalf("host error = %v", err)
 	}
 	if err := vm.Eval(`throw new Error("script failed")`); err == nil || !strings.Contains(err.Error(), "Error: script failed") {
@@ -142,7 +143,7 @@ func TestHostErrorsAndStringArguments(t *testing.T) {
 	if err := vm.Dispatch(1, "missing function"); err == nil {
 		t.Fatal("missing dispatcher succeeded")
 	}
-	if err := vm.Eval(`__daeHost("context survives errors")`); err != nil {
+	if err := vm.Eval(`__kaguyaHost("context survives errors")`); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -223,7 +224,7 @@ func TestInterruptDuringHostCallback(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := vm.Eval(`try { __daeHost(); } catch (e) {} "done"`); err == nil || !strings.Contains(err.Error(), "interrupted") {
+	if err := vm.Eval(`try { __kaguyaHost(); } catch (e) {} "done"`); err == nil || !strings.Contains(err.Error(), "interrupted") {
 		t.Fatalf("callback interrupt error = %v", err)
 	}
 }

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package ca
 
@@ -9,12 +10,12 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/daeuniverse/dae/common/persist"
+	"github.com/LostAttractor/kaguya/common/persist"
 	"golang.org/x/sys/unix"
 )
 
 const ManagedDirectory = "pki"
-const DefaultName = "dae Local CA"
+const DefaultName = "Kaguya Local CA"
 const DefaultValidity = 3650 * 24 * time.Hour
 
 func ManagedPaths(directory string) (certificate, key string) {
@@ -58,7 +59,7 @@ func Initialize(directory, name string, validity time.Duration) error {
 	if err := persist.MkdirAll(parent, 0700); err != nil {
 		return err
 	}
-	staged, err := os.MkdirTemp(parent, ".dae-ca-")
+	staged, err := os.MkdirTemp(parent, ".kaguya-ca-")
 	if err != nil {
 		return err
 	}

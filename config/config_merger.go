@@ -1,6 +1,7 @@
 /*
  * SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (c) 2022-2025, daeuniverse Organization <dae@v2raya.org>
+ * Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
  */
 
 package config
@@ -16,8 +17,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/daeuniverse/dae/common/resource"
-	"github.com/daeuniverse/dae/pkg/config_parser"
+	"github.com/LostAttractor/kaguya/common/resource"
+	"github.com/LostAttractor/kaguya/pkg/config_parser"
 )
 
 var (
@@ -36,7 +37,7 @@ type InvalidFilenameError struct {
 }
 
 func (e *InvalidFilenameError) Error() string {
-	return fmt.Sprintf("invalid config filename %v: must have suffix .dae", e.Path)
+	return fmt.Sprintf("invalid config filename %v: must have suffix .kaguya", e.Path)
 }
 
 type UnsafePermissionsError struct {
@@ -119,7 +120,7 @@ func (m *Merger) relativeEntryPath(entry string) (string, error) {
 
 func (m *configMerge) readEntry(ctx context.Context, entry string) ([]*config_parser.Section, error) {
 	// Check filename
-	if !strings.HasSuffix(entry, ".dae") {
+	if !strings.HasSuffix(entry, ".kaguya") {
 		return nil, &InvalidFilenameError{Path: entry}
 	}
 	if strings.ContainsRune(entry, 0) {
@@ -246,7 +247,7 @@ func globConfigFiles(pattern string, limit int) ([]string, error) {
 	var walk func(string, int) error
 	walk = func(path string, part int) error {
 		if part == len(parts) {
-			if !strings.HasSuffix(path, ".dae") {
+			if !strings.HasSuffix(path, ".kaguya") {
 				return nil
 			}
 			fi, err := os.Stat(path)

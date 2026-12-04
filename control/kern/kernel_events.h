@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
-#ifndef DAE_KERNEL_EVENTS_H
-#define DAE_KERNEL_EVENTS_H
+/* Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net> */
+#ifndef KAGUYA_KERNEL_EVENTS_H
+#define KAGUYA_KERNEL_EVENTS_H
 
 struct kernel_event_loss_counter {
 	__uint(type, BPF_MAP_TYPE_ARRAY);
@@ -23,4 +24,4 @@ static __always_inline void *reserve_kernel_event(void *ring, __u64 size,
 	return event;
 }
 
-#endif /* DAE_KERNEL_EVENTS_H */
+#endif /* KAGUYA_KERNEL_EVENTS_H */

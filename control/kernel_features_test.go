@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
@@ -12,8 +13,8 @@ import (
 
 	"github.com/cilium/ebpf"
 	"github.com/cilium/ebpf/asm"
-	"github.com/daeuniverse/dae/common/consts"
-	"github.com/daeuniverse/dae/common/resource"
+	"github.com/LostAttractor/kaguya/common/consts"
+	"github.com/LostAttractor/kaguya/common/resource"
 	"github.com/vishvananda/netlink"
 	"github.com/vishvananda/netns"
 	"golang.org/x/sys/unix"
@@ -28,7 +29,7 @@ func TestKernelProbesDoNotLoadProductionResources(t *testing.T) {
 	if len(probe.Maps) != 1 || probe.Maps["exited_map"].MaxEntries != 1 || probe.Maps["exited_map"].Pinning != ebpf.PinNone {
 		t.Fatal("preflight allocates production or pinned maps")
 	}
-	if probe.Programs["tproxy_dae0peer_egress"] == nil {
+	if probe.Programs["tproxy_kaguya0peer_egress"] == nil {
 		t.Fatal("preflight omits the DNS reply TCX egress hook")
 	}
 	for name, program := range probe.Programs {
@@ -173,7 +174,7 @@ func testKernelFeaturePreflight(t *testing.T, check func() error) {
 			t.Fatal(err)
 		}
 		defer before.Close()
-		// The preflight must neither touch an active dae instance nor leave pins.
+		// The preflight must neither touch an active kaguya instance nor leave pins.
 		pins, err := os.ReadDir(consts.BpfPinRoot)
 		if err != nil {
 			t.Fatal(err)

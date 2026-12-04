@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
@@ -15,7 +16,7 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-func TestCreateDaeLinkPairFallback(t *testing.T) {
+func TestCreateKaguyaLinkPairFallback(t *testing.T) {
 	for _, test := range []struct {
 		name         string
 		netkit, veth error
@@ -33,7 +34,7 @@ func TestCreateDaeLinkPairFallback(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			var calls []string
-			err := createDaeLinkPair("host", "peer", func(device netlink.Link) error {
+			err := createKaguyaLinkPair("host", "peer", func(device netlink.Link) error {
 				calls = append(calls, device.Type())
 				if device.Attrs().Name != "host" {
 					t.Fatalf("unexpected device name %s", device.Attrs().Name)
@@ -75,21 +76,21 @@ func TestVethAttachmentFailureCleanupIntegration(t *testing.T) {
 			return unix.EOPNOTSUPP
 		}
 		return netlink.LinkAdd(device)
-	}, func(ns *DaeNetns) error {
+	}, func(ns *KaguyaNetns) error {
 		// Fail after SK_LOOKUP and both peer directions have already been attached.
 		links, err := ns.attachPrograms(bpfPrograms{
-			TproxySkLookup: skLookup, TproxyDae0peerIngress: peerIngress,
-			TproxyDae0peerEgress: peerEgress, TproxyDae0Ingress: skLookup,
+			TproxySkLookup: skLookup, TproxyKaguya0peerIngress: peerIngress,
+			TproxyKaguya0peerEgress: peerEgress, TproxyKaguya0Ingress: skLookup,
 		})
 		if err == nil || len(links) != 0 {
 			closeBpfLinks(links)
 			return fmt.Errorf("failed attachment retained ownership: links=%v err=%v", links, err)
 		}
 		for _, query := range []link.QueryOptions{
-			{Target: int(ns.daeNs), Attach: ebpf.AttachSkLookup},
-			{Target: ns.dae0peer.Attrs().Index, Attach: ebpf.AttachTCXIngress},
-			{Target: ns.dae0peer.Attrs().Index, Attach: ebpf.AttachTCXEgress},
-			{Target: ns.dae0.Attrs().Index, Attach: ebpf.AttachTCXIngress},
+			{Target: int(ns.kaguyaNs), Attach: ebpf.AttachSkLookup},
+			{Target: ns.kaguya0peer.Attrs().Index, Attach: ebpf.AttachTCXIngress},
+			{Target: ns.kaguya0peer.Attrs().Index, Attach: ebpf.AttachTCXEgress},
+			{Target: ns.kaguya0.Attrs().Index, Attach: ebpf.AttachTCXIngress},
 		} {
 			result, err := link.QueryPrograms(query)
 			if err != nil {

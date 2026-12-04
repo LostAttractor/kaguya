@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 """Check Make's invalidation rules with local compiler and frontend fixtures."""
 
 import json
@@ -60,7 +61,7 @@ elif name == 'pnpm':
         output = pathlib.Path(args[2])
         shutil.rmtree(output, ignore_errors=True)
         write(output / 'index.html', 'fixture')
-        write(output / 'dae-web.json', '{"api_origin":""}')
+        write(output / 'kaguya-web.json', '{"api_origin":""}')
         write(output / 'assets/app.js', 'fixture')
     else:
         raise RuntimeError(args)
@@ -69,14 +70,14 @@ elif name == 'pnpm':
 
 class IncrementalBuildTest(unittest.TestCase):
     def setUp(self):
-        temporary = tempfile.TemporaryDirectory(prefix='dae-build-')
+        temporary = tempfile.TemporaryDirectory(prefix='kaguya-build-')
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
         for path in ('Makefile', 'web/Makefile', 'web/tooling/build-state.ts'):
             self.write(path, (ROOT / path).read_text())
         for path in ('go.mod', 'go.sum', '.gitmodules', 'control/control.go',
                      'trace/trace.go', 'control/kern/main.c', 'trace/kern/main.c',
-                     'kern/headers/nested/header.h', 'cmd/dae-bpf-pack/main.go',
+                     'kern/headers/nested/header.h', 'cmd/kaguya-bpf-pack/main.go',
                      'web/src/app.ts', 'web/tooling/tool.ts', 'web/tests/test.ts',
                      'web/vite.config.ts', 'web/build.ts',
                      'web/tsconfig.json', 'web/tsconfig.build.json',
@@ -162,7 +163,7 @@ class IncrementalBuildTest(unittest.TestCase):
         for name in ('web/tests/test.ts', 'web/tsconfig.node.json', 'web/tooling/generate-api-types.ts',
                      'web/.env.local', 'web/local draft.md'):
             self.write(name, 'test changes only')
-        self.make('web-assets', DAE_API_URL='not-an-origin', NODE_ENV='development')
+        self.make('web-assets', KAGUYA_API_URL='not-an-origin', NODE_ENV='development')
         self.assertEqual(len(self.calls('pnpm')), 1)
         self.assertEqual(index.stat().st_mtime_ns, modified)
         for name in ('web/src/app.ts', 'web/src/added file.ts', 'web/tooling/tool.ts', 'web/tsconfig.build.json'):
@@ -192,14 +193,14 @@ class IncrementalBuildTest(unittest.TestCase):
             with self.subTest(change=change):
                 path = self.root / 'build/web/.local-marker'
                 if change == 'config':
-                    self.write('build/web/dae-web.json', '{"api_origin":"https://local.example"}')
+                    self.write('build/web/kaguya-web.json', '{"api_origin":"https://local.example"}')
                 elif change == 'symlink':
                     path.symlink_to(self.root / 'tool-version')
                 else:
                     path.write_text('local marker')
                 self.make('web-assets')
                 for base in ('build/web', 'internal/webui/assets'):
-                    self.assertEqual((self.root / base / 'dae-web.json').read_text(), '{"api_origin":""}')
+                    self.assertEqual((self.root / base / 'kaguya-web.json').read_text(), '{"api_origin":""}')
                     self.assertFalse(os.path.lexists(self.root / base / '.local-marker'))
 
 

@@ -11,7 +11,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/daeuniverse/dae/pkg/outbound/ciphers"
+	"github.com/LostAttractor/kaguya/pkg/outbound/ciphers"
 )
 
 func TestUDPWriteReusesOnlyItsSessionCipher(t *testing.T) {

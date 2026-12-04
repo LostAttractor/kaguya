@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package daemon
 
@@ -10,10 +11,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/daeuniverse/dae/common/netutils"
-	"github.com/daeuniverse/dae/component/plugin"
-	"github.com/daeuniverse/dae/control"
-	"github.com/daeuniverse/dae/plugins/surge"
+	"github.com/LostAttractor/kaguya/common/netutils"
+	"github.com/LostAttractor/kaguya/component/plugin"
+	"github.com/LostAttractor/kaguya/control"
+	"github.com/LostAttractor/kaguya/plugins/surge"
 )
 
 func TestPluginPreflightBeforeStartupResources(t *testing.T) {
@@ -21,7 +22,7 @@ func TestPluginPreflightBeforeStartupResources(t *testing.T) {
 	for _, last := range []string{`missing {}`, `bad { type: surge unknown_field: secret }`} {
 		t.Run(last, func(t *testing.T) {
 			dir := t.TempDir()
-			t.Setenv("DAE_LOCATION_CACHE", dir)
+			t.Setenv("KAGUYA_LOCATION_CACHE", dir)
 			// Both the first module and the CA would need resource preparation.
 			conf := mitmConfigForTest(t, `certificate { ca_cert:absent.pem ca_key:absent.key }
 mitm { enabled:true }
@@ -87,7 +88,7 @@ func TestPluginRuntimePreflightBeforeResources(t *testing.T) {
 		}
 		t.Run(name, func(t *testing.T) {
 			dir := t.TempDir()
-			t.Setenv("DAE_LOCATION_CACHE", dir)
+			t.Setenv("KAGUYA_LOCATION_CACHE", dir)
 			conf := mitmConfigForTest(t, `certificate { ca_cert:absent.pem ca_key:absent.key }
 mitm { enabled:true }
 plugins { fixture {} }`)

@@ -1,6 +1,6 @@
 package netproxy
 
-import "github.com/daeuniverse/dae/pkg/membuffer"
+import "github.com/LostAttractor/kaguya/pkg/membuffer"
 
 // DatagramMemory accounts owned packet allocations across ingress, setup,
 // bridges, reply backlogs and transport queues, including overlapping reloads.

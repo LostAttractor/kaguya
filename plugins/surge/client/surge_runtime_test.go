@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package client
 
@@ -8,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/api"
-	"github.com/daeuniverse/dae/pkg/clitable"
-	surgeapi "github.com/daeuniverse/dae/plugins/surge/api"
+	"github.com/LostAttractor/kaguya/api"
+	"github.com/LostAttractor/kaguya/pkg/clitable"
+	surgeapi "github.com/LostAttractor/kaguya/plugins/surge/api"
 )
 
 func TestRuntimeMetricsInStatusViews(t *testing.T) {

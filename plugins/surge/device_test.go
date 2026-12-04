@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package surge
 
@@ -8,7 +9,7 @@ import (
 	"slices"
 	"sync"
 
-	"github.com/daeuniverse/dae/common/macaddr"
+	"github.com/LostAttractor/kaguya/common/macaddr"
 )
 
 var testDeviceMAC = [6]byte{2, 0, 0, 0, 0, 1}

@@ -1,6 +1,6 @@
-# dae Web
+# kaguya Web
 
-The browser application uses dae's HTTP API. This directory builds independently
+The browser application uses kaguya's HTTP API. This directory builds independently
 of the daemon and Go toolchain. It requires Node.js 26.13+, pnpm and Make.
 Application components use TypeScript/TSX. The Vite configuration, build tools
 and tests are TypeScript as well; Node scripts run through the pinned `tsx` loader.
@@ -16,7 +16,7 @@ the root `package.json` selects the pnpm version for local builds, CI and Docker
 Set a fixed HTTPS API origin in `web/.env.local` when the page will not use same-origin `/api/`:
 
 ```dotenv
-DAE_API_URL=https://192.168.1.1:9080
+KAGUYA_API_URL=https://192.168.1.1:9080
 ```
 
 From this directory, run:
@@ -29,27 +29,27 @@ pnpm run dev
 Open `http://127.0.0.1:5173/`. Vite serves source files and applies CSS updates
 immediately. React components use Fast Refresh where supported; changes to the
 application controllers reload the page. Editing frontend code does not rebuild
-or restart dae. `make dev` also installs the pinned dependencies before starting
+or restart kaguya. `make dev` also installs the pinned dependencies before starting
 Vite. Use `pnpm run dev --port 5174` to select another local port.
 
 To serve the same dev server and hot updates at `https://127.0.0.1:5173/`,
 set both paths in `web/.env.local` or the command environment:
 
 ```dotenv
-DAE_DEV_TLS_CERT=/path/to/localhost-cert.pem
-DAE_DEV_TLS_KEY=/path/to/localhost-key.pem
+KAGUYA_DEV_TLS_CERT=/path/to/localhost-cert.pem
+KAGUYA_DEV_TLS_KEY=/path/to/localhost-key.pem
 ```
 
 Use a browser-trusted PEM server certificate with `127.0.0.1` in its IP
 subject alternative names and the matching development private key, not the
-dae CA key or the router's management key. Keep the private key outside the
+kaguya CA key or the router's management key. Keep the private key outside the
 workspace; relative paths resolve from `web/`. Without the pair Vite uses HTTP;
 setting only one path is an error. Builds and previews ignore both settings.
 Enabling HTTPS does not proxy the API or make different IP addresses same-site.
 
-`DAE_API_URL` in the command environment takes precedence over `.env.local`
+`KAGUYA_API_URL` in the command environment takes precedence over `.env.local`
 when starting the development server. An explicit value must be an HTTPS origin
-without userinfo, a path prefix, query or fragment. Native dae endpoints use literal
+without userinfo, a path prefix, query or fragment. Native kaguya endpoints use literal
 IPv4 or bracketed IPv6 addresses; a domain name requires an HTTPS reverse proxy.
 The local file is ignored by Git. Changing it restarts the development server.
 Production builds and previews ignore the development settings.
@@ -71,8 +71,8 @@ authorized. A proxy page cannot use self/device or verification capabilities.
 Development mode does not itself hide the verification action.
 
 To debug against a real router without another reverse proxy, set the TLS pair
-above and `DAE_API_URL` in `web/.env.local`. If Node does not already trust the
-upstream, set `DAE_API_CA=/path/to/dae-ca.pem` to the router's verified public
+above and `KAGUYA_API_URL` in `web/.env.local`. If Node does not already trust the
+upstream, set `KAGUYA_API_CA=/path/to/kaguya-ca.pem` to the router's verified public
 CA (relative paths resolve from `web/`). Allow `https://127.0.0.1:5173` in the
 router's `api.web_origins`, configure a user or administrator key on the router,
 and run `pnpm run dev:router` from `web/`. Open that HTTPS origin and enter the
@@ -80,7 +80,7 @@ key in the login form. Do not put the key in the frontend environment.
 
 Only in this mode, the browser uses relative `/api/` and Vite forwards that
 prefix to the fixed HTTPS upstream. Vite binds to loopback, verifies upstream
-TLS, preserves Origin and session cookies, and sets `X-Dae-Proxy: 1`. HMR stays
+TLS, preserves Origin and session cookies, and sets `X-Kaguya-Proxy: 1`. HMR stays
 local. No anonymous LAN or current-device identity is available through the proxy.
 
 Run `pnpm run typecheck` to check the browser and Node projects with TypeScript's
@@ -104,23 +104,23 @@ make
 `src/` contains the frontend source. Make runs `pnpm install --frozen-lockfile`
 against the root lockfile before each build, reusing already installed packages.
 The build replaces `dist/` with the public bundle, including `index.html` and
-`dae-web.json`. Set `DIST=/absolute/output/path` to choose another build directory.
-Deploy the build output. Its default `dae-web.json` contains `{"api_origin":""}`,
+`kaguya-web.json`. Set `DIST=/absolute/output/path` to choose another build directory.
+Deploy the build output. Its default `kaguya-web.json` contains `{"api_origin":""}`,
 so the browser uses same-origin `/api/`. For a separate API, edit the deployed
-`dae-web.json` and reload the page. For example:
+`kaguya-web.json` and reload the page. For example:
 
 ```json
 {"api_origin":"https://192.168.1.1:9080"}
 ```
 
-In the dae repository, `make web` writes the bundle to `build/web/` by default.
+In the kaguya repository, `make web` writes the bundle to `build/web/` by default.
 The daemon build copies that output into its embedding package. To update a
 running installation independently, copy the bundle to a deployment directory
-and set `DAE_WEB_ROOT` to that directory in the daemon's service environment.
-Edit `dae-web.json` in the deployed copy. Make verifies the generated files
+and set `KAGUYA_WEB_ROOT` to that directory in the daemon's service environment.
+Edit `kaguya-web.json` in the deployed copy. Make verifies the generated files
 against their build fingerprint and regenerates modified or incomplete output.
 
-The browser reads `/dae-web.json` on each page load, before contacting the API.
+The browser reads `/kaguya-web.json` on each page load, before contacting the API.
 A nonempty `api_origin` must be a canonical HTTPS origin (lowercase host, no
 default `:443`, trailing slash, userinfo, query or fragment). The daemon reads
 the same file from the served bundle and adds the API and proof destinations
@@ -134,18 +134,18 @@ endpoints. For a same-origin proxy, keep `api_origin` empty to use relative
 `/api/`. The policy `connect-src 'self'` suffices for management. See the minimal nginx example
 in [API client deployment](../docs/en/configuration/api-client.md#same-origin-https-reverse-proxy).
 
-Both proxy hops must use TLS. Verify dae's CA on the upstream, rewrite Host to its
+Both proxy hops must use TLS. Verify kaguya's CA on the upstream, rewrite Host to its
 actual IP:port, preserve Origin, and list that page origin in `web_origins`.
-Unconditionally overwrite `X-Dae-Proxy: 1`; never inject a long-lived API key,
+Unconditionally overwrite `X-Kaguya-Proxy: 1`; never inject a long-lived API key,
 disable upstream verification, or use HTTP/Unix upstreams. The marker and the
 presence of forwarding headers only reduce privileges: no anonymous LAN or
 self/device access, and no browser CA/MITM verification. Key/cookie management,
 explicit-MAC administration and CA downloads remain available. A proxy handshake
-cannot prove browser trust in dae's CA; the page reports verification unavailable.
+cannot prove browser trust in kaguya's CA; the page reports verification unavailable.
 Ordinary TCP cannot reliably identify an unmarked proxy, so the marker is part of
 the supported deployment contract.
 
-Moon is enabled by default for the CLI and the Pancake Observe page. Set `observability.enabled: false` and reload dae to disable it.
+Moon is enabled by default for the CLI and the Pancake Observe page. Set `observability.enabled: false` and reload kaguya to disable it.
 The Web app reads `features.moon` from `GET /api/session` before loading observation views.
 
 `api.web: false` disables daemon static serving; `make WEBUI=n` omits Web from the
@@ -183,9 +183,9 @@ Overview. Refresh and browser Back/Forward preserve shareable view parameters.
   time window when opened in another tab.
 - **Explain** checks routing, DNS policy, cached records and HTTP plugins.
   Membership comparisons and rule explanations use the supplied context.
-  For per-network node scoring, use `dae explain outbound <group> --network <network>`.
+  For per-network node scoring, use `kaguya explain outbound <group> --network <network>`.
 
-The API contract is documented in the dae repository at `docs/api/openapi.json`
+The API contract is documented in the kaguya repository at `docs/api/openapi.json`
 and `docs/en/configuration/api-client.md`. Keep API requests in `src/api.ts` and
 presentation in the frontend; this directory does not import daemon code.
 
@@ -234,7 +234,7 @@ Component references and examples are at <https://kumo-ui.com>.
 
 **Explain** checks connection routing, DNS policy, cached domain records
 and HTTP plugins (per-network outbound node scoring remains available via
-`dae explain outbound <group> --network <network>`). Results start with a plain-language conclusion,
+`kaguya explain outbound <group> --network <network>`). Results start with a plain-language conclusion,
 the outbound and destination, followed by any missing information and actions to
 complete it. Kernel direct and userspace direct are distinct outcomes; incomplete
 results never present a provisional outbound as a confirmed route. Auto-fill uses
@@ -415,7 +415,7 @@ HTTP setup link to install and trust the CA.
 
 Login accepts only the original `api.user_key` or `api.admin_key` over HTTPS and
 returns `{role, expires_at}`. `Set-Cookie` carries the signed seven-day session in
-`__Host-dae-session`, with `Secure; HttpOnly; SameSite=Strict; Path=/` and no Domain.
+`__Host-kaguya-session`, with `Secure; HttpOnly; SameSite=Strict; Path=/` and no Domain.
 The page does not save the original key or expose session credentials to JavaScript;
 management requests and CA downloads on HTTPS use `credentials: include`;
 HTTP setup requests and challenge proofs omit credentials. Existing cookies, anonymous LAN and implicit Unix administration
@@ -428,7 +428,7 @@ within the cookie scope share login state.
 
 All browser management and monitoring requests share the exact `web_origins`
 allowlist and Fetch Metadata checks; key authentication does not bypass them.
-Cookie writes require the allowed Origin and `X-Dae-API: 1`; without Origin,
+Cookie writes require the allowed Origin and `X-Kaguya-API: 1`; without Origin,
 cookie requests require explicit same-origin Fetch Metadata. Preflight does not
 authenticate; actual requests do. Explicit Authorization wins over Cookie: an
 invalid key never falls back to a cookie, and an invalid cookie never falls back

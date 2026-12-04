@@ -6,7 +6,7 @@ import (
 	"io"
 	"net/http"
 
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy"
 )
 
 const MaxHTTPResponseHeaderBytes = 1 << 20

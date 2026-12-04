@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package dialer
 
@@ -6,16 +7,16 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"github.com/daeuniverse/dae/component/outbound/internal/checktime"
+	"github.com/LostAttractor/kaguya/component/outbound/internal/checktime"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
 
-	"github.com/daeuniverse/dae/api"
-	"github.com/daeuniverse/dae/common"
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
+	"github.com/LostAttractor/kaguya/api"
+	"github.com/LostAttractor/kaguya/common"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy"
 	log "github.com/sirupsen/logrus"
 )
 

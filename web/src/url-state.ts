@@ -577,7 +577,7 @@ export interface OverviewInsightsLayout {
   sizes: Record<OverviewInsightCardId, OverviewInsightCardSize>;
 }
 
-export const OVERVIEW_INSIGHTS_STORAGE_KEY = "dae.overview.insights.layout.v1";
+export const OVERVIEW_INSIGHTS_STORAGE_KEY = "kaguya.overview.insights.layout.v1";
 
 export const OVERVIEW_INSIGHT_CARD_IDS: readonly OverviewInsightCardId[] = [
   "globe",

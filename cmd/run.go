@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package cmd
 
@@ -8,12 +9,12 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/daeuniverse/dae/cmd/internal"
-	"github.com/daeuniverse/dae/common/resource"
-	"github.com/daeuniverse/dae/component/plugin"
-	"github.com/daeuniverse/dae/config"
-	"github.com/daeuniverse/dae/internal/daemon"
-	"github.com/daeuniverse/dae/pkg/logger"
+	"github.com/LostAttractor/kaguya/cmd/internal"
+	"github.com/LostAttractor/kaguya/common/resource"
+	"github.com/LostAttractor/kaguya/component/plugin"
+	"github.com/LostAttractor/kaguya/config"
+	"github.com/LostAttractor/kaguya/internal/daemon"
+	"github.com/LostAttractor/kaguya/pkg/logger"
 	log "github.com/sirupsen/logrus"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
@@ -45,7 +46,7 @@ func commandArguments(cmd *cobra.Command) []string {
 func newRunCommand(definitions map[string]plugin.Definition) *cobra.Command {
 	runCmd := &cobra.Command{
 		Use:   "run",
-		Short: "Run the dae daemon in the foreground.",
+		Short: "Run the kaguya daemon in the foreground.",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) (runErr error) {
 			if cfgFile == "" {
@@ -91,7 +92,7 @@ func newRunCommand(definitions map[string]plugin.Definition) *cobra.Command {
 			}
 			// AutoSu has returned in the final privileged process. Install the
 			// process-global resolver before constructors can resolve hostnames.
-			resolver, err := daemon.InstallDefaultResolver(conf.Global.SoMarkFromDae, conf.Global.DNSResolver)
+			resolver, err := daemon.InstallDefaultResolver(conf.Global.SoMarkFromKaguya, conf.Global.DNSResolver)
 			if err != nil {
 				return fmt.Errorf("configure marked resolver: %w", err)
 			}
@@ -124,12 +125,12 @@ func newRunCommand(definitions map[string]plugin.Definition) *cobra.Command {
 			return err
 		},
 	}
-	runCmd.PersistentFlags().StringVarP(&cfgFile, "config", "c", "", "Path to dae configuration file (required)")
+	runCmd.PersistentFlags().StringVarP(&cfgFile, "config", "c", "", "Path to kaguya configuration file (required)")
 	runCmd.PersistentFlags().StringVar(&logFile, "logfile", "", "Log file path (empty writes to stderr)")
 	runCmd.PersistentFlags().IntVar(&logFileMaxSize, "logfile-maxsize", 30, "Maximum log file size in MiB before rotation")
 	runCmd.PersistentFlags().IntVar(&logFileMaxBackups, "logfile-maxbackups", 3, "Maximum number of rotated log files to retain")
 	runCmd.PersistentFlags().BoolVar(&disableTimestamp, "disable-timestamp", false, "Omit timestamps from log output")
 	runCmd.PersistentFlags().BoolVar(&disableAuthSudo, "disable-sudo", false, "Disable automatic privilege elevation (requires root or required capabilities)")
-	_ = runCmd.MarkPersistentFlagFilename("config", "dae")
+	_ = runCmd.MarkPersistentFlagFilename("config", "kaguya")
 	return runCmd
 }

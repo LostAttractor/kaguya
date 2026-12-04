@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (c) 2022-2025, daeuniverse Organization <dae@v2raya.org>
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
@@ -15,8 +16,8 @@ import (
 
 	"github.com/cilium/ebpf"
 	"github.com/cilium/ebpf/btf"
-	"github.com/daeuniverse/dae/component/plugin"
-	"github.com/daeuniverse/dae/internal/kernel"
+	"github.com/LostAttractor/kaguya/component/plugin"
+	"github.com/LostAttractor/kaguya/internal/kernel"
 	"golang.org/x/sys/unix"
 )
 
@@ -31,10 +32,10 @@ func TestCachedBPFSpecIsIndependent(t *testing.T) {
 	}
 	want := second.Maps["routing_tuples_map"].MaxEntries
 	first.Maps["routing_tuples_map"].MaxEntries = 1
-	if err := first.Variables["PARAM"].Set(bpfDaeParam{ControlPlanePid: 123}); err != nil {
+	if err := first.Variables["PARAM"].Set(bpfKaguyaParam{ControlPlanePid: 123}); err != nil {
 		t.Fatal(err)
 	}
-	var param bpfDaeParam
+	var param bpfKaguyaParam
 	if err := second.Variables["PARAM"].Get(&param); err != nil {
 		t.Fatal(err)
 	}
@@ -61,9 +62,9 @@ func BenchmarkBPFSpec(b *testing.B) {
 
 // The caller supplies expectations after building with make capacity overrides.
 func TestConfiguredBPFMapCapacities(t *testing.T) {
-	raw := os.Getenv("DAE_TEST_MAP_CAPACITIES")
+	raw := os.Getenv("KAGUYA_TEST_MAP_CAPACITIES")
 	if raw == "" {
-		t.Skip("set DAE_TEST_MAP_CAPACITIES after an override build")
+		t.Skip("set KAGUYA_TEST_MAP_CAPACITIES after an override build")
 	}
 	var expected map[string]uint32
 	if err := json.Unmarshal([]byte(raw), &expected); err != nil {
@@ -271,12 +272,12 @@ func TestTCPFlowMapLayoutsAreIncompatible(t *testing.T) {
 
 }
 
-// Exercise the actual map metadata check, using pins isolated from dae state.
+// Exercise the actual map metadata check, using pins isolated from kaguya state.
 func TestRemoveIncompatiblePinnedMaps(t *testing.T) {
 	if os.Geteuid() != 0 {
 		t.Skip("pinning eBPF maps requires privileges")
 	}
-	pinPath, err := os.MkdirTemp("/sys/fs/bpf", "dae-routing-map-test-")
+	pinPath, err := os.MkdirTemp("/sys/fs/bpf", "kaguya-routing-map-test-")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -395,7 +396,7 @@ func TestSocketOwnerStorageIsReusedAcrossLoads(t *testing.T) {
 	if os.Geteuid() != 0 {
 		t.Skip("pinning eBPF maps requires privileges")
 	}
-	pinPath, err := os.MkdirTemp("/sys/fs/bpf", "dae-owner-map-test-")
+	pinPath, err := os.MkdirTemp("/sys/fs/bpf", "kaguya-owner-map-test-")
 	if err != nil {
 		t.Fatal(err)
 	}

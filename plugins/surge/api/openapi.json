@@ -20,7 +20,7 @@
             }
           },
           {
-            "name": "X-Dae-API",
+            "name": "X-Kaguya-API",
             "in": "header",
             "required": true,
             "schema": {
@@ -54,7 +54,7 @@
             "$ref": "#/components/responses/Error"
           }
         },
-        "x-dae-access": "admin"
+        "x-kaguya-access": "admin"
       }
     },
     "/api/plugins/{instance}/actions/store/migrate": {
@@ -72,7 +72,7 @@
             }
           },
           {
-            "name": "X-Dae-API",
+            "name": "X-Kaguya-API",
             "in": "header",
             "required": true,
             "schema": {
@@ -126,7 +126,7 @@
             "$ref": "#/components/responses/Error"
           }
         },
-        "x-dae-access": "admin"
+        "x-kaguya-access": "admin"
       }
     }
   },
@@ -544,7 +544,7 @@
           },
           "cgroup_memory_limit_bytes": {
             "type": "integer",
-            "description": "Effective pool memory.max, or zero when dae has no pool cgroup."
+            "description": "Effective pool memory.max, or zero when kaguya has no pool cgroup."
           },
           "cgroup_oom_kills": {
             "type": "integer"

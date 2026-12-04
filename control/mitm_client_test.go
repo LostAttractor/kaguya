@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
@@ -15,12 +16,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/api"
-	"github.com/daeuniverse/dae/common/clientmatch"
-	localca "github.com/daeuniverse/dae/component/ca"
-	"github.com/daeuniverse/dae/component/mitm"
-	"github.com/daeuniverse/dae/component/settings"
-	"github.com/daeuniverse/dae/config"
+	"github.com/LostAttractor/kaguya/api"
+	"github.com/LostAttractor/kaguya/common/clientmatch"
+	localca "github.com/LostAttractor/kaguya/component/ca"
+	"github.com/LostAttractor/kaguya/component/mitm"
+	"github.com/LostAttractor/kaguya/component/settings"
+	"github.com/LostAttractor/kaguya/config"
 )
 
 func TestMITMClientAPIControlsNewConnectionsAndSurvivesReload(t *testing.T) {
@@ -74,8 +75,8 @@ func TestMITMClientAPIControlsNewConnectionsAndSurvivesReload(t *testing.T) {
 		r := httptest.NewRequest(method, path, strings.NewReader(body))
 		r = r.WithContext(context.WithValue(r.Context(), http.LocalAddrContextKey, &net.TCPAddr{IP: net.ParseIP("192.0.2.1"), Port: 8081}))
 		r.RemoteAddr = net.JoinHostPort(ip.String(), "45000")
-		r.Header.Set("X-Dae-MITM", authority.Fingerprint())
-		r.Header.Set("X-Dae-API", "1")
+		r.Header.Set("X-Kaguya-MITM", authority.Fingerprint())
+		r.Header.Set("X-Kaguya-API", "1")
 		if proxied {
 			r.Header.Set("X-Forwarded-For", "192.0.2.11")
 			r.Header.Set("Forwarded", "for=192.0.2.11")

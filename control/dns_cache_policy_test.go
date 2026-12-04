@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
@@ -16,12 +17,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/common/netutils"
-	"github.com/daeuniverse/dae/component/mitm"
-	"github.com/daeuniverse/dae/component/outbound"
-	"github.com/daeuniverse/dae/component/plugin"
-	cache "github.com/daeuniverse/dae/plugins/dns-cache"
-	router "github.com/daeuniverse/dae/plugins/dns-router"
+	"github.com/LostAttractor/kaguya/common/netutils"
+	"github.com/LostAttractor/kaguya/component/mitm"
+	"github.com/LostAttractor/kaguya/component/outbound"
+	"github.com/LostAttractor/kaguya/component/plugin"
+	cache "github.com/LostAttractor/kaguya/plugins/dns-cache"
+	router "github.com/LostAttractor/kaguya/plugins/dns-router"
 	dns "github.com/miekg/dns"
 )
 

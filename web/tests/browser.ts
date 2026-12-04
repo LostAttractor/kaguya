@@ -66,9 +66,9 @@ async function buildAndVerifyPublicBundle(sourceDir: string) {
   await promisify(execFile)(
     process.execPath,
     ["--import", "tsx", fileURLToPath(new URL("../build.ts", import.meta.url)), sourceDir],
-    { env: { ...process.env, DAE_API_URL: "not-an-origin" } },
+    { env: { ...process.env, KAGUYA_API_URL: "not-an-origin" } },
   );
-  assert.deepEqual(JSON.parse(await readFile(join(sourceDir, "dae-web.json"), "utf8")), { api_origin: "" });
+  assert.deepEqual(JSON.parse(await readFile(join(sourceDir, "kaguya-web.json"), "utf8")), { api_origin: "" });
   for (const entry of await readdir(sourceDir, { recursive: true, withFileTypes: true })) {
     if (!entry.isFile()) continue;
     const path = join(entry.parentPath, entry.name);
@@ -93,7 +93,7 @@ async function generateTestCertBundle(targetDir: string) {
   const leaf = join(targetDir, "leaf.pem"), leafKey = join(targetDir, "leaf.key"), csr = join(targetDir, "leaf.csr");
   const extensions = join(targetDir, "leaf.ext");
   await writeFile(extensions, "subjectAltName=IP:127.0.0.1,IP:::1,IP:203.0.113.254,IP:2001:db8:ffff::254\nbasicConstraints=CA:FALSE\nextendedKeyUsage=serverAuth\nkeyUsage=digitalSignature,keyEncipherment\n");
-  await exec("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", rootKey, "-out", root, "-subj", "/CN=dae Browser Test CA", "-days", "1", "-addext", "basicConstraints=critical,CA:TRUE", "-addext", "keyUsage=critical,keyCertSign,cRLSign"]);
+  await exec("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", rootKey, "-out", root, "-subj", "/CN=Kaguya Browser Test CA", "-days", "1", "-addext", "basicConstraints=critical,CA:TRUE", "-addext", "keyUsage=critical,keyCertSign,cRLSign"]);
   await exec("openssl", ["req", "-newkey", "rsa:2048", "-nodes", "-keyout", leafKey, "-out", csr, "-subj", "/CN=127.0.0.1"]);
   await exec("openssl", ["x509", "-req", "-in", csr, "-CA", root, "-CAkey", rootKey, "-CAcreateserial", "-out", leaf, "-days", "1", "-extfile", extensions]);
   const untrusted = join(targetDir, "untrusted.pem"), untrustedKey = join(targetDir, "untrusted.key");
@@ -101,7 +101,7 @@ async function generateTestCertBundle(targetDir: string) {
   const database = join(targetDir, ".pki", "nssdb");
   await mkdir(database, { recursive: true });
   await exec("certutil", ["-N", "--empty-password", "-d", `sql:${database}`]);
-  await exec("certutil", ["-A", "-d", `sql:${database}`, "-n", "dae-browser-test", "-t", "C,,", "-i", root]);
+  await exec("certutil", ["-A", "-d", `sql:${database}`, "-n", "kaguya-browser-test", "-t", "C,,", "-i", root]);
 }
 
 function estimateMatchingTests(filter: string): number {
@@ -120,7 +120,7 @@ function estimateMatchingTests(filter: string): number {
   return count;
 }
 
-const isWorker = process.env.DAE_TEST_WORKER === "1";
+const isWorker = process.env.KAGUYA_TEST_WORKER === "1";
 const filter = process.env.TEST_FILTER ?? "";
 const defaultWorkers = Math.max(1, Math.min(availableParallelism(), 6));
 const requestedWorkers = process.env.TEST_WORKERS
@@ -132,7 +132,7 @@ const effectiveWorkers = isWorker
 
 if (!isWorker && effectiveWorkers > 1) {
   const startedAt = Date.now();
-  const sharedDir = await mkdtemp(join(tmpdir(), "dae-web-shared-"));
+  const sharedDir = await mkdtemp(join(tmpdir(), "kaguya-web-shared-"));
   const sharedSource = join(sharedDir, "public");
   const sharedCerts = join(sharedDir, "certs");
   await mkdir(sharedCerts, { recursive: true });
@@ -193,10 +193,10 @@ if (!isWorker && effectiveWorkers > 1) {
         execArgv: ["--import", "tsx"],
         env: {
           ...process.env,
-          DAE_TEST_WORKER: "1",
-          DAE_TEST_WORKER_ID: String(i),
-          DAE_TEST_PUBLIC_DIR: sharedSource,
-          DAE_TEST_CERT_DIR: sharedCerts,
+          KAGUYA_TEST_WORKER: "1",
+          KAGUYA_TEST_WORKER_ID: String(i),
+          KAGUYA_TEST_PUBLIC_DIR: sharedSource,
+          KAGUYA_TEST_CERT_DIR: sharedCerts,
         },
         stdio: ["ignore", "pipe", "pipe", "ipc"],
       });
@@ -273,11 +273,11 @@ if (!isWorker && effectiveWorkers > 1) {
   process.exit(failures ? 1 : 0);
 }
 
-const profile = await mkdtemp(join(tmpdir(), "dae-web-"));
+const profile = await mkdtemp(join(tmpdir(), "kaguya-web-"));
 const source = join(profile, "public");
-if (process.env.DAE_TEST_PUBLIC_DIR) {
-  // Each worker gets its own writable copy so tests that rewrite dae-web.json stay 100% isolated.
-  await cp(process.env.DAE_TEST_PUBLIC_DIR, source, { recursive: true });
+if (process.env.KAGUYA_TEST_PUBLIC_DIR) {
+  // Each worker gets its own writable copy so tests that rewrite kaguya-web.json stay 100% isolated.
+  await cp(process.env.KAGUYA_TEST_PUBLIC_DIR, source, { recursive: true });
 } else {
   await buildAndVerifyPublicBundle(source);
 }
@@ -299,8 +299,8 @@ let renewAPILeaf: () => Promise<void>;
 // this temporary profile; no system/browser certificate store is modified.
 {
   const exec = promisify(execFile);
-  if (process.env.DAE_TEST_CERT_DIR) {
-    await cp(process.env.DAE_TEST_CERT_DIR, profile, { recursive: true });
+  if (process.env.KAGUYA_TEST_CERT_DIR) {
+    await cp(process.env.KAGUYA_TEST_CERT_DIR, profile, { recursive: true });
   } else {
     await generateTestCertBundle(profile);
   }
@@ -406,7 +406,7 @@ const httpServer = createServer(async (req, res) => {
     res.setHeader("Vary", "Origin");
   }
   if (req.method === "OPTIONS") {
-    res.writeHead(204, { "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE", "Access-Control-Allow-Headers": "Authorization, Content-Type, X-Dae-API, X-Dae-MITM" }).end();
+    res.writeHead(204, { "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE", "Access-Control-Allow-Headers": "Authorization, Content-Type, X-Kaguya-API, X-Kaguya-MITM" }).end();
     return;
   }
   const json = (data: unknown, status = 200) => {
@@ -424,7 +424,7 @@ const httpServer = createServer(async (req, res) => {
   try {
     if (!url.startsWith("/api/")) {
       const path = url === "/" ? "index.html" : url.slice(1);
-      if (path !== "dae-web.json" && (!/^(?:assets\/)?[\w.-]+\.(html|js|css)$/.test(path) || path.includes(".."))) { res.writeHead(404).end(); return; }
+      if (path !== "kaguya-web.json" && (!/^(?:assets\/)?[\w.-]+\.(html|js|css)$/.test(path) || path.includes(".."))) { res.writeHead(404).end(); return; }
       if (path.startsWith("assets/traffic-chart-")) chartRequests.push(path);
       const response = chunkResponse;
       if (response && path.startsWith(`assets/${response.name}-`)) {
@@ -439,11 +439,11 @@ const httpServer = createServer(async (req, res) => {
       res.end(await readFile(join(source, path)));
       return;
     }
-    const hasSession = /(?:^|;\s*)__Host-dae-session=session-valid(?:;|$)/.test(req.headers.cookie || "");
+    const hasSession = /(?:^|;\s*)__Host-kaguya-session=session-valid(?:;|$)/.test(req.headers.cookie || "");
     const authenticated = hasSession && !fixture.sessionExpired;
     const staleSession = hasSession && !authenticated;
     const loginRequired = !authenticated && (fixture.mode === "admin_key" || staleSession);
-    if (staleSession && (url !== "/api/session" || req.method === "GET")) res.setHeader("X-Dae-Session-Invalid", "1");
+    if (staleSession && (url !== "/api/session" || req.method === "GET")) res.setHeader("X-Kaguya-Session-Invalid", "1");
     if (url !== "/api/session") assert.equal(req.headers.authorization, undefined, "management fetches use cookies, not automatic Bearer");
     if (fixture.proxied && (url === "/api/device" || url.startsWith("/api/device/") || url.startsWith("/api/certificate/tests"))) return json({ error: "Direct API connection required" }, 403);
     if (url.startsWith("/api/device") || url.startsWith("/api/certificate")) {
@@ -457,7 +457,7 @@ const httpServer = createServer(async (req, res) => {
     }
     if (url === "/api/traffic/series" || url === "/api/device/traffic/series") {
       assert.equal(req.method, "POST");
-      assert.equal(req.headers["x-dae-api"], "1");
+      assert.equal(req.headers["x-kaguya-api"], "1");
       if (fixture.mode === "denied") return json({ error: "Access denied" }, 403);
       if (loginRequired) return json({ error: "Login required" }, 401);
       if (url === "/api/device/traffic/series" && fixture.l3) return json({ error: "Ethernet MAC required" }, 403);
@@ -550,7 +550,7 @@ const httpServer = createServer(async (req, res) => {
     }
     if (url.startsWith("/api/moon")) {
       const state = observeMock;
-      if (req.method !== "GET") assert.equal(req.headers["x-dae-api"], "1");
+      if (req.method !== "GET") assert.equal(req.headers["x-kaguya-api"], "1");
       const chunks = [];
       for await (const chunk of req) chunks.push(chunk);
       const rawBody = Buffer.concat(chunks).toString();
@@ -573,7 +573,7 @@ const httpServer = createServer(async (req, res) => {
       return json(snapshot, status);
     }
     if (req.method !== "GET") {
-      assert.equal(req.headers["x-dae-api"], "1");
+      assert.equal(req.headers["x-kaguya-api"], "1");
       const chunks = [];
       for await (const chunk of req) chunks.push(chunk);
       const body: FixtureBody = JSON.parse(Buffer.concat(chunks).toString() || "{}");
@@ -588,7 +588,7 @@ const httpServer = createServer(async (req, res) => {
         if (req.method === "PUT" && req.headers.authorization !== "Bearer test-key") return json({ error: "Incorrect API key" }, 401);
         const login = req.method === "PUT";
         assert.ok((req.socket as TLSSocket).encrypted, "sessions require HTTPS");
-        res.setHeader("Set-Cookie", `__Host-dae-session=${login ? "session-valid" : ""}; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=${login ? 60 : 0}`);
+        res.setHeader("Set-Cookie", `__Host-kaguya-session=${login ? "session-valid" : ""}; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=${login ? 60 : 0}`);
         if (login) {
           fixture.sessionExpired = false;
           return json({ role: "admin", expires_at: new Date(Date.now() + 60000).toISOString() });
@@ -622,7 +622,7 @@ const httpServer = createServer(async (req, res) => {
       if (url.startsWith("/api/devices/") && url.endsWith("/mitm")) {
         const mac = decodeURIComponent(url.slice("/api/devices/".length, -"/mitm".length));
         if (req.method !== "DELETE") assert.equal(typeof body.enabled, "boolean");
-        assert.equal(req.headers["x-dae-mitm"], fixture.certificate?.fingerprint);
+        assert.equal(req.headers["x-kaguya-mitm"], fixture.certificate?.fingerprint);
         fixture.managed = { ...managedDevice(mac), mitm_override: req.method === "DELETE" ? null : body.enabled! };
         return json(fixture.managed);
       }
@@ -635,7 +635,7 @@ const httpServer = createServer(async (req, res) => {
       if (url === "/api/device/mitm") {
         assert.ok(fixture.device.mitm);
         if (req.method !== "DELETE") assert.equal(typeof body.enabled, "boolean");
-        assert.equal(req.headers["x-dae-mitm"], fixture.device.mitm.ca_fingerprint);
+        assert.equal(req.headers["x-kaguya-mitm"], fixture.device.mitm.ca_fingerprint);
         fixture.device.mitm.override = req.method === "DELETE" ? null : body.enabled!;
         fixture.device.mitm.enabled = fixture.device.mitm.override ?? fixture.device.mitm.default;
         return json(fixture.device);
@@ -796,7 +796,7 @@ try {
     assert.ok(req?.topology_column_limits);
     const body = { window: req.window, filter: req.filter, column_limits: req.topology_column_limits, max_nodes: req.topology_max_nodes };
     return js<TopologyResponse>(`fetch("/api/moon/topology", { method: "POST",
-      headers: { "Content-Type": "application/json", "X-Dae-API": "1" }, body: JSON.stringify(${JSON.stringify(body)})
+      headers: { "Content-Type": "application/json", "X-Kaguya-API": "1" }, body: JSON.stringify(${JSON.stringify(body)})
     }).then(response => response.json())`);
   };
   const overviewMapStage = 'document.querySelector(".overview-mini-globe-stage")';
@@ -2038,12 +2038,12 @@ try {
   });
 
   await test("deployed API configuration takes effect on reload", async () => {
-    const metadata = join(source, "dae-web.json");
+    const metadata = join(source, "kaguya-web.json");
     const api = origin;
     try {
       await writeFile(metadata, JSON.stringify({ api_origin: "http://invalid.example" }));
       await call("Page.reload");
-      await until('document.querySelector("#app")?.textContent.includes("/dae-web.json")');
+      await until('document.querySelector("#app")?.textContent.includes("/kaguya-web.json")');
       assert.equal(await js('performance.getEntriesByType("resource").some(r => new URL(r.name).pathname.startsWith("/api/"))'), false);
 
       await writeFile(metadata, JSON.stringify({ api_origin: api }));
@@ -2341,7 +2341,7 @@ try {
       if (process.env.SCREENSHOT_DIR) {
         await delay(250);
         const image = await call("Page.captureScreenshot", { captureBeyondViewport: true });
-        await writeFile(join(process.env.SCREENSHOT_DIR, `dae-web-warning-${theme}.png`), Buffer.from(image.data, "base64"));
+        await writeFile(join(process.env.SCREENSHOT_DIR, `kaguya-web-warning-${theme}.png`), Buffer.from(image.data, "base64"));
       }
     }
     assert.equal(await js('document.querySelector("#test-certificate").disabled'), true);
@@ -2378,7 +2378,7 @@ try {
     assert.equal(await js('document.querySelector("#certificate-trust-result").textContent'), "CA trusted by this browser");
     assert.equal(await js('document.querySelector("#mitm .trust-notice").dataset.tone'), "success");
     assert.deepEqual(await iconsCentered("#mitm .trust-notice"), []);
-    await elementShot(".device-settings", "dae-web-https-trusted");
+    await elementShot(".device-settings", "kaguya-web-https-trusted");
     await js('document.querySelector("#test-certificate").click()');
     await ready();
     assert.equal(await js('document.querySelector("#certificate-trust-result").textContent'), "CA trusted by this browser");
@@ -2399,7 +2399,7 @@ try {
     assert.equal(await js('document.querySelector("#mitm .status-banner")?.dataset.tone'), "error");
     assert.equal(await js('document.querySelector("#mitm .retest-certificate").textContent'), "Test again");
     assert.deepEqual(await iconsCentered("#mitm .status-banner"), [], "the alert icon is centered like its action");
-    await elementShot(".device-settings", "dae-web-https-unverified");
+    await elementShot(".device-settings", "kaguya-web-https-unverified");
     // The failed proof is cached. Restore the management certificate for the device refresh.
     fixture.untrusted = false;
     fixture.device.mitm.enabled = false;
@@ -2408,7 +2408,7 @@ try {
     assert.equal(await js('document.querySelector("#mitm .status-banner").dataset.tone'), "warning");
     assert.equal(await js('document.querySelector("#mitm .retest-certificate")'), null);
     assert.deepEqual(await js('(() => { const heading = document.querySelector("#https-title").getBoundingClientRect(), banner = document.querySelector("#mitm .status-banner").getBoundingClientRect(), choice = document.querySelector("#mitm-choice").getBoundingClientRect(); return [Math.round(banner.top - heading.bottom), Math.round(choice.top - banner.bottom)]; })()'), [12, 12], "the warning keeps equal space to its heading and the choice");
-    await elementShot(".device-settings", "dae-web-https-warning");
+    await elementShot(".device-settings", "kaguya-web-https-warning");
     // Turning modules on tests the CA again.
     fixture.device.mitm.enabled = true;
     await js('document.querySelector("#refresh").click()');
@@ -3308,7 +3308,7 @@ try {
     await until('document.querySelector(".traffic-map-view .world-map-globe-stage").dataset.arcsTotal > 0');
     const stats = await js<Record<string, unknown>>(`fetch("/api/moon/stats", {
       method: "POST",
-      headers: { "Content-Type": "application/json", "X-Dae-API": "1" },
+      headers: { "Content-Type": "application/json", "X-Kaguya-API": "1" },
       body: JSON.stringify({ window: "15m" }),
     }).then(response => response.json())`);
     const route = {
@@ -3441,7 +3441,7 @@ try {
 
   await test("tablet traffic maps zoom with two fingers and preserve page scrolling", async () => {
     const metrics = { width: 820, height: 1180, deviceScaleFactor: 2, mobile: true };
-    const initialRotation = await js<string | null>('sessionStorage.getItem("dae.globe.autoRotate")');
+    const initialRotation = await js<string | null>('sessionStorage.getItem("kaguya.globe.autoRotate")');
     await call("Emulation.setDeviceMetricsOverride", metrics);
     await call("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
     await call("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
@@ -3524,8 +3524,8 @@ try {
         }
       }
     } finally {
-      if (initialRotation === null) await js('sessionStorage.removeItem("dae.globe.autoRotate")');
-      else await js(`sessionStorage.setItem("dae.globe.autoRotate", ${JSON.stringify(initialRotation)})`);
+      if (initialRotation === null) await js('sessionStorage.removeItem("kaguya.globe.autoRotate")');
+      else await js(`sessionStorage.setItem("kaguya.globe.autoRotate", ${JSON.stringify(initialRotation)})`);
       await call("Emulation.setTouchEmulationEnabled", { enabled: false });
       await call("Emulation.setEmulatedMedia", { features: [] });
     }
@@ -3785,7 +3785,7 @@ try {
       assert.equal(toast.left >= 0 && toast.right <= width && toast.top >= 0 && toast.bottom <= height, true, `notification fits at ${width}px: ${JSON.stringify(toast)}`);
       if (process.env.SCREENSHOT_DIR) {
         const image = await call("Page.captureScreenshot", { captureBeyondViewport: true });
-        await writeFile(join(process.env.SCREENSHOT_DIR, `dae-web-notification-${width}.png`), Buffer.from(image.data, "base64"));
+        await writeFile(join(process.env.SCREENSHOT_DIR, `kaguya-web-notification-${width}.png`), Buffer.from(image.data, "base64"));
       }
     }
     // F6 moves focus to the notification region; Tab reaches the notification and its close button.
@@ -3808,7 +3808,7 @@ try {
     if (process.env.SCREENSHOT_DIR) {
       await delay(250);
       const image = await call("Page.captureScreenshot", { captureBeyondViewport: false });
-      await writeFile(join(process.env.SCREENSHOT_DIR, "dae-web-error-notice.png"), Buffer.from(image.data, "base64"));
+      await writeFile(join(process.env.SCREENSHOT_DIR, "kaguya-web-error-notice.png"), Buffer.from(image.data, "base64"));
     }
     assert.match(await js('document.querySelector("#message").textContent'), /Incorrect API key/);
     await key("F6", 117);
@@ -3854,7 +3854,7 @@ try {
     assert.equal(await js('document.querySelector("#diagnostics").checkVisibility()'), false);
     if (process.env.SCREENSHOT_DIR) {
       const image = await call("Page.captureScreenshot", { captureBeyondViewport: true });
-      await writeFile(join(process.env.SCREENSHOT_DIR, "dae-web-overview-mobile-default.png"), Buffer.from(image.data, "base64"));
+      await writeFile(join(process.env.SCREENSHOT_DIR, "kaguya-web-overview-mobile-default.png"), Buffer.from(image.data, "base64"));
     }
     fixture.stats.upload_bytes = 65536;
     await poll();
@@ -4123,7 +4123,7 @@ try {
     assert.equal(await js('document.querySelector("#selectors-locked").checkVisibility()'), false);
     assert.equal(await js('document.querySelector("#api-key").checkVisibility()'), true);
     assert.equal(await js('document.querySelector("#device-identity").checkVisibility()'), false);
-    await elementShot(".page-header", "dae-web-guest-login");
+    await elementShot(".page-header", "kaguya-web-guest-login");
   });
 
   await test("Overview outbound selectors probe, save choices, and clear after access loss", async () => {
@@ -4324,7 +4324,7 @@ try {
     await js('document.querySelector("#certificate-download").click()');
     await until('document.querySelector(".certificate-downloads")?.checkVisibility()');
     assert.deepEqual(await js('[...document.querySelectorAll(".certificate-downloads a")].map(link => [link.getAttribute("href"), link.hasAttribute("download"), link.referrerPolicy])'), [[`${origin}/api/certificate/ca.mobileconfig`, false, "origin"], [`${origin}/api/certificate/ca.cer`, true, ""], [`${origin}/api/certificate/ca.pem`, true, ""]]);
-    await elementShot(".device-settings", "dae-web-certificate-downloads");
+    await elementShot(".device-settings", "kaguya-web-certificate-downloads");
     await key("Escape", 27);
     await until('!document.querySelector(".certificate-downloads")?.checkVisibility()');
     await js(`
@@ -4377,7 +4377,7 @@ try {
         await js('document.querySelector("#certificate-test-panel").scrollIntoView({ block: "center" })');
         await delay(250);
         const image = await call("Page.captureScreenshot");
-        await writeFile(join(process.env.SCREENSHOT_DIR, `dae-certificate-success-${theme}.png`), Buffer.from(image.data, "base64"));
+        await writeFile(join(process.env.SCREENSHOT_DIR, `kaguya-certificate-success-${theme}.png`), Buffer.from(image.data, "base64"));
       }
       await js('testMode = "bypass"; document.querySelector("#test-certificate").click()');
       await ready();
@@ -4388,7 +4388,7 @@ try {
       if (process.env.SCREENSHOT_DIR) {
         await delay(250);
         const image = await call("Page.captureScreenshot");
-        await writeFile(join(process.env.SCREENSHOT_DIR, `dae-certificate-warning-${theme}.png`), Buffer.from(image.data, "base64"));
+        await writeFile(join(process.env.SCREENSHOT_DIR, `kaguya-certificate-warning-${theme}.png`), Buffer.from(image.data, "base64"));
       }
       await js('testMode = "tls-error"; document.querySelector("#test-certificate").click()');
       await ready();
@@ -4432,7 +4432,7 @@ try {
       await js('document.querySelector("#certificate-test-panel").scrollIntoView({ block: "center" })');
       await delay(250);
       const image = await call("Page.captureScreenshot");
-      await writeFile(join(process.env.SCREENSHOT_DIR, "dae-certificate-warning-mobile.png"), Buffer.from(image.data, "base64"));
+      await writeFile(join(process.env.SCREENSHOT_DIR, "kaguya-certificate-warning-mobile.png"), Buffer.from(image.data, "base64"));
     }
     fixture.certificate.mitm_test_generation = "two";
     await until('document.querySelector("#certificate-mitm-result").textContent === "Not tested"');
@@ -4629,7 +4629,7 @@ try {
     assert.equal(await js('(() => { const row = document.activeElement.closest(".selector-node"); const style = getComputedStyle(row); const card = row.getBoundingClientRect(); const test = row.querySelector(".test-node").getBoundingClientRect(); return style.outlineStyle !== "none" && parseFloat(style.outlineWidth) > 0 && test.left > card.left && test.right < card.right && test.top > card.top && test.bottom < card.bottom; })()'), true, "the focused node frame also encloses its Test button");
     if (process.env.SCREENSHOT_DIR) {
       const image = await call("Page.captureScreenshot");
-      await writeFile(join(process.env.SCREENSHOT_DIR, "dae-node-focus-frame.png"), Buffer.from(image.data, "base64"));
+      await writeFile(join(process.env.SCREENSHOT_DIR, "kaguya-node-focus-frame.png"), Buffer.from(image.data, "base64"));
     }
     await key("End", 35);
     assert.match(await js('document.activeElement.querySelector(".node-name").textContent'), /^Node 999/);
@@ -4739,7 +4739,7 @@ try {
       if (process.env.SCREENSHOT_DIR) {
         await js('window.scrollTo(0, 0)');
         const image = await call("Page.captureScreenshot", { captureBeyondViewport: true });
-        await writeFile(join(process.env.SCREENSHOT_DIR, `dae-web-explanation-comparison-${width}.png`), Buffer.from(image.data, "base64"));
+        await writeFile(join(process.env.SCREENSHOT_DIR, `kaguya-web-explanation-comparison-${width}.png`), Buffer.from(image.data, "base64"));
       }
     }
     await js('document.querySelector("#diagnostic-clear-comparison").click()');
@@ -4823,7 +4823,7 @@ try {
       if (process.env.SCREENSHOT_DIR) {
         const rect = await js<{ x: number; y: number; width: number; height: number }>('(() => { const r = document.querySelector(".impact-content").getBoundingClientRect(); return {x:r.x + scrollX, y:r.y + scrollY, width:r.width, height:r.height}; })()');
         const image = await call("Page.captureScreenshot", { clip: { ...rect, scale: 1 }, captureBeyondViewport: true });
-        await writeFile(join(process.env.SCREENSHOT_DIR, `dae-routing-references-${width}.png`), Buffer.from(image.data, "base64"));
+        await writeFile(join(process.env.SCREENSHOT_DIR, `kaguya-routing-references-${width}.png`), Buffer.from(image.data, "base64"));
       }
       await setDisclosure(shortRule, false);
       await setDisclosure(longRule, false);
@@ -4899,7 +4899,7 @@ try {
         if (process.env.SCREENSHOT_DIR && (width === 1280 || scheme === "dark")) {
           const rect = await js<{ x: number; y: number; width: number; height: number }>('(() => { const r = document.querySelector(".impact-content").getBoundingClientRect(); return {x:r.x + scrollX, y:r.y + scrollY, width:r.width, height:r.height}; })()');
           const image = await call("Page.captureScreenshot", { clip: { ...rect, scale: 1 }, captureBeyondViewport: true });
-          await writeFile(join(process.env.SCREENSHOT_DIR, `dae-impact-use-${scheme}-${width}.png`), Buffer.from(image.data, "base64"));
+          await writeFile(join(process.env.SCREENSHOT_DIR, `kaguya-impact-use-${scheme}-${width}.png`), Buffer.from(image.data, "base64"));
         }
       }
     }
@@ -4925,7 +4925,7 @@ try {
       if (process.env.SCREENSHOT_DIR) {
         await js('document.querySelector("#device-title").scrollIntoView()');
         const image = await call("Page.captureScreenshot");
-        await writeFile(join(process.env.SCREENSHOT_DIR, `dae-web-routing-details-${width}.png`), Buffer.from(image.data, "base64"));
+        await writeFile(join(process.env.SCREENSHOT_DIR, `kaguya-web-routing-details-${width}.png`), Buffer.from(image.data, "base64"));
       }
     }
     await setDisclosure('.set-row[data-name="internal/work"] .set-details', false);
@@ -4971,7 +4971,7 @@ try {
     fixture.explanation = { schema: 1, generation: 7, observed_at: "2026-10-09T00:00:00Z", context: [], current: {
       decision: { complete: true, verdict: "analysis", mark: 0, must: false },
       steps: Array.from({ length: 1000 }, (_, index) => ({ id: `rule/${index}`, stage: "kernel", section: "rules", expression: `domain(service-${index}.example.com) -> proxy`, policy, policy_match: index ? "unknown" : "match", status: "unknown", match: "unknown", reason: "missing_context",
-        sources: [{ file: "config.dae", line: index + 1, column: 1, expression: "domain(example.com)" }],
+        sources: [{ file: "config.kaguya", line: index + 1, column: 1, expression: "domain(example.com)" }],
         conditions: [{ expression: "domain(example.com)", match: "unknown", status: "unknown", reason: "missing_context", actual: "", expected: "example.com" }],
       })),
       domains: [], notes: [], outbounds: [{ name: "proxy", policy: "min_moving_avg", network: "tcp4", available: true, random: false,
@@ -5052,7 +5052,7 @@ try {
       if (process.env.SCREENSHOT_DIR) {
         await js('window.scrollTo(0, 0)');
         const image = await call("Page.captureScreenshot", { captureBeyondViewport: true });
-        await writeFile(join(process.env.SCREENSHOT_DIR, `dae-web-explanation-missing-${width}.png`), Buffer.from(image.data, "base64"));
+        await writeFile(join(process.env.SCREENSHOT_DIR, `kaguya-web-explanation-missing-${width}.png`), Buffer.from(image.data, "base64"));
       }
     }
     await setDisclosure(".trace-rule-list");
@@ -5161,7 +5161,7 @@ try {
       }
       if (process.env.SCREENSHOT_DIR && verdict === "userspace" && outbound === "proxy") {
         const image = await call("Page.captureScreenshot", { captureBeyondViewport: true });
-        await writeFile(join(process.env.SCREENSHOT_DIR, "dae-web-explanation-route-1280.png"), Buffer.from(image.data, "base64"));
+        await writeFile(join(process.env.SCREENSHOT_DIR, "kaguya-web-explanation-route-1280.png"), Buffer.from(image.data, "base64"));
       }
     }
   });
@@ -5223,10 +5223,10 @@ try {
       return stages.every(stage => stage.querySelector(".trace-stage-header"))
         && stages[1].getBoundingClientRect().top > stages[0].getBoundingClientRect().bottom + 8;
     })()`), true, "stages render separated headers and distinct frames");
-    // User no-match rules remain visible directly in execution flow; dae-injected rules and post-match rules fold.
+    // User no-match rules remain visible directly in execution flow; kaguya-injected rules and post-match rules fold.
     assert.match(await js('document.querySelector(".trace-stage").textContent'), /geoip: "private"/);
-    assert.equal(await js('document.querySelectorAll(".trace-stage .trace-step[data-origin=internal]").length'), 0, "non-matching/skipped dae internal rules are folded by default");
-    assert.equal(await js('document.querySelectorAll(".trace-folded-run[data-fold=injected]").length'), 1, "consecutive dae internal rules fold together");
+    assert.equal(await js('document.querySelectorAll(".trace-stage .trace-step[data-origin=internal]").length'), 0, "non-matching/skipped Kaguya internal rules are folded by default");
+    assert.equal(await js('document.querySelectorAll(".trace-folded-run[data-fold=injected]").length'), 1, "consecutive Kaguya internal rules fold together");
     assert.equal(await js('document.querySelectorAll(".trace-folded-run[data-fold=not_reached]").length'), 2, "rules after deciding rule fold in place");
     assert.equal(await js('document.querySelectorAll(".trace-folded-run[data-fold=skipped]").length'), 1, "skipped children inside missed use() block fold");
     assert.equal(await js('document.querySelectorAll(".trace-children .trace-step").length'), 2, "entered use() block nests its key skipped and handoff children");
@@ -5267,7 +5267,7 @@ try {
       return disclosures[0].top - outcome.bottom >= 14
         && disclosures.slice(1).every((rect, i) => Math.abs(rect.top - disclosures[i].bottom) < 1);
     })()`), true, "outcome card keeps breathing room while consecutive disclosures sit flush");
-    // Expanding the folded dae internal group reveals the capture rules on demand.
+    // Expanding the folded Kaguya internal group reveals the capture rules on demand.
     await js('document.querySelector(".trace-folded-run[data-fold=injected] .trace-folded-toggle").click()');
     await until('document.querySelector(".trace-folded-run[data-fold=injected] .trace-step") !== null');
     assert.match(await js('document.querySelector(".trace-folded-run[data-fold=injected]").textContent'), /capture\("http_request"\)/);
@@ -5309,7 +5309,7 @@ try {
       if (process.env.SCREENSHOT_DIR) {
         await js('window.scrollTo(0, 0)');
         const image = await call("Page.captureScreenshot", { captureBeyondViewport: true });
-        await writeFile(join(process.env.SCREENSHOT_DIR, `dae-web-explain-flow-${width}-${theme}.png`), Buffer.from(image.data, "base64"));
+        await writeFile(join(process.env.SCREENSHOT_DIR, `kaguya-web-explain-flow-${width}-${theme}.png`), Buffer.from(image.data, "base64"));
       }
     }
     // Inactive policies & rule sets group by kind and explain why each bucket did not apply.
@@ -5322,7 +5322,7 @@ try {
     assert.equal(await js('document.querySelectorAll(".trace-inactive-group .trace-policy-indicator").length'), 0, "inactive buckets do not show misleading unknown policy dots");
     if (process.env.SCREENSHOT_DIR) {
       await delay(150);
-      await elementShot(".trace-inactive-group", "dae-web-explain-inactive-1280-dark");
+      await elementShot(".trace-inactive-group", "kaguya-web-explain-inactive-1280-dark");
     }
     // Switching to manual lookup disables resolve on bare domains.
     await setDisclosure(".diagnostic-advanced", true);
@@ -5410,7 +5410,7 @@ try {
     assert.equal(await js('(() => { const scope = document.querySelector("#diagnostic-scope").getBoundingClientRect(); const origin = document.querySelector("#diagnostic-origin").getBoundingClientRect(); return Math.abs(scope.right - origin.right) < 1; })()'), true, "Test as aligns with the first column of Client identity");
     if (process.env.SCREENSHOT_DIR) {
       await call("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "dark" }] });
-      await elementShot(".diagnostic-advanced", "dae-web-advanced-context-1280-dark");
+      await elementShot(".diagnostic-advanced", "kaguya-web-advanced-context-1280-dark");
     }
     // Switching to IP-only hides and omits MAC; switching to daemon hides and omits LAN/local fields.
     await choose("#diagnostic-link-type", "IP only (ip)");
@@ -5583,7 +5583,7 @@ try {
         assert.equal(await js('document.activeElement.getBoundingClientRect().top < innerHeight'), true);
       }
       assert.deepEqual(await js('[...document.querySelectorAll("#sets .set-row")].map(row => Math.round(row.getBoundingClientRect().right - row.querySelector(".client-toggle").getBoundingClientRect().right))'), [0, 0], `no empty details column at ${width}px`);
-      await elementShot(".device-settings", `dae-web-guest-settings-${width}`);
+      await elementShot(".device-settings", `kaguya-web-guest-settings-${width}`);
     }
     assert.equal(await js('document.querySelector("#device-traffic").checkVisibility()'), true);
     await js('document.querySelector("#api-key").value = "test-key"; document.querySelector("#login-form").requestSubmit()');
@@ -5742,7 +5742,7 @@ try {
     fixture.device.mitm = { enabled: true, override: null, default: true, ca_fingerprint: "test-ca" };
     await pickManagedDevice("02:00:00:00:00:99");
     await until('document.querySelector("#overview-managed-set-0") !== null');
-    await elementShot(".device-settings", "dae-web-managed-device");
+    await elementShot(".device-settings", "kaguya-web-managed-device");
     assert.deepEqual(await js('[document.querySelector("#overview-managed-set-0").getAttribute("aria-checked"), document.querySelector(".managed-set-state").textContent, document.querySelector("#overview-managed-mitm-choice").textContent]'), ["false", "Off", "Router default"]);
     // A membership switch saves for the specified MAC and keeps focus on the switch.
     await js('document.querySelector("#overview-managed-set-0").focus(); document.querySelector("#overview-managed-set-0").click()');
@@ -5773,7 +5773,7 @@ try {
       if (process.env.SCREENSHOT_DIR) {
         await js(`document.querySelector("${back}").scrollIntoView({block: "center"})`);
         const shot = await call("Page.captureScreenshot", { captureBeyondViewport: false });
-        await writeFile(join(process.env.SCREENSHOT_DIR, "dae-web-managed-device-return-mobile.png"), Buffer.from(shot.data, "base64"));
+        await writeFile(join(process.env.SCREENSHOT_DIR, "kaguya-web-managed-device-return-mobile.png"), Buffer.from(shot.data, "base64"));
       }
       const mutations = configWrites().length;
       await tap(back);
@@ -5819,7 +5819,7 @@ try {
               && (innerWidth < 768 ? logout.bottom < refresh.top && title.right < logout.left
                 : refresh.right < logout.left && Math.abs(center(refresh) - center(logout)) < 1);
           })()`), true, `header actions align cleanly for non-admin user at ${width}px`);
-          await elementShot(".page-header", `dae-web-user-${width}`);
+          await elementShot(".page-header", `kaguya-web-user-${width}`);
         }
       }
       assert.match(await js('document.querySelector("#daemon-version").textContent'), /test-daemon/);
@@ -5861,7 +5861,7 @@ try {
       await js('document.querySelector("#test-certificate").click()');
       await ready();
       assert.equal(await js('document.querySelector("#certificate-trust-result").textContent'), "CA trusted by this browser");
-      await elementShot("main", "dae-web-http-setup");
+      await elementShot("main", "kaguya-web-http-setup");
     } finally {
       origin = savedOrigin;
     }
@@ -5883,7 +5883,7 @@ try {
           && (innerWidth < 768 ? input.top > rect(".device-identity").bottom
             : refresh.right < input.left && Math.abs(center(login) - center(refresh)) < 1);
       })()`), true, `login stays together at the toolbar edge at ${width}px`);
-      await elementShot(".page-header", `dae-web-login-${width}`);
+      await elementShot(".page-header", `kaguya-web-login-${width}`);
       if (width >= 768) {
         assert.equal(await js(`(() => {
           const el = document.querySelector("#access-description");
@@ -5917,9 +5917,9 @@ try {
     assert.equal(await js('document.activeElement.id'), "refresh");
     assert.equal(await js('document.cookie'), "", "HttpOnly session is not script-readable");
     assert.deepEqual(await js('Object.entries(localStorage).sort()'), localBefore, "login leaves persistent preferences untouched");
-    assert.equal(await js('Object.entries(sessionStorage).some(([key, value]) => !key.startsWith("dae.observe.v1/") || value.includes("session-valid") || value.includes("test-key"))'), false, "only scoped observation metadata enters the tab store");
+    assert.equal(await js('Object.entries(sessionStorage).some(([key, value]) => !key.startsWith("kaguya.observe.v1/") || value.includes("session-valid") || value.includes("test-key"))'), false, "only scoped observation metadata enters the tab store");
     const cookies = await call("Network.getCookies", { urls: [origin] });
-    const session = cookies.cookies.find(cookie => cookie.name === "__Host-dae-session");
+    const session = cookies.cookies.find(cookie => cookie.name === "__Host-kaguya-session");
     assert.ok(session?.httpOnly && session.secure && session.sameSite === "Strict" && session.path === "/");
     await page();
     assert.equal(await js('document.querySelectorAll(".selector-row").length'), 4);
@@ -5931,12 +5931,12 @@ try {
     read.release.resolve();
     await delay(200);
     assert.ok(fixture.requests.some(request => request.path === "/api/session" && request.method === "DELETE"));
-    assert.equal((await call("Network.getCookies", { urls: [origin] })).cookies.some(cookie => cookie.name === "__Host-dae-session"), false);
+    assert.equal((await call("Network.getCookies", { urls: [origin] })).cookies.some(cookie => cookie.name === "__Host-kaguya-session"), false);
     assert.equal(await js('document.querySelectorAll(".selector-row").length'), 0);
     assert.equal(await js('document.querySelector("#login-form").hidden'), false);
     assert.equal(await js('document.activeElement.id'), "api-key");
     assert.equal(await js('document.querySelector("#logout").checkVisibility()'), false);
-    assert.equal(await js('Object.keys(sessionStorage).some(key => key.startsWith("dae.observe."))'), false);
+    assert.equal(await js('Object.keys(sessionStorage).some(key => key.startsWith("kaguya.observe."))'), false);
     await js('document.querySelector("#api-key").value = "test-key"; document.querySelector("#login-form").requestSubmit()');
     await ready();
     fixture.sessionExpired = true;
@@ -5950,7 +5950,7 @@ try {
     await js('document.querySelector("#logout").click()');
     await ready();
     assert.equal(await js('document.querySelector("#access-title").textContent'), "LAN Access");
-    assert.equal((await call("Network.getCookies", { urls: [origin] })).cookies.some(cookie => cookie.name === "__Host-dae-session"), false);
+    assert.equal((await call("Network.getCookies", { urls: [origin] })).cookies.some(cookie => cookie.name === "__Host-kaguya-session"), false);
   });
 
   await test("Guest tabs recover after another tab logs in or renews the session", async () => {
@@ -5963,7 +5963,7 @@ try {
     await withTab(async other => {
       await call("Page.bringToFront");
       for (const method of ["PUT", "DELETE", "PUT"]) {
-        const status = await other.js(`fetch("/api/session", { method: ${JSON.stringify(method)}, credentials: "include", headers: { "X-Dae-API": "1", Authorization: "Bearer test-key" } }).then(response => response.status)`);
+        const status = await other.js(`fetch("/api/session", { method: ${JSON.stringify(method)}, credentials: "include", headers: { "X-Kaguya-API": "1", Authorization: "Bearer test-key" } }).then(response => response.status)`);
         assert.equal(status, method === "PUT" ? 200 : 204);
         await until(`document.querySelector("#access-title").textContent === "${method === "PUT" ? "Administrator" : "Guest"}" && document.querySelectorAll(".selector-row").length === ${method === "PUT" ? 4 : 0}`);
       }
@@ -5985,8 +5985,8 @@ try {
     const upstream = origin, previous = process.env;
     let vite;
     try {
-      process.env = { ...previous, DAE_API_URL: upstream, DAE_API_CA: join(profile, "root.pem"),
-        DAE_DEV_TLS_CERT: join(profile, "leaf.pem"), DAE_DEV_TLS_KEY: join(profile, "leaf.key") };
+      process.env = { ...previous, KAGUYA_API_URL: upstream, KAGUYA_API_CA: join(profile, "root.pem"),
+        KAGUYA_DEV_TLS_CERT: join(profile, "leaf.pem"), KAGUYA_DEV_TLS_KEY: join(profile, "leaf.key") };
       vite = await createViteServer({ configFile: fileURLToPath(new URL("../vite.config.ts", import.meta.url)), mode: "router",
         cacheDir: join(profile, "vite-cache"), server: { port: 0 }, logLevel: "silent" });
     } finally { process.env = previous; }
@@ -5999,7 +5999,7 @@ try {
       origin = `https://127.0.0.1:${serverPort(vite.httpServer)}`;
       // Cold Vite pre-bundling of Kumo subpath chunks can take >10s under parallel worker CPU contention.
       await page("", undefined, 25000);
-      assert.deepEqual(await js('fetch("/dae-web.json").then(r => r.json())'), { api_origin: "" });
+      assert.deepEqual(await js('fetch("/kaguya-web.json").then(r => r.json())'), { api_origin: "" });
       assert.equal(await js('fetch("/api/status").then(r => r.status)'), 401);
       await js('document.querySelector("#api-key").value = "test-key"; document.querySelector("#login-form").requestSubmit()');
       await until('document.querySelector("#access-title").textContent === "Administrator"');
@@ -6007,7 +6007,7 @@ try {
       assert.equal(headers[0]!.host, new URL(upstream).host);
       assert.equal(headers[0]!.origin, origin);
       assert.equal(headers[0]!["sec-fetch-site"], "same-origin");
-      assert.equal(headers[0]!["x-dae-proxy"], "1");
+      assert.equal(headers[0]!["x-kaguya-proxy"], "1");
       assert.equal(headers[0]!.authorization, "Bearer test-key");
       await page();
       assert.equal(await js('fetch("/api/status").then(r => r.status)'), 200);
@@ -6047,7 +6047,7 @@ try {
     await js('document.querySelector("#refresh").click()');
     await read.started.promise;
     try {
-      await js('window.dispatchEvent(new Event("dae-observe-access-denied")); void 0');
+      await js('window.dispatchEvent(new Event("kaguya-observe-access-denied")); void 0');
       await until('document.querySelector("#access-title").textContent === "LAN Access"');
     } finally {
       read.release.resolve();
@@ -6215,7 +6215,7 @@ try {
     if (process.env.SCREENSHOT_DIR) {
       await js('document.querySelector("#global-groups .status-nodes").scrollTop = 0; window.scrollTo(0, 0)');
       const image = await call("Page.captureScreenshot", { captureBeyondViewport: true });
-      await writeFile(join(process.env.SCREENSHOT_DIR, "dae-web-expanded-status.png"), Buffer.from(image.data, "base64"));
+      await writeFile(join(process.env.SCREENSHOT_DIR, "kaguya-web-expanded-status.png"), Buffer.from(image.data, "base64"));
     }
     fixture.groups.reverse();
     await poll();
@@ -6260,7 +6260,7 @@ try {
       }
       if (process.env.SCREENSHOT_DIR && (width === 320 && height === 568 || width === 1280 && height === 960)) {
         const image = await call("Page.captureScreenshot");
-        await writeFile(join(process.env.SCREENSHOT_DIR, `dae-node-actions-${view}-${width}.png`), Buffer.from(image.data, "base64"));
+        await writeFile(join(process.env.SCREENSHOT_DIR, `kaguya-node-actions-${view}-${width}.png`), Buffer.from(image.data, "base64"));
       }
     };
     fixture.groups = statusGroups(fixture.stats);
@@ -6324,7 +6324,7 @@ try {
         assert.equal(await js('(() => { const tip = document.querySelector("#global-traffic .traffic-tooltip").getBoundingClientRect(); return tip.left >= 0 && tip.right <= innerWidth; })()'), true, `tooltip fits at ${width}px`);
         if (process.env.SCREENSHOT_DIR) {
           const image = await call("Page.captureScreenshot");
-          await writeFile(join(process.env.SCREENSHOT_DIR, `dae-web-tooltip-${width}x${height}.png`), Buffer.from(image.data, "base64"));
+          await writeFile(join(process.env.SCREENSHOT_DIR, `kaguya-web-tooltip-${width}x${height}.png`), Buffer.from(image.data, "base64"));
         }
         await key("Escape", 27);
         // Disabling touch emulation also drops the emulated mouse until the next page load.
@@ -6338,7 +6338,7 @@ try {
       await checkNodeActions("setting", width, height);
       if (process.env.SCREENSHOT_DIR && width === 390 && height === 844) {
         const image = await call("Page.captureScreenshot", { captureBeyondViewport: true });
-        await writeFile(join(process.env.SCREENSHOT_DIR, "dae-web-mobile-open.png"), Buffer.from(image.data, "base64"));
+        await writeFile(join(process.env.SCREENSHOT_DIR, "kaguya-web-mobile-open.png"), Buffer.from(image.data, "base64"));
       }
       await js('document.querySelector(".node-search input").focus()');
       await key("Escape", 27);
@@ -6364,7 +6364,7 @@ try {
       if (process.env.SCREENSHOT_DIR && height >= 600) {
         await js('window.scrollTo(0, 0)');
         const image = await call("Page.captureScreenshot", { captureBeyondViewport: false });
-        await writeFile(join(process.env.SCREENSHOT_DIR, `dae-web-selector-${width}x${height}.png`), Buffer.from(image.data, "base64"));
+        await writeFile(join(process.env.SCREENSHOT_DIR, `kaguya-web-selector-${width}x${height}.png`), Buffer.from(image.data, "base64"));
       }
       await openPicker("overview");
       assert.equal(await js('document.documentElement.scrollWidth <= document.documentElement.clientWidth'), true, `quick selector actions fit at ${width}px`);
@@ -6380,9 +6380,9 @@ try {
       if (process.env.SCREENSHOT_DIR && height >= 600) {
         await js('window.scrollTo(0, 0)');
         const image = await call("Page.captureScreenshot", { captureBeyondViewport: true });
-        await writeFile(join(process.env.SCREENSHOT_DIR, `dae-web-overview-${width}x${height}.png`), Buffer.from(image.data, "base64"));
+        await writeFile(join(process.env.SCREENSHOT_DIR, `kaguya-web-overview-${width}x${height}.png`), Buffer.from(image.data, "base64"));
         const viewportImage = await call("Page.captureScreenshot", { captureBeyondViewport: false });
-        await writeFile(join(process.env.SCREENSHOT_DIR, `dae-web-overview-viewport-${width}x${height}.png`), Buffer.from(viewportImage.data, "base64"));
+        await writeFile(join(process.env.SCREENSHOT_DIR, `kaguya-web-overview-viewport-${width}x${height}.png`), Buffer.from(viewportImage.data, "base64"));
       }
       await setDisclosure(".certificate-disclosure");
       assert.equal(await js('document.documentElement.scrollWidth <= document.documentElement.clientWidth'), true, `expanded settings fit at ${width}px`);
@@ -6397,7 +6397,7 @@ try {
       if (process.env.SCREENSHOT_DIR && (width === 390 && height === 844 || width === 1280 && height === 960)) {
         const clip = await js<Protocol.Page.Viewport>('(() => { const rect = document.querySelector("#https-title").closest("section").getBoundingClientRect(); return { x: rect.x + scrollX, y: rect.y + scrollY, width: rect.width, height: rect.height, scale: 1 }; })()');
         const certificateImage = await call("Page.captureScreenshot", { captureBeyondViewport: true, clip });
-        await writeFile(join(process.env.SCREENSHOT_DIR, `dae-web-certificate-${width}.png`), Buffer.from(certificateImage.data, "base64"));
+        await writeFile(join(process.env.SCREENSHOT_DIR, `kaguya-web-certificate-${width}.png`), Buffer.from(certificateImage.data, "base64"));
       }
       await setDisclosure(".certificate-disclosure", certificateExpanded);
       await visit("explain");
@@ -6417,7 +6417,7 @@ try {
       assert.equal(await js('(() => { const nav = document.querySelector(".page-nav").getBoundingClientRect(); const heading = document.querySelector(".page-heading").getBoundingClientRect(); const refresh = document.querySelector("#refresh").getBoundingClientRect(); const links = [...document.querySelectorAll(".page-nav a")].map(link => link.getBoundingClientRect()); const center = rect => (rect.top + rect.bottom) / 2; return (innerWidth <= 760 ? nav.top > heading.bottom && nav.bottom <= refresh.top : nav.left > heading.right && (innerWidth < 1280 || Math.abs(center(nav) - center(refresh)) < 1)) && links.every(link => link.top === links[0].top && link.height >= 32); })()'), true, `page links stay together between the heading and session actions at ${width}px`);
       if (process.env.SCREENSHOT_DIR && height >= 600) {
         const image = await call("Page.captureScreenshot", { captureBeyondViewport: false });
-        await writeFile(join(process.env.SCREENSHOT_DIR, `dae-web-explain-${width}x${height}.png`), Buffer.from(image.data, "base64"));
+        await writeFile(join(process.env.SCREENSHOT_DIR, `kaguya-web-explain-${width}x${height}.png`), Buffer.from(image.data, "base64"));
       }
       await visit("overview");
       for (const section of ["connection-details", "outbounds-section", "tables-section", "plugins-section"]) await setDisclosure(`#global-traffic .${section}`);
@@ -6444,7 +6444,7 @@ try {
         await js('document.querySelector("#global-status").scrollIntoView({ block: "start" })');
         const clip = await js<Protocol.Page.Viewport>('(() => { const rect = document.querySelector("#global-status").getBoundingClientRect(); return { x: rect.left + scrollX, y: rect.top + scrollY, width: rect.width, height: rect.height, scale: 1 }; })()');
         const image = await call("Page.captureScreenshot", { captureBeyondViewport: true, clip });
-        await writeFile(join(process.env.SCREENSHOT_DIR, `dae-web-status-expanded-${width}x${height}.png`), Buffer.from(image.data, "base64"));
+        await writeFile(join(process.env.SCREENSHOT_DIR, `kaguya-web-status-expanded-${width}x${height}.png`), Buffer.from(image.data, "base64"));
       }
     }
     assert.match(await js<string>('document.querySelector("#global-traffic .buffer-memory").textContent'), /Body buffers \(process\):.*denied: 3/);
@@ -6571,7 +6571,7 @@ try {
         await confirmation.started.promise;
         assert.equal(await js('document.querySelector("#access-title").textContent'), "Guest");
         assert.equal(await js<string>("location.hash"), liveHash, "the requested route stays pending until access is known");
-        assert.equal(await js('Object.keys(sessionStorage).some(key => key.startsWith("dae.observe.v1/"))'), false);
+        assert.equal(await js('Object.keys(sessionStorage).some(key => key.startsWith("kaguya.observe.v1/"))'), false);
       } finally {
         confirmation.release.resolve();
         await pendingRead;
@@ -6593,14 +6593,14 @@ try {
     await until('Object.keys(sessionStorage).some(key => key.endsWith("/only-in-this-tab"))');
     fixture.mode = "denied";
     await poll();
-    await until('location.hash.startsWith("#overview") && !Object.keys(sessionStorage).some(key => key.startsWith("dae.observe.v1/"))');
+    await until('location.hash.startsWith("#overview") && !Object.keys(sessionStorage).some(key => key.startsWith("kaguya.observe.v1/"))');
     fixture.mode = "admin";
     await poll();
     assert.equal(await js('Object.keys(sessionStorage).some(key => key.endsWith("/only-in-this-tab"))'), false,
       "confirmed access loss discards quarantined records even if the same identity later returns");
     fixture.mode = "lan";
     await poll();
-    await until('!document.querySelector("#observe-view")?.childElementCount && !Object.keys(sessionStorage).some(k => k.startsWith("dae.observe."))');
+    await until('!document.querySelector("#observe-view")?.childElementCount && !Object.keys(sessionStorage).some(k => k.startsWith("kaguya.observe."))');
   });
 
   await test("Overview Live Traffic uses its available height for records and fits a short snapshot", async () => {
@@ -7664,7 +7664,7 @@ try {
     await until('document.querySelector(".observe-filter-chips") === null');
 
     // Unified Filter+DSL Input: single #observe-filter-input (NO separate DSL toggle button!) handles BOTH
-    // structured tokens (`outbound:proxy_jp`, `-outbound:direct`) AND dae predicate expressions (`domain(suffix:example.com) && !country(CN)`).
+    // structured tokens (`outbound:proxy_jp`, `-outbound:direct`) AND Kaguya predicate expressions (`domain(suffix:example.com) && !country(CN)`).
     assert.equal(
       await js('[...document.querySelectorAll(".observe-filter-bar button")].some(b => /\\bDSL\\b/i.test(b.textContent || ""))'),
       false,
@@ -8344,7 +8344,7 @@ try {
     await page("#observe/traffic");
     await until('!!document.querySelector(\'.traffic-map-view [data-breakdown-key="api.github.com"]\')');
     const stats = await js<ObserveStatsResponse>(`fetch("/api/moon/stats", {
-      method: "POST", headers: {"Content-Type":"application/json","X-Dae-API":"1"}, body: JSON.stringify({window:"15m"})
+      method: "POST", headers: {"Content-Type":"application/json","X-Kaguya-API":"1"}, body: JSON.stringify({window:"15m"})
     }).then(r => r.json())`);
     const domains = stats.top_domains!;
     const names = ["floway.example.net", "d.e.example.edu", "daily-cloudcode-pa.googleapis.example", "ab.chat.example",
@@ -8506,7 +8506,7 @@ try {
       assert.match(await js<string>(`${badge}.title`), /Cumulative/);
       const type = section === "topology" ? "topology" : "stats";
       const snapshot = type === "topology" ? topology : await js<object>(`fetch("/api/moon/stats", {
-        method: "POST", headers: {"Content-Type":"application/json","X-Dae-API":"1"}, body: JSON.stringify({window:"15m"})
+        method: "POST", headers: {"Content-Type":"application/json","X-Kaguya-API":"1"}, body: JSON.stringify({window:"15m"})
       }).then(r => r.json())`);
       const timestamp = new Date(Date.now() + 1000).toISOString();
       const next = { ...snapshot, observed_at: timestamp, inbound_probes: { budget_dropped: 2, by_interface: { wan0: 2 } } };
@@ -8832,7 +8832,7 @@ try {
     const phoneShot = async (name: string) => {
       if (!process.env.SCREENSHOT_DIR) return;
       const shot = await call("Page.captureScreenshot", { captureBeyondViewport: false });
-      await writeFile(join(process.env.SCREENSHOT_DIR, `dae-phone-live-${name}.png`), Buffer.from(shot.data, "base64"));
+      await writeFile(join(process.env.SCREENSHOT_DIR, `kaguya-phone-live-${name}.png`), Buffer.from(shot.data, "base64"));
     };
     await phoneShot("log");
     console.log(`390px Live: ${visibleRows.length} whole records, first row starts at ${Math.round(visibleRows[0]!.top)}px`);
@@ -8911,7 +8911,7 @@ try {
         return mode.left < refresh.left && Math.min(mode.bottom, refresh.bottom) > Math.max(mode.top, refresh.top);
       })()`), true, "mode and refresh share a toolbar row");
     }
-    await elementShot(".observe-flows-panel", "dae-phone-flows");
+    await elementShot(".observe-flows-panel", "kaguya-phone-flows");
     await call("Emulation.setTouchEmulationEnabled", { enabled: true });
     try {
       await tap(inspect);
@@ -9321,7 +9321,7 @@ try {
     await until('document.querySelector("#traffic-window-1h")?.ariaPressed === "true" && document.querySelector(".world-map-2d canvas") !== null');
     assert.equal(await js("location.hash"), "#observe/traffic?w=1h&dir=inbound&map=2d");
 
-    await js('window.dispatchEvent(new CustomEvent("dae-open-command-palette"))');
+    await js('window.dispatchEvent(new CustomEvent("kaguya-open-command-palette"))');
     await until('document.querySelector("#cmd-opt-nav-live") !== null');
     await js('document.querySelector("#cmd-opt-nav-live").click()');
     await until('document.querySelector("#observe-window-24h")?.ariaPressed === "true"');
@@ -9333,7 +9333,7 @@ try {
     await until('location.hash === "#observe/inspect?w=24h&dir=inbound" && Boolean(document.querySelector(\'[aria-label="L7 exchanges list"]\'))');
     await js('location.hash = "#observe/topology?w=24h&dir=inbound&mode=dns&log=0"');
     await until('location.hash.includes("mode=dns") && document.querySelector(".topology-split")?.dataset.workspaceStage === "topology"');
-    await js('window.dispatchEvent(new CustomEvent("dae-open-command-palette"))');
+    await js('window.dispatchEvent(new CustomEvent("kaguya-open-command-palette"))');
     await until('document.querySelector("#cmd-opt-nav-inspect") !== null');
     await js('document.querySelector("#cmd-opt-nav-inspect").click()');
     await until('location.hash === "#observe/inspect?w=24h&dir=inbound" && Boolean(document.querySelector(\'[aria-label="L7 exchanges list"]\'))');
@@ -9869,7 +9869,7 @@ try {
       // #21 + Kumo CommandPalette & Dialog: Opening Capture from Traffic & Map switches to Live and mounts Capture popover.
       await page("#observe/topology");
       await until('document.querySelector(".flow-divider-grip") !== null');
-      await js('window.dispatchEvent(new CustomEvent("dae-open-command-palette"))');
+      await js('window.dispatchEvent(new CustomEvent("kaguya-open-command-palette"))');
       await until('document.querySelector("#command-palette-input") !== null');
       // Verify #popup-layer stacks Kumo CommandPalette cleanly above Observe's split-pane resize divider (#98).
       assert.equal(
@@ -9887,7 +9887,7 @@ try {
         true,
         "CommandPalette paints cleanly above Observe split-pane resize divider",
       );
-      await js('window.dispatchEvent(new CustomEvent("dae-open-command-palette"))');
+      await js('window.dispatchEvent(new CustomEvent("kaguya-open-command-palette"))');
       await until('document.querySelector("#command-palette-input") === null');
 
       // Verify consecutive topology-matched hoisted rows have uniform highlight surface (no zebra-stripe barcode, #108).
@@ -9908,20 +9908,20 @@ try {
 
       await page("#observe/traffic");
       await until('location.hash.startsWith("#observe/traffic") && document.querySelector("#traffic-map-title") !== null');
-      await js('window.dispatchEvent(new CustomEvent("dae-open-command-palette"))');
+      await js('window.dispatchEvent(new CustomEvent("kaguya-open-command-palette"))');
       await until('document.querySelector("#command-palette-input") !== null');
       await js('document.querySelector("#cmd-opt-live-capture").click()');
       await until('location.hash.startsWith("#observe/topology") && document.querySelector(".observe-capture-popover") !== null');
       await js('document.querySelector("#capture-settings-trigger").click()');
 
       // Kumo Dialog for ShortcutsModal opens & closes cleanly under CSP.
-      await js('window.dispatchEvent(new CustomEvent("dae-open-shortcuts"))');
+      await js('window.dispatchEvent(new CustomEvent("kaguya-open-shortcuts"))');
       await until('document.querySelector("#shortcuts-help-dialog") !== null');
       await js('document.querySelector(\'[aria-label="Close keyboard shortcuts"]\').click()');
       await until('document.querySelector("#shortcuts-help-dialog") === null');
 
       // #20 + #16: On Overview first open (fresh tab before Observe mounts):
-      // 1) Wait for exact persisted key `dae.observe.v1/flow/<id>`, clear history, and verify that exact key disappears.
+      // 1) Wait for exact persisted key `kaguya.observe.v1/flow/<id>`, clear history, and verify that exact key disappears.
       // 2) Trigger `Pause Live Stream` from Command Palette before Observe mounts and verify Live opens already paused.
       await withTab(async tab => {
         await until('document.querySelector("#overview-page")?.checkVisibility()', tab.js);
@@ -9939,16 +9939,16 @@ try {
         for (const stream of observeMock.activeStreams) {
           stream.write(`event: flow_close\ndata: ${JSON.stringify({ type: "flow_close", seq: 9909, timestamp: tabFlow.updated_at, flow: tabFlow })}\n\n`);
         }
-        const persistKey = "dae.observe.v1/flow/overview-first-open-flow";
+        const persistKey = "kaguya.observe.v1/flow/overview-first-open-flow";
         await until(`sessionStorage.getItem(${JSON.stringify(persistKey)}) !== null`, tab.js);
-        await tab.js('window.dispatchEvent(new CustomEvent("dae-open-command-palette"))');
+        await tab.js('window.dispatchEvent(new CustomEvent("kaguya-open-command-palette"))');
         await until('document.querySelector("#cmd-opt-live-clear") !== null', tab.js);
         await tab.js('document.querySelector("#cmd-opt-live-clear").click()');
         await until('document.querySelector("#message")?.textContent?.includes("Cleared local traffic history")', tab.js);
         await until(`sessionStorage.getItem(${JSON.stringify(persistKey)}) === null`, tab.js);
 
         // #16: Pause Live Stream from Overview before Observe mounts -> Observe opens already paused.
-        await tab.js('window.dispatchEvent(new CustomEvent("dae-open-command-palette"))');
+        await tab.js('window.dispatchEvent(new CustomEvent("kaguya-open-command-palette"))');
         await until('document.querySelector("#cmd-opt-live-pause") !== null', tab.js);
         await tab.js('document.querySelector("#cmd-opt-live-pause").click()');
         await until('location.hash.startsWith("#observe/topology") && document.querySelector("#observe-pause-toggle") !== null', tab.js);
@@ -10024,7 +10024,7 @@ try {
     });
     if (takeReviewShot && process.env.SCREENSHOT_DIR) {
       const image = await call("Page.captureScreenshot", { captureBeyondViewport: true });
-      await writeFile(join(process.env.SCREENSHOT_DIR, "dae-web-review.png"), Buffer.from(image.data, "base64"));
+      await writeFile(join(process.env.SCREENSHOT_DIR, "kaguya-web-review.png"), Buffer.from(image.data, "base64"));
     }
   } else {
     assert.ok(registeredTests.length > 0, `No browser tests matched TEST_FILTER=${JSON.stringify(filter)}`);
@@ -10035,7 +10035,7 @@ try {
     }
     if (process.env.SCREENSHOT_DIR) {
       const image = await call("Page.captureScreenshot", { captureBeyondViewport: true });
-      await writeFile(join(process.env.SCREENSHOT_DIR, "dae-web-review.png"), Buffer.from(image.data, "base64"));
+      await writeFile(join(process.env.SCREENSHOT_DIR, "kaguya-web-review.png"), Buffer.from(image.data, "base64"));
     }
   }
 } finally {

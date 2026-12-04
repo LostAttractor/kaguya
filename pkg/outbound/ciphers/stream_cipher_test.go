@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"testing"
 
-	"github.com/daeuniverse/dae/pkg/outbound/common"
+	"github.com/LostAttractor/kaguya/pkg/outbound/common"
 )
 
 func TestCloneUsesFreshIV(t *testing.T) {

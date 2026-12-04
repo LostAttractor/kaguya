@@ -286,13 +286,13 @@ export interface paths {
         put?: never;
         /**
          * Preview membership for a specified MAC
-         * @description Management authorization and X-Dae-API: 1 required. Read-only, 64 KiB request limit.
+         * @description Management authorization and X-Kaguya-API: 1 required. Read-only, 64 KiB request limit.
          */
         post: {
             parameters: {
                 query?: never;
                 header: {
-                    "X-Dae-API": "1";
+                    "X-Kaguya-API": "1";
                 };
                 path: {
                     name: components["parameters"]["Name"];
@@ -337,13 +337,13 @@ export interface paths {
         get?: never;
         /**
          * Join a group by MAC
-         * @description Management authorization, X-Dae-API: 1 and an empty body required. Uses the runtime settings persistence and rollback path.
+         * @description Management authorization, X-Kaguya-API: 1 and an empty body required. Uses the runtime settings persistence and rollback path.
          */
         put: {
             parameters: {
                 query?: never;
                 header: {
-                    "X-Dae-API": "1";
+                    "X-Kaguya-API": "1";
                 };
                 path: {
                     /** @description Nonzero unicast Ethernet MAC. */
@@ -369,13 +369,13 @@ export interface paths {
         post?: never;
         /**
          * Leave a group by MAC
-         * @description Management authorization, X-Dae-API: 1 and an empty body required.
+         * @description Management authorization, X-Kaguya-API: 1 and an empty body required.
          */
         delete: {
             parameters: {
                 query?: never;
                 header: {
-                    "X-Dae-API": "1";
+                    "X-Kaguya-API": "1";
                 };
                 path: {
                     /** @description Nonzero unicast Ethernet MAC. */
@@ -468,13 +468,13 @@ export interface paths {
         put?: never;
         /**
          * Explain a new flow for the verified LAN connection
-         * @description Read-only; administrator access is required, including for current-device diagnostics. Requires an HTTPS administrator key or browser session on a direct verified LAN connection; anonymous LAN access never grants administration. Unix and reverse proxies cannot provide current-device identity. Also requires X-Dae-API: 1 and verified LAN ingress. Ethernet ingress requires a direct matching neighbor; IP ingress requires no MAC. Identity overrides are rejected. Request limit 64 KiB, evaluation budget five seconds. No DNS queries, connections or scripts are executed.
+         * @description Read-only; administrator access is required, including for current-device diagnostics. Requires an HTTPS administrator key or browser session on a direct verified LAN connection; anonymous LAN access never grants administration. Unix and reverse proxies cannot provide current-device identity. Also requires X-Kaguya-API: 1 and verified LAN ingress. Ethernet ingress requires a direct matching neighbor; IP ingress requires no MAC. Identity overrides are rejected. Request limit 64 KiB, evaluation budget five seconds. No DNS queries, connections or scripts are executed.
          */
         post: {
             parameters: {
                 query?: never;
                 header: {
-                    "X-Dae-API": "1";
+                    "X-Kaguya-API": "1";
                 };
                 path?: never;
                 cookie?: never;
@@ -589,13 +589,13 @@ export interface paths {
         put?: never;
         /**
          * Preview a current-device membership change
-         * @description Administrator access, verified Ethernet LAN identity and X-Dae-API: 1 required. Requires an HTTPS administrator key or browser session on a direct verified LAN connection; anonymous LAN access never grants administration. Unix and reverse proxies cannot provide current-device identity. Does not change membership. Supply flow for before/after routing analysis.
+         * @description Administrator access, verified Ethernet LAN identity and X-Kaguya-API: 1 required. Requires an HTTPS administrator key or browser session on a direct verified LAN connection; anonymous LAN access never grants administration. Unix and reverse proxies cannot provide current-device identity. Does not change membership. Supply flow for before/after routing analysis.
          */
         post: {
             parameters: {
                 query?: never;
                 header: {
-                    "X-Dae-API": "1";
+                    "X-Kaguya-API": "1";
                 };
                 path: {
                     name: components["parameters"]["Name"];
@@ -762,15 +762,15 @@ export interface paths {
         get?: never;
         /**
          * Set a device MITM override
-         * @description Management authorization, X-Dae-API: 1 and X-Dae-MITM containing the current CA fingerprint required.
+         * @description Management authorization, X-Kaguya-API: 1 and X-Kaguya-MITM containing the current CA fingerprint required.
          */
         put: {
             parameters: {
                 query?: never;
                 header: {
-                    "X-Dae-API": "1";
+                    "X-Kaguya-API": "1";
                     /** @description Current CA SHA-256 fingerprint. */
-                    "X-Dae-MITM": string;
+                    "X-Kaguya-MITM": string;
                 };
                 path: {
                     /** @description Nonzero unicast Ethernet MAC. */
@@ -799,15 +799,15 @@ export interface paths {
         post?: never;
         /**
          * Restore a device's configured MITM default
-         * @description Management authorization, X-Dae-API: 1, X-Dae-MITM containing the current CA fingerprint and an empty body required.
+         * @description Management authorization, X-Kaguya-API: 1, X-Kaguya-MITM containing the current CA fingerprint and an empty body required.
          */
         delete: {
             parameters: {
                 query?: never;
                 header: {
-                    "X-Dae-API": "1";
+                    "X-Kaguya-API": "1";
                     /** @description Current CA SHA-256 fingerprint. */
-                    "X-Dae-MITM": string;
+                    "X-Kaguya-MITM": string;
                 };
                 path: {
                     /** @description Nonzero unicast Ethernet MAC. */
@@ -845,13 +845,13 @@ export interface paths {
         put?: never;
         /**
          * Explain using administrator-supplied context
-         * @description Management authorization and X-Dae-API: 1 required. Read-only, 64 KiB request limit. Missing context produces incomplete results, never fabricated zero-valued identity.
+         * @description Management authorization and X-Kaguya-API: 1 required. Read-only, 64 KiB request limit. Missing context produces incomplete results, never fabricated zero-valued identity.
          */
         post: {
             parameters: {
                 query?: never;
                 header: {
-                    "X-Dae-API": "1";
+                    "X-Kaguya-API": "1";
                 };
                 path?: never;
                 cookie?: never;
@@ -911,7 +911,7 @@ export interface paths {
         put?: never;
         /**
          * Query recently observed DNS queries and answers
-         * @description Administrator access and X-Dae-API: 1 required. Queries the bounded in-memory DNS query ring buffer with structured filters and cursor pagination (zero URL query parameters).
+         * @description Administrator access and X-Kaguya-API: 1 required. Queries the bounded in-memory DNS query ring buffer with structured filters and cursor pagination (zero URL query parameters).
          */
         post: operations["queryObserveDNS"];
         delete?: never;
@@ -932,7 +932,7 @@ export interface paths {
         post?: never;
         /**
          * Clear completed flow history and observed DNS records
-         * @description Administrator access, X-Dae-API: 1, and an empty request body required. Clears completed flows in the history ring and retained DNS records without disturbing active connections.
+         * @description Administrator access, X-Kaguya-API: 1, and an empty request body required. Clears completed flows in the history ring and retained DNS records without disturbing active connections.
          */
         delete: operations["clearObserveFlows"];
         options?: never;
@@ -977,7 +977,7 @@ export interface paths {
         put?: never;
         /**
          * Replay an observed flow against the current routing policy alongside its original matched rule
-         * @description Administrator access and X-Dae-API: 1 required. Replays the flow's captured tuple, identity, SNI/HTTP, and DNS evidence into the current Explain engine, returning the historical rule, drift status, full ExplainResponse, and any recorded L7 plugin steps.
+         * @description Administrator access and X-Kaguya-API: 1 required. Replays the flow's captured tuple, identity, SNI/HTTP, and DNS evidence into the current Explain engine, returning the historical rule, drift status, full ExplainResponse, and any recorded L7 plugin steps.
          */
         post: operations["explainObserveFlow"];
         delete?: never;
@@ -997,7 +997,7 @@ export interface paths {
         put?: never;
         /**
          * Export filtered flows as JSONL or CSV
-         * @description Administrator access and X-Dae-API: 1 required. Exports matching active and retained completed flows in NDJSON (default) or CSV format.
+         * @description Administrator access and X-Kaguya-API: 1 required. Exports matching active and retained completed flows in NDJSON (default) or CSV format.
          */
         post: operations["exportObserveFlows"];
         delete?: never;
@@ -1017,7 +1017,7 @@ export interface paths {
         put?: never;
         /**
          * Query active and recently completed flows
-         * @description Administrator access and X-Dae-API: 1 required. Filters active flows and the bounded completed-flow ring buffer using structured fields and/or an optional routing-style predicate expression.
+         * @description Administrator access and X-Kaguya-API: 1 required. Filters active flows and the bounded completed-flow ring buffer using structured fields and/or an optional routing-style predicate expression.
          */
         post: operations["queryObserveFlows"];
         delete?: never;
@@ -1040,7 +1040,7 @@ export interface paths {
         get: operations["getObserveInspect"];
         /**
          * Dynamically update MITM L7 inspection scope and body capture settings
-         * @description Administrator access and X-Dae-API: 1 required. Updates the supplied fields atomically without reloading the control plane. An enabled scope needs an allow rule.
+         * @description Administrator access and X-Kaguya-API: 1 required. Updates the supplied fields atomically without reloading the control plane. An enabled scope needs an allow rule.
          */
         put: operations["updateObserveInspect"];
         post?: never;
@@ -1064,13 +1064,13 @@ export interface paths {
         get: operations["getObserveKeylog"];
         /**
          * Enable, disable, or update captured TLS legs for the keylog manager
-         * @description Administrator access and X-Dae-API: 1 required. Takes effect immediately on subsequent TLS handshakes without rebuilding proxy dialers.
+         * @description Administrator access and X-Kaguya-API: 1 required. Takes effect immediately on subsequent TLS handshakes without rebuilding proxy dialers.
          */
         put: operations["updateObserveKeylog"];
         post?: never;
         /**
          * Zero and clear all buffered TLS secrets in the in-memory keylog ring
-         * @description Administrator access, X-Dae-API: 1, and an empty request body required.
+         * @description Administrator access, X-Kaguya-API: 1, and an empty request body required.
          */
         delete: operations["clearObserveKeylog"];
         options?: never;
@@ -1089,7 +1089,7 @@ export interface paths {
         put?: never;
         /**
          * Export buffered TLS handshakes in NSS Key Log format
-         * @description Administrator access and X-Dae-API: 1 required. Accepts optional JSON filters (flow_id, conn_id, client_random, legs, since) with zero URL query parameters. Responds with Cache-Control: no-store and Content-Disposition: attachment; filename="dae-sslkeylog.txt".
+         * @description Administrator access and X-Kaguya-API: 1 required. Accepts optional JSON filters (flow_id, conn_id, client_random, legs, since) with zero URL query parameters. Responds with Cache-Control: no-store and Content-Disposition: attachment; filename="kaguya-sslkeylog.txt".
          */
         post: operations["exportObserveKeylog"];
         delete?: never;
@@ -1109,7 +1109,7 @@ export interface paths {
         put?: never;
         /**
          * Stream live NSS TLS keylog lines for real-time Wireshark decryption
-         * @description Administrator access and X-Dae-API: 1 required. Streams buffered and live NSS TLS keylog lines over Server-Sent Events (default, with epoch-scoped Last-Event-ID '<epoch>:<seq>' resume) or raw text/plain NSS lines when Accept: text/plain is sent. Read-only by default; when auto_enable is true, acquires a daemon-managed capture lease that keeps requested legs enabled while active and restores base configuration cleanly on disconnect without clobbering concurrent admin edits. Survives configuration reloads.
+         * @description Administrator access and X-Kaguya-API: 1 required. Streams buffered and live NSS TLS keylog lines over Server-Sent Events (default, with epoch-scoped Last-Event-ID '<epoch>:<seq>' resume) or raw text/plain NSS lines when Accept: text/plain is sent. Read-only by default; when auto_enable is true, acquires a daemon-managed capture lease that keeps requested legs enabled while active and restores base configuration cleanly on disconnect without clobbering concurrent admin edits. Survives configuration reloads.
          */
         post: operations["streamObserveKeylog"];
         delete?: never;
@@ -1130,7 +1130,7 @@ export interface paths {
         post?: never;
         /**
          * Clear captured L7 HTTP, WebSocket, and gRPC exchanges
-         * @description Administrator access, X-Dae-API: 1, and an empty request body required. Releases all retained L7 exchanges and body buffers.
+         * @description Administrator access, X-Kaguya-API: 1, and an empty request body required. Releases all retained L7 exchanges and body buffers.
          */
         delete: operations["clearObserveL7"];
         options?: never;
@@ -1195,7 +1195,7 @@ export interface paths {
         put?: never;
         /**
          * Export captured L7 exchanges as HAR 1.2 or JSONL
-         * @description Administrator access and X-Dae-API: 1 required. Exports matching captured L7 exchanges as HAR 1.2 (default) or NDJSON, optionally including lazily decompressed bodies while preserving header redaction.
+         * @description Administrator access and X-Kaguya-API: 1 required. Exports matching captured L7 exchanges as HAR 1.2 (default) or NDJSON, optionally including lazily decompressed bodies while preserving header redaction.
          */
         post: operations["exportObserveL7"];
         delete?: never;
@@ -1215,7 +1215,7 @@ export interface paths {
         put?: never;
         /**
          * Query captured L7 HTTP, WebSocket, and gRPC exchanges
-         * @description Administrator access and X-Dae-API: 1 required. Queries the bounded in-memory L7 exchange ring.
+         * @description Administrator access and X-Kaguya-API: 1 required. Queries the bounded in-memory L7 exchange ring.
          */
         post: operations["queryObserveL7"];
         delete?: never;
@@ -1234,7 +1234,7 @@ export interface paths {
         get?: never;
         /**
          * Update runtime observability toggles such as kernel flow telemetry
-         * @description Administrator access and X-Dae-API: 1 required. Changes permission for eBPF flow telemetry without reloading the control plane. With zero history, kernel telemetry runs only while an eligible flow, topology or stats subscriber is connected.
+         * @description Administrator access and X-Kaguya-API: 1 required. Changes permission for eBPF flow telemetry without reloading the control plane. With zero history, kernel telemetry runs only while an eligible flow, topology or stats subscriber is connected.
          */
         put: operations["updateObserveSettings"];
         post?: never;
@@ -1255,7 +1255,7 @@ export interface paths {
         put?: never;
         /**
          * Read multi-window traffic time-series, GeoIP breakdown, node locations, and top-K tables
-         * @description Administrator access and X-Dae-API: 1 required. Supports 1m, 15m, 1h, 24h, and all windows with optional FlowFilter scoping.
+         * @description Administrator access and X-Kaguya-API: 1 required. Supports 1m, 15m, 1h, 24h, and all windows with optional FlowFilter scoping.
          */
         post: operations["getObserveStats"];
         delete?: never;
@@ -1275,7 +1275,7 @@ export interface paths {
         put?: never;
         /**
          * Stream live flows, topology, stats, DNS and L7 metadata over Server-Sent Events
-         * @description Administrator access and X-Dae-API: 1 required. Accepts a JSON filter and channel subscription body (zero URL query parameters) and responds with text/event-stream frames whose data payload is an ObserveStreamEvent JSON object. Survives configuration reloads. Reconnecting starts a new live subscription. With zero history, flows, stats and topology subscribers share collection until the last disconnects. DNS and L7 metadata subscriptions are independent. Ordinary frames carry summaries. Captured bodies and TLS secrets use separate administrator endpoints. Retained records can be queried when explicit retention or scoped Inspect provides them.
+         * @description Administrator access and X-Kaguya-API: 1 required. Accepts a JSON filter and channel subscription body (zero URL query parameters) and responds with text/event-stream frames whose data payload is an ObserveStreamEvent JSON object. Survives configuration reloads. Reconnecting starts a new live subscription. With zero history, flows, stats and topology subscribers share collection until the last disconnects. DNS and L7 metadata subscriptions are independent. Ordinary frames carry summaries. Captured bodies and TLS secrets use separate administrator endpoints. Retained records can be queried when explicit retention or scoped Inspect provides them.
          */
         post: operations["streamObserve"];
         delete?: never;
@@ -1295,7 +1295,7 @@ export interface paths {
         put?: never;
         /**
          * Read the live traffic topology graph snapshot
-         * @description Administrator access and X-Dae-API: 1 required. Returns a topology DAG (source -> policy -> [mitm] -> outbound -> destination) computed from active and recent flows.
+         * @description Administrator access and X-Kaguya-API: 1 required. Returns a topology DAG (source -> policy -> [mitm] -> outbound -> destination) computed from active and recent flows.
          */
         post: operations["getObserveTopology"];
         delete?: never;
@@ -1545,7 +1545,7 @@ export interface paths {
         };
         /**
          * Standard Go pprof index
-         * @description Enabled by api.pprof. Unix requires no key. HTTPS requires the administrator Bearer credential or Basic username dae and administrator key as password. Standard pprof query parameters are accepted.
+         * @description Enabled by api.pprof. Unix requires no key. HTTPS requires the administrator Bearer credential or Basic username kaguya and administrator key as password. Standard pprof query parameters are accepted.
          */
         get: operations["pprofIndex"];
         put?: never;
@@ -1565,7 +1565,7 @@ export interface paths {
         };
         /**
          * Standard Go pprof allocs
-         * @description Enabled by api.pprof. Unix requires no key. HTTPS requires the administrator Bearer credential or Basic username dae and administrator key as password. Standard pprof query parameters are accepted.
+         * @description Enabled by api.pprof. Unix requires no key. HTTPS requires the administrator Bearer credential or Basic username kaguya and administrator key as password. Standard pprof query parameters are accepted.
          */
         get: operations["pprofAllocs"];
         put?: never;
@@ -1585,7 +1585,7 @@ export interface paths {
         };
         /**
          * Standard Go pprof block
-         * @description Enabled by api.pprof. Unix requires no key. HTTPS requires the administrator Bearer credential or Basic username dae and administrator key as password. Standard pprof query parameters are accepted.
+         * @description Enabled by api.pprof. Unix requires no key. HTTPS requires the administrator Bearer credential or Basic username kaguya and administrator key as password. Standard pprof query parameters are accepted.
          */
         get: operations["pprofBlock"];
         put?: never;
@@ -1605,7 +1605,7 @@ export interface paths {
         };
         /**
          * Standard Go pprof cmdline
-         * @description Enabled by api.pprof. Unix requires no key. HTTPS requires the administrator Bearer credential or Basic username dae and administrator key as password. Standard pprof query parameters are accepted.
+         * @description Enabled by api.pprof. Unix requires no key. HTTPS requires the administrator Bearer credential or Basic username kaguya and administrator key as password. Standard pprof query parameters are accepted.
          */
         get: operations["pprofCmdline"];
         put?: never;
@@ -1625,7 +1625,7 @@ export interface paths {
         };
         /**
          * Standard Go pprof goroutine
-         * @description Enabled by api.pprof. Unix requires no key. HTTPS requires the administrator Bearer credential or Basic username dae and administrator key as password. Standard pprof query parameters are accepted.
+         * @description Enabled by api.pprof. Unix requires no key. HTTPS requires the administrator Bearer credential or Basic username kaguya and administrator key as password. Standard pprof query parameters are accepted.
          */
         get: operations["pprofGoroutine"];
         put?: never;
@@ -1645,7 +1645,7 @@ export interface paths {
         };
         /**
          * Standard Go pprof heap
-         * @description Enabled by api.pprof. Unix requires no key. HTTPS requires the administrator Bearer credential or Basic username dae and administrator key as password. Standard pprof query parameters are accepted.
+         * @description Enabled by api.pprof. Unix requires no key. HTTPS requires the administrator Bearer credential or Basic username kaguya and administrator key as password. Standard pprof query parameters are accepted.
          */
         get: operations["pprofHeap"];
         put?: never;
@@ -1665,7 +1665,7 @@ export interface paths {
         };
         /**
          * Standard Go pprof mutex
-         * @description Enabled by api.pprof. Unix requires no key. HTTPS requires the administrator Bearer credential or Basic username dae and administrator key as password. Standard pprof query parameters are accepted.
+         * @description Enabled by api.pprof. Unix requires no key. HTTPS requires the administrator Bearer credential or Basic username kaguya and administrator key as password. Standard pprof query parameters are accepted.
          */
         get: operations["pprofMutex"];
         put?: never;
@@ -1685,7 +1685,7 @@ export interface paths {
         };
         /**
          * Standard Go pprof profile
-         * @description Enabled by api.pprof. Unix requires no key. HTTPS requires the administrator Bearer credential or Basic username dae and administrator key as password. Standard pprof query parameters are accepted.
+         * @description Enabled by api.pprof. Unix requires no key. HTTPS requires the administrator Bearer credential or Basic username kaguya and administrator key as password. Standard pprof query parameters are accepted.
          */
         get: operations["pprofProfile"];
         put?: never;
@@ -1711,7 +1711,7 @@ export interface paths {
         put?: never;
         /**
          * Resolve Go program counters
-         * @description Enabled by api.pprof. Browser sessions require X-Dae-API: 1.
+         * @description Enabled by api.pprof. Browser sessions require X-Kaguya-API: 1.
          */
         post: operations["pprofSymbolLookup"];
         delete?: never;
@@ -1729,7 +1729,7 @@ export interface paths {
         };
         /**
          * Standard Go pprof threadcreate
-         * @description Enabled by api.pprof. Unix requires no key. HTTPS requires the administrator Bearer credential or Basic username dae and administrator key as password. Standard pprof query parameters are accepted.
+         * @description Enabled by api.pprof. Unix requires no key. HTTPS requires the administrator Bearer credential or Basic username kaguya and administrator key as password. Standard pprof query parameters are accepted.
          */
         get: operations["pprofThreadcreate"];
         put?: never;
@@ -1749,7 +1749,7 @@ export interface paths {
         };
         /**
          * Standard Go pprof trace
-         * @description Enabled by api.pprof. Unix requires no key. HTTPS requires the administrator Bearer credential or Basic username dae and administrator key as password. Standard pprof query parameters are accepted.
+         * @description Enabled by api.pprof. Unix requires no key. HTTPS requires the administrator Bearer credential or Basic username kaguya and administrator key as password. Standard pprof query parameters are accepted.
          */
         get: operations["pprofTrace"];
         put?: never;
@@ -2159,7 +2159,7 @@ export interface components {
             mark?: number;
             match: string;
             /**
-             * @description Identifies dae-injected internal or plugin rules; absent for user-configured rules.
+             * @description Identifies kaguya-injected internal or plugin rules; absent for user-configured rules.
              * @enum {string}
              */
             origin?: "internal" | "plugin";
@@ -3831,7 +3831,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                "X-Dae-API": "1";
+                "X-Kaguya-API": "1";
             };
             path?: never;
             cookie?: never;
@@ -3905,9 +3905,9 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                "X-Dae-API": "1";
+                "X-Kaguya-API": "1";
                 /** @description Current CA SHA-256 fingerprint. */
-                "X-Dae-MITM": string;
+                "X-Kaguya-MITM": string;
             };
             path?: never;
             cookie?: never;
@@ -3934,9 +3934,9 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                "X-Dae-API": "1";
+                "X-Kaguya-API": "1";
                 /** @description Current CA SHA-256 fingerprint. */
-                "X-Dae-MITM": string;
+                "X-Kaguya-MITM": string;
             };
             path?: never;
             cookie?: never;
@@ -3959,7 +3959,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                "X-Dae-API": "1";
+                "X-Kaguya-API": "1";
             };
             path?: never;
             cookie?: never;
@@ -4005,7 +4005,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                "X-Dae-API": "1";
+                "X-Kaguya-API": "1";
             };
             path: {
                 /** @description URL-encoded name, including any slash. */
@@ -4031,7 +4031,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                "X-Dae-API": "1";
+                "X-Kaguya-API": "1";
             };
             path: {
                 /** @description URL-encoded name, including any slash. */
@@ -4078,7 +4078,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                "X-Dae-API": "1";
+                "X-Kaguya-API": "1";
             };
             path?: never;
             cookie?: never;
@@ -4126,7 +4126,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                "X-Dae-API": "1";
+                "X-Kaguya-API": "1";
             };
             path?: never;
             cookie?: never;
@@ -4153,7 +4153,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                "X-Dae-API": "1";
+                "X-Kaguya-API": "1";
             };
             path?: never;
             cookie?: never;
@@ -4200,7 +4200,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                "X-Dae-API": "1";
+                "X-Kaguya-API": "1";
             };
             path: {
                 /** @description Opaque observed flow identifier. */
@@ -4230,7 +4230,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                "X-Dae-API": "1";
+                "X-Kaguya-API": "1";
             };
             path?: never;
             cookie?: never;
@@ -4258,7 +4258,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                "X-Dae-API": "1";
+                "X-Kaguya-API": "1";
             };
             path?: never;
             cookie?: never;
@@ -4306,7 +4306,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                "X-Dae-API": "1";
+                "X-Kaguya-API": "1";
             };
             path?: never;
             cookie?: never;
@@ -4354,7 +4354,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                "X-Dae-API": "1";
+                "X-Kaguya-API": "1";
             };
             path?: never;
             cookie?: never;
@@ -4381,7 +4381,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                "X-Dae-API": "1";
+                "X-Kaguya-API": "1";
             };
             path?: never;
             cookie?: never;
@@ -4404,7 +4404,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                "X-Dae-API": "1";
+                "X-Kaguya-API": "1";
             };
             path?: never;
             cookie?: never;
@@ -4433,7 +4433,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                "X-Dae-API": "1";
+                "X-Kaguya-API": "1";
             };
             path?: never;
             cookie?: never;
@@ -4462,7 +4462,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                "X-Dae-API": "1";
+                "X-Kaguya-API": "1";
             };
             path?: never;
             cookie?: never;
@@ -4533,7 +4533,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                "X-Dae-API": "1";
+                "X-Kaguya-API": "1";
             };
             path?: never;
             cookie?: never;
@@ -4562,7 +4562,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                "X-Dae-API": "1";
+                "X-Kaguya-API": "1";
             };
             path?: never;
             cookie?: never;
@@ -4589,7 +4589,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                "X-Dae-API": "1";
+                "X-Kaguya-API": "1";
             };
             path?: never;
             cookie?: never;
@@ -4616,7 +4616,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                "X-Dae-API": "1";
+                "X-Kaguya-API": "1";
             };
             path?: never;
             cookie?: never;
@@ -4643,7 +4643,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                "X-Dae-API": "1";
+                "X-Kaguya-API": "1";
             };
             path?: never;
             cookie?: never;
@@ -4658,7 +4658,7 @@ export interface operations {
             200: {
                 headers: {
                     /** @description Daemon timestamp at the start of this subscription, used to filter pre-subscription flow history. */
-                    "X-Dae-Stream-Started-At"?: string;
+                    "X-Kaguya-Stream-Started-At"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -4672,7 +4672,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                "X-Dae-API": "1";
+                "X-Kaguya-API": "1";
             };
             path?: never;
             cookie?: never;
@@ -4699,9 +4699,9 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                "X-Dae-API": "1";
+                "X-Kaguya-API": "1";
                 /** @description Local reload only. Stream stages and replacement startup logs to an anonymous pipe opened by the authenticated Unix peer. Requires executable_pid. Keep the descriptor open until submission returns. Read newline-delimited records: a leading ASCII record separator (0x1e) marks a stage update; other lines are logs. Output is best effort; poll the operation for its result. */
-                "X-Dae-Reload-Log-FD"?: number;
+                "X-Kaguya-Reload-Log-FD"?: number;
             };
             path?: never;
             cookie?: never;
@@ -4751,7 +4751,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                "X-Dae-API": "1";
+                "X-Kaguya-API": "1";
             };
             path: {
                 /** @description Slash-separated plugin action name (for example scripts/run or store/migrate). */
@@ -4798,7 +4798,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                "X-Dae-API": "1";
+                "X-Kaguya-API": "1";
             };
             path?: never;
             cookie?: never;
@@ -4846,7 +4846,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                "X-Dae-API": "1";
+                "X-Kaguya-API": "1";
             };
             path?: never;
             cookie?: never;
@@ -4890,7 +4890,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                "X-Dae-API": "1";
+                "X-Kaguya-API": "1";
             };
             path: {
                 /** @description URL-encoded name, including any slash. */
@@ -4920,7 +4920,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                "X-Dae-API": "1";
+                "X-Kaguya-API": "1";
             };
             path: {
                 /** @description URL-encoded name, including any slash. */
@@ -4967,7 +4967,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                "X-Dae-API": "1";
+                "X-Kaguya-API": "1";
             };
             path?: never;
             cookie?: never;
@@ -4977,7 +4977,7 @@ export interface operations {
             /** @description Session metadata with the credential in Set-Cookie only. */
             200: {
                 headers: {
-                    /** @description __Host-dae-session; Path=/; Secure; HttpOnly; SameSite=Strict; Expires set to the absolute session deadline. */
+                    /** @description __Host-kaguya-session; Path=/; Secure; HttpOnly; SameSite=Strict; Expires set to the absolute session deadline. */
                     "Set-Cookie"?: string;
                     [name: string]: unknown;
                 };
@@ -4991,7 +4991,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                "X-Dae-API": "1";
+                "X-Kaguya-API": "1";
             };
             path?: never;
             cookie?: never;
@@ -5032,7 +5032,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                "X-Dae-API": "1";
+                "X-Kaguya-API": "1";
             };
             path?: never;
             cookie?: never;
@@ -5272,7 +5272,7 @@ export interface operations {
             query?: never;
             header?: {
                 /** @description Required with a session cookie. */
-                "X-Dae-API"?: "1";
+                "X-Kaguya-API"?: "1";
             };
             path?: never;
             cookie?: never;

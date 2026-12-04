@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package surge
 
@@ -7,7 +8,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/daeuniverse/dae/plugins/surge/internal/jq"
+	"github.com/LostAttractor/kaguya/plugins/surge/internal/jq"
 )
 
 func init() {

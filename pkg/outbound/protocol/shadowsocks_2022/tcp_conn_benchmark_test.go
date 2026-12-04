@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/pkg/outbound/ciphers"
+	"github.com/LostAttractor/kaguya/pkg/outbound/ciphers"
 )
 
 // Regenerate timestamped ciphertext outside the sample before its replay window expires.

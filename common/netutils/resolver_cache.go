@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package netutils
 
@@ -14,7 +15,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/daeuniverse/dae/pkg/dnscache"
+	"github.com/LostAttractor/kaguya/pkg/dnscache"
 )
 
 // One process-wide budget bounds all entry paths and retired policy namespaces.

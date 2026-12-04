@@ -1,9 +1,10 @@
 /*
  * SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (c) 2022-2025, daeuniverse Organization <dae@v2raya.org>
+ * Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
  */
 
-// Keep decoding aligned with grammar/dae_config.g4.
+// Keep decoding aligned with grammar/kaguya_config.g4.
 
 package config_parser
 
@@ -12,14 +13,14 @@ import (
 	"strings"
 
 	"github.com/antlr4-go/antlr/v4"
-	"github.com/daeuniverse/dae/pkg/config_parser/internal/dae_config"
+	"github.com/LostAttractor/kaguya/pkg/config_parser/internal/kaguya_config"
 )
 
 type decoder struct {
 	err error
 }
 
-func getValueFromLiteral(literal *dae_config.LiteralContext) string {
+func getValueFromLiteral(literal *kaguya_config.LiteralContext) string {
 	quote := literal.QUOTE_STRING()
 	if quote == nil {
 		return literal.GetText()
@@ -43,35 +44,35 @@ func getValueFromQuoteLiteral(text string) string {
 	return builder.String()
 }
 
-func parseParam(ctx *dae_config.ParameterContext) *Param {
-	param := &Param{Val: getValueFromLiteral(ctx.Literal().(*dae_config.LiteralContext))}
+func parseParam(ctx *kaguya_config.ParameterContext) *Param {
+	param := &Param{Val: getValueFromLiteral(ctx.Literal().(*kaguya_config.LiteralContext))}
 	if key := ctx.ID(); key != nil {
 		param.Key = key.GetText()
 	}
 	return param
 }
 
-func parseParams(input []dae_config.IParameterContext) []*Param {
+func parseParams(input []kaguya_config.IParameterContext) []*Param {
 	params := make([]*Param, 0, len(input))
 	for _, param := range input {
-		params = append(params, parseParam(param.(*dae_config.ParameterContext)))
+		params = append(params, parseParam(param.(*kaguya_config.ParameterContext)))
 	}
 	return params
 }
 
-func (d *decoder) parseOptAnnotation(ctx dae_config.IOptAnnotationContext) []*Param {
+func (d *decoder) parseOptAnnotation(ctx kaguya_config.IOptAnnotationContext) []*Param {
 	if ctx == nil {
 		return nil
 	}
-	annotation := ctx.(*dae_config.OptAnnotationContext)
+	annotation := ctx.(*kaguya_config.OptAnnotationContext)
 	var params []*Param
 	for _, item := range annotation.AllParameter() {
-		params = append(params, parseParam(item.(*dae_config.ParameterContext)))
+		params = append(params, parseParam(item.(*kaguya_config.ParameterContext)))
 	}
 	return params
 }
 
-func (d *decoder) parseFunctionPrototype(ctx *dae_config.FunctionPrototypeContext) *Function {
+func (d *decoder) parseFunctionPrototype(ctx *kaguya_config.FunctionPrototypeContext) *Function {
 	not := strings.HasPrefix(ctx.GetText(), "!")
 	var funcName string
 	quoted := false
@@ -107,8 +108,8 @@ func (d *decoder) reportError(ctx antlr.ParserRuleContext, message string) {
 	}
 }
 
-func (d *decoder) parseDeclaration(ctx dae_config.IDeclarationContext) *Param {
-	declaration := ctx.(*dae_config.DeclarationContext)
+func (d *decoder) parseDeclaration(ctx kaguya_config.IDeclarationContext) *Param {
+	declaration := ctx.(*kaguya_config.DeclarationContext)
 	key := declaration.GetKey()
 	param := &Param{Key: key.GetText()}
 	if declaration.QUOTE_STRING() != nil {
@@ -124,19 +125,19 @@ func (d *decoder) parseDeclaration(ctx dae_config.IDeclarationContext) *Param {
 		literals := declaration.AllLiteral()
 		values := make([]string, 0, len(literals))
 		for _, literal := range literals {
-			values = append(values, getValueFromLiteral(literal.(*dae_config.LiteralContext)))
+			values = append(values, getValueFromLiteral(literal.(*kaguya_config.LiteralContext)))
 		}
 		param.Val = strings.Join(values, ",")
 		param.ValueList = values
-		param.Quoted = len(literals) == 1 && literals[0].(*dae_config.LiteralContext).QUOTE_STRING() != nil
+		param.Quoted = len(literals) == 1 && literals[0].(*kaguya_config.LiteralContext).QUOTE_STRING() != nil
 	}
 	param.Annotation = d.parseOptAnnotation(declaration.OptAnnotation())
 	return param
 }
 
-func (d *decoder) parseFunctions(functions []dae_config.IFunctionPrototypeContext) (andFunctions []*Function) {
+func (d *decoder) parseFunctions(functions []kaguya_config.IFunctionPrototypeContext) (andFunctions []*Function) {
 	for _, function := range functions {
-		parsed := d.parseFunctionPrototype(function.(*dae_config.FunctionPrototypeContext))
+		parsed := d.parseFunctionPrototype(function.(*kaguya_config.FunctionPrototypeContext))
 		if parsed == nil {
 			return nil
 		}
@@ -145,13 +146,13 @@ func (d *decoder) parseFunctions(functions []dae_config.IFunctionPrototypeContex
 	return andFunctions
 }
 
-func (d *decoder) parseRoutingRule(ctx dae_config.IArrowExpressionContext) *RoutingRule {
-	operands := ctx.(*dae_config.ArrowExpressionContext).AllArrowOperand()
+func (d *decoder) parseRoutingRule(ctx kaguya_config.IArrowExpressionContext) *RoutingRule {
+	operands := ctx.(*kaguya_config.ArrowExpressionContext).AllArrowOperand()
 	if len(operands) != 2 {
 		d.reportError(ctx, "routing rules require exactly two arrow operands")
 		return nil
 	}
-	matcher := operands[0].(*dae_config.ArrowOperandContext)
+	matcher := operands[0].(*kaguya_config.ArrowOperandContext)
 	if matcher.ID() != nil || matcher.Literal() != nil || len(d.parseOptAnnotation(matcher.OptAnnotation())) != 0 {
 		d.reportError(matcher, "bad routing matcher")
 		return nil
@@ -161,14 +162,14 @@ func (d *decoder) parseRoutingRule(ctx dae_config.IArrowExpressionContext) *Rout
 		return nil
 	}
 
-	target := operands[1].(*dae_config.ArrowOperandContext)
+	target := operands[1].(*kaguya_config.ArrowOperandContext)
 	if target.ID() != nil || len(d.parseOptAnnotation(target.OptAnnotation())) != 0 {
 		d.reportError(target, "bad routing target")
 		return nil
 	}
 	var outbound *Function
 	if literal := target.Literal(); literal != nil {
-		literal := literal.(*dae_config.LiteralContext)
+		literal := literal.(*kaguya_config.LiteralContext)
 		if quote := literal.QUOTE_STRING(); quote != nil {
 			outbound = &Function{Name: getValueFromQuoteLiteral(quote.GetText()), Quoted: true}
 		} else {
@@ -204,8 +205,8 @@ func (d *decoder) parseProxyReference(function *Function, annotation []*Param, c
 	return &Param{AndFunctions: []*Function{function}, Annotation: annotation}
 }
 
-func (d *decoder) parseProxyPathStage(ctx dae_config.IArrowOperandContext) *Param {
-	operand := ctx.(*dae_config.ArrowOperandContext)
+func (d *decoder) parseProxyPathStage(ctx kaguya_config.IArrowOperandContext) *Param {
+	operand := ctx.(*kaguya_config.ArrowOperandContext)
 	if operand.Literal() != nil {
 		d.reportError(ctx, "literal proxy path stage")
 		return nil
@@ -229,9 +230,9 @@ func (d *decoder) parseProxyPathStage(ctx dae_config.IArrowOperandContext) *Para
 	return d.parseProxyReference(functions[0], annotation, ctx)
 }
 
-func (d *decoder) parseProxyPath(ctx dae_config.IArrowExpressionContext) *ProxyPath {
+func (d *decoder) parseProxyPath(ctx kaguya_config.IArrowExpressionContext) *ProxyPath {
 	path := new(ProxyPath)
-	for _, operand := range ctx.(*dae_config.ArrowExpressionContext).AllArrowOperand() {
+	for _, operand := range ctx.(*kaguya_config.ArrowExpressionContext).AllArrowOperand() {
 		stage := d.parseProxyPathStage(operand)
 		if stage == nil {
 			return nil
@@ -241,9 +242,9 @@ func (d *decoder) parseProxyPath(ctx dae_config.IArrowExpressionContext) *ProxyP
 	return path
 }
 
-func (d *decoder) parseStandaloneProxyPath(ctx dae_config.IStandaloneFunctionContext) *ProxyPath {
-	reference := ctx.(*dae_config.StandaloneFunctionContext)
-	function := d.parseFunctionPrototype(reference.FunctionPrototype().(*dae_config.FunctionPrototypeContext))
+func (d *decoder) parseStandaloneProxyPath(ctx kaguya_config.IStandaloneFunctionContext) *ProxyPath {
+	reference := ctx.(*kaguya_config.StandaloneFunctionContext)
+	function := d.parseFunctionPrototype(reference.FunctionPrototype().(*kaguya_config.FunctionPrototypeContext))
 	stage := d.parseProxyReference(function, d.parseOptAnnotation(reference.OptAnnotation()), ctx)
 	if stage == nil {
 		return nil
@@ -260,10 +261,10 @@ const (
 	interfaceBindingStatement
 )
 
-func (d *decoder) parseStatements(ctx *dae_config.ExpressionContext, kind, childKind statementKind) (items []*Item) {
+func (d *decoder) parseStatements(ctx *kaguya_config.ExpressionContext, kind, childKind statementKind) (items []*Item) {
 	for _, elem := range ctx.GetChildren() {
 		switch elem := elem.(type) {
-		case dae_config.IArrowExpressionContext:
+		case kaguya_config.IArrowExpressionContext:
 			if kind == proxyPathStatement {
 				path := d.parseProxyPath(elem)
 				if path == nil {
@@ -277,10 +278,10 @@ func (d *decoder) parseStatements(ctx *dae_config.ExpressionContext, kind, child
 				}
 				items = append(items, newItem(rule))
 			}
-		case dae_config.IDeclarationContext:
+		case kaguya_config.IDeclarationContext:
 			// Literal keys are device names in routing.interface. Other
 			// configuration fields and declarations retain identifier keys.
-			if kind != interfaceBindingStatement && elem.(*dae_config.DeclarationContext).ID() == nil {
+			if kind != interfaceBindingStatement && elem.(*kaguya_config.DeclarationContext).ID() == nil {
 				d.reportError(elem, "literal declaration keys outside routing.interface")
 				return items
 			}
@@ -297,7 +298,7 @@ func (d *decoder) parseStatements(ctx *dae_config.ExpressionContext, kind, child
 			} else {
 				items = append(items, newItem(param))
 			}
-		case dae_config.IStandaloneFunctionContext:
+		case kaguya_config.IStandaloneFunctionContext:
 			if kind != proxyPathStatement {
 				d.reportError(elem, "proxy path reference outside a group definition")
 				return items
@@ -307,12 +308,12 @@ func (d *decoder) parseStatements(ctx *dae_config.ExpressionContext, kind, child
 				return items
 			}
 			items = append(items, newItem(path))
-		case *dae_config.LiteralContext:
+		case *kaguya_config.LiteralContext:
 			items = append(items, newItem(&Param{
 				Key: "",
 				Val: getValueFromLiteral(elem),
 			}))
-		case dae_config.IExpressionContext:
+		case kaguya_config.IExpressionContext:
 			section := d.parseExpression(elem, childKind, false)
 			if section == nil {
 				return items
@@ -324,8 +325,8 @@ func (d *decoder) parseStatements(ctx *dae_config.ExpressionContext, kind, child
 	return items
 }
 
-func (d *decoder) parseExpression(exp dae_config.IExpressionContext, kind statementKind, topLevel bool) *Section {
-	expression := exp.(*dae_config.ExpressionContext)
+func (d *decoder) parseExpression(exp kaguya_config.IExpressionContext, kind statementKind, topLevel bool) *Section {
+	expression := exp.(*kaguya_config.ExpressionContext)
 	name := expression.ID().GetText()
 	childKind := configStatement
 	switch {
@@ -342,8 +343,8 @@ func (d *decoder) parseExpression(exp dae_config.IExpressionContext, kind statem
 	}
 }
 
-func (d *decoder) decode(start dae_config.IStartContext) (sections []*Section) {
-	for _, expression := range start.(*dae_config.StartContext).AllExpression() {
+func (d *decoder) decode(start kaguya_config.IStartContext) (sections []*Section) {
+	for _, expression := range start.(*kaguya_config.StartContext).AllExpression() {
 		section := d.parseExpression(expression, configStatement, true)
 		if section != nil {
 			sections = append(sections, section)

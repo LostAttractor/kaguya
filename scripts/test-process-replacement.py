@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Exercise same-PID daemon exec in private PID/network/mount namespaces.
 
-Usage: sudo python3 scripts/test-process-replacement.py /absolute/path/to/dae [--wan]
+Usage: sudo python3 scripts/test-process-replacement.py /absolute/path/to/kaguya [--wan]
 --wan adds a private WAN veth and upstream namespace for daemon identity checks.
 Uses only the standard library and local fixtures; never contacts the Internet.
 """
@@ -132,18 +132,18 @@ def phase_durations(log, message, field):
 def main(binary, wan=False):
     assert os.getpid() == 1, "fixture must run as init inside private PID/network/mount namespaces"
     run(TOOLS["mount"], "--make-rprivate", "/")
-    cgroup = os.environ.pop("DAE_REPLACEMENT_TEST_CGROUP", None)
+    cgroup = os.environ.pop("KAGUYA_REPLACEMENT_TEST_CGROUP", None)
     if cgroup is not None:
         (Path(cgroup) / "cgroup.procs").write_text("0\n")
         run(TOOLS["mount"], "--bind", cgroup, "/sys/fs/cgroup")
     else:
-        assert os.environ.get("DAE_TEST_ISOLATED") == "1", "a dedicated test cgroup is required"
+        assert os.environ.get("KAGUYA_TEST_ISOLATED") == "1", "a dedicated test cgroup is required"
     run(TOOLS["mount"], "-t", "tmpfs", "tmpfs", "/run")
     run(TOOLS["mount"], "-t", "bpf", "bpf", "/sys/fs/bpf")
     ip = TOOLS["ip"]
     run(ip, "link", "set", "lo", "up")
     # Keep IPv4/IPv6 conntrack enabled only in this disposable host namespace.
-    run(TOOLS["nft"], "-f", "-", input="""table inet dae_fixture_ct {
+    run(TOOLS["nft"], "-f", "-", input="""table inet kaguya_fixture_ct {
         chain output {
             type filter hook output priority filter; policy accept;
             ct state new counter
@@ -171,9 +171,9 @@ def main(binary, wan=False):
     print("Fixture mode: LAN + private WAN" if wan else "Fixture mode: LAN")
 
     def identity():
-        host = json.loads(run(ip, "-j", "link", "show", "dae0", capture_output=True).stdout)[0]
-        peer = json.loads(run(ip, "-n", "daens", "-j", "link", "show", "dae0peer", capture_output=True).stdout)[0]
-        return host["ifindex"], peer["ifindex"], os.stat("/run/netns/daens").st_ino, os.stat("/run/dae.sock").st_ino
+        host = json.loads(run(ip, "-j", "link", "show", "kaguya0", capture_output=True).stdout)[0]
+        peer = json.loads(run(ip, "-n", "kaguyans", "-j", "link", "show", "kaguya0peer", capture_output=True).stdout)[0]
+        return host["ifindex"], peer["ifindex"], os.stat("/run/netns/kaguyans").st_ino, os.stat("/run/kaguya.sock").st_ino
 
     def listener_identity(ports):
         listeners = set()
@@ -320,14 +320,14 @@ def main(binary, wan=False):
 
     if wan:
         probe_subscription(False)
-    with tempfile.TemporaryDirectory(prefix="dae-replacement-") as directory:
+    with tempfile.TemporaryDirectory(prefix="kaguya-replacement-") as directory:
         directory = Path(directory)
-        config = directory / "config.dae"
+        config = directory / "config.kaguya"
         log = directory / "daemon.log"
         settings_path = directory / "cache" / "runtime-state.json"
-        env = dict(os.environ, DAE_LOCATION_CACHE=str(directory / "cache"))
+        env = dict(os.environ, KAGUYA_LOCATION_CACHE=str(directory / "cache"))
         env.pop("NOTIFY_SOCKET", None)
-        text = "global { disable_waiting_network:true auto_config_kernel_parameter:true lan_interface:lan0 }\napi { listen:'127.0.0.1:18080' admin_key:fixture-key pprof:true }\nclient { fixture { nftset:'inet/dae_replacement/clients' } }\nrouting { fallback:direct }\n"
+        text = "global { disable_waiting_network:true auto_config_kernel_parameter:true lan_interface:lan0 }\napi { listen:'127.0.0.1:18080' admin_key:fixture-key pprof:true }\nclient { fixture { nftset:'inet/kaguya_replacement/clients' } }\nrouting { fallback:direct }\n"
         if wan:
             text = text.replace("lan_interface:lan0", "lan_interface:lan0 wan_interface:wan0").replace("routing { fallback:direct }", f"routing {{ dip({subscription_host}) && dport({subscriptions.server_port}) -> block\n fallback:direct }}")
         ports = (18080,)
@@ -345,7 +345,7 @@ def main(binary, wan=False):
             assert master.poll() is None and main_identity() == main_initial
             assert os.path.samefile(f"/proc/{master.pid}/exe", executable)
             assert Path(f"/proc/{master.pid}/comm").read_bytes() == initial_process_name, "exec changed the daemon routing process name"
-            assert Path("/run/dae.lock").stat().st_ino == initial_lock, "replacement changed the instance lock inode"
+            assert Path("/run/kaguya.lock").stat().st_ino == initial_lock, "replacement changed the instance lock inode"
             assert Path(f"/proc/{master.pid}/cmdline").read_bytes().split(b"\0")[1:2] == [b"run"]
             helpers = 0
             for child in process_tree(master.pid) - {master.pid}:
@@ -355,26 +355,26 @@ def main(binary, wan=False):
                 except (FileNotFoundError, ProcessLookupError):
                     continue
                 if daemon_child and preparing and args[0] == b"/proc/self/fd/3":
-                    assert "memfd:dae-prepared-inputs" in os.readlink(f"/proc/{child}/fd/6")
+                    assert "memfd:kaguya-prepared-inputs" in os.readlink(f"/proc/{child}/fd/6")
                     helpers += 1
                     continue
                 assert not daemon_child, f"unexpected resident daemon/supervisor child: {child} {args!r}"
             assert helpers == int(preparing), (helpers, preparing)
 
         def pins():
-            return [path for path in Path("/sys/fs/bpf/dae").rglob("*") if not path.is_dir()]
+            return [path for path in Path("/sys/fs/bpf/kaguya").rglob("*") if not path.is_dir()]
 
         persistent_maps = ("tcp_flow_map", "tcp_handshake_gate_map", "socket_owner_map",
                            "daemon_identity_map", "fallback_sequence_map", "device_routes_map")
 
         def pin_identity():
-            return {name: (Path("/sys/fs/bpf/dae") / name).stat().st_ino for name in persistent_maps}
+            return {name: (Path("/sys/fs/bpf/kaguya") / name).stat().st_ino for name in persistent_maps}
 
         def assert_running_pins():
             pinned = pins()
-            assert not any(path.is_relative_to("/sys/fs/bpf/dae/guards") for path in pinned), pinned
+            assert not any(path.is_relative_to("/sys/fs/bpf/kaguya/guards") for path in pinned), pinned
             assert not any(path.name.endswith("_next") for path in pinned), pinned
-            assert Path("/sys/fs/bpf/dae/links/exit").is_file(), pinned
+            assert Path("/sys/fs/bpf/kaguya/links/exit").is_file(), pinned
             assert any(path.parent.name == "links" and path.name.startswith("tcx_") for path in pinned), pinned
             timer_pins = [path for path in pinned if path.parent.name.startswith("runtime_")]
             assert len(timer_pins) == 2 and len({path.parent for path in timer_pins}) == 1, timer_pins
@@ -393,7 +393,7 @@ def main(binary, wan=False):
         def assert_guards():
             pinned = pins()
             assert any(path.name == "link" for path in pinned), pinned
-            for guard in Path("/sys/fs/bpf/dae/guards").glob("*/link"):
+            for guard in Path("/sys/fs/bpf/kaguya/guards").glob("*/link"):
                 for name in ("udp_conn_state_map", "udp_routing_cache_map", "exit"):
                     assert (guard.parent / name).is_file(), (guard, name, pinned)
             if wan:
@@ -409,11 +409,11 @@ def main(binary, wan=False):
                 if not management:
                     connection.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
                     connection.sock.settimeout(timeout)
-                    connection.sock.connect("/run/dae.sock")
+                    connection.sock.connect("/run/kaguya.sock")
                 connection.request(method, path, body=body, headers={
                     "Authorization": "Bearer fixture-key",
                     "Content-Type": "application/json",
-                    "X-Dae-API": "1",
+                    "X-Kaguya-API": "1",
                 })
                 response = connection.getresponse()
                 return response.status, response.read()
@@ -431,7 +431,7 @@ def main(binary, wan=False):
             return sum(log_message(line, "Startup completed") for line in log.read_text().splitlines())
 
         def exported_members(name):
-            result = run(TOOLS["nft"], "-j", "list", "set", "inet", "dae_replacement", name, capture_output=True)
+            result = run(TOOLS["nft"], "-j", "list", "set", "inet", "kaguya_replacement", name, capture_output=True)
             exported = next(item["set"] for item in json.loads(result.stdout)["nftables"] if "set" in item)
             return set(exported.get("elem", []))
 
@@ -482,7 +482,7 @@ def main(binary, wan=False):
                 assert master.poll() is None, log.read_text()
                 main_initial = main_identity()
                 initial_process_name = Path(f"/proc/{master.pid}/comm").read_bytes()
-                initial_lock = Path("/run/dae.lock").stat().st_ino
+                initial_lock = Path("/run/kaguya.lock").stat().st_ino
                 initial = identity()
                 initial_listeners = listener_identity(ports)
                 assert_image(binary)
@@ -493,9 +493,9 @@ def main(binary, wan=False):
 
                 def duplicate_run():
                     # Detect the live owner before even loading a second config.
-                    for args in ([], ["-c", str(directory / "missing.dae")]):
+                    for args in ([], ["-c", str(directory / "missing.kaguya")]):
                         result = subprocess.run([binary, "run", "--disable-sudo", *args], capture_output=True, text=True, timeout=10, env=env)
-                        assert result.returncode != 0 and "already running" in result.stderr and "dae reload" in result.stderr, result.stdout + result.stderr
+                        assert result.returncode != 0 and "already running" in result.stderr and "kaguya reload" in result.stderr, result.stdout + result.stderr
                         assert main_identity() == main_initial and identity() == initial
 
                 duplicate_run()
@@ -529,7 +529,7 @@ def main(binary, wan=False):
                     traffic()
                 # Target input preparation runs while the old dataplane still serves.
                 # The successor must not rediscover configuration or download again.
-                replacement_text = text.replace("dae_replacement/clients", "dae_replacement/successor")
+                replacement_text = text.replace("kaguya_replacement/clients", "kaguya_replacement/successor")
                 subscription_url = f"http://{subscription_host}:{subscriptions.server_port}{download_path}"
                 subscription_cache = directory / "cache" / "resources" / "subscriptions"
                 assert not list(subscription_cache.glob("*.json")), "download fixture unexpectedly has a usable cache"
@@ -545,7 +545,7 @@ def main(binary, wan=False):
                 if wan:
                     probe_subscription(True)
                 assert exported_members("clients") == {member}
-                assert subprocess.run([TOOLS["nft"], "list", "set", "inet", "dae_replacement", "successor"], capture_output=True).returncode != 0
+                assert subprocess.run([TOOLS["nft"], "list", "set", "inet", "kaguya_replacement", "successor"], capture_output=True).returncode != 0
                 duplicate_run()
                 traffic()
                 write_config("invalid after input capture")
@@ -583,7 +583,7 @@ def main(binary, wan=False):
                 exec_dns_gaps.append({"kind": "controlled-download", "dns_max_gap_ms": round(max(right - left for left, right in zip(window, window[1:])) * 1000, 1)})
                 assert_running_pins()
                 # A distinct ELF with the same version string selects replace.
-                different = directory / "dae-different"
+                different = directory / "kaguya-different"
                 shutil.copyfile(binary, different)
                 with different.open("ab") as changed:
                     changed.write(b"different-build-same-version")
@@ -599,7 +599,7 @@ def main(binary, wan=False):
                     listeners()
                     fd_counts.append(stable_fd_count())
                     assert_running_pins()
-                changed_text = text.replace("global {", "global { tproxy_port:12346 so_mark_from_dae:512").replace("listen:'127.0.0.1:18080'", "listen:'127.0.0.1:18081'")
+                changed_text = text.replace("global {", "global { tproxy_port:12346 so_mark_from_kaguya:512").replace("listen:'127.0.0.1:18080'", "listen:'127.0.0.1:18081'")
                 write_config(changed_text)
                 ports = (18081,)
                 reload(binary, binary_path=different)
@@ -701,10 +701,10 @@ if __name__ == "__main__":
     if any(option not in ("--isolated", "--wan") for option in options):
         sys.exit(__doc__)
     if "--isolated" not in options:
-        cgroup = Path("/sys/fs/cgroup") / f"dae-replacement-test-{os.getpid()}"
+        cgroup = Path("/sys/fs/cgroup") / f"kaguya-replacement-test-{os.getpid()}"
         cgroup.mkdir()
         try:
-            env = dict(os.environ, DAE_REPLACEMENT_TEST_CGROUP=str(cgroup))
+            env = dict(os.environ, KAGUYA_REPLACEMENT_TEST_CGROUP=str(cgroup))
             run(TOOLS["unshare"], "--mount", "--net", "--pid", "--fork", "--mount-proc",
                 os.path.realpath(sys.executable), "-I", str(Path(__file__).resolve()),
                 binary, *options, "--isolated", env=env)

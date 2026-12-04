@@ -1,12 +1,12 @@
-#!name=dae QuickJS demo
+#!name=kaguya QuickJS demo
 #!desc=Add a request header and a JSON response field for httpbin.org.
-#!arguments=标记:dae-quickjs
+#!arguments=标记:kaguya-quickjs
 
 [URL Rewrite]
-^https?://httpbin\.org/dae-redirect$ https://httpbin.org/get 302
+^https?://httpbin\.org/kaguya-redirect$ https://httpbin.org/get 302
 
 [Header Rewrite]
-http-request ^https?://httpbin\.org/(get|anything)(\?.*)?$ header-add X-Dae-Module demo
+http-request ^https?://httpbin\.org/(get|anything)(\?.*)?$ header-add X-Kaguya-Module demo
 
 [Script]
 demo.request = type=http-request,pattern=^https?://httpbin\.org/(get|anything)(\?.*)?$,script-path=request.js,argument="{"marker":"{{{标记}}}"}"

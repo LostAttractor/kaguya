@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package transport
 
@@ -9,9 +10,9 @@ import (
 	"net/netip"
 	"sync"
 
-	"github.com/daeuniverse/dae/common/consts"
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
-	policy "github.com/daeuniverse/dae/plugins/dns-router/policy"
+	"github.com/LostAttractor/kaguya/common/consts"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy"
+	policy "github.com/LostAttractor/kaguya/plugins/dns-router/policy"
 	dns "github.com/miekg/dns"
 )
 

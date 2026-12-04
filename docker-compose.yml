@@ -1,6 +1,6 @@
 version: "3"
 services:
-  dae:
+  kaguya:
     privileged: true
     network_mode: host
     pid: host
@@ -8,7 +8,7 @@ services:
       context: .
     volumes:
       - /sys:/sys
-      - /etc/dae:/etc/dae
-      - /var/lib/dae:/var/lib/dae
+      - /etc/kaguya:/etc/kaguya
+      - /var/lib/kaguya:/var/lib/kaguya
       # Optional, only when rules reference Geo data files:
-      # - /usr/local/share/dae:/usr/local/share/dae:ro
+      # - /usr/local/share/kaguya:/usr/local/share/kaguya:ro

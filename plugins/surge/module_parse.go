@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package surge
 
@@ -364,7 +365,7 @@ func parseMITM(line string, m *Module) error {
 	}
 	key, value = strings.ToLower(strings.TrimSpace(key)), strings.TrimSpace(value)
 	if key != "hostname" {
-		m.Warnings = append(m.Warnings, fmt.Sprintf("unsupported MITM directive %q is ignored; certificate and TLS settings come from dae", key))
+		m.Warnings = append(m.Warnings, fmt.Sprintf("unsupported MITM directive %q is ignored; certificate and TLS settings come from kaguya", key))
 		return nil
 	}
 	appendHosts, insertHosts := strings.HasPrefix(value, "%APPEND%"), strings.HasPrefix(value, "%INSERT%")

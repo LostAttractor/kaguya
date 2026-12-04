@@ -1,6 +1,6 @@
 /*
  * SPDX-License-Identifier: AGPL-3.0-only
- * Copyright (c) 2022-2026, daeuniverse Organization <dae@v2raya.org>
+ * Copyright (c) 2022-2026, kaguyauniverse Organization <kaguya@v2raya.org>
  */
 
 package config
@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/daeuniverse/dae/pkg/config_parser"
+	"github.com/LostAttractor/kaguya/pkg/config_parser"
 )
 
 func TestParseFunctionParam(t *testing.T) {

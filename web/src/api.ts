@@ -15,7 +15,7 @@ export async function downloadCertificate(format: string) {
   if (!response.ok) throw new Error(`Certificate download failed (${response.status})`);
   const blob = URL.createObjectURL(await response.blob());
   const link = document.createElement("a");
-  link.href = blob; link.download = `dae-ca.${format}`; link.click();
+  link.href = blob; link.download = `kaguya-ca.${format}`; link.click();
   setTimeout(() => URL.revokeObjectURL(blob), 60000);
 }
 
@@ -32,7 +32,7 @@ export const errorStatus = (error: unknown): number | undefined => error instanc
 
 export async function request<T = unknown>(path: string, method: HTTPMethod = "GET", body?: unknown, headers: Record<string, string> = {}): Promise<T> {
   if (Object.keys(headers).some(name => name.toLowerCase() === "authorization") && !loginAvailable) throw new Error("API keys require an HTTPS page and API address. Install the CA first, then use HTTPS.");
-  if (method === "PUT" || method === "DELETE" || method === "POST") headers["X-Dae-API"] = "1";
+  if (method === "PUT" || method === "DELETE" || method === "POST") headers["X-Kaguya-API"] = "1";
   if (body !== undefined) headers["Content-Type"] = "application/json";
   const response = await fetch(apiURL(path), {
     method, headers, cache: "no-store", credentials, redirect: "error",
@@ -42,7 +42,7 @@ export async function request<T = unknown>(path: string, method: HTTPMethod = "G
   if (!response.ok) {
     const detail = response.headers.get("Content-Type")?.startsWith("application/json")
       ? (await response.json()).error : await response.text();
-    const invalidSession = response.status === 401 && response.headers.get("X-Dae-Session-Invalid") === "1";
+    const invalidSession = response.status === 401 && response.headers.get("X-Kaguya-Session-Invalid") === "1";
     throw new HTTPError(detail || `Request failed (${response.status}).`, response.status, invalidSession);
   }
   return response.status === 204 ? undefined as T : response.json();

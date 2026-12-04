@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package surge
 
@@ -18,10 +19,10 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/daeuniverse/dae/component/mitm"
-	"github.com/daeuniverse/dae/component/plugin"
-	"github.com/daeuniverse/dae/pkg/config_parser"
-	surgeapi "github.com/daeuniverse/dae/plugins/surge/api"
+	"github.com/LostAttractor/kaguya/component/mitm"
+	"github.com/LostAttractor/kaguya/component/plugin"
+	"github.com/LostAttractor/kaguya/pkg/config_parser"
+	surgeapi "github.com/LostAttractor/kaguya/plugins/surge/api"
 	log "github.com/sirupsen/logrus"
 )
 
@@ -840,7 +841,7 @@ func TestRuntimeUtilsGeoIP(t *testing.T) {
 func TestRuntimeLazyFeatureLoading(t *testing.T) {
 	r := testRuntime(t, RuntimeOptions{})
 	_, err := r.Run(t.Context(), `
-		for (const hidden of ["__daeHost", "__daeHostBin", "__daeInput", "__daeLoad", "__daeRequestBody", "__daeResponseBody", "__daeInstallWeb", "__daeInstallFetch", "__daeInstallCrypto"]) {
+		for (const hidden of ["__kaguyaHost", "__kaguyaHostBin", "__kaguyaInput", "__kaguyaLoad", "__kaguyaRequestBody", "__kaguyaResponseBody", "__kaguyaInstallWeb", "__kaguyaInstallFetch", "__kaguyaInstallCrypto"]) {
 			if (hidden in globalThis) throw Error("internal global leaked: " + hidden);
 		}
 		// Overriding one lazy global before load must work cleanly.
@@ -857,7 +858,7 @@ func TestRuntimeLazyFeatureLoading(t *testing.T) {
 		if ("Request" in globalThis) throw Error("lazy fetch load restored a deleted global");
 		if (typeof crypto !== "object" || typeof crypto.subtle.digest !== "function") throw Error("lazy crypto load failed");
 		if (Object.getOwnPropertyDescriptor(globalThis, "crypto").writable) throw Error("crypto is writable");
-		for (const hidden of ["__daeInstallWeb", "__daeInstallFetch", "__daeInstallCrypto"]) {
+		for (const hidden of ["__kaguyaInstallWeb", "__kaguyaInstallFetch", "__kaguyaInstallCrypto"]) {
 			if (hidden in globalThis) throw Error("installer leaked after lazy load: " + hidden);
 		}
 		$done();

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package daemon
 
@@ -14,9 +15,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/component/settings"
-	"github.com/daeuniverse/dae/config"
-	"github.com/daeuniverse/dae/control"
+	"github.com/LostAttractor/kaguya/component/settings"
+	"github.com/LostAttractor/kaguya/config"
+	"github.com/LostAttractor/kaguya/control"
 	"github.com/miekg/dns"
 	"golang.org/x/sys/unix"
 )
@@ -77,14 +78,14 @@ func mptcpSYNs(t *testing.T) int64 {
 // Run alone in a fresh process and in fresh network and private mount
 // namespaces with writable bpffs: the test mounts its own /etc/hosts.
 func TestDaemonReloadRelearnsNodesKernel(t *testing.T) {
-	if os.Getenv("DAE_TEST_ISOLATED") != "1" {
+	if os.Getenv("KAGUYA_TEST_ISOLATED") != "1" {
 		t.Skip("requires isolated network/mount namespaces and BPF privileges")
 	}
 	if mounts, err := os.ReadFile("/proc/self/mountinfo"); err != nil || bytes.Contains(mounts, []byte(" shared:")) {
 		t.Skip("requires a private mount namespace")
 	}
 	dir := t.TempDir()
-	t.Setenv("DAE_LOCATION_CACHE", dir)
+	t.Setenv("KAGUYA_LOCATION_CACHE", dir)
 	// Go rereads a nonempty hosts file at most every five seconds.
 	hosts := filepath.Join(dir, "hosts")
 	if err := os.WriteFile(hosts, []byte("127.0.0.9 other.test\n"), 0o644); err != nil {
@@ -113,7 +114,7 @@ func TestDaemonReloadRelearnsNodesKernel(t *testing.T) {
 	// The node answers nothing, so its checks fail and retry every second.
 	resolved, port := relearnListener(t, "127.0.0.1:0")
 	edited, _ := relearnListener(t, fmt.Sprintf("127.0.0.2:%d", port))
-	path := filepath.Join(dir, "config.dae")
+	path := filepath.Join(dir, "config.kaguya")
 	text := fmt.Sprintf(`global { disable_waiting_network:true dns_resolver:'%s' check_interval_max:1s mptcp:true }
 node { n: 'http://node.test:%d' }
 group { proxy { policy: fixed(0) } }
@@ -125,7 +126,7 @@ routing { fallback: proxy }`, udp.LocalAddr(), port)
 	if err != nil {
 		t.Fatal(err)
 	}
-	resolver, err := InstallDefaultResolver(conf.Global.SoMarkFromDae, conf.Global.DNSResolver)
+	resolver, err := InstallDefaultResolver(conf.Global.SoMarkFromKaguya, conf.Global.DNSResolver)
 	if err != nil {
 		t.Fatal(err)
 	}

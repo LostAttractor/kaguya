@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package tui
 
@@ -8,7 +9,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/daeuniverse/dae/api"
+	"github.com/LostAttractor/kaguya/api"
 )
 
 // ParseQuickFilter parses a Hubble/mitmproxy-inspired interactive filter bar

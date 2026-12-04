@@ -1,6 +1,7 @@
 /*
  * SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (c) 2022-2025, daeuniverse Organization <dae@v2raya.org>
+ * Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
  */
 
 package daemon
@@ -16,20 +17,20 @@ import (
 	"strings"
 	"time"
 
-	"github.com/daeuniverse/dae/api"
-	"github.com/daeuniverse/dae/client/status"
-	"github.com/daeuniverse/dae/common"
-	"github.com/daeuniverse/dae/common/netutils"
-	"github.com/daeuniverse/dae/common/resource"
-	"github.com/daeuniverse/dae/common/selector"
-	"github.com/daeuniverse/dae/component/outbound"
-	"github.com/daeuniverse/dae/component/outbound/dialer"
-	"github.com/daeuniverse/dae/component/settings"
-	"github.com/daeuniverse/dae/config"
-	"github.com/daeuniverse/dae/control"
-	"github.com/daeuniverse/dae/internal/daemon/subscription"
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
-	"github.com/daeuniverse/dae/pkg/outbound/protocol/direct"
+	"github.com/LostAttractor/kaguya/api"
+	"github.com/LostAttractor/kaguya/client/status"
+	"github.com/LostAttractor/kaguya/common"
+	"github.com/LostAttractor/kaguya/common/netutils"
+	"github.com/LostAttractor/kaguya/common/resource"
+	"github.com/LostAttractor/kaguya/common/selector"
+	"github.com/LostAttractor/kaguya/component/outbound"
+	"github.com/LostAttractor/kaguya/component/outbound/dialer"
+	"github.com/LostAttractor/kaguya/component/settings"
+	"github.com/LostAttractor/kaguya/config"
+	"github.com/LostAttractor/kaguya/control"
+	"github.com/LostAttractor/kaguya/internal/daemon/subscription"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol/direct"
 	log "github.com/sirupsen/logrus"
 	"golang.org/x/sync/errgroup"
 )
@@ -189,10 +190,10 @@ func newControlPlane(ctx, initCtx context.Context, datapath *control.Runtime, co
 	if resource.HasInputs(ctx) {
 		return nil, errors.New("live control plane context must not retain initialization inputs")
 	}
-	if err := common.ValidateSoMarkFromDae(conf.Global.SoMarkFromDae); err != nil {
+	if err := common.ValidateSoMarkFromKaguya(conf.Global.SoMarkFromKaguya); err != nil {
 		return nil, err
 	}
-	resources, err := datapath.PrepareUserspace(ctx, conf.Global.SoMarkFromDae, len(conf.Global.WanInterface) != 0)
+	resources, err := datapath.PrepareUserspace(ctx, conf.Global.SoMarkFromKaguya, len(conf.Global.WanInterface) != 0)
 	if err != nil {
 		return nil, err
 	}
@@ -231,7 +232,7 @@ func logStartupNodeStatus(groups []api.GroupStatus) {
 
 func cleanupKernelResources() error {
 	var err error
-	if netns := control.GetDaeNetns(); netns != nil {
+	if netns := control.GetKaguyaNetns(); netns != nil {
 		err = netns.Close()
 	}
 	control.CloseSysctlManager()
@@ -389,7 +390,7 @@ func pruneSubscriptions(conf *config.Config, configDir string) {
 }
 
 func bootstrapDialer(global config.Global) (netproxy.Dialer, error) {
-	option := direct.Option{Mptcp: global.Mptcp, Mark: int(global.SoMarkFromDae), Resolver: &net.Resolver{PreferGo: true}}
+	option := direct.Option{Mptcp: global.Mptcp, Mark: int(global.SoMarkFromKaguya), Resolver: &net.Resolver{PreferGo: true}}
 	physical := direct.NewDirectDialer(option)
 	resolver, err := netutils.NewBootstrapResolver(global.DNSResolver, physical.DialContext)
 	if err != nil {

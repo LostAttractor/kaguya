@@ -1,6 +1,7 @@
 /*
  * SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (c) 2022-2025, daeuniverse Organization <dae@v2raya.org>
+ * Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
  */
 
 package subscription
@@ -22,10 +23,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/daeuniverse/dae/common/fileio"
-	"github.com/daeuniverse/dae/common/resource"
-	"github.com/daeuniverse/dae/config"
-	"github.com/daeuniverse/dae/pkg/proxylink"
+	"github.com/LostAttractor/kaguya/common/fileio"
+	"github.com/LostAttractor/kaguya/common/resource"
+	"github.com/LostAttractor/kaguya/config"
+	"github.com/LostAttractor/kaguya/pkg/proxylink"
 	log "github.com/sirupsen/logrus"
 )
 
@@ -375,7 +376,7 @@ func ResolveSubscriptionContext(ctx context.Context, client *http.Client, option
 		Key: source.Location, MaxBytes: maxRemoteSubscriptionSize, RefreshDeadline: options.RefreshDeadline,
 	}, func(read resource.ReadFunc) ([]string, error) {
 		result, err := read(source, resource.ReadOptions{MaxBytes: maxRemoteSubscriptionSize,
-			UserAgent: fmt.Sprintf("dae/%v (like v2rayA/1.0 WebRequestHelper) (like v2rayN/1.0 WebRequestHelper)", config.Version)})
+			UserAgent: fmt.Sprintf("kaguya/%v (like v2rayA/1.0 WebRequestHelper) (like v2rayN/1.0 WebRequestHelper)", config.Version)})
 		if err != nil {
 			return nil, err
 		}

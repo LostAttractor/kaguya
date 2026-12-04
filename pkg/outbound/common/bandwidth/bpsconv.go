@@ -1,12 +1,12 @@
 /*
  * SPDX-License-Identifier: AGPL-3.0-only
- * Copyright (c) 2024, daeuniverse Organization <dae@v2raya.org>
+ * Copyright (c) 2024, kaguyauniverse Organization <kaguya@v2raya.org>
  */
 
 package bandwidth
 
 // /////// The following code is adapted from https://github.com/apernet/hysteria/blob/21ea2a0/app/internal/utils/bpsconv.go
-// and is subject to its original license terms, not the license of dae.
+// and is subject to its original license terms, not the license of kaguya.
 
 import (
 	"errors"

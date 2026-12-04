@@ -12,7 +12,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/daeuniverse/dae/pkg/outbound/pool"
+	"github.com/LostAttractor/kaguya/pkg/outbound/pool"
 )
 
 const chunkSize = 16 << 10

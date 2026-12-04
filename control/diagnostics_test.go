@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
@@ -19,15 +20,15 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/daeuniverse/dae/api"
-	"github.com/daeuniverse/dae/common/clientmatch"
-	"github.com/daeuniverse/dae/common/consts"
-	"github.com/daeuniverse/dae/common/macaddr"
-	"github.com/daeuniverse/dae/component/mitm"
-	"github.com/daeuniverse/dae/component/outbound"
-	"github.com/daeuniverse/dae/component/plugin"
-	"github.com/daeuniverse/dae/config"
-	"github.com/daeuniverse/dae/pkg/geodata"
+	"github.com/LostAttractor/kaguya/api"
+	"github.com/LostAttractor/kaguya/common/clientmatch"
+	"github.com/LostAttractor/kaguya/common/consts"
+	"github.com/LostAttractor/kaguya/common/macaddr"
+	"github.com/LostAttractor/kaguya/component/mitm"
+	"github.com/LostAttractor/kaguya/component/outbound"
+	"github.com/LostAttractor/kaguya/component/plugin"
+	"github.com/LostAttractor/kaguya/config"
+	"github.com/LostAttractor/kaguya/pkg/geodata"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -150,7 +151,7 @@ func TestClientImpactResolveAndConnectionBehavior(t *testing.T) {
 		t.Fatalf("unchanged membership behavior = %q, want retain", noop.ConnectionBehavior)
 	}
 
-	// Export-only set (ipset/nftset not referenced in dae routing): retains connections even on change.
+	// Export-only set (ipset/nftset not referenced in Kaguya routing): retains connections even on change.
 	exportOnly, err := c.ClientImpact(t.Context(), "export_only", api.ClientImpactRequest{Context: ctx, Joined: new(true)}, false)
 	if err != nil {
 		t.Fatal(err)

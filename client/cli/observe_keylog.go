@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package cli
 
@@ -14,10 +15,10 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/daeuniverse/dae/api"
-	apiclient "github.com/daeuniverse/dae/api/client"
-	"github.com/daeuniverse/dae/pkg/clitable"
-	"github.com/daeuniverse/dae/pkg/terminaltext"
+	"github.com/LostAttractor/kaguya/api"
+	apiclient "github.com/LostAttractor/kaguya/api/client"
+	"github.com/LostAttractor/kaguya/pkg/clitable"
+	"github.com/LostAttractor/kaguya/pkg/terminaltext"
 	"github.com/spf13/cobra"
 )
 
@@ -219,9 +220,9 @@ func newObserveKeylogPullCommand(connection *Connection, raw *bool) *cobra.Comma
 		Short:   "Stream live NSS TLS keylog lines in real time for Wireshark decryption.",
 		Long: "Stream live NSS Key Log lines from Moon into a private file, Unix FIFO, or stdout with immediate line flushing, deduplication, and automatic reconnect. Files use mode 0600 on Unix and an owner-only ACL on Windows.\n\n" +
 			"Wireshark live decryption example:\n" +
-			"  1. dae observe keylog pull -o /tmp/dae-sslkeylog.log --auto-enable\n" +
-			"  2. wireshark -o tls.keylog_file:/tmp/dae-sslkeylog.log\n" +
-			"  or tshark -o tls.keylog_file:/tmp/dae-sslkeylog.log -i any -Y tls",
+			"  1. kaguya observe keylog pull -o /tmp/kaguya-sslkeylog.log --auto-enable\n" +
+			"  2. wireshark -o tls.keylog_file:/tmp/kaguya-sslkeylog.log\n" +
+			"  or tshark -o tls.keylog_file:/tmp/kaguya-sslkeylog.log -i any -Y tls",
 		Example: "  observe keylog pull -o /tmp/sslkeylog.log --auto-enable\n" +
 			"  SSLKEYLOGFILE=/tmp/sslkeylog.log observe keylog pull\n" +
 			"  observe keylog pull --stdout --legs mitm_downstream,proxy_outbound\n" +

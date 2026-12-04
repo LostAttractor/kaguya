@@ -3,8 +3,8 @@ package v2ray
 import (
 	"fmt"
 
-	"github.com/daeuniverse/dae/pkg/outbound/ciphers"
-	"github.com/daeuniverse/dae/pkg/outbound/dialer"
+	"github.com/LostAttractor/kaguya/pkg/outbound/ciphers"
+	"github.com/LostAttractor/kaguya/pkg/outbound/dialer"
 )
 
 var hasAESGCMHardwareSupport = ciphers.HasAESGCMHardwareSupport

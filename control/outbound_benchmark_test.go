@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
@@ -16,10 +17,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/component/outbound"
-	"github.com/daeuniverse/dae/internal/benchfixture"
-	"github.com/daeuniverse/dae/internal/testutil"
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
+	"github.com/LostAttractor/kaguya/component/outbound"
+	"github.com/LostAttractor/kaguya/internal/benchfixture"
+	"github.com/LostAttractor/kaguya/internal/testutil"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy"
 )
 
 const (
@@ -195,7 +196,7 @@ func BenchmarkOutboundRelay(b *testing.B) {
 			return []outbound.NodeDescriptor{benchfixture.SS2022TCP(t, target)}
 		}, false, outboundBenchLoopback)
 	})
-	if path := os.Getenv("DAE_BENCH_OUTBOUND_FILE"); path != "" {
+	if path := os.Getenv("KAGUYA_BENCH_OUTBOUND_FILE"); path != "" {
 		b.Run("configured", func(b *testing.B) {
 			nodes := benchfixture.ReadOutboundNodes(b, path)
 			benchOutboundCase(b, func(testing.TB, string) []outbound.NodeDescriptor { return nodes }, true, benchfixture.OriginIP(b))
@@ -205,7 +206,7 @@ func BenchmarkOutboundRelay(b *testing.B) {
 
 func TestOutboundRelayBenchmarkFixture(t *testing.T) {
 	t.Run("direct/udp", func(t *testing.T) {
-		t.Setenv("DAE_BENCH_ORIGIN_IP", "127.0.0.2")
+		t.Setenv("KAGUYA_BENCH_ORIGIN_IP", "127.0.0.2")
 		nodes := func(t testing.TB, target string) []outbound.NodeDescriptor {
 			if ip, _, _ := net.SplitHostPort(target); ip != "127.0.0.2" {
 				t.Fatalf("unexpected UDP origin %s", target)
@@ -224,7 +225,7 @@ func TestOutboundRelayBenchmarkFixture(t *testing.T) {
 				t.Fatal(err)
 			}
 			entry := benchfixture.SS2022TCP(t, uri.Host)
-			path := filepath.Join(t.TempDir(), "outbound.dae")
+			path := filepath.Join(t.TempDir(), "outbound.kaguya")
 			text := fmt.Sprintf("node {\n entry: '%s' [multiplex: smux, multiplex_max_connections: 1]\n exit: '%s'\n}\n", entry.Link, exit.Link)
 			if err := os.WriteFile(path, []byte(text), 0600); err != nil {
 				t.Fatal(err)

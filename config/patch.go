@@ -1,6 +1,7 @@
 /*
  * SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (c) 2022-2025, daeuniverse Organization <dae@v2raya.org>
+ * Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
  */
 
 package config
@@ -14,18 +15,18 @@ import (
 	"strings"
 	"time"
 
-	"github.com/daeuniverse/dae/common"
-	"github.com/daeuniverse/dae/common/consts"
-	"github.com/daeuniverse/dae/common/netutils"
-	"github.com/daeuniverse/dae/component/routing"
-	"github.com/daeuniverse/dae/pkg/config_parser"
+	"github.com/LostAttractor/kaguya/common"
+	"github.com/LostAttractor/kaguya/common/consts"
+	"github.com/LostAttractor/kaguya/common/netutils"
+	"github.com/LostAttractor/kaguya/component/routing"
+	"github.com/LostAttractor/kaguya/pkg/config_parser"
 	"github.com/miekg/dns"
 )
 
 type patch func(params *Config) error
 
 var patches = []patch{
-	validateSoMarkFromDae,
+	validateSoMarkFromKaguya,
 	validateControlModes,
 	validateGroupNames,
 	validateCheckIntervals,
@@ -47,12 +48,12 @@ func validateGroupNames(params *Config) error {
 	return nil
 }
 
-// dae always marks its own sockets.
-func validateSoMarkFromDae(params *Config) error {
-	if params.Global.SoMarkFromDae == 0 {
-		return fmt.Errorf("so_mark_from_dae must be nonzero")
+// kaguya always marks its own sockets.
+func validateSoMarkFromKaguya(params *Config) error {
+	if params.Global.SoMarkFromKaguya == 0 {
+		return fmt.Errorf("so_mark_from_kaguya must be nonzero")
 	}
-	return common.ValidateSoMarkFromDae(params.Global.SoMarkFromDae)
+	return common.ValidateSoMarkFromKaguya(params.Global.SoMarkFromKaguya)
 }
 
 func validateControlModes(params *Config) error {

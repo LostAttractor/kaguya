@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package shadowsocks_2022
 
@@ -8,8 +9,8 @@ import (
 	"io"
 	"testing"
 
-	"github.com/daeuniverse/dae/pkg/outbound/protocol"
-	"github.com/daeuniverse/dae/pkg/outbound/protocol/internal/aeadframe"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol/internal/aeadframe"
 )
 
 func TestBenchmarkRecordWriterAuthenticatesPayload(t *testing.T) {

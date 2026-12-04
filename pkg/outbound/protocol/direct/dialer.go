@@ -11,9 +11,9 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/daeuniverse/dae/pkg/outbound/common"
-	"github.com/daeuniverse/dae/pkg/outbound/happyeyeballs"
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
+	"github.com/LostAttractor/kaguya/pkg/outbound/common"
+	"github.com/LostAttractor/kaguya/pkg/outbound/happyeyeballs"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy"
 )
 
 type Option struct {

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package pluginhost
 
@@ -15,7 +16,7 @@ import (
 	"testing"
 	"testing/synctest"
 
-	"github.com/daeuniverse/dae/component/plugin"
+	"github.com/LostAttractor/kaguya/component/plugin"
 )
 
 type interfaceSourcePlugin struct{ closed bool }

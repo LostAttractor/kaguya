@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package netutils
 
@@ -9,7 +10,7 @@ import (
 	"net/netip"
 	"sync/atomic"
 
-	"github.com/daeuniverse/dae/common"
+	"github.com/LostAttractor/kaguya/common"
 )
 
 // ResolverDialContext routes one DNS transport to a literal server address.
@@ -82,7 +83,7 @@ func NewBootstrapResolver(server string, dial func(context.Context, string, stri
 // NewInternalResolver constructs marked application and bootstrap resolvers.
 // The process startup owner installs their global pointers explicitly.
 func NewInternalResolver(mark uint32, server string) (*InternalResolver, error) {
-	if err := common.ValidateSoMarkFromDae(mark); err != nil {
+	if err := common.ValidateSoMarkFromKaguya(mark); err != nil {
 		return nil, err
 	}
 	address, err := ParseDNSServer(server)

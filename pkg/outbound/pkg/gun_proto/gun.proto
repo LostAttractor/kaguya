@@ -1,5 +1,5 @@
 syntax = "proto3";
-option go_package = "github.com/daeuniverse/dae/pkg/outbound/pkg/gun_proto";
+option go_package = "github.com/LostAttractor/kaguya/pkg/outbound/pkg/gun_proto";
 
 message Hunk {
   bytes data = 1;

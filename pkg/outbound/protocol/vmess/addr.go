@@ -3,7 +3,7 @@ package vmess
 import (
 	"encoding/binary"
 
-	"github.com/daeuniverse/dae/pkg/outbound/protocol/socks5"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol/socks5"
 )
 
 type request struct {

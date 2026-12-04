@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/pkg/outbound/ciphers"
+	"github.com/LostAttractor/kaguya/pkg/outbound/ciphers"
 )
 
 func TestUDPReadCipherCacheTracksAcceptedSessions(t *testing.T) {

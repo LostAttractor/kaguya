@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/pkg/outbound/ciphers"
-	"github.com/daeuniverse/dae/pkg/outbound/transport/shadowsocksr/proto"
+	"github.com/LostAttractor/kaguya/pkg/outbound/ciphers"
+	"github.com/LostAttractor/kaguya/pkg/outbound/transport/shadowsocksr/proto"
 )
 
 // Independent peer records: hello random MAC, optional ticket, CCS, and a

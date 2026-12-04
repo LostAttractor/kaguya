@@ -2,4 +2,4 @@
 
 package main
 
-var _ = daeDoesNotSupportBigEndianArchitectures
+var _ = kaguyaDoesNotSupportBigEndianArchitectures

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
@@ -14,27 +15,27 @@ import (
 	"github.com/cilium/ebpf"
 	"github.com/cilium/ebpf/asm"
 	"github.com/cilium/ebpf/link"
-	"github.com/daeuniverse/dae/component/clientset"
-	"github.com/daeuniverse/dae/component/mitm"
-	"github.com/daeuniverse/dae/component/settings"
-	"github.com/daeuniverse/dae/config"
-	"github.com/daeuniverse/dae/internal/routingabi"
+	"github.com/LostAttractor/kaguya/component/clientset"
+	"github.com/LostAttractor/kaguya/component/mitm"
+	"github.com/LostAttractor/kaguya/component/settings"
+	"github.com/LostAttractor/kaguya/config"
+	"github.com/LostAttractor/kaguya/internal/routingabi"
 	"github.com/google/nftables"
 	"github.com/vishvananda/netlink"
 )
 
 // Run alone with private PID, mount and network namespaces, /run and bpffs.
 func TestReplacementCommitExportsFailureKernel(t *testing.T) {
-	if os.Geteuid() != 0 || os.Getenv("DAE_TEST_ISOLATED") != "1" {
+	if os.Geteuid() != 0 || os.Getenv("KAGUYA_TEST_ISOLATED") != "1" {
 		t.Skip("requires root in isolated PID, mount and network namespaces")
 	}
 	for _, mode := range []string{"prepare", "partial-apply", "after-apply"} {
 		t.Run(mode, func(t *testing.T) {
-			const ipset = "dae_replace_commit"
-			const nftset = "inet/dae_replace_commit/fixture"
+			const ipset = "kaguya_replace_commit"
+			const nftset = "inet/kaguya_replace_commit/fixture"
 			old, next := [6]byte{2, 0, 0, 0, 0, 1}, [6]byte{2, 0, 0, 0, 0, 2}
 			conn := &nftables.Conn{}
-			table := &nftables.Table{Family: nftables.TableFamilyINet, Name: "dae_replace_commit"}
+			table := &nftables.Table{Family: nftables.TableFamilyINet, Name: "kaguya_replace_commit"}
 			t.Cleanup(func() { _ = netlink.IpsetDestroy(ipset); conn.DelTable(table); _ = conn.Flush() })
 			if err := clientset.Replace(ipset, nftset, [][6]byte{old}); err != nil {
 				t.Fatal(err)
@@ -57,7 +58,7 @@ func TestReplacementCommitExportsFailureKernel(t *testing.T) {
 				if err := conn.Flush(); err != nil {
 					t.Fatal(err)
 				}
-				clients["limited"] = config.Client{NFTSet: "inet/dae_replace_commit/limited"}
+				clients["limited"] = config.Client{NFTSet: "inet/kaguya_replace_commit/limited"}
 			}
 			if err := store.Update(func(snapshot *settings.Snapshot) error {
 				snapshot.Clients["fixture"] = []string{"02:00:00:00:00:02"}

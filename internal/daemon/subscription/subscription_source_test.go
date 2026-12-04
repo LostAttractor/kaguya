@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package subscription
 
@@ -14,9 +15,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/daeuniverse/dae/common/resource"
-	componentoutbound "github.com/daeuniverse/dae/component/outbound"
-	"github.com/daeuniverse/dae/config"
+	"github.com/LostAttractor/kaguya/common/resource"
+	componentoutbound "github.com/LostAttractor/kaguya/component/outbound"
+	"github.com/LostAttractor/kaguya/config"
 )
 
 func TestResolveSubscriptionWithSchemeNamedTags(t *testing.T) {

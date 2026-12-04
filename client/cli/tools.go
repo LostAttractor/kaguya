@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package cli
 
@@ -11,9 +12,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/daeuniverse/dae/api"
-	"github.com/daeuniverse/dae/pkg/clitable"
-	"github.com/daeuniverse/dae/pkg/terminaltext"
+	"github.com/LostAttractor/kaguya/api"
+	"github.com/LostAttractor/kaguya/pkg/clitable"
+	"github.com/LostAttractor/kaguya/pkg/terminaltext"
 	"github.com/spf13/cobra"
 )
 
@@ -22,7 +23,7 @@ func NewCertificateCommand() *cobra.Command {
 	root := &cobra.Command{
 		Use:          "certificate",
 		Short:        "Download the daemon CA or verify trust and MITM from this client.",
-		Example:      "  certificate info\n  certificate download -o dae-ca.pem\n  certificate verify --api https://router:9443\n  certificate verify-mitm --api https://router:9443",
+		Example:      "  certificate info\n  certificate download -o kaguya-ca.pem\n  certificate verify --api https://router:9443\n  certificate verify-mitm --api https://router:9443",
 		SilenceUsage: true,
 	}
 	connection.Bind(root.PersistentFlags())
@@ -39,7 +40,7 @@ func NewCertificateCommand() *cobra.Command {
 		{
 			action:   "download",
 			short:    "Download the daemon CA certificate as PEM, CER, or mobileconfig.",
-			example:  "  certificate download -o dae-ca.pem\n  certificate download --format mobileconfig -o dae.mobileconfig",
+			example:  "  certificate download -o kaguya-ca.pem\n  certificate download --format mobileconfig -o kaguya.mobileconfig",
 			progress: "Downloading CA certificate...",
 		},
 		{
@@ -222,7 +223,7 @@ func downloadOutput(path string, mode os.FileMode, stdout io.Writer, download fu
 	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
 		return err
 	}
-	file, err := os.CreateTemp(filepath.Dir(path), ".dae-download-*")
+	file, err := os.CreateTemp(filepath.Dir(path), ".kaguya-download-*")
 	if err != nil {
 		return err
 	}

@@ -1,4 +1,4 @@
-# The interoperability peer is an upstream release, independent of dae's dependencies.
+# The interoperability peer is an upstream release, independent of kaguya's dependencies.
 {
   stdenv,
   fetchurl,

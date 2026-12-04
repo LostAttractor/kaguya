@@ -1,6 +1,7 @@
 /*
 *  SPDX-License-Identifier: AGPL-3.0-only
 *  Copyright (c) 2022-2025, daeuniverse Organization <dae@v2raya.org>
+*  Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
  */
 
 // Package trie is modified from https://github.com/openacid/succinct/blob/loc100/sskv.go.
@@ -14,8 +15,8 @@ import (
 	"net/netip"
 	"slices"
 
-	"github.com/daeuniverse/dae/pkg/outbound/pool"
-	"github.com/daeuniverse/dae/pkg/trie/internal/bitlist"
+	"github.com/LostAttractor/kaguya/pkg/outbound/pool"
+	"github.com/LostAttractor/kaguya/pkg/trie/internal/bitlist"
 )
 
 var ValidCidrChars = NewValidChars([]byte{'0', '1'})

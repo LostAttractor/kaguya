@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
@@ -7,9 +8,9 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/daeuniverse/dae/common/macaddr"
-	"github.com/daeuniverse/dae/component/settings"
-	"github.com/daeuniverse/dae/config"
+	"github.com/LostAttractor/kaguya/common/macaddr"
+	"github.com/LostAttractor/kaguya/component/settings"
+	"github.com/LostAttractor/kaguya/config"
 )
 
 func TestClientMembershipChanges(t *testing.T) {

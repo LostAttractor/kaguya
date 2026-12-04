@@ -1,6 +1,7 @@
 //go:build linux
 
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package processgroup
 
@@ -89,7 +90,7 @@ func NewPool(kind string, limit int64) (*Group, error) {
 	if err != nil {
 		return nil, fmt.Errorf("find Surge %s memory group: %w", kind, unavailableOnAccess(err))
 	}
-	name := fmt.Sprintf("dae-surge-%s-%d-%s", kind, os.Getpid(), rand.Text()[:12])
+	name := fmt.Sprintf("kaguya-surge-%s-%d-%s", kind, os.Getpid(), rand.Text()[:12])
 	group, err := create(parent, name, limit, nil)
 	if err != nil {
 		if !errors.Is(err, ErrCleanup) {

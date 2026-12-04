@@ -1,6 +1,7 @@
 /*
  * SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (c) 2022-2025, daeuniverse Organization <dae@v2raya.org>
+ * Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
  */
 
 package config
@@ -12,12 +13,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/daeuniverse/dae/pkg/config_parser"
+	"github.com/LostAttractor/kaguya/pkg/config_parser"
 	"github.com/google/go-cmp/cmp"
 )
 
 func TestMarshal(t *testing.T) {
-	abs, err := filepath.Abs("../example.dae")
+	abs, err := filepath.Abs("../example.kaguya")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -26,7 +27,7 @@ func TestMarshal(t *testing.T) {
 		t.Fatal(err)
 	}
 	tmpDir := t.TempDir()
-	tmpInput := filepath.Join(tmpDir, "example.dae")
+	tmpInput := filepath.Join(tmpDir, "example.kaguya")
 	if err = os.WriteFile(tmpInput, raw, 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -45,7 +46,7 @@ func TestMarshal(t *testing.T) {
 	}
 	t.Log(string(b))
 	// Read it again.
-	tmpOutput := filepath.Join(tmpDir, "test.dae")
+	tmpOutput := filepath.Join(tmpDir, "test.kaguya")
 	if err = os.WriteFile(tmpOutput, b, 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -81,7 +82,7 @@ routing { fallback: direct }
 		t.Fatal(err)
 	}
 	reparsed := parseConfig(t, string(b))
-	if reparsed.Global.SoMarkFromDae != conf.Global.SoMarkFromDae {
+	if reparsed.Global.SoMarkFromKaguya != conf.Global.SoMarkFromKaguya {
 		t.Fatal("socket mark changed after marshal round trip")
 	}
 }

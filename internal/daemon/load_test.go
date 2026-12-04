@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package daemon
 
 import (
 	"testing"
 
-	"github.com/daeuniverse/dae/config"
+	"github.com/LostAttractor/kaguya/config"
 )
 
 func TestSameControlConfigKernelLogging(t *testing.T) {

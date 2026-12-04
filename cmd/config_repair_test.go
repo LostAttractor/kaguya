@@ -1,6 +1,7 @@
 //go:build linux
 
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package cmd
 
@@ -17,7 +18,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/config"
+	"github.com/LostAttractor/kaguya/config"
 	"golang.org/x/sys/unix"
 )
 
@@ -75,9 +76,9 @@ func TestValidateRepairsConfig(t *testing.T) {
 	}{
 		{name: "rename", answers: "y\n", mode: 0600},
 		{name: "relative rename", answers: "y\n", mode: 0600, relative: true},
-		{name: "permissions", suffix: ".dae", answers: "YES\n", mode: 0644},
+		{name: "permissions", suffix: ".kaguya", answers: "YES\n", mode: 0644},
 		{name: "rename then permissions", answers: "y\nyes\n", mode: 0644},
-		{name: "include permissions", suffix: ".dae", answers: "y\n", mode: 0660, include: true},
+		{name: "include permissions", suffix: ".kaguya", answers: "y\n", mode: 0660, include: true},
 		{name: "symlink rename then permissions", answers: "y\ny\n", mode: 0644, symlink: true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -85,7 +86,7 @@ func TestValidateRepairsConfig(t *testing.T) {
 			writeRepairConfig(t, path, test.mode)
 			entry := path
 			if test.symlink {
-				target := filepath.Join(filepath.Dir(path), "target.dae")
+				target := filepath.Join(filepath.Dir(path), "target.kaguya")
 				if err := os.Rename(path, target); err != nil {
 					t.Fatal(err)
 				}
@@ -94,12 +95,12 @@ func TestValidateRepairsConfig(t *testing.T) {
 				}
 			}
 			if test.include {
-				child := filepath.Join(filepath.Dir(path), "child.dae")
+				child := filepath.Join(filepath.Dir(path), "child.kaguya")
 				if err := os.Rename(path, child); err != nil {
 					t.Fatal(err)
 				}
 				path = child
-				if err := os.WriteFile(entry, []byte("include { child.dae }\n"), 0600); err != nil {
+				if err := os.WriteFile(entry, []byte("include { child.kaguya }\n"), 0600); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -120,7 +121,7 @@ func TestValidateRepairsConfig(t *testing.T) {
 				if _, err := os.Lstat(path); !errors.Is(err, os.ErrNotExist) {
 					t.Fatalf("old config path still exists: %v", err)
 				}
-				path += ".dae"
+				path += ".kaguya"
 				entry = path
 			}
 			if got, _ := command.Flags().GetString("config"); got != entry {
@@ -130,7 +131,7 @@ func TestValidateRepairsConfig(t *testing.T) {
 				t.Fatalf("permissions were not repaired: %v, %v", info, err)
 			}
 			if test.symlink {
-				if target, err := os.Readlink(path); err != nil || target != "target.dae" {
+				if target, err := os.Readlink(path); err != nil || target != "target.kaguya" {
 					t.Fatalf("repair replaced the symlink: %q, %v", target, err)
 				}
 			}
@@ -142,7 +143,7 @@ func TestValidateRepairsConfig(t *testing.T) {
 }
 
 func TestConfigRepairRequiresExplicitConsent(t *testing.T) {
-	for _, suffix := range []string{"", ".dae"} {
+	for _, suffix := range []string{"", ".kaguya"} {
 		for _, answer := range []string{"\n", "n\n", "no\n", "invalid\n", "", "y"} {
 			t.Run(fmt.Sprintf("%s/%q", suffix, answer), func(t *testing.T) {
 				path := filepath.Join(t.TempDir(), "config"+suffix)
@@ -192,7 +193,7 @@ func TestConfigRepairSkipsUnsupportedPaths(t *testing.T) {
 
 func TestConfigRepairRefusesIncludedFileRename(t *testing.T) {
 	dir := t.TempDir()
-	entry := filepath.Join(dir, "config.dae")
+	entry := filepath.Join(dir, "config.kaguya")
 	child := filepath.Join(dir, "child")
 	content := "include { child }\nglobal {}\nrouting { fallback: block }\n"
 	if err := os.WriteFile(entry, []byte(content), 0600); err != nil {
@@ -208,7 +209,7 @@ func TestConfigRepairRefusesIncludedFileRename(t *testing.T) {
 	if _, err := os.Stat(child); err != nil {
 		t.Fatalf("included file was moved: %v", err)
 	}
-	if _, err := os.Stat(child + ".dae"); !errors.Is(err, os.ErrNotExist) {
+	if _, err := os.Stat(child + ".kaguya"); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("rename destination exists: %v", err)
 	}
 	if got, err := os.ReadFile(entry); err != nil || string(got) != content {
@@ -219,7 +220,7 @@ func TestConfigRepairRefusesIncludedFileRename(t *testing.T) {
 func TestConfigRenamePreservesExistingDestination(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config")
 	writeRepairConfig(t, path, 0600)
-	target := path + ".dae"
+	target := path + ".kaguya"
 	if err := os.WriteFile(target, []byte("keep me"), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -239,7 +240,7 @@ func TestConfigRenamePreservesExistingDestination(t *testing.T) {
 func TestConfigRepairRequiresBothTerminals(t *testing.T) {
 	for _, name := range []string{"piped input", "redirected output", "regular input file"} {
 		t.Run(name, func(t *testing.T) {
-			path := filepath.Join(t.TempDir(), "config.dae")
+			path := filepath.Join(t.TempDir(), "config.kaguya")
 			writeRepairConfig(t, path, 0644)
 			terminal := configRepairTerminal(t, "yes\n")
 			command := newValidateCommand(nil)
@@ -271,7 +272,7 @@ func TestConfigRepairRequiresBothTerminals(t *testing.T) {
 }
 
 func TestConfigRepairPromptCanceled(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "config.dae")
+	path := filepath.Join(t.TempDir(), "config.kaguya")
 	writeRepairConfig(t, path, 0644)
 	master, terminal := openTestPTY(t)
 	command := newValidateCommand(nil)

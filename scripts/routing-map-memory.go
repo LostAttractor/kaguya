@@ -1,6 +1,7 @@
 //go:build ignore
 
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 // Measure kernel-reported memory for map layouts in the production ELF without
 // reusing pinned maps or attaching programs.

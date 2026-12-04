@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package domain_matcher
 
@@ -6,7 +7,7 @@ import (
 	"fmt"
 	"regexp"
 
-	"github.com/daeuniverse/dae/common/consts"
+	"github.com/LostAttractor/kaguya/common/consts"
 	"github.com/v2rayA/ahocorasick-domain"
 )
 

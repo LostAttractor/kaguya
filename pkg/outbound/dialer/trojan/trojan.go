@@ -10,16 +10,16 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/daeuniverse/dae/pkg/outbound/transport/tls"
+	"github.com/LostAttractor/kaguya/pkg/outbound/transport/tls"
 
-	"github.com/daeuniverse/dae/pkg/outbound/common"
-	"github.com/daeuniverse/dae/pkg/outbound/dialer"
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
-	"github.com/daeuniverse/dae/pkg/outbound/protocol"
-	"github.com/daeuniverse/dae/pkg/outbound/protocol/shadowsocks"
-	"github.com/daeuniverse/dae/pkg/outbound/transport/grpc"
-	"github.com/daeuniverse/dae/pkg/outbound/transport/httpupgrade"
-	"github.com/daeuniverse/dae/pkg/outbound/transport/ws"
+	"github.com/LostAttractor/kaguya/pkg/outbound/common"
+	"github.com/LostAttractor/kaguya/pkg/outbound/dialer"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol/shadowsocks"
+	"github.com/LostAttractor/kaguya/pkg/outbound/transport/grpc"
+	"github.com/LostAttractor/kaguya/pkg/outbound/transport/httpupgrade"
+	"github.com/LostAttractor/kaguya/pkg/outbound/transport/ws"
 )
 
 func init() {

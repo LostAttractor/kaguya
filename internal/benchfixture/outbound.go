@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 // Package benchfixture prepares local benchmark peers and outbound paths.
 package benchfixture
@@ -12,15 +13,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/component/outbound"
-	"github.com/daeuniverse/dae/config"
-	"github.com/daeuniverse/dae/pkg/config_parser"
-	"github.com/daeuniverse/dae/pkg/outbound/dialer"
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
-	"github.com/daeuniverse/dae/pkg/outbound/protocol/direct"
+	"github.com/LostAttractor/kaguya/component/outbound"
+	"github.com/LostAttractor/kaguya/config"
+	"github.com/LostAttractor/kaguya/pkg/config_parser"
+	"github.com/LostAttractor/kaguya/pkg/outbound/dialer"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol/direct"
 )
 
-// ReadOutboundNodes reads a dae node section ordered from entry to exit.
+// ReadOutboundNodes reads a kaguya node section ordered from entry to exit.
 func ReadOutboundNodes(t testing.TB, path string) []outbound.NodeDescriptor {
 	t.Helper()
 	if path == "" {
@@ -35,7 +36,7 @@ func ReadOutboundNodes(t testing.TB, path string) []outbound.NodeDescriptor {
 		t.Fatal(err)
 	}
 	if len(sections) != 3 || sections[2].Name != "node" {
-		t.Fatal("outbound file must contain one dae node section")
+		t.Fatal("outbound file must contain one kaguya node section")
 	}
 	cfg, err := config.New(sections)
 	if err != nil {
@@ -54,7 +55,7 @@ func ReadOutboundNodes(t testing.TB, path string) []outbound.NodeDescriptor {
 // ConfiguredOutbound returns the benchmark's optional configured proxy chain.
 func ConfiguredOutbound(t testing.TB) netproxy.Dialer {
 	t.Helper()
-	path := os.Getenv("DAE_BENCH_OUTBOUND_FILE")
+	path := os.Getenv("KAGUYA_BENCH_OUTBOUND_FILE")
 	if path == "" {
 		return nil
 	}
@@ -66,7 +67,7 @@ func ConfiguredOutbound(t testing.TB) netproxy.Dialer {
 func NewOutbound(t testing.TB, nodes []outbound.NodeDescriptor) netproxy.Dialer {
 	t.Helper()
 	var opts direct.Option
-	if os.Getenv("DAE_BENCH_OUTBOUND_FILE") != "" {
+	if os.Getenv("KAGUYA_BENCH_OUTBOUND_FILE") != "" {
 		// A user-supplied peer may use DNS even when TestMain isolates the default resolver.
 		opts.Resolver = new(net.Resolver)
 	}

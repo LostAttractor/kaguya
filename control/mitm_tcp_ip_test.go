@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
@@ -16,10 +17,10 @@ import (
 	"time"
 
 	"github.com/cilium/ebpf"
-	"github.com/daeuniverse/dae/common"
-	"github.com/daeuniverse/dae/common/clientmatch"
-	"github.com/daeuniverse/dae/common/consts"
-	"github.com/daeuniverse/dae/component/plugin"
+	"github.com/LostAttractor/kaguya/common"
+	"github.com/LostAttractor/kaguya/common/clientmatch"
+	"github.com/LostAttractor/kaguya/common/consts"
+	"github.com/LostAttractor/kaguya/component/plugin"
 	"golang.org/x/sys/unix"
 )
 
@@ -70,7 +71,7 @@ func TestMITMTCPIPScopeKernelIntegration(t *testing.T) {
 					dials.Add(1)
 					return nil, errors.New("test upstream unavailable")
 				}, authority)
-			plane.soMarkFromDae = 37 // Keep marked direct on the fixture dialer.
+			plane.soMarkFromKaguya = 37 // Keep marked direct on the fixture dialer.
 			plane.sniffingTimeout = time.Second
 			plane.core.bpf = &BPFState{bpfObjects: &bpfObjects{bpfMaps: bpfMaps{RoutingTuplesMap: tuples}}}
 			if test.excluded {

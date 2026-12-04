@@ -1,6 +1,7 @@
 /*
  * SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (c) 2022-2025, daeuniverse Organization <dae@v2raya.org>
+ * Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
  */
 
 package assets
@@ -16,9 +17,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/daeuniverse/dae/common/consts"
-	"github.com/daeuniverse/dae/common/fileio"
-	"github.com/daeuniverse/dae/common/resource"
+	"github.com/LostAttractor/kaguya/common/consts"
+	"github.com/LostAttractor/kaguya/common/fileio"
+	"github.com/LostAttractor/kaguya/common/resource"
 
 	"github.com/adrg/xdg"
 	log "github.com/sirupsen/logrus"
@@ -105,12 +106,12 @@ func (c *LocationFinder) findLocationAsset(filename string) (path string, err er
 	// Search dirs.
 	var searchDirs []string
 	folder := consts.AppName
-	// check if DAE_LOCATION_ASSET is set
-	location := os.Getenv("DAE_LOCATION_ASSET")
+	// check if KAGUYA_LOCATION_ASSET is set
+	location := os.Getenv("KAGUYA_LOCATION_ASSET")
 	if location != "" {
-		// add DAE_LOCATION_ASSET to search path
+		// add KAGUYA_LOCATION_ASSET to search path
 		searchDirs = append(searchDirs, location)
-		// add /etc/dae to search path
+		// add /etc/kaguya to search path
 		searchDirs = append(searchDirs, c.externDirs...)
 		searchDirs = append(
 			searchDirs,
@@ -118,7 +119,7 @@ func (c *LocationFinder) findLocationAsset(filename string) (path string, err er
 			filepath.Join("/usr/share", folder),
 		)
 	} else {
-		// add /etc/dae to search path
+		// add /etc/kaguya to search path
 		searchDirs = append(searchDirs, c.externDirs...)
 		xdgDirs := append([]string{xdg.DataHome}, xdg.DataDirs...)
 		for i := range xdgDirs {

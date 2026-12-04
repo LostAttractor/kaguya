@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 // Package dnsrouter implements request/response DNS routing and upstream
-// transports as an optional dae plugin. Responses are never cached here.
+// transports as an optional kaguya plugin. Responses are never cached here.
 package dnsrouter
 
 import (
@@ -18,18 +19,18 @@ import (
 	"sync"
 	"time"
 
-	"github.com/daeuniverse/dae/common/assets"
-	"github.com/daeuniverse/dae/common/consts"
-	"github.com/daeuniverse/dae/component/plugin"
-	"github.com/daeuniverse/dae/component/routing"
-	"github.com/daeuniverse/dae/config"
-	"github.com/daeuniverse/dae/pkg/config_parser"
-	"github.com/daeuniverse/dae/pkg/dnswire"
-	outboundcommon "github.com/daeuniverse/dae/pkg/outbound/common"
-	"github.com/daeuniverse/dae/pkg/outbound/happyeyeballs"
-	"github.com/daeuniverse/dae/pkg/proxylink"
-	policy "github.com/daeuniverse/dae/plugins/dns-router/policy"
-	"github.com/daeuniverse/dae/plugins/dns-router/transport"
+	"github.com/LostAttractor/kaguya/common/assets"
+	"github.com/LostAttractor/kaguya/common/consts"
+	"github.com/LostAttractor/kaguya/component/plugin"
+	"github.com/LostAttractor/kaguya/component/routing"
+	"github.com/LostAttractor/kaguya/config"
+	"github.com/LostAttractor/kaguya/pkg/config_parser"
+	"github.com/LostAttractor/kaguya/pkg/dnswire"
+	outboundcommon "github.com/LostAttractor/kaguya/pkg/outbound/common"
+	"github.com/LostAttractor/kaguya/pkg/outbound/happyeyeballs"
+	"github.com/LostAttractor/kaguya/pkg/proxylink"
+	policy "github.com/LostAttractor/kaguya/plugins/dns-router/policy"
+	"github.com/LostAttractor/kaguya/plugins/dns-router/transport"
 	dns "github.com/miekg/dns"
 )
 

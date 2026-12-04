@@ -13,7 +13,7 @@ if [[ ${1:-} == --isolated ]]; then
     mount -t bpf bpf /sys/fs/bpf
     ip link set lo up
     echo 1 > /proc/sys/net/mptcp/enabled
-    export DAE_TEST_ISOLATED=1 DAE_TEST_NETFILTER=1 DAE_TEST_API_NETNS=1 DAE_NETKIT_TEST=1
+    export KAGUYA_TEST_ISOLATED=1 KAGUYA_TEST_NETFILTER=1 KAGUYA_TEST_API_NETNS=1 KAGUYA_NETKIT_TEST=1
     # Keep the shell as PID 1 so tests and their children have ordinary PID semantics.
     "$@" -test.v -test.count=1
     exit
@@ -21,7 +21,7 @@ fi
 
 test "$(id -u)" = 0
 export test_cgroup
-test_cgroup=$(mktemp -d /sys/fs/cgroup/dae-kernel-control.XXXXXX)
+test_cgroup=$(mktemp -d /sys/fs/cgroup/kaguya-kernel-control.XXXXXX)
 log=$(mktemp)
 trap 'rm -f "$log"; rmdir "$test_cgroup"' EXIT
 

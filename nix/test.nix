@@ -1,12 +1,12 @@
 self: {
-  name = "dae";
+  name = "kaguya";
 
   nodes.machine = { pkgs, ... }: {
-    imports = [ self.nixosModules.dae ];
+    imports = [ self.nixosModules.kaguya ];
     environment.systemPackages = [ pkgs.bpftools pkgs.curl pkgs.python3 ];
     networking.firewall.allowedTCPPorts = [ 18080 ];
     virtualisation.cores = 2;
-    services.dae = {
+    services.kaguya = {
       enable = true;
       config = ''
         global {
@@ -17,14 +17,14 @@ self: {
         plugins {
           surge {
             module {
-              tools: 'file:///etc/dae/tools.sgmodule'
+              tools: 'file:///etc/kaguya/tools.sgmodule'
             }
           }
         }
-        include { bridge.dae }
+        include { bridge.kaguya }
       '';
     };
-    environment.etc."dae/bridge.dae" = {
+    environment.etc."kaguya/bridge.kaguya" = {
       mode = "0600";
       text = "routing { fallback: direct }";
     };
@@ -37,12 +37,12 @@ self: {
       EOF
     '';
     # A generic script runs only on demand and needs neither MITM nor network access.
-    environment.etc."dae/tools.sgmodule".text = ''
+    environment.etc."kaguya/tools.sgmodule".text = ''
       [Script]
       runtime.check = type=generic,script-path=runtime.js,timeout=10
     '';
-    environment.etc."dae/runtime.js".text = ''
-      console.log("surge-check runtime=" + $environment["dae-runtime"]);
+    environment.etc."kaguya/runtime.js".text = ''
+      console.log("surge-check runtime=" + $environment["kaguya-runtime"]);
       $done();
     '';
   };
@@ -50,12 +50,12 @@ self: {
   testScript = ''
     import shlex
 
-    machine.wait_for_unit("dae.service")
-    machine.succeed("test -e /run/netns/daens")
-    machine.succeed("systemctl reload dae.service")
-    machine.wait_for_unit("dae.service")
-    machine.succeed("dae plugins surge run runtime.check --instance surge --module tools")
-    machine.wait_until_succeeds("journalctl -u dae.service | grep -q 'surge-check runtime=nodejs'")
+    machine.wait_for_unit("kaguya.service")
+    machine.succeed("test -e /run/netns/kaguyans")
+    machine.succeed("systemctl reload kaguya.service")
+    machine.wait_for_unit("kaguya.service")
+    machine.succeed("kaguya plugins surge run runtime.check --instance surge --module tools")
+    machine.wait_until_succeeds("journalctl -u kaguya.service | grep -q 'surge-check runtime=nodejs'")
 
     with subtest("bridge member rules without br_netfilter"):
         machine.succeed("test ! -e /sys/module/br_netfilter")
@@ -84,7 +84,7 @@ self: {
                 machine.succeed("ip link set dev br-test xdpgeneric obj /etc/xdp-pass.o sec xdp.frags")
                 rule += "\nrules { interface(port1) && dport(18081) -> dnat('192.0.2.1:18080') }"
             config = shlex.quote(f"routing {{\n{rule}\nfallback: direct\n}}\n")
-            machine.succeed(f"printf %s {config} > /etc/dae/bridge.dae && systemctl reload dae")
+            machine.succeed(f"printf %s {config} > /etc/kaguya/bridge.kaguya && systemctl reload kaguya")
             for n in (1, 2):
                 check = machine.wait_until_fails if n in blocked else machine.wait_until_succeeds
                 check(probe(n), timeout=20)

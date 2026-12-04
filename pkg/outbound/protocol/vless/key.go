@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/daeuniverse/dae/pkg/outbound/common"
+	"github.com/LostAttractor/kaguya/pkg/outbound/common"
 )
 
 func Password2Key(password string) (id []byte, err error) {

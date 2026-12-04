@@ -1,9 +1,11 @@
-blank_issues_enabled: true
+blank_issues_enabled: false
 contact_links:
-  - name: '💬 dae Documentation Link (en)'
-    url: https://github.com/LostAttractor/dae/tree/next/docs/en
-    about: 'dae Documentation Link'
-
-  - name: '💬 dae Documentation Link (zh)'
-    url: https://github.com/LostAttractor/dae/tree/next/docs/zh
-    about: 'dae Documentation Link'
+  - name: 'Documentation (English)'
+    url: https://github.com/LostAttractor/kaguya/tree/main/docs/en
+    about: 'Read the English documentation before opening an issue.'
+  - name: '文档（中文）'
+    url: https://github.com/LostAttractor/kaguya/tree/main/docs/zh
+    about: '在提交 Issue 前请先查阅中文文档。'
+  - name: 'GitHub Discussions'
+    url: https://github.com/LostAttractor/kaguya/discussions
+    about: 'Ask questions and discuss ideas with the community.'

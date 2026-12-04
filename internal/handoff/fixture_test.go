@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package handoff
 
@@ -23,7 +24,7 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-const fixtureStateEnv = "DAE_EXEC_TEST_STATE_FD"
+const fixtureStateEnv = "KAGUYA_EXEC_TEST_STATE_FD"
 
 var (
 	fixtureBoot = rand.Text()
@@ -59,7 +60,7 @@ type execFixtureReport struct {
 	Env        []string
 }
 
-func fixturePath(name string) string { return filepath.Join(os.Getenv("DAE_EXEC_TEST_DIR"), name) }
+func fixturePath(name string) string { return filepath.Join(os.Getenv("KAGUYA_EXEC_TEST_DIR"), name) }
 
 func fixtureBaseEnv() []string {
 	var env []string
@@ -121,7 +122,7 @@ func fixtureStopped(t *testing.T, signals *Signals) {
 
 // The systemd and unprivileged process tests both drive this real self-exec entry point.
 func TestExecFixture(t *testing.T) {
-	if os.Getenv("DAE_EXEC_TEST_DIR") == "" {
+	if os.Getenv("KAGUYA_EXEC_TEST_DIR") == "" {
 		t.Skip("subprocess fixture")
 	}
 	if err := unix.Prctl(unix.PR_SET_CHILD_SUBREAPER, 1, 0, 0, 0); err != nil {
@@ -251,7 +252,7 @@ func TestExecFixture(t *testing.T) {
 		return
 	}
 	child := exec.Command("/proc/self/exe", "-test.run=^TestExecOwnedChildFixture$")
-	child.Env = []string{"DAE_EXEC_TEST_OWNED=1"}
+	child.Env = []string{"KAGUYA_EXEC_TEST_OWNED=1"}
 	if err := child.Run(); err != nil {
 		t.Fatal(err)
 	}
@@ -288,7 +289,7 @@ func TestExecFixture(t *testing.T) {
 }
 
 func TestExecOwnedChildFixture(t *testing.T) {
-	if os.Getenv("DAE_EXEC_TEST_OWNED") == "" {
+	if os.Getenv("KAGUYA_EXEC_TEST_OWNED") == "" {
 		t.Skip("subprocess fixture")
 	}
 }
@@ -310,7 +311,7 @@ func copyFixtureImages(t *testing.T, dir string) string {
 			t.Fatal(err)
 		}
 		_, copyErr := io.Copy(output, input)
-		_, markerErr := fmt.Fprintf(output, "\ndae-exec-generation-%d\n", generation)
+		_, markerErr := fmt.Fprintf(output, "\nkaguya-exec-generation-%d\n", generation)
 		if err := errors.Join(copyErr, markerErr, output.Close(), input.Close()); err != nil {
 			t.Fatal(err)
 		}
@@ -328,7 +329,7 @@ func TestSelfExec(t *testing.T) {
 	defer logFile.Close()
 	command := exec.Command(self, "-test.run=^TestExecFixture$", "--", "fixture argument", "with=equals")
 	command.Args[0] = "handoff-fixture-argv0"
-	command.Env = []string{"DAE_EXEC_TEST_DIR=" + dir, "DAE_EXEC_TEST_VALUE=kept=value with spaces"}
+	command.Env = []string{"KAGUYA_EXEC_TEST_DIR=" + dir, "KAGUYA_EXEC_TEST_VALUE=kept=value with spaces"}
 	command.Stdout, command.Stderr = logFile, logFile
 	if err := command.Start(); err != nil {
 		t.Fatal(err)
@@ -414,7 +415,7 @@ func TestSelfExec(t *testing.T) {
 }
 
 func TestExecFailureFixture(t *testing.T) {
-	if os.Getenv("DAE_EXEC_TEST_FAILURE") == "" {
+	if os.Getenv("KAGUYA_EXEC_TEST_FAILURE") == "" {
 		t.Skip("subprocess fixture")
 	}
 	file := rawState(t, "not an ELF", 10, stateSeals)
@@ -451,7 +452,7 @@ func TestExecFailure(t *testing.T) {
 		t.Fatal(err)
 	}
 	command := exec.CommandContext(t.Context(), self, "-test.run=^TestExecFailureFixture$")
-	command.Env = []string{"DAE_EXEC_TEST_FAILURE=1"}
+	command.Env = []string{"KAGUYA_EXEC_TEST_FAILURE=1"}
 	if output, err := command.CombinedOutput(); err != nil {
 		t.Fatalf("exec failure fixture: %v\n%s", err, output)
 	}

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package status
 
@@ -7,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/daeuniverse/dae/api"
+	"github.com/LostAttractor/kaguya/api"
 	"github.com/jedib0t/go-pretty/v6/text"
 )
 
@@ -33,7 +34,7 @@ func TestRenderPluginsRealisticSummaryAndMultibyteWrap(t *testing.T) {
 				}`),
 			},
 			{
-				ID: "dae-mitm-test", Type: "mitm-test", Enabled: true, State: "active",
+				ID: "kaguya-mitm-test", Type: "mitm-test", Enabled: true, State: "active",
 				DeclaredScopes: 1, HTTPActive: true, Scopes: 1, DestinationRules: 0,
 			},
 		},
@@ -43,7 +44,7 @@ func TestRenderPluginsRealisticSummaryAndMultibyteWrap(t *testing.T) {
 	if strings.Contains(out, "surge: enabled=true") {
 		t.Fatalf("redundant surge enabled=true appeared in summary:\n%s", out)
 	}
-	if strings.Contains(out, "dae-mitm-test:") {
+	if strings.Contains(out, "kaguya-mitm-test:") {
 		t.Fatalf("empty details produced unexpected summary line:\n%s", out)
 	}
 	for _, want := range []string{

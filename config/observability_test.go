@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package config
 
@@ -7,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/daeuniverse/dae/pkg/config_parser"
+	"github.com/LostAttractor/kaguya/pkg/config_parser"
 )
 
 func TestObservabilityDefaultsAndRoundTrip(t *testing.T) {
@@ -39,8 +40,8 @@ global {}
 observability {
 	enabled: false
 	geoip {
-		mmdb: '/var/lib/dae/GeoLite2-City.mmdb'
-		asn_mmdb: '/var/lib/dae/GeoLite2-ASN.mmdb'
+		mmdb: '/var/lib/kaguya/GeoLite2-City.mmdb'
+		asn_mmdb: '/var/lib/kaguya/GeoLite2-ASN.mmdb'
 		auto_discover: false
 	}
 	flow_history_size: 8192
@@ -48,7 +49,7 @@ observability {
 	keylog {
 		enabled: true
 		legs: mitm_downstream, proxy_outbound, dns_upstream
-		file: '/var/cache/dae/keylog/sslkeylog.log'
+		file: '/var/cache/kaguya/keylog/sslkeylog.log'
 		max_file_mb: 64
 		max_backups: 4
 		max_age_days: 7
@@ -58,7 +59,7 @@ observability {
 routing { fallback: direct }
 `)
 	o := conf.Observability
-	if o.GeoIP.MMDB != "/var/lib/dae/GeoLite2-City.mmdb" || o.GeoIP.ASNMMDB != "/var/lib/dae/GeoLite2-ASN.mmdb" || o.GeoIP.AutoDiscover {
+	if o.GeoIP.MMDB != "/var/lib/kaguya/GeoLite2-City.mmdb" || o.GeoIP.ASNMMDB != "/var/lib/kaguya/GeoLite2-ASN.mmdb" || o.GeoIP.AutoDiscover {
 		t.Fatalf("unexpected geoip config: %+v", o.GeoIP)
 	}
 	if o.Enabled || o.FlowHistorySize != 8192 || o.KernelFlowEvents {

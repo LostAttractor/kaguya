@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package mitm
 
@@ -18,11 +19,11 @@ import (
 	"testing"
 	"time"
 
-	localca "github.com/daeuniverse/dae/component/ca"
-	"github.com/daeuniverse/dae/component/plugin"
-	"github.com/daeuniverse/dae/internal/testutil/https"
-	"github.com/daeuniverse/dae/pkg/membuffer"
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
+	localca "github.com/LostAttractor/kaguya/component/ca"
+	"github.com/LostAttractor/kaguya/component/plugin"
+	"github.com/LostAttractor/kaguya/internal/testutil/https"
+	"github.com/LostAttractor/kaguya/pkg/membuffer"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy"
 	"github.com/LostAttractor/quic-go"
 	"github.com/LostAttractor/quic-go/http3"
 )

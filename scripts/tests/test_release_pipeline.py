@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 """Verify bare release binaries and their checksums using tiny local fixtures."""
 
 import hashlib
@@ -15,7 +16,7 @@ TARGETS = json.loads((ROOT / 'install/release-targets.json').read_text())
 
 class ReleasePipelineTest(unittest.TestCase):
     def setUp(self):
-        temporary = tempfile.TemporaryDirectory(prefix='dae release test ')
+        temporary = tempfile.TemporaryDirectory(prefix='kaguya release test ')
         self.addCleanup(temporary.cleanup)
         self.directory = Path(temporary.name)
 
@@ -40,7 +41,7 @@ class ReleasePipelineTest(unittest.TestCase):
         expected_files = set()
         for target in TARGETS:
             with self.subTest(target=target['name']):
-                binary = self.directory / f'dae-{target["name"]}'
+                binary = self.directory / f'kaguya-{target["name"]}'
                 data = f'fixture binary for {target["name"]}\n'.encode()
                 binary.write_bytes(data)
                 binary.chmod(0o755)
@@ -53,7 +54,7 @@ class ReleasePipelineTest(unittest.TestCase):
         self.assertEqual({p.name for p in self.directory.iterdir()}, expected_files)
 
     def test_regeneration_replaces_stale_checksums(self):
-        binary = self.directory / 'dae-linux-test'
+        binary = self.directory / 'kaguya-linux-test'
         binary.write_bytes(b'first binary\n')
         self.create_checksums(binary)
         binary.write_bytes(b'updated binary\n')

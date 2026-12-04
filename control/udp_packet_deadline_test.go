@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
@@ -12,8 +13,8 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/daeuniverse/dae/common/stats"
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
+	"github.com/LostAttractor/kaguya/common/stats"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy"
 )
 
 type noPacketDeadline struct{ *testPacketConn }
@@ -360,7 +361,7 @@ func TestUDPTransportQueueDropIsNotAFailure(t *testing.T) {
 
 // Users of an smux UDP socket that do not count drops, such as MITM and DNS
 // upstreams, see a datagram its full queue drops as one lost on the way: no
-// write error, so no relay or path error, and uploaded as it left dae's
+// write error, so no relay or path error, and uploaded as it left kaguya's
 // hands. smux counts it once.
 func TestSmuxDatagramDropIsLossForOtherUsers(t *testing.T) {
 	outbound, _ := smuxTestOutbound(t) // the carrier is not read: queues fill

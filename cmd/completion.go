@@ -1,6 +1,7 @@
 /*
  * SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (c) 2022-2025, daeuniverse Organization <dae@v2raya.org>
+ * Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
  */
 
 package cmd
@@ -19,9 +20,9 @@ var (
 		Short: "Generate shell completion scripts for bash, zsh, or fish.",
 		Long: "Generate shell completion scripts for bash, zsh, or fish.\n\n" +
 			"To load completions:\n\n" +
-			"Bash:\n  source <(dae completion bash)\n\n" +
-			"Zsh:\n  dae completion zsh > \"${fpath[1]}/_dae\"\n\n" +
-			"Fish:\n  dae completion fish | source",
+			"Bash:\n  source <(kaguya completion bash)\n\n" +
+			"Zsh:\n  kaguya completion zsh > \"${fpath[1]}/_kaguya\"\n\n" +
+			"Fish:\n  kaguya completion fish | source",
 		Args:      cobra.ExactArgs(1),
 		ValidArgs: []string{"bash", "zsh", "fish"},
 		RunE: func(cmd *cobra.Command, args []string) error {

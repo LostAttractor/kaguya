@@ -1,6 +1,7 @@
-//go:build linux && dae_bpf_tests
+//go:build linux && kaguya_bpf_tests
 
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package tests
 
@@ -15,9 +16,9 @@ import (
 	"testing"
 
 	"github.com/cilium/ebpf"
-	"github.com/daeuniverse/dae/common/consts"
-	"github.com/daeuniverse/dae/component/plugin"
-	"github.com/daeuniverse/dae/internal/routingabi"
+	"github.com/LostAttractor/kaguya/common/consts"
+	"github.com/LostAttractor/kaguya/component/plugin"
+	"github.com/LostAttractor/kaguya/internal/routingabi"
 	"golang.org/x/sys/unix"
 )
 
@@ -39,7 +40,7 @@ func dnsTestContext(t *testing.T) []byte {
 func TestDNSImmutableMetadata(t *testing.T) {
 	for _, ipv6 := range []bool{false, true} {
 		t.Run(fmt.Sprintf("IPv6=%v", ipv6), func(t *testing.T) {
-			obj, err := loadTestObjects(t, "TproxyWanEgressL2", "LanIngressL2", "TproxyDae0Ingress", "TproxyDae0peerIngress", "TproxyDae0peerEgress")
+			obj, err := loadTestObjects(t, "TproxyWanEgressL2", "LanIngressL2", "TproxyKaguya0Ingress", "TproxyKaguya0peerIngress", "TproxyKaguya0peerEgress")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -75,7 +76,7 @@ func TestDNSImmutableMetadata(t *testing.T) {
 				if err := obj.RoutingTuplesMap.Lookup(snapshots[i].Reply.Tuple, &legacy); !errors.Is(err, ebpf.ErrKeyNotExist) {
 					t.Fatalf("DNS wrote legacy handoff: %v", err)
 				}
-				peerStatus, _, peerCtx, err := runBpfProgram(obj.TproxyDae0peerIngress, packet, out)
+				peerStatus, _, peerCtx, err := runBpfProgram(obj.TproxyKaguya0peerIngress, packet, out)
 				if err != nil || peerStatus != 0 || binary.NativeEndian.Uint32(peerCtx[8:12]) != routingabi.DNS_METADATA_MARK {
 					t.Fatalf("peer receive: status=%d err=%v", peerStatus, err)
 				}
@@ -105,7 +106,7 @@ func TestDNSImmutableMetadata(t *testing.T) {
 				binary.NativeEndian.PutUint32(replyCtx[52:56], uint32(cookies[i]))
 				binary.NativeEndian.PutUint32(replyCtx[56:60], uint32(cookies[i]>>32))
 				replyPacket := bridgePacket(dest, source, unix.IPPROTO_UDP, nil, 0)
-				status, output, outCtx, err := runBpfProgram(obj.TproxyDae0Ingress, replyPacket, replyCtx)
+				status, output, outCtx, err := runBpfProgram(obj.TproxyKaguya0Ingress, replyPacket, replyCtx)
 				if err != nil || status != 7 || !bytes.Equal(output[:6], saved.Reply.Path.Smac[:]) || !bytes.Equal(output[6:12], saved.Reply.Path.Dmac[:]) || dnsContextCookie(outCtx) != 0 {
 					t.Fatalf("reply %d: status=%d MACs=%x err=%v", i, status, output[:12], err)
 				}
@@ -119,19 +120,19 @@ func TestDNSImmutableMetadata(t *testing.T) {
 					{"address", source, dest, unix.IPPROTO_UDP},
 					{"protocol", dest, source, unix.IPPROTO_TCP},
 				} {
-					status, _, _, err := runBpfProgram(obj.TproxyDae0Ingress, bridgePacket(bad.from, bad.to, bad.proto, nil, 2), replyCtx)
+					status, _, _, err := runBpfProgram(obj.TproxyKaguya0Ingress, bridgePacket(bad.from, bad.to, bad.proto, nil, 2), replyCtx)
 					if err != nil || status != 2 {
 						t.Fatalf("accepted wrong %s: status=%d err=%v", bad.name, status, err)
 					}
 				}
 				for _, fragment := range dnsReplyFragments(replyPacket, ipv6) {
-					status, _, _, err := runBpfProgram(obj.TproxyDae0Ingress, fragment, replyCtx)
+					status, _, _, err := runBpfProgram(obj.TproxyKaguya0Ingress, fragment, replyCtx)
 					if err != nil || status != 7 {
 						t.Fatalf("valid reply fragment: status=%d err=%v", status, err)
 					}
 					wrongAddress := append([]byte(nil), fragment...)
 					wrongAddress[30]++
-					status, _, _, err = runBpfProgram(obj.TproxyDae0Ingress, wrongAddress, replyCtx)
+					status, _, _, err = runBpfProgram(obj.TproxyKaguya0Ingress, wrongAddress, replyCtx)
 					if err != nil || status != 2 {
 						t.Fatalf("fragment accepted wrong address: status=%d err=%v", status, err)
 					}
@@ -140,21 +141,21 @@ func TestDNSImmutableMetadata(t *testing.T) {
 					} else {
 						fragment[23] = unix.IPPROTO_TCP
 					}
-					status, _, _, err = runBpfProgram(obj.TproxyDae0Ingress, fragment, replyCtx)
+					status, _, _, err = runBpfProgram(obj.TproxyKaguya0Ingress, fragment, replyCtx)
 					if err != nil || status != 2 {
 						t.Fatalf("fragment accepted wrong protocol: status=%d err=%v", status, err)
 					}
 				}
 				missing := append([]byte(nil), replyCtx...)
 				clear(missing[48:60])
-				status, _, _, err = runBpfProgram(obj.TproxyDae0Ingress, replyPacket, missing)
+				status, _, _, err = runBpfProgram(obj.TproxyKaguya0Ingress, replyPacket, missing)
 				if err != nil || status != 2 {
 					t.Fatalf("missing cb accepted reply: status=%d err=%v", status, err)
 				}
 				if err := obj.DnsReplyMap.Delete(cookies[i]); err != nil {
 					t.Fatal(err)
 				}
-				status, _, _, err = runBpfProgram(obj.TproxyDae0Ingress, replyPacket, replyCtx)
+				status, _, _, err = runBpfProgram(obj.TproxyKaguya0Ingress, replyPacket, replyCtx)
 				if err != nil || status != 2 {
 					t.Fatalf("missing reply fell back: status=%d err=%v", status, err)
 				}
@@ -204,7 +205,7 @@ func dnsReplyFragments(packet []byte, ipv6 bool) [][]byte {
 }
 
 func TestDNSReplyEgressMetadata(t *testing.T) {
-	obj, err := loadTestObjects(t, "TestDnsReplyEgress", "TproxyDae0peerEgress")
+	obj, err := loadTestObjects(t, "TestDnsReplyEgress", "TproxyKaguya0peerEgress")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -222,7 +223,7 @@ func TestDNSReplyEgressMetadata(t *testing.T) {
 		if err != nil || status != want {
 			t.Fatalf("cookie=%x: status=%d want=%d err=%v", cookie, status, want, err)
 		}
-		status, _, _, err = runBpfProgram(obj.TproxyDae0peerEgress, packet, ctx)
+		status, _, _, err = runBpfProgram(obj.TproxyKaguya0peerEgress, packet, ctx)
 		if err != nil || status != 2 {
 			t.Fatalf("missing delivery timestamp accepted: status=%d err=%v", status, err)
 		}

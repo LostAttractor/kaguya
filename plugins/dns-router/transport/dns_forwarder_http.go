@@ -1,6 +1,7 @@
 /*
  * SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (c) 2022-2025, daeuniverse Organization <dae@v2raya.org>
+ * Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
  */
 
 package transport
@@ -14,8 +15,8 @@ import (
 	"net/netip"
 	"net/url"
 
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
-	policy "github.com/daeuniverse/dae/plugins/dns-router/policy"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy"
+	policy "github.com/LostAttractor/kaguya/plugins/dns-router/policy"
 	"github.com/LostAttractor/quic-go"
 	"github.com/LostAttractor/quic-go/http3"
 	dns "github.com/miekg/dns"

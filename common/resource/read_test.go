@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package resource
 
@@ -81,11 +82,11 @@ func TestReadHTTPPreservesClientAndFinalLocation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	result, err := Read(context.Background(), client, source, ReadOptions{MaxBytes: 100, UserAgent: "dae-resource-test"})
+	result, err := Read(context.Background(), client, source, ReadOptions{MaxBytes: 100, UserAgent: "kaguya-resource-test"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(result.Data) != payload || result.Location != server.URL+"/final/module?token=value" || redirects != 1 || userAgent != "dae-resource-test" {
+	if string(result.Data) != payload || result.Location != server.URL+"/final/module?token=value" || redirects != 1 || userAgent != "kaguya-resource-test" {
 		t.Fatalf("unexpected result %#v, redirects=%d userAgent=%q", result, redirects, userAgent)
 	}
 	if err := client.CheckRedirect(nil, nil); err != nil || redirects != 2 {

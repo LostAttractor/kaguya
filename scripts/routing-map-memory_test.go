@@ -1,6 +1,7 @@
 //go:build ignore
 
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package main
 
@@ -110,8 +111,8 @@ func TestMeasureRejectsShortHashKey(t *testing.T) {
 }
 
 func TestMeasureMapKernel(t *testing.T) {
-	if os.Geteuid() != 0 || os.Getenv("DAE_TEST_ISOLATED") != "1" {
-		t.Skip("requires root and DAE_TEST_ISOLATED=1 in isolated namespaces")
+	if os.Geteuid() != 0 || os.Getenv("KAGUYA_TEST_ISOLATED") != "1" {
+		t.Skip("requires root and KAGUYA_TEST_ISOLATED=1 in isolated namespaces")
 	}
 	t.Run("collection", func(t *testing.T) {
 		spec := &ebpf.CollectionSpec{Maps: make(map[string]*ebpf.MapSpec)}

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
-// Package client implements the dae HTTP API without importing daemon code.
+// Package client implements the Kaguya HTTP API without importing daemon code.
 package client
 
 import (
@@ -23,10 +24,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/daeuniverse/dae/api"
+	"github.com/LostAttractor/kaguya/api"
 )
 
-const DefaultEndpoint = "unix:///var/run/dae.sock"
+const DefaultEndpoint = "unix:///var/run/kaguya.sock"
 
 // DefaultTimeout bounds API requests when Options.Timeout is zero.
 const DefaultTimeout = 10 * time.Second
@@ -57,7 +58,7 @@ type Error struct {
 	Message    string
 }
 
-func (e *Error) Error() string { return fmt.Sprintf("dae API: HTTP %d: %s", e.StatusCode, e.Message) }
+func (e *Error) Error() string { return fmt.Sprintf("Kaguya API: HTTP %d: %s", e.StatusCode, e.Message) }
 
 func New(options Options) (*Client, error) {
 	endpoint := cmp.Or(options.Endpoint, DefaultEndpoint)
@@ -151,20 +152,20 @@ func (c *Client) sendJSON(ctx context.Context, method, path string, body any, fi
 	}
 	req.Header.Set("Accept", "application/json")
 	if method == http.MethodPut || method == http.MethodDelete || method == http.MethodPost {
-		req.Header.Set("X-Dae-API", "1")
+		req.Header.Set("X-Kaguya-API", "1")
 	}
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
 	if fingerprint != "" {
-		req.Header.Set("X-Dae-MITM", fingerprint)
+		req.Header.Set("X-Kaguya-MITM", fingerprint)
 	}
 	for _, configure := range configureHeaders {
 		configure(req.Header)
 	}
 	response, err := c.send(req)
 	if err != nil {
-		return nil, 0, fmt.Errorf("contact dae API: %w", err)
+		return nil, 0, fmt.Errorf("contact Kaguya API: %w", err)
 	}
 	defer response.Body.Close()
 	accepted := acceptStatus(response.StatusCode)
@@ -191,7 +192,7 @@ func (c *Client) sendJSON(ctx context.Context, method, path string, body any, fi
 		return nil, response.StatusCode, &Error{StatusCode: response.StatusCode, Message: detail.Error}
 	}
 	if int64(len(data)) > limit {
-		return nil, response.StatusCode, fmt.Errorf("dae API response exceeds %d bytes", limit)
+		return nil, response.StatusCode, fmt.Errorf("Kaguya API response exceeds %d bytes", limit)
 	}
 	return data, response.StatusCode, nil
 }
@@ -203,10 +204,10 @@ func (c *Client) requestStatus[T any](ctx context.Context, method, path string, 
 	}
 	var result *T
 	if err := json.Unmarshal(data, &result, jsonv1.FormatDurationAsNano(true)); err != nil {
-		return nil, fmt.Errorf("decode dae API response: %w", err)
+		return nil, fmt.Errorf("decode Kaguya API response: %w", err)
 	}
 	if result == nil {
-		return nil, fmt.Errorf("dae API returned null")
+		return nil, fmt.Errorf("Kaguya API returned null")
 	}
 	return result, nil
 }
@@ -329,7 +330,7 @@ func (c *Client) InvokePluginAction(ctx context.Context, instance, action string
 		return nil
 	}
 	if err := json.Unmarshal(data, resp, jsonv1.FormatDurationAsNano(true)); err != nil {
-		return fmt.Errorf("decode dae API response: %w", err)
+		return fmt.Errorf("decode Kaguya API response: %w", err)
 	}
 	return nil
 }

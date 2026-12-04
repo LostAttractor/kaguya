@@ -1,6 +1,7 @@
 /*
 *  SPDX-License-Identifier: AGPL-3.0-only
 *  Copyright (c) 2022-2025, daeuniverse Organization <dae@v2raya.org>
+*  Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
  */
 
 package control
@@ -13,7 +14,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/daeuniverse/dae/common/consts"
+	"github.com/LostAttractor/kaguya/common/consts"
 	"github.com/fsnotify/fsnotify"
 	log "github.com/sirupsen/logrus"
 )
@@ -27,7 +28,7 @@ func checkIpforward(ifname string, ipversion consts.IpVersionStr) error {
 	if bytes.Equal(bytes.TrimSpace(b), []byte("1")) {
 		return nil
 	}
-	return fmt.Errorf("ipforward on %v is off: %v; see docs of dae for help", ifname, path)
+	return fmt.Errorf("ipforward on %v is off: %v; see docs of kaguya for help", ifname, path)
 }
 
 func CheckIpforward(ifname string) error {
@@ -91,7 +92,7 @@ func CheckSendRedirects(ifname string) error {
 			return err
 		}
 		if !bytes.Equal(bytes.TrimSpace(b), []byte("0")) {
-			return fmt.Errorf("send_redirects for %v is on: %v; see docs of dae for help", ifname, path)
+			return fmt.Errorf("send_redirects for %v is on: %v; see docs of kaguya for help", ifname, path)
 		}
 	}
 	return nil

@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
-	"github.com/daeuniverse/dae/pkg/outbound/protocol/hysteria2/internal/protocol"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol/hysteria2/internal/protocol"
 	"github.com/LostAttractor/quic-go"
 	"github.com/LostAttractor/quic-go/qlog"
 	"github.com/LostAttractor/quic-go/qlogwriter"

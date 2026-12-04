@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
+/* Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net> */
 
-#ifndef DAE_BRIDGE_RX_H
-#define DAE_BRIDGE_RX_H
+#ifndef KAGUYA_BRIDGE_RX_H
+#define KAGUYA_BRIDGE_RX_H
 
 struct bridge_rx_sample {
 	__u64 skb;
@@ -19,4 +20,4 @@ struct {
 	__type(value, struct bridge_rx_sample);
 } bridge_rx_map SEC(".maps");
 
-#endif /* DAE_BRIDGE_RX_H */
+#endif /* KAGUYA_BRIDGE_RX_H */

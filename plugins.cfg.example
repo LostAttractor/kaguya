@@ -2,6 +2,6 @@
 # Copy to plugins.cfg to customize this build; plugins.cfg is ignored by Git.
 # First-party plugins share the root Go module. Run make after selecting them.
 # Surge is enabled by default. Uncomment optional plugins in your local copy.
-surge:github.com/daeuniverse/dae/plugins/surge
-# dns-cache:github.com/daeuniverse/dae/plugins/dns-cache
-# dns-router:github.com/daeuniverse/dae/plugins/dns-router
+surge:github.com/LostAttractor/kaguya/plugins/surge
+# dns-cache:github.com/LostAttractor/kaguya/plugins/dns-cache
+# dns-router:github.com/LostAttractor/kaguya/plugins/dns-router

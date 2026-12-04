@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package surge
 
@@ -9,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/daeuniverse/dae/common/resource"
+	"github.com/LostAttractor/kaguya/common/resource"
 )
 
 type moduleResourceReader func(resource.Source, *time.Duration) (string, error)

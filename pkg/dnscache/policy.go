@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 // Package dnscache supplies DNS response cache rules and bounded storage
 // independently of transport and client policy. Callers validate wire messages

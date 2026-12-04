@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
@@ -9,10 +10,10 @@ import (
 	"net/netip"
 	"testing"
 
-	"github.com/daeuniverse/dae/common/consts"
-	"github.com/daeuniverse/dae/component/outbound"
-	"github.com/daeuniverse/dae/component/outbound/dialer"
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
+	"github.com/LostAttractor/kaguya/common/consts"
+	"github.com/LostAttractor/kaguya/component/outbound"
+	"github.com/LostAttractor/kaguya/component/outbound/dialer"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy"
 )
 
 // dnsTestOutbounds supplies the builtin groups that DNS egress selection needs.
@@ -60,7 +61,7 @@ func TestDNSUpstreamHostnamePolicy(t *testing.T) {
 // A resolver's egress is its node path, shared by every group selecting it,
 // or direct traffic with its effective mark.
 func TestDNSEgressFollowsNodeAndMark(t *testing.T) {
-	c := &ControlPlane{soMarkFromDae: 7}
+	c := &ControlPlane{soMarkFromKaguya: 7}
 	unused := func(context.Context, string, string) (net.Conn, error) { return nil, net.ErrClosed }
 	a, sameA, b := downloadTestGroup(t, "a", unused), downloadTestGroup(t, "a", unused), downloadTestGroup(t, "b", unused)
 	if c.dnsEgress(a, a.Dialers[0], false, 0) != c.dnsEgress(sameA, sameA.Dialers[0], false, 37) {

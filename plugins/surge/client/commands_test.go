@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package client
 
@@ -15,17 +16,17 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/daeuniverse/dae/api"
-	"github.com/daeuniverse/dae/client/cli"
-	"github.com/daeuniverse/dae/client/plugincli"
-	"github.com/daeuniverse/dae/internal/testutil"
-	surgeapi "github.com/daeuniverse/dae/plugins/surge/api"
+	"github.com/LostAttractor/kaguya/api"
+	"github.com/LostAttractor/kaguya/client/cli"
+	"github.com/LostAttractor/kaguya/client/plugincli"
+	"github.com/LostAttractor/kaguya/internal/testutil"
+	surgeapi "github.com/LostAttractor/kaguya/plugins/surge/api"
 	"github.com/spf13/cobra"
 )
 
 func TestPluginCommandsUseAPIAndScopeReports(t *testing.T) {
-	t.Setenv("DAE_API_ENDPOINT", "http://127.0.0.1:1")
-	t.Setenv("DAE_API_KEY", "report-secret")
+	t.Setenv("KAGUYA_API_ENDPOINT", "http://127.0.0.1:1")
+	t.Setenv("KAGUYA_API_KEY", "report-secret")
 	instances := []api.PluginInstanceStatus{
 		{ID: "personal", Type: "surge", State: "active", Details: jsonv1.RawMessage(`{"enabled":true,"modules":[{"name":"shared","state":"cached","warnings":["offline"],"tasks":[{"name":"有品签到","scope":"local","type":"cron","cronexp":"5 9 * * *","state":"scheduled","timeout_seconds":60,"next_run":"2026-09-29T09:05:00+08:00","last_result":"success","runs":1}]}],"notifications":[{"id":1,"created_at":"2026-09-29T09:05:00+08:00","module":"shared","scope":"local","script":"有品签到","script_type":"cron","title":"签到成功","subtitle":"账户一","body":"余额 1.2"}]}`)},
 		{ID: "work", Type: "surge", State: "active", Details: jsonv1.RawMessage(`{"enabled":true,"modules":[{"name":"shared","state":"loaded"}]}`)},
@@ -44,7 +45,7 @@ func TestPluginCommandsUseAPIAndScopeReports(t *testing.T) {
 		}
 	}))
 	defer server.Close()
-	t.Setenv("DAE_API_CA", testutil.TLSFile(t, server))
+	t.Setenv("KAGUYA_API_CA", testutil.TLSFile(t, server))
 	for _, test := range []struct {
 		name, want, absent string
 		args               []string

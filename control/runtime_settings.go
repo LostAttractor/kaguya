@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
@@ -8,8 +9,8 @@ import (
 	"reflect"
 	"slices"
 
-	"github.com/daeuniverse/dae/common/selector"
-	"github.com/daeuniverse/dae/component/settings"
+	"github.com/LostAttractor/kaguya/common/selector"
+	"github.com/LostAttractor/kaguya/component/settings"
 	log "github.com/sirupsen/logrus"
 )
 

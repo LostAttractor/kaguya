@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 for dep in goModules pnpmDeps; do
-	if log=$(nix build --no-link ".#dae.$dep" 2>&1); then
+	if log=$(nix build --no-link ".#kaguya.$dep" 2>&1); then
 		continue
 	fi
 	specified=$(sed -n 's/^ *specified: *//p' <<<"$log")

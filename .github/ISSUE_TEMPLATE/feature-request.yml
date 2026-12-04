@@ -1,5 +1,5 @@
 name: Feature Request
-description: feature request related to dae
+description: feature request related to Kaguya
 title: '[Feature Request] <title>'
 labels: ['topic/feature']
 body:
@@ -8,7 +8,7 @@ body:
       label: Greetings
       description: general greetings
       placeholder: |
-        Thanks for supporting dae! If you have a good idea that wishes us to integrate to the current dae project, feel free to elaborate here.
+        Thanks for supporting Kaguya! If you have a good idea that wishes us to integrate to the current kaguya project, feel free to elaborate here.
 
         Prior to opening a feature request, please search for existing requests.
 
@@ -21,7 +21,7 @@ body:
   - type: textarea
     attributes:
       label: Feature Request
-      description: What feature you would like us to integrate into the dae project.
+      description: What feature you would like us to integrate into the Kaguya project.
     validations:
       required: true
 

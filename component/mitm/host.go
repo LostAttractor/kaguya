@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 // Package mitm hosts HTTP and DNS execution for plugin instances. The host owns
 // protocol connections; instances contribute immutable plans and middleware.
@@ -18,11 +19,11 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/daeuniverse/dae/common/keylog"
-	localca "github.com/daeuniverse/dae/component/ca"
-	"github.com/daeuniverse/dae/component/plugin"
-	"github.com/daeuniverse/dae/component/pluginhost"
-	"github.com/daeuniverse/dae/pkg/membuffer"
+	"github.com/LostAttractor/kaguya/common/keylog"
+	localca "github.com/LostAttractor/kaguya/component/ca"
+	"github.com/LostAttractor/kaguya/component/plugin"
+	"github.com/LostAttractor/kaguya/component/pluginhost"
+	"github.com/LostAttractor/kaguya/pkg/membuffer"
 	"github.com/prometheus/client_golang/prometheus"
 	logrus "github.com/sirupsen/logrus"
 )
@@ -347,11 +348,11 @@ func New(options Options, instances ...Instance) (*Host, error) {
 	registry := prometheus.NewRegistry()
 	h.metrics = registry
 	h.startedAt = prometheus.NewGaugeVec(prometheus.GaugeOpts{
-		Name: "dae_plugin_instance_start_time_seconds",
+		Name: "kaguya_plugin_instance_start_time_seconds",
 		Help: "Activation time of the current plugin instance as Unix seconds. Instance counters reset on reconstruction.",
 	}, []string{"plugin_type", "plugin_instance"})
 	stages := prometheus.NewHistogramVec(prometheus.HistogramOpts{
-		Name: "dae_mitm_http_stage_duration_seconds",
+		Name: "kaguya_mitm_http_stage_duration_seconds",
 		Help: "HTTP wall-clock intervals, including failed operations. Stages overlap and must not be added or interpreted as CPU time.",
 	}, []string{"stage"})
 	registry.MustRegister(h.startedAt, stages)

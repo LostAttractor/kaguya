@@ -1,6 +1,7 @@
 //go:build cgo && linux && !surge_nodejs
 
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package quickjs
 
@@ -11,14 +12,14 @@ import (
 )
 
 func init() {
-	if os.Getenv("DAE_QEMU_TEST_WORKER") == "1" {
+	if os.Getenv("KAGUYA_QEMU_TEST_WORKER") == "1" {
 		// Pin during initialization, while Go guarantees the initial thread.
 		runtime.LockOSThread()
 	}
 }
 
 func TestMain(m *testing.M) {
-	if os.Getenv("DAE_QEMU_TEST_WORKER") != "1" {
+	if os.Getenv("KAGUYA_QEMU_TEST_WORKER") != "1" {
 		os.Exit(m.Run())
 	}
 	// Avoid musl's main-stack mremap probe under qemu-user, whose emulated

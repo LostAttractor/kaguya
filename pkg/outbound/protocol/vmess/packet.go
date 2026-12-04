@@ -5,7 +5,7 @@ import (
 	"io"
 	"net"
 
-	"github.com/daeuniverse/dae/pkg/outbound/pool"
+	"github.com/LostAttractor/kaguya/pkg/outbound/pool"
 )
 
 type PacketConn struct {

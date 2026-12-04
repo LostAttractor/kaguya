@@ -1,6 +1,7 @@
 //go:build linux && (cgo || surge_nodejs)
 
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package devicebench
 
@@ -9,7 +10,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/daeuniverse/dae/plugins/surge"
+	"github.com/LostAttractor/kaguya/plugins/surge"
 )
 
 func TestMITMRewrite(t *testing.T) {
@@ -23,7 +24,7 @@ func TestMITMRewrite(t *testing.T) {
 		if err := work.Close(); err != nil {
 			t.Error(err)
 		}
-		dirs, err := filepath.Glob(filepath.Join(base, "dae-mitm-bench-*"))
+		dirs, err := filepath.Glob(filepath.Join(base, "kaguya-mitm-bench-*"))
 		if err != nil || len(dirs) != 0 {
 			t.Errorf("MITM benchmark directories left after cleanup: %v, %v", dirs, err)
 		}

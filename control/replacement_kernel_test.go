@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
@@ -15,8 +16,8 @@ import (
 	"github.com/cilium/ebpf"
 	"github.com/cilium/ebpf/asm"
 	"github.com/cilium/ebpf/link"
-	"github.com/daeuniverse/dae/component/settings"
-	"github.com/daeuniverse/dae/internal/routingabi"
+	"github.com/LostAttractor/kaguya/component/settings"
+	"github.com/LostAttractor/kaguya/internal/routingabi"
 	"github.com/vishvananda/netlink"
 	"github.com/vishvananda/netns"
 	"golang.org/x/sys/unix"
@@ -32,7 +33,7 @@ func TestReplacementRetainsSocketIdentityHooksKernel(t *testing.T) {
 
 func testReplacementIdentityHooks(t *testing.T, cleanupFailure bool) {
 	t.Helper()
-	if os.Geteuid() != 0 || os.Getenv("DAE_TEST_ISOLATED") != "1" {
+	if os.Geteuid() != 0 || os.Getenv("KAGUYA_TEST_ISOLATED") != "1" {
 		t.Skip("requires root in isolated PID, network and mount namespaces")
 	}
 	must := func(err error) {
@@ -63,7 +64,7 @@ func testReplacementIdentityHooks(t *testing.T, cleanupFailure bool) {
 	namespace, err := netns.Get()
 	must(err)
 	defer namespace.Close()
-	ns := &DaeNetns{dae0: host, dae0peer: peer, hostNs: namespace, daeNs: namespace}
+	ns := &KaguyaNetns{kaguya0: host, kaguya0peer: peer, hostNs: namespace, kaguyaNs: namespace}
 	ns.setupDone.Store(true)
 	predecessor := NewRuntime()
 	defer predecessor.Close()
@@ -372,7 +373,7 @@ func testReplacementIdentityHooks(t *testing.T, cleanupFailure bool) {
 }
 
 func TestFailedRecoveryDoesNotExpandGuardsKernel(t *testing.T) {
-	if os.Getenv("DAE_TEST_ISOLATED") != "1" {
+	if os.Getenv("KAGUYA_TEST_ISOLATED") != "1" {
 		t.Skip("requires isolated network/mount namespaces and BPF privileges")
 	}
 	var devices []*netlink.Dummy
@@ -439,7 +440,7 @@ func TestFailedRecoveryDoesNotExpandGuardsKernel(t *testing.T) {
 }
 
 func TestReplacementGuardsKernel(t *testing.T) {
-	if os.Getenv("DAE_TEST_ISOLATED") != "1" {
+	if os.Getenv("KAGUYA_TEST_ISOLATED") != "1" {
 		t.Skip("requires isolated network/mount namespaces and BPF privileges")
 	}
 	program := func(kind ebpf.ProgramType, size uint32) *ebpf.Program {

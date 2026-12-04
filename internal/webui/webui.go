@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
-// Package webui serves built Web assets embedded in dae or supplied externally.
+// Package webui serves built Web assets embedded in kaguya or supplied externally.
 //go:build !no_webui
 
 package webui
@@ -19,7 +20,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/daeuniverse/dae/api"
+	"github.com/LostAttractor/kaguya/api"
 )
 
 // Build assets with make web-assets from the repository root.
@@ -33,7 +34,7 @@ var httpsHostSource = regexp.MustCompile(`^https://[a-z0-9.-]+(:[0-9]+)?$`)
 
 // Read from the same root as the bundle, never from daemon configuration.
 func apiConnectSource(files fs.FS) (string, error) {
-	file, err := files.Open("dae-web.json")
+	file, err := files.Open("kaguya-web.json")
 	if err != nil {
 		return "", err
 	}

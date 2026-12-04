@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
 import (
 	"fmt"
 
-	"github.com/daeuniverse/dae/common"
+	"github.com/LostAttractor/kaguya/common"
 )
 
 // CheckSocketMark lets reload reject a change before preparing resources. BPF
@@ -17,11 +18,11 @@ func (r *Runtime) CheckSocketMark(mark uint32) error {
 }
 
 func (r *Runtime) checkSocketMark(mark uint32) error {
-	if err := common.ValidateSoMarkFromDae(mark); err != nil {
+	if err := common.ValidateSoMarkFromKaguya(mark); err != nil {
 		return err
 	}
-	if len(r.shared) != 0 && r.soMarkFromDae != mark {
-		return fmt.Errorf("so_mark_from_dae (%#x -> %#x) cannot change on reload; restart dae to apply it", r.soMarkFromDae, mark)
+	if len(r.shared) != 0 && r.soMarkFromKaguya != mark {
+		return fmt.Errorf("so_mark_from_kaguya (%#x -> %#x) cannot change on reload; restart kaguya to apply it", r.soMarkFromKaguya, mark)
 	}
 	return nil
 }

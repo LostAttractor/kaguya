@@ -2,9 +2,9 @@
 try {
   const body = JSON.parse($response.body);
   const options = JSON.parse($argument || "{}");
-  body.dae = {
-    runtime: $environment["dae-runtime"],
-    marker: options.marker || "dae-" + $environment["dae-runtime"],
+  body.kaguya = {
+    runtime: $environment["kaguya-runtime"],
+    marker: options.marker || "kaguya-" + $environment["kaguya-runtime"],
   };
   $done({ body: JSON.stringify(body) });
 } catch (error) {

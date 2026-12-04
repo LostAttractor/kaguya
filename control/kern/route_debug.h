@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
-#ifndef DAE_ROUTE_DEBUG_H
-#define DAE_ROUTE_DEBUG_H
+/* Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net> */
+#ifndef KAGUYA_ROUTE_DEBUG_H
+#define KAGUYA_ROUTE_DEBUG_H
 
 enum route_debug_reason {
 	ROUTE_DEBUG_POLICY,
@@ -454,4 +455,4 @@ static __noinline void close_udp_flow(const struct tuples_key *key, struct udp_c
 	bpf_ringbuf_submit(event, 0);
 }
 
-#endif /* DAE_ROUTE_DEBUG_H */
+#endif /* KAGUYA_ROUTE_DEBUG_H */

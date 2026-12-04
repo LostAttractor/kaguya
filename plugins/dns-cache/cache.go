@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 // Package dnscache provides bounded DNS response caching independently of
 // upstream selection. Only raw upstream responses enter this cache.
@@ -12,8 +13,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/daeuniverse/dae/component/plugin"
-	cachepolicy "github.com/daeuniverse/dae/pkg/dnscache"
+	"github.com/LostAttractor/kaguya/component/plugin"
+	cachepolicy "github.com/LostAttractor/kaguya/pkg/dnscache"
 	dns "github.com/miekg/dns"
 )
 

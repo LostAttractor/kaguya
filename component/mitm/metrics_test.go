@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package mitm
 
@@ -10,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/component/plugin"
+	"github.com/LostAttractor/kaguya/component/plugin"
 	"github.com/prometheus/client_golang/prometheus"
 )
 
@@ -30,7 +31,7 @@ func assertPluginCounters(t *testing.T, metrics *Metrics, want map[string]float6
 	}
 	got := make(map[string]float64)
 	for _, family := range families {
-		if family.GetName() != "dae_plugin_fixture_events_total" {
+		if family.GetName() != "kaguya_plugin_fixture_events_total" {
 			continue
 		}
 		for _, metric := range family.Metric {

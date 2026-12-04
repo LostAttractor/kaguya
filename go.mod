@@ -1,4 +1,4 @@
-module github.com/daeuniverse/dae
+module github.com/LostAttractor/kaguya
 
 go 1.27.2
 

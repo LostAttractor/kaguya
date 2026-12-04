@@ -5,8 +5,8 @@ import (
 	"crypto/sha1"
 	"io"
 
-	"github.com/daeuniverse/dae/pkg/outbound/ciphers"
-	"github.com/daeuniverse/dae/pkg/outbound/pool"
+	"github.com/LostAttractor/kaguya/pkg/outbound/ciphers"
+	"github.com/LostAttractor/kaguya/pkg/outbound/pool"
 	"golang.org/x/crypto/hkdf"
 )
 

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 // Package resource resolves and reads configured HTTP and local file sources.
 // Cache groups validated resources into atomic, network-first snapshots.

@@ -11,23 +11,23 @@ const root = fileURLToPath(new URL("./", import.meta.url));
 
 export default defineConfig(({ command, mode, isPreview }): UserConfig => {
   const dev = command === "serve" && !isPreview;
-  const env = dev ? loadEnv(mode, root, "DAE_") : {};
+  const env = dev ? loadEnv(mode, root, "KAGUYA_") : {};
   const router = dev && mode === "router";
-  const upstream = apiTarget(env.DAE_API_URL);
+  const upstream = apiTarget(env.KAGUYA_API_URL);
   const metadata = JSON.stringify({ api_origin: router ? "" : upstream });
-  const { DAE_DEV_TLS_CERT: cert, DAE_DEV_TLS_KEY: key } = env;
+  const { KAGUYA_DEV_TLS_CERT: cert, KAGUYA_DEV_TLS_KEY: key } = env;
   let https;
   if (dev && (cert || key || router)) {
-    if (!cert || !key) throw new Error("Set both DAE_DEV_TLS_CERT and DAE_DEV_TLS_KEY to enable development HTTPS");
+    if (!cert || !key) throw new Error("Set both KAGUYA_DEV_TLS_CERT and KAGUYA_DEV_TLS_KEY to enable development HTTPS");
     const configuredKey = resolve(root, key);
     const keyPath = realpathSync(configuredKey);
     const workspace = realpathSync(searchForWorkspaceRoot(root)) + sep;
     if (configuredKey.startsWith(workspace) || keyPath.startsWith(workspace)) {
-      throw new Error("Keep DAE_DEV_TLS_KEY outside the workspace served by Vite");
+      throw new Error("Keep KAGUYA_DEV_TLS_KEY outside the workspace served by Vite");
     }
     https = { cert: realpathSync(resolve(root, cert)), key: keyPath };
   }
-  if (router && !upstream) throw new Error("Set DAE_API_URL to the router's HTTPS API origin for dev:router");
+  if (router && !upstream) throw new Error("Set KAGUYA_API_URL to the router's HTTPS API origin for dev:router");
   return {
     root: join(root, "src"),
     envDir: dev ? root : false,
@@ -37,18 +37,18 @@ export default defineConfig(({ command, mode, isPreview }): UserConfig => {
     css: { postcss: {} },
     appType: "mpa",
     plugins: [react(), tailwindcss(), {
-      name: "dae-api-target",
+      name: "kaguya-api-target",
       configResolved(config) {
         if (!router) return;
         if (config.server.host !== "127.0.0.1") throw new Error("dev:router must bind to 127.0.0.1");
         const api = new URL(upstream);
         if (["127.0.0.1", "localhost", "localhost."].includes(api.hostname) && Number(api.port || 443) === config.server.port) {
-          throw new Error("DAE_API_URL must point to dae, not the Vite dev server itself");
+          throw new Error("KAGUYA_API_URL must point to kaguya, not the Vite dev server itself");
         }
       },
-      generateBundle() { this.emitFile({ type: "asset", fileName: "dae-web.json", source: metadata }); },
+      generateBundle() { this.emitFile({ type: "asset", fileName: "kaguya-web.json", source: metadata }); },
       configureServer(server) {
-        server.middlewares.use("/dae-web.json", (_request, response) => {
+        server.middlewares.use("/kaguya-web.json", (_request, response) => {
           response.setHeader("Content-Type", "application/json");
           response.setHeader("Cache-Control", "no-store");
           response.end(metadata);
@@ -64,8 +64,8 @@ export default defineConfig(({ command, mode, isPreview }): UserConfig => {
       proxy: router ? {
         "/api/": {
           target: upstream, changeOrigin: true, secure: true,
-          headers: { "x-dae-proxy": "1" },
-          ca: env.DAE_API_CA ? readFileSync(resolve(root, env.DAE_API_CA), "utf8") : undefined,
+          headers: { "x-kaguya-proxy": "1" },
+          ca: env.KAGUYA_API_CA ? readFileSync(resolve(root, env.KAGUYA_API_CA), "utf8") : undefined,
         },
       } : undefined,
     },

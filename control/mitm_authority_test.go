@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
@@ -16,9 +17,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/common/consts"
-	"github.com/daeuniverse/dae/component/mitm"
-	"github.com/daeuniverse/dae/component/plugin"
+	"github.com/LostAttractor/kaguya/common/consts"
+	"github.com/LostAttractor/kaguya/component/mitm"
+	"github.com/LostAttractor/kaguya/component/plugin"
 	dnsmessage "github.com/miekg/dns"
 )
 
@@ -51,7 +52,7 @@ func TestHTTP2CoalescedAuthorityRoutes(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = host.Close() })
 	plane.mitmHost = host
-	plane.soMarkFromDae = 37
+	plane.soMarkFromKaguya = 37
 	param.Dest = netip.MustParseAddrPort("192.0.2.20:443")
 	param.routingResult.CaptureFlags = captureHTTP
 	param.routingResult.Outbound = uint8(consts.OutboundDirect)

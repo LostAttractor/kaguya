@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package persist
 
@@ -37,7 +38,7 @@ func replaceFile(ctx context.Context, dir *os.File, name string, data []byte, st
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	temporary := ".dae-" + rand.Text()
+	temporary := ".kaguya-" + rand.Text()
 	fd, err := unix.Openat(int(dir.Fd()), temporary, unix.O_WRONLY|unix.O_CREAT|unix.O_EXCL|unix.O_CLOEXEC|unix.O_NOFOLLOW, 0600)
 	if err != nil {
 		return err

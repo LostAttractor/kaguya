@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package tui
 
@@ -15,8 +16,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/daeuniverse/dae/api"
-	apiclient "github.com/daeuniverse/dae/api/client"
+	"github.com/LostAttractor/kaguya/api"
+	apiclient "github.com/LostAttractor/kaguya/api/client"
 )
 
 type asyncMsg struct {
@@ -483,7 +484,7 @@ func ExecuteExport(ctx context.Context, snap *ExportSnapshot, backend Backend) e
 		}
 	}
 	dir := filepath.Dir(clean)
-	tmp, err := os.CreateTemp(dir, ".dae-export-*")
+	tmp, err := os.CreateTemp(dir, ".kaguya-export-*")
 	if err != nil {
 		return err
 	}

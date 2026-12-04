@@ -9,13 +9,13 @@ import (
 	"net/netip"
 	"testing"
 
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
-	"github.com/daeuniverse/dae/pkg/outbound/protocol"
-	"github.com/daeuniverse/dae/pkg/outbound/protocol/shadowsocks"
-	"github.com/daeuniverse/dae/pkg/outbound/protocol/shadowsocks_2022"
-	"github.com/daeuniverse/dae/pkg/outbound/protocol/shadowsocks_stream"
-	"github.com/daeuniverse/dae/pkg/outbound/protocol/socks5"
-	"github.com/daeuniverse/dae/pkg/outbound/transport/shadowsocksr/proto"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol/shadowsocks"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol/shadowsocks_2022"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol/shadowsocks_stream"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol/socks5"
+	"github.com/LostAttractor/kaguya/pkg/outbound/transport/shadowsocksr/proto"
 )
 
 // waitingSocket stands for a socket beneath a UDP layer that can only wait.

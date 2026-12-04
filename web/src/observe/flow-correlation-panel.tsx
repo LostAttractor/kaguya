@@ -101,7 +101,7 @@ export function FlowCorrelationPanel({
           <Empty
             size="sm"
             title="No correlated DNS queries"
-            description="No DNS answer seen by this tab or retained by dae linked this client to the destination IP when the flow opened."
+            description="No DNS answer seen by this tab or retained by Kaguya linked this client to the destination IP when the flow opened."
           />
         ) : (
           <ul className="grid gap-2.5">

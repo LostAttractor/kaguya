@@ -13,10 +13,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/pkg/outbound/dialer"
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
-	_ "github.com/daeuniverse/dae/pkg/outbound/protocol/vless"
-	"github.com/daeuniverse/dae/pkg/outbound/protocol/vmess"
+	"github.com/LostAttractor/kaguya/pkg/outbound/dialer"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy"
+	_ "github.com/LostAttractor/kaguya/pkg/outbound/protocol/vless"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol/vmess"
 	"github.com/google/uuid"
 )
 

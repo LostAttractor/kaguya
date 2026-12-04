@@ -1,6 +1,7 @@
 //go:build linux && surge_nodejs
 
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package nodejs
 
@@ -17,7 +18,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/plugins/surge/internal/processgroup"
+	"github.com/LostAttractor/kaguya/plugins/surge/internal/processgroup"
 )
 
 func TestPoolWarmFailures(t *testing.T) {
@@ -75,7 +76,7 @@ func TestPoolContextFrame(t *testing.T) {
 	if err := vm.SetInputJSON([]byte(`{"body":"你好\u0000🚀", "__proto__":{"inherited":true}}`)); err != nil {
 		t.Fatal(err)
 	}
-	if err := vm.Eval(`if (__daeInput.body !== "你好\x00🚀" || __daeInput.inherited || !Object.hasOwn(__daeInput, "__proto__")) throw Error("invalid context")`); err != nil {
+	if err := vm.Eval(`if (__kaguyaInput.body !== "你好\x00🚀" || __kaguyaInput.inherited || !Object.hasOwn(__kaguyaInput, "__proto__")) throw Error("invalid context")`); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -85,7 +86,7 @@ func TestDispatchSettlesEarlierPromise(t *testing.T) {
 	if err := vm.Eval(`
 		let finish, result;
 		new Promise(resolve => finish = resolve).then(value => result = value);
-		globalThis.__daeDispatch = (id, data) => finish(data);
+		globalThis.__kaguyaDispatch = (id, data) => finish(data);
 	`); err != nil {
 		t.Fatal(err)
 	}
@@ -136,7 +137,7 @@ func TestPoolMemoryMode(t *testing.T) {
 			t.Fatalf("incorrect limits in cgroup mode: %+v", s)
 		}
 	}
-	if want := os.Getenv("DAE_TEST_NODE_MEMORY_MODE"); want != "" && mode != want {
+	if want := os.Getenv("KAGUYA_TEST_NODE_MEMORY_MODE"); want != "" && mode != want {
 		t.Fatalf("Node memory mode = %s, want %s (reason: %s)", mode, want, s.CgroupUnavailableReason)
 	}
 	if mode == "cgroup" {
@@ -178,7 +179,7 @@ func TestPoolMemoryMode(t *testing.T) {
 
 func testPool(t *testing.T, memory int64) *Pool {
 	t.Helper()
-	p, err := NewPool(t.Context(), "", memory, 1, "delete globalThis.__daeHost; delete globalThis.__daeInput;")
+	p, err := NewPool(t.Context(), "", memory, 1, "delete globalThis.__kaguyaHost; delete globalThis.__kaguyaInput;")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -634,11 +635,11 @@ func TestPoolHostErrorsAndUnicode(t *testing.T) {
 	if err := vm.Eval(`
 for (const args of [[null], [true], [1], [{}], Array(6).fill("x")]) {
   let caught = false;
-  try { __daeHost(...args); } catch (error) { caught = error instanceof TypeError; }
+  try { __kaguyaHost(...args); } catch (error) { caught = error instanceof TypeError; }
   if (!caught) throw Error("invalid host arguments accepted");
 }
 let caught = false;
-try { __daeHost("\x00中文\ud800"); }
+try { __kaguyaHost("\x00中文\ud800"); }
 catch (error) { caught = error instanceof TypeError && String(error).includes("host failure"); }
 if (!caught) throw Error("host error is not realm local");
 `); err != nil {
@@ -671,7 +672,7 @@ func TestPoolWriteBufCappedAfterLargePayload(t *testing.T) {
 		w := vm.worker
 		if err := vm.Run(RunOptions{
 			InputJSON: []byte(`{"text":"small"}`),
-			Source:    `if (__daeInput.text !== "small") throw Error("bad small input");`,
+			Source:    `if (__kaguyaInput.text !== "small") throw Error("bad small input");`,
 		}); err != nil {
 			t.Fatal(err)
 		}
@@ -711,7 +712,7 @@ func TestPoolWriteBufCappedAfterLargePayload(t *testing.T) {
 		copy(input[len(prefix)+payloadSize:], suffix)
 		if err := vm.Run(RunOptions{
 			InputJSON: input,
-			Source:    `if (__daeInput.text.length !== 24 * 1024 * 1024) throw Error("bad large input length: " + __daeInput.text.length);`,
+			Source:    `if (__kaguyaInput.text.length !== 24 * 1024 * 1024) throw Error("bad large input length: " + __kaguyaInput.text.length);`,
 		}); err != nil {
 			t.Fatal(err)
 		}

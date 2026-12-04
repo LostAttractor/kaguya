@@ -17,7 +17,7 @@ on:
         default: false
   push:
     branches:
-      - next
+      - main
     paths: &image-inputs
       - "**/*.go"
       - "**/*.c"
@@ -109,8 +109,8 @@ jobs:
             date=$(git show -s --format=%cd --date=format:%Y%m%d "$commit")
             version="unstable-${date}.${commit:0:12}"
             tag="sha-${commit:0:12}"
-            if [[ "$REF" == refs/heads/next ]]; then
-              tags+=("$image:next")
+            if [[ "$REF" == refs/heads/main ]]; then
+              tags+=("$image:main")
             fi
           fi
           if [[ ! "$tag" =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}$ ]]; then
@@ -184,7 +184,7 @@ jobs:
           no-cache: true
           # Run-specific attestations are kept on published images.
           provenance: false
-          outputs: type=oci,dest=${{ runner.temp }}/dae.tar,rewrite-timestamp=true
+          outputs: type=oci,dest=${{ runner.temp }}/kaguya.tar,rewrite-timestamp=true
       - name: Release first-build cache on the ephemeral runner
         if: matrix.platform == 'linux/amd64'
         run: docker buildx prune --all --force

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
@@ -15,8 +16,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/api"
-	"github.com/daeuniverse/dae/common/keylog"
+	"github.com/LostAttractor/kaguya/api"
+	"github.com/LostAttractor/kaguya/common/keylog"
 )
 
 func TestObserveFilterNewPredicatesAndDSL(t *testing.T) {
@@ -290,7 +291,7 @@ func TestObserveExportFlowsAndL7(t *testing.T) {
 			ResponseHeaders: []api.L7Header{{Name: "Content-Type", Value: "application/json"}},
 			Timings:         api.L7Timings{DialMS: 10, TLSMS: 12, TTFBMS: 15, TransferMS: 5.5},
 		},
-		RequestBody:  &ObserveL7BodyInput{Data: []byte(`{"hi":"dae"}`), ContentType: "application/json", RawBytes: 12},
+		RequestBody:  &ObserveL7BodyInput{Data: []byte(`{"hi":"kaguya"}`), ContentType: "application/json", RawBytes: 12},
 		ResponseBody: &ObserveL7BodyInput{Data: []byte(`{"status":"ok"}`), ContentType: "application/json", RawBytes: 15},
 	})
 
@@ -299,7 +300,7 @@ func TestObserveExportFlowsAndL7(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ExportFlows jsonl: %v", err)
 	}
-	if !strings.HasPrefix(ct, "application/x-ndjson") || fn != "dae-flows.jsonl" {
+	if !strings.HasPrefix(ct, "application/x-ndjson") || fn != "kaguya-flows.jsonl" {
 		t.Fatalf("unexpected jsonl meta: ct=%q fn=%q", ct, fn)
 	}
 	var decoded api.FlowRecord
@@ -315,7 +316,7 @@ func TestObserveExportFlowsAndL7(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ExportFlows csv: %v", err)
 	}
-	if !strings.HasPrefix(ct, "text/csv") || fn != "dae-flows.csv" {
+	if !strings.HasPrefix(ct, "text/csv") || fn != "kaguya-flows.csv" {
 		t.Fatalf("unexpected csv meta: ct=%q fn=%q", ct, fn)
 	}
 	rows, err := csv.NewReader(bytes.NewReader(csvData)).ReadAll()
@@ -340,7 +341,7 @@ func TestObserveExportFlowsAndL7(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ExportL7 har: %v", err)
 	}
-	if !strings.HasPrefix(ct, "application/json") || fn != "dae-capture.har" {
+	if !strings.HasPrefix(ct, "application/json") || fn != "kaguya-capture.har" {
 		t.Fatalf("unexpected har meta: ct=%q fn=%q", ct, fn)
 	}
 	var har struct {
@@ -359,9 +360,9 @@ func TestObserveExportFlowsAndL7(t *testing.T) {
 						Text string `json:"text"`
 					} `json:"content"`
 				} `json:"response"`
-				Dae struct {
+				Kaguya struct {
 					RequestBody *api.L7BodyPayload `json:"request_body"`
-				} `json:"_dae"`
+				} `json:"_kaguya"`
 			} `json:"entries"`
 		} `json:"log"`
 	}
@@ -369,8 +370,8 @@ func TestObserveExportFlowsAndL7(t *testing.T) {
 		t.Fatalf("decode HAR: %v", err)
 	}
 	if har.Log.Version != "1.2" || len(har.Log.Entries) != 1 || har.Log.Entries[0].Response.Status != 201 ||
-		har.Log.Entries[0].Request.PostData == nil || har.Log.Entries[0].Request.PostData.Text != `{"hi":"dae"}` ||
-		har.Log.Entries[0].Response.Content.Text != `{"status":"ok"}` || har.Log.Entries[0].Dae.RequestBody != nil {
+		har.Log.Entries[0].Request.PostData == nil || har.Log.Entries[0].Request.PostData.Text != `{"hi":"kaguya"}` ||
+		har.Log.Entries[0].Response.Content.Text != `{"status":"ok"}` || har.Log.Entries[0].Kaguya.RequestBody != nil {
 		t.Fatalf("unexpected HAR archive: %+v", har)
 	}
 
@@ -388,7 +389,7 @@ func TestObserveExportFlowsAndL7(t *testing.T) {
 			t.Fatalf("decode HAR: %s, %v", data, err)
 		}
 		entry := har.Log.Entries[0]
-		body := entry.Dae.RequestBody
+		body := entry.Kaguya.RequestBody
 		if entry.Request.PostData != nil || body == nil || body.Encoding != "base64" || body.Data != "AP8=" || body.ContentType != "application/octet-stream" {
 			t.Fatalf("unexpected binary request: %s", data)
 		}
@@ -399,7 +400,7 @@ func TestObserveExportFlowsAndL7(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ExportL7 jsonl: %v", err)
 	}
-	if !strings.HasPrefix(ct, "application/x-ndjson") || fn != "dae-l7.jsonl" || len(bytes.TrimSpace(l7NDJSON)) == 0 {
+	if !strings.HasPrefix(ct, "application/x-ndjson") || fn != "kaguya-l7.jsonl" || len(bytes.TrimSpace(l7NDJSON)) == 0 {
 		t.Fatalf("unexpected L7 jsonl: ct=%q fn=%q len=%d", ct, fn, len(l7NDJSON))
 	}
 

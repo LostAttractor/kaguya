@@ -28,12 +28,12 @@ let
   # refetched, so a stale hash fails on every machine.
   depsName =
     kind: inputs:
-    "dae-${kind}-${
+    "kaguya-${kind}-${
       builtins.substring 0 16 (builtins.hashString "sha256" (toString ([ lib.version ] ++ inputs)))
     }";
 in
 buildGo127Module (finalAttrs: {
-  pname = "dae";
+  pname = "kaguya";
   inherit version;
 
   src = ./..;
@@ -87,7 +87,7 @@ buildGo127Module (finalAttrs: {
     ''
     + lib.optionalString (pluginModules != [ ]) ''
       go work init . ${lib.escapeShellArgs pluginModules}
-      go work edit -replace=github.com/daeuniverse/dae@v0.0.0=.
+      go work edit -replace=github.com/LostAttractor/kaguya@v0.0.0=.
     '';
 
   # The Makefile selects cgo for the Surge runtime.
@@ -106,11 +106,11 @@ buildGo127Module (finalAttrs: {
 
   installPhase = ''
     runHook preInstall
-    install -Dm755 dae -t $out/bin
-    install -Dm444 install/dae.service -t $out/lib/systemd/system
-    substituteInPlace $out/lib/systemd/system/dae.service \
-      --replace-fail /usr/bin/dae $out/bin/dae
-    installShellCompletion install/shell-completion/dae.{bash,fish,zsh}
+    install -Dm755 kaguya -t $out/bin
+    install -Dm444 install/kaguya.service -t $out/lib/systemd/system
+    substituteInPlace $out/lib/systemd/system/kaguya.service \
+      --replace-fail /usr/bin/kaguya $out/bin/kaguya
+    installShellCompletion install/shell-completion/kaguya.{bash,fish,zsh}
     runHook postInstall
   '';
 
@@ -119,9 +119,9 @@ buildGo127Module (finalAttrs: {
 
   meta = {
     description = "Linux high-performance transparent proxy solution based on eBPF";
-    homepage = "https://github.com/LostAttractor/dae";
+    homepage = "https://github.com/LostAttractor/kaguya";
     license = lib.licenses.agpl3Only;
     platforms = lib.platforms.linux;
-    mainProgram = "dae";
+    mainProgram = "kaguya";
   };
 })

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
@@ -9,15 +10,15 @@ import (
 	"testing"
 
 	"github.com/cilium/ebpf"
-	"github.com/daeuniverse/dae/common"
-	"github.com/daeuniverse/dae/common/consts"
-	"github.com/daeuniverse/dae/component/mitm"
+	"github.com/LostAttractor/kaguya/common"
+	"github.com/LostAttractor/kaguya/common/consts"
+	"github.com/LostAttractor/kaguya/component/mitm"
 )
 
 func TestMITMGeodataReloadKernelCapture(t *testing.T) {
 	collection, state := dnsKernelCollection(t)
 	dir := t.TempDir()
-	t.Setenv("DAE_LOCATION_ASSET", dir)
+	t.Setenv("KAGUYA_LOCATION_ASSET", dir)
 	plan := pluginGeodataPlan("destinations")
 	host, err := mitm.New(mitm.Options{}, mitm.Instance{ID: "fixture", Plugin: &controlTestPlugin{plan: plan}, Plan: plan})
 	if err != nil {

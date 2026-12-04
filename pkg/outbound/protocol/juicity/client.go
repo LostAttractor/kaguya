@@ -11,12 +11,12 @@ import (
 	"net"
 	"sync"
 
-	"github.com/daeuniverse/dae/pkg/outbound/ciphers"
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
-	"github.com/daeuniverse/dae/pkg/outbound/pool"
-	"github.com/daeuniverse/dae/pkg/outbound/protocol/infra/socks"
-	"github.com/daeuniverse/dae/pkg/outbound/protocol/tuic"
-	"github.com/daeuniverse/dae/pkg/outbound/protocol/tuic/common"
+	"github.com/LostAttractor/kaguya/pkg/outbound/ciphers"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy"
+	"github.com/LostAttractor/kaguya/pkg/outbound/pool"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol/infra/socks"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol/tuic"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol/tuic/common"
 	"github.com/LostAttractor/quic-go"
 )
 

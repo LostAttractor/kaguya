@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
@@ -21,8 +22,8 @@ import (
 	"github.com/cilium/ebpf"
 	"github.com/cilium/ebpf/link"
 	"github.com/cilium/ebpf/ringbuf"
-	"github.com/daeuniverse/dae/api"
-	"github.com/daeuniverse/dae/common/consts"
+	"github.com/LostAttractor/kaguya/api"
+	"github.com/LostAttractor/kaguya/common/consts"
 	"github.com/vishvananda/netlink"
 	"github.com/vishvananda/netns"
 	"golang.org/x/sys/unix"
@@ -82,7 +83,7 @@ func TestKernelDirectSNITraffic(t *testing.T) {
 		journal, live bool
 	}{{"off", false, false}, {"journal", true, false}, {"observe", false, true}, {"both", true, true}} {
 		t.Run(mode.name, func(t *testing.T) {
-			withInternalLinkDatapath(t, "veth", true, func(ns *DaeNetns, objects *bpfObjects, _ []link.Link) {
+			withInternalLinkDatapath(t, "veth", true, func(ns *KaguyaNetns, objects *bpfObjects, _ []link.Link) {
 				const generation = 17
 				if err := objects.RoutingGeneration.Set(uint32(generation)); err != nil {
 					t.Fatal(err)
@@ -244,7 +245,7 @@ func checkKernelCloseAfterDisabling(t *testing.T, hub *ObserveHub, listener *net
 	}
 }
 
-func listenDirectSNIPeer(t *testing.T, ns *DaeNetns) *net.TCPListener {
+func listenDirectSNIPeer(t *testing.T, ns *KaguyaNetns) *net.TCPListener {
 	t.Helper()
 	client, err := netns.Get()
 	if err != nil {
@@ -259,7 +260,7 @@ func listenDirectSNIPeer(t *testing.T, ns *DaeNetns) *net.TCPListener {
 			t.Fatal(err)
 		}
 	}()
-	uplink, err := netlink.LinkByName("dae-uplink")
+	uplink, err := netlink.LinkByName("kgy-uplink")
 	if err != nil {
 		t.Fatal(err)
 	}

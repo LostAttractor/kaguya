@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 package apiserver
 
 import (
@@ -10,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/daeuniverse/dae/api"
+	"github.com/LostAttractor/kaguya/api"
 )
 
 func TestProxyRequestsOnlyLoseDirectCapabilities(t *testing.T) {
@@ -23,7 +24,7 @@ func TestProxyRequestsOnlyLoseDirectCapabilities(t *testing.T) {
 			return verifiedTestLAN(source, dest)
 		},
 	})
-	for _, marker := range []string{"X-Dae-Proxy", "Forwarded", "X-Forwarded-For", "X-Forwarded-Proto", "X-Forwarded-Host", "X-Real-IP"} {
+	for _, marker := range []string{"X-Kaguya-Proxy", "Forwarded", "X-Forwarded-For", "X-Forwarded-Proto", "X-Forwarded-Host", "X-Real-IP"} {
 		t.Run(marker, func(t *testing.T) {
 			for _, route := range []struct {
 				method, path string
@@ -40,7 +41,7 @@ func TestProxyRequestsOnlyLoseDirectCapabilities(t *testing.T) {
 				{"POST", "/api/certificate/tests", 403},
 				{"GET", "/api/certificate/tests/proof", 403},
 			} {
-				w := sessionRequest(t, h, route.method, route.path, "", map[string]string{marker: "", "Authorization": "Bearer admin", "X-Dae-API": "1"})
+				w := sessionRequest(t, h, route.method, route.path, "", map[string]string{marker: "", "Authorization": "Bearer admin", "X-Kaguya-API": "1"})
 				if w.Code != route.status {
 					t.Fatalf("%s: %d %s", route.path, w.Code, w.Body.String())
 				}
@@ -54,10 +55,10 @@ func TestProxyRequestsOnlyLoseDirectCapabilities(t *testing.T) {
 	if resolved != 0 {
 		t.Fatal("proxy requests consulted LAN identity", resolved)
 	}
-	for _, local := range []net.Addr{&net.UnixAddr{Net: "unix", Name: "dae.sock"}, &net.TCPAddr{IP: net.ParseIP("192.0.2.1"), Port: 9080}} {
+	for _, local := range []net.Addr{&net.UnixAddr{Net: "unix", Name: "kaguya.sock"}, &net.TCPAddr{IP: net.ParseIP("192.0.2.1"), Port: 9080}} {
 		r := httptest.NewRequestWithContext(t.Context(), "GET", "http://192.0.2.1:9080/api/selectors", nil)
 		r = r.WithContext(context.WithValue(r.Context(), http.LocalAddrContextKey, local))
-		r.Header.Set("X-Dae-Proxy", "1")
+		r.Header.Set("X-Kaguya-Proxy", "1")
 		w := httptest.NewRecorder()
 		h.ServeHTTP(w, r)
 		if w.Code != 403 {
@@ -90,13 +91,13 @@ func TestBrowserOriginErrorsAndMonitoringCookies(t *testing.T) {
 	}
 	preflight := sessionRequest(t, h, "OPTIONS", "/api/session", "", map[string]string{
 		"Origin": "https://web.example", "Sec-Fetch-Site": "cross-site",
-		"Access-Control-Request-Method": "PUT", "Access-Control-Request-Headers": "authorization,x-dae-api",
+		"Access-Control-Request-Method": "PUT", "Access-Control-Request-Headers": "authorization,x-kaguya-api",
 	})
 	if preflight.Code != 204 || preflight.Header().Get("Access-Control-Allow-Credentials") != "true" {
 		t.Fatal("preflight hid the actual cross-site error", preflight.Code, preflight.Header())
 	}
 	crossSite := sessionRequest(t, h, "PUT", "/api/session", "", map[string]string{
-		"Origin": "https://web.example", "Sec-Fetch-Site": "cross-site", "Authorization": "Bearer admin", "X-Dae-API": "1",
+		"Origin": "https://web.example", "Sec-Fetch-Site": "cross-site", "Authorization": "Bearer admin", "X-Kaguya-API": "1",
 	})
 	if crossSite.Code != 403 || crossSite.Header().Get("Access-Control-Allow-Origin") != "https://web.example" || len(crossSite.Result().Cookies()) != 0 {
 		t.Fatal("cross-site key login must fail readably without a cookie", crossSite.Code, crossSite.Header())

@@ -15,12 +15,12 @@ import (
 	"strconv"
 	"strings"
 
-	outboundcommon "github.com/daeuniverse/dae/pkg/outbound/common"
-	"github.com/daeuniverse/dae/pkg/outbound/dialer"
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
-	"github.com/daeuniverse/dae/pkg/outbound/protocol"
-	transportTls "github.com/daeuniverse/dae/pkg/outbound/transport/tls"
-	"github.com/daeuniverse/dae/pkg/proxylink"
+	outboundcommon "github.com/LostAttractor/kaguya/pkg/outbound/common"
+	"github.com/LostAttractor/kaguya/pkg/outbound/dialer"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol"
+	transportTls "github.com/LostAttractor/kaguya/pkg/outbound/transport/tls"
+	"github.com/LostAttractor/kaguya/pkg/proxylink"
 )
 
 func init() {

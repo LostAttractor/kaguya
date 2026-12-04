@@ -4,7 +4,7 @@ import (
 	"net"
 	"testing"
 
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy"
 	"golang.org/x/sys/unix"
 )
 

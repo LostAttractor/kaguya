@@ -2,7 +2,7 @@ package obfs
 
 import (
 	"crypto/rand"
-	"github.com/daeuniverse/dae/pkg/outbound/transport/shadowsocksr/internal/crypto"
+	"github.com/LostAttractor/kaguya/pkg/outbound/transport/shadowsocksr/internal/crypto"
 	mathrand "math/rand/v2"
 )
 

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy"
 )
 
 func TestHTTPResponseHeadLimit(t *testing.T) {

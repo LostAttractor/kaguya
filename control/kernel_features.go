@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
@@ -18,8 +19,8 @@ import (
 	"github.com/cilium/ebpf/asm"
 	"github.com/cilium/ebpf/link"
 	"github.com/cilium/ebpf/rlimit"
-	"github.com/daeuniverse/dae/common/consts"
-	"github.com/daeuniverse/dae/internal/kernel"
+	"github.com/LostAttractor/kaguya/common/consts"
+	"github.com/LostAttractor/kaguya/internal/kernel"
 	log "github.com/sirupsen/logrus"
 	"github.com/vishvananda/netlink"
 	"github.com/vishvananda/netns"
@@ -74,10 +75,10 @@ func (c *ControlPlane) CheckProductionBPF(ctx context.Context) error {
 	var objects bpfObjects
 	if err := loadBpfObjectsWithConstants(&objects, nil, map[string]any{
 		"proxy_netns_id": int32(-1),
-		"PARAM": bpfDaeParam{
+		"PARAM": bpfKaguyaParam{
 			ControlPlanePid:      1,
-			Dae0Ifindex:          1,
-			Dae0peerIfindex:      2,
+			Kaguya0Ifindex:          1,
+			Kaguya0peerIfindex:      2,
 			HasBpfGetCurrentTask: hasBpfGetCurrentTask,
 		},
 	}, spec); err != nil {
@@ -102,7 +103,7 @@ func checkKernelFeatures(ctx context.Context, addLink func(netlink.Link) error) 
 		return fmt.Errorf("kernel preflight failed: %w", err)
 	}
 	// Use the same device selection and attachment path as normal startup.
-	if err := withKernelProbeNamespace(addLink, func(ns *DaeNetns) error {
+	if err := withKernelProbeNamespace(addLink, func(ns *KaguyaNetns) error {
 		return checkKernelFeaturesForLink(ctx, ns)
 	}); err != nil {
 		return fmt.Errorf("kernel preflight failed: %w", err)
@@ -111,7 +112,7 @@ func checkKernelFeatures(ctx context.Context, addLink func(netlink.Link) error) 
 	return nil
 }
 
-func checkKernelFeaturesForLink(ctx context.Context, ns *DaeNetns) error {
+func checkKernelFeaturesForLink(ctx context.Context, ns *KaguyaNetns) error {
 	spec, err := loadBPFSpec()
 	if err != nil {
 		return fmt.Errorf("kernel preflight: read embedded eBPF collection: %w", err)
@@ -124,7 +125,7 @@ func checkKernelFeaturesForLink(ctx context.Context, ns *DaeNetns) error {
 	if err := runKernelChecks(ctx,
 		kernelCheck{"BPF filesystem pinning", func() error { return probeBPFPinning(collection.Maps["exited_map"]) }},
 		kernelCheck{"cgroup v2 hooks (CONFIG_CGROUP_BPF)", func() error { return probeCgroupHooks(ctx, spec) }},
-		kernelCheck{"internal " + ns.dae0.Type() + " links, TCX and SK_LOOKUP", func() error {
+		kernelCheck{"internal " + ns.kaguya0.Type() + " links, TCX and SK_LOOKUP", func() error {
 			return probeNetworkFeatures(ctx, ns, collection)
 		}},
 		kernelCheck{"sched_process_exit tracepoint (CONFIG_PERF_EVENTS/CONFIG_BPF_EVENTS)", func() error {
@@ -143,11 +144,11 @@ func checkKernelFeaturesForLink(ctx context.Context, ns *DaeNetns) error {
 func kernelProbeSpec(production *ebpf.CollectionSpec) *ebpf.CollectionSpec {
 	spec := &ebpf.CollectionSpec{
 		Maps: map[string]*ebpf.MapSpec{
-			"exited_map": {Name: "dae_probe", Type: ebpf.Hash, KeySize: 4, ValueSize: 4, MaxEntries: 1},
+			"exited_map": {Name: "kaguya_probe", Type: ebpf.Hash, KeySize: 4, ValueSize: 4, MaxEntries: 1},
 		},
 		Programs: make(map[string]*ebpf.ProgramSpec),
 	}
-	for _, name := range []string{"tproxy_sk_lookup", "tproxy_dae0peer_ingress", "tproxy_dae0peer_egress", "tproxy_dae0_ingress", "lan_ingress_l2", "tproxy_wan_egress_l2", "handle_exit"} {
+	for _, name := range []string{"tproxy_sk_lookup", "tproxy_kaguya0peer_ingress", "tproxy_kaguya0peer_egress", "tproxy_kaguya0_ingress", "lan_ingress_l2", "tproxy_wan_egress_l2", "handle_exit"} {
 		p := production.Programs[name]
 		var verdict int32
 		if p.Type == ebpf.SkLookup {
@@ -162,7 +163,7 @@ func kernelProbeSpec(production *ebpf.CollectionSpec) *ebpf.CollectionSpec {
 }
 
 func probeBPFPinning(m *ebpf.Map) (err error) {
-	dir, err := os.MkdirTemp(consts.BpfPinRoot, "dae-check-")
+	dir, err := os.MkdirTemp(consts.BpfPinRoot, "kgy-check-")
 	if err != nil {
 		return fmt.Errorf("bpffs must be writable: %w", err)
 	}
@@ -205,7 +206,7 @@ func probeCgroupHooks(ctx context.Context, spec *ebpf.CollectionSpec) error {
 	return runKernelChecks(ctx, checks...)
 }
 
-func withKernelProbeNamespace(addLink func(netlink.Link) error, probe func(*DaeNetns) error) error {
+func withKernelProbeNamespace(addLink func(netlink.Link) error, probe func(*KaguyaNetns) error) error {
 	result := make(chan error, 1)
 	go func() {
 		// Exiting while locked retires this thread and its namespace. Do not
@@ -216,7 +217,7 @@ func withKernelProbeNamespace(addLink func(netlink.Link) error, probe func(*DaeN
 	return <-result
 }
 
-func probeInNetworkNamespace(addLink func(netlink.Link) error, probe func(*DaeNetns) error) error {
+func probeInNetworkNamespace(addLink func(netlink.Link) error, probe func(*KaguyaNetns) error) error {
 	ns, err := netns.New()
 	if err != nil {
 		return fmt.Errorf("create isolated network namespace (CONFIG_NET_NS): %w", err)
@@ -229,25 +230,25 @@ func probeInNetworkNamespace(addLink func(netlink.Link) error, probe func(*DaeNe
 	if err := netlink.LinkSetUp(loopback); err != nil {
 		return fmt.Errorf("bring up probe loopback: %w", err)
 	}
-	if err := createDaeLinkPair("dae-check0", "dae-check1", addLink); err != nil {
+	if err := createKaguyaLinkPair("kgy-check0", "kgy-check1", addLink); err != nil {
 		return err
 	}
-	device, err := netlink.LinkByName("dae-check0")
+	device, err := netlink.LinkByName("kgy-check0")
 	if err != nil {
 		return err
 	}
-	peer, err := netlink.LinkByName("dae-check1")
+	peer, err := netlink.LinkByName("kgy-check1")
 	if err != nil {
 		return err
 	}
 	// Both endpoints are already prepared in this disposable namespace. They
-	// use the same attachment method as the daemon without touching daens.
-	prepared := &DaeNetns{dae0: device, dae0peer: peer, hostNs: ns, daeNs: ns}
+	// use the same attachment method as the daemon without touching kaguyans.
+	prepared := &KaguyaNetns{kaguya0: device, kaguya0peer: peer, hostNs: ns, kaguyaNs: ns}
 	prepared.setupDone.Store(true)
 	return probe(prepared)
 }
 
-func probeNetworkFeatures(ctx context.Context, ns *DaeNetns, collection *ebpf.Collection) error {
+func probeNetworkFeatures(ctx context.Context, ns *KaguyaNetns, collection *ebpf.Collection) error {
 	checks := []kernelCheck{
 		{"IPv4 policy routing (CONFIG_IP_MULTIPLE_TABLES)", func() error { return probePolicyRouting(unix.AF_INET) }},
 		{"IPv4 transparent TCP/UDP sockets and SO_MARK", func() error { return probeTransparentSockets(unix.AF_INET) }},
@@ -255,9 +256,9 @@ func probeNetworkFeatures(ctx context.Context, ns *DaeNetns, collection *ebpf.Co
 		{"internal handoff and return paths", func() error {
 			links, err := ns.attachPrograms(bpfPrograms{
 				TproxySkLookup:        collection.Programs["tproxy_sk_lookup"],
-				TproxyDae0peerIngress: collection.Programs["tproxy_dae0peer_ingress"],
-				TproxyDae0peerEgress:  collection.Programs["tproxy_dae0peer_egress"],
-				TproxyDae0Ingress:     collection.Programs["tproxy_dae0_ingress"],
+				TproxyKaguya0peerIngress: collection.Programs["tproxy_kaguya0peer_ingress"],
+				TproxyKaguya0peerEgress:  collection.Programs["tproxy_kaguya0peer_egress"],
+				TproxyKaguya0Ingress:     collection.Programs["tproxy_kaguya0_ingress"],
 			})
 			return errors.Join(err, closeBpfLinks(links))
 		}},

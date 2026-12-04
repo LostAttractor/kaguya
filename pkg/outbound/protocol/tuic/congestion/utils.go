@@ -1,8 +1,8 @@
 package congestion
 
 import (
-	"github.com/daeuniverse/dae/pkg/outbound/protocol/tuic/congestion/bbr"
-	"github.com/daeuniverse/dae/pkg/outbound/protocol/tuic/congestion/brutal"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol/tuic/congestion/bbr"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol/tuic/congestion/brutal"
 	"github.com/LostAttractor/quic-go"
 	quiccongestion "github.com/LostAttractor/quic-go/congestion"
 )

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package outbound
 
@@ -10,17 +11,17 @@ import (
 	"strings"
 	"time"
 
-	"github.com/daeuniverse/dae/common/netutils"
-	"github.com/daeuniverse/dae/component/outbound/dialer"
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
-	"github.com/daeuniverse/dae/pkg/outbound/protocol/direct"
+	"github.com/LostAttractor/kaguya/common/netutils"
+	"github.com/LostAttractor/kaguya/component/outbound/dialer"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol/direct"
 )
 
 func (p *PathSpec) effectiveMark(option *dialer.GlobalOption) uint32 {
 	if p.Entry.Mark != nil {
 		return *p.Entry.Mark
 	}
-	return option.SoMarkFromDae
+	return option.SoMarkFromKaguya
 }
 
 func (p *PathSpec) entryResolver(option *dialer.GlobalOption) (*net.Resolver, error) {

@@ -13,13 +13,13 @@ import (
 	"testing"
 	"time"
 
-	localca "github.com/daeuniverse/dae/component/ca"
-	"github.com/daeuniverse/dae/component/mitm"
-	"github.com/daeuniverse/dae/component/plugin"
-	"github.com/daeuniverse/dae/config"
-	"github.com/daeuniverse/dae/control"
-	"github.com/daeuniverse/dae/pkg/config_parser"
-	"github.com/daeuniverse/dae/plugins/surge"
+	localca "github.com/LostAttractor/kaguya/component/ca"
+	"github.com/LostAttractor/kaguya/component/mitm"
+	"github.com/LostAttractor/kaguya/component/plugin"
+	"github.com/LostAttractor/kaguya/config"
+	"github.com/LostAttractor/kaguya/control"
+	"github.com/LostAttractor/kaguya/pkg/config_parser"
+	"github.com/LostAttractor/kaguya/plugins/surge"
 )
 
 func loadTestMITM(ctx context.Context, conf *config.Config, client, background *http.Client, definitions map[string]plugin.Definition) (*mitm.Host, error) {
@@ -52,7 +52,7 @@ func mitmConfigForTest(t *testing.T, body string) *config.Config {
 }
 
 func TestDisabledPluginStatusAcceptsWithoutHost(t *testing.T) {
-	t.Setenv("DAE_LOCATION_CACHE", t.TempDir())
+	t.Setenv("KAGUYA_LOCATION_CACHE", t.TempDir())
 	definitions := map[string]plugin.Definition{"fixture": {Configure: func(plugin.Spec) (plugin.Configured, error) {
 		t.Fatal("disabled plugin was configured")
 		return plugin.Configured{}, nil
@@ -101,7 +101,7 @@ func TestDisabledPluginStatusAcceptsWithoutHost(t *testing.T) {
 
 func TestLoadMITMInstances(t *testing.T) {
 	dir := t.TempDir()
-	t.Setenv("DAE_LOCATION_CACHE", dir)
+	t.Setenv("KAGUYA_LOCATION_CACHE", dir)
 	if err := os.WriteFile(filepath.Join(dir, "host.sgmodule"), []byte("[Host]\napi.example.com = 198.51.100.1\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -127,7 +127,7 @@ plugins {
 }
 
 func TestPluginDiagnosticIDIsReservedWhenDisabled(t *testing.T) {
-	conf := mitmConfigForTest(t, "plugins { dae-mitm-test: false }")
+	conf := mitmConfigForTest(t, "plugins { kaguya-mitm-test: false }")
 	if _, err := configurePlugins(conf, nil); err == nil {
 		t.Fatal("disabled user configuration can shadow the system diagnostic")
 	}
@@ -135,7 +135,7 @@ func TestPluginDiagnosticIDIsReservedWhenDisabled(t *testing.T) {
 
 func TestLoadMITMRejectsUnknownSettings(t *testing.T) {
 	dir := t.TempDir()
-	t.Setenv("DAE_LOCATION_CACHE", dir)
+	t.Setenv("KAGUYA_LOCATION_CACHE", dir)
 	if err := os.WriteFile(filepath.Join(dir, "host.sgmodule"), []byte("[Host]\napi.example.com = 198.51.100.1\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -166,7 +166,7 @@ func (storeTestDevices) MITMEnabled(context.Context) ([][6]byte, error) {
 
 func TestMITMInstancesDefaultStoreIsolation(t *testing.T) {
 	dir := t.TempDir()
-	t.Setenv("DAE_LOCATION_CACHE", dir)
+	t.Setenv("KAGUYA_LOCATION_CACHE", dir)
 	if err := localca.Generate(filepath.Join(dir, "ca.pem"), filepath.Join(dir, "ca.key"), "store test", time.Hour); err != nil {
 		t.Fatal(err)
 	}
@@ -229,7 +229,7 @@ plugins {
 
 func TestMITMGlobalResourceCache(t *testing.T) {
 	dir := t.TempDir()
-	t.Setenv("DAE_LOCATION_CACHE", dir)
+	t.Setenv("KAGUYA_LOCATION_CACHE", dir)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprint(w, "[Host]\napi.example.com = 198.51.100.1\n")
 	}))

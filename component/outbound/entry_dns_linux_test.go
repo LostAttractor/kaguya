@@ -1,6 +1,7 @@
 //go:build linux
 
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package outbound
 
@@ -16,9 +17,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/component/outbound/dialer"
-	"github.com/daeuniverse/dae/config"
-	"github.com/daeuniverse/dae/pkg/config_parser"
+	"github.com/LostAttractor/kaguya/component/outbound/dialer"
+	"github.com/LostAttractor/kaguya/config"
+	"github.com/LostAttractor/kaguya/pkg/config_parser"
 	"github.com/miekg/dns"
 	"github.com/vishvananda/netlink"
 	"golang.org/x/sys/unix"
@@ -27,13 +28,13 @@ import (
 func TestEntryLoopbackDNSWithBoundInterface(t *testing.T) {
 	// Discovery and net.Resolver use goroutines. Start the entire child process
 	// in its own namespace so every worker sees the same isolated interfaces.
-	if os.Getenv("DAE_ENTRY_DNS_NETNS") != "1" {
+	if os.Getenv("KAGUYA_ENTRY_DNS_NETNS") != "1" {
 		binary, err := os.Executable()
 		if err != nil {
 			t.Fatal(err)
 		}
 		cmd := exec.CommandContext(t.Context(), binary, "-test.run=^TestEntryLoopbackDNSWithBoundInterface$", "-test.v", "-test.timeout=30s")
-		cmd.Env = append(os.Environ(), "DAE_ENTRY_DNS_NETNS=1")
+		cmd.Env = append(os.Environ(), "KAGUYA_ENTRY_DNS_NETNS=1")
 		cmd.SysProcAttr = &syscall.SysProcAttr{Cloneflags: unix.CLONE_NEWNET}
 		output, err := cmd.CombinedOutput()
 		if errors.Is(err, unix.EPERM) {
@@ -124,7 +125,7 @@ func TestEntryLoopbackDNSWithBoundInterface(t *testing.T) {
 		t.Cleanup(func() { _ = server.Shutdown() })
 	}
 	t.Run("candidates", func(t *testing.T) {
-		option := &dialer.GlobalOption{DNSResolver: tcp.Addr().String(), SoMarkFromDae: 0x100}
+		option := &dialer.GlobalOption{DNSResolver: tcp.Addr().String(), SoMarkFromKaguya: 0x100}
 		ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
 		defer cancel()
 		sections, err := config_parser.Parse(`global {}
@@ -206,7 +207,7 @@ routing { fallback: proxy }`)
 			} {
 				for _, explicit := range []bool{false, true} {
 					t.Run(fmt.Sprintf("%s/%s/explicit=%t", mark.name, server.address, explicit), func(t *testing.T) {
-						opt := &dialer.GlobalOption{SoMarkFromDae: 0x100}
+						opt := &dialer.GlobalOption{SoMarkFromKaguya: 0x100}
 						resolverAddress := server.address
 						if explicit {
 							opt.DNSResolver = server.address

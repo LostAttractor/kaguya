@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package cli
 
@@ -96,7 +97,7 @@ func TestWindowsKeylogPullAndDump(t *testing.T) {
 		t.Fatal("dump replaced a file readable by Everyone")
 	}
 	check(path, "dumped")
-	if files, err := filepath.Glob(filepath.Join(dir, ".dae-keylog-*")); err != nil || len(files) != 0 {
+	if files, err := filepath.Glob(filepath.Join(dir, ".kaguya-keylog-*")); err != nil || len(files) != 0 {
 		t.Fatalf("temporary files after failed downloads: %v, error %v", files, err)
 	}
 }

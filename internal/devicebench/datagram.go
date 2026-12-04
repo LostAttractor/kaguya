@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package devicebench
 
@@ -9,9 +10,9 @@ import (
 	"fmt"
 	"net"
 
-	hyclient "github.com/daeuniverse/dae/pkg/outbound/protocol/hysteria2/client"
-	"github.com/daeuniverse/dae/pkg/outbound/protocol/juicity"
-	"github.com/daeuniverse/dae/pkg/outbound/protocol/tuic"
+	hyclient "github.com/LostAttractor/kaguya/pkg/outbound/protocol/hysteria2/client"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol/juicity"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol/tuic"
 )
 
 const (

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package daemon
 
@@ -12,18 +13,18 @@ import (
 	"strings"
 	"time"
 
-	"github.com/daeuniverse/dae/common/resource"
-	"github.com/daeuniverse/dae/common/selector"
-	"github.com/daeuniverse/dae/component/plugin"
-	"github.com/daeuniverse/dae/control"
-	"github.com/daeuniverse/dae/internal/handoff"
-	"github.com/daeuniverse/dae/pkg/terminaltext"
+	"github.com/LostAttractor/kaguya/common/resource"
+	"github.com/LostAttractor/kaguya/common/selector"
+	"github.com/LostAttractor/kaguya/component/plugin"
+	"github.com/LostAttractor/kaguya/control"
+	"github.com/LostAttractor/kaguya/internal/handoff"
+	"github.com/LostAttractor/kaguya/pkg/terminaltext"
 	log "github.com/sirupsen/logrus"
 	"golang.org/x/sys/unix"
 )
 
-const preflightEnv = "DAE_PREFLIGHT_FD"
-const preflightLogEnv = "DAE_PREFLIGHT_LOG_FD"
+const preflightEnv = "KAGUYA_PREFLIGHT_FD"
+const preflightLogEnv = "KAGUYA_PREFLIGHT_LOG_FD"
 const preflightLogFD = 7
 
 // Startup owns process resources before configuration or business initialization.

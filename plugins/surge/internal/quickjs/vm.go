@@ -1,6 +1,7 @@
 //go:build cgo && linux && !surge_nodejs
 
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 // Package quickjs applies Surge's execution limits to buke/quickjs-go. A VM
 // stays on one locked OS thread from construction through Close; Interrupt
@@ -150,14 +151,14 @@ func (vm *VM) SetHostFunc(callback func([]string) (any, error)) error {
 		return vm.hostReturn(ctx, output)
 	})
 	// Set transfers ownership of the function to the global object.
-	vm.context.Globals().Set("__daeHost", function)
+	vm.context.Globals().Set("__kaguyaHost", function)
 	if vm.context.HasException() {
 		return vm.exception()
 	}
 	return vm.check()
 }
 
-// SetBinaryHostFunc installs __daeHostBin(binOrNull, ...stringArgs) for zero-base64
+// SetBinaryHostFunc installs __kaguyaHostBin(binOrNull, ...stringArgs) for zero-base64
 // binary transfers between bootstrap wrappers and Go. It is captured and deleted
 // from globalThis before user code runs.
 func (vm *VM) SetBinaryHostFunc(callback func([]string, []byte) (any, error)) error {
@@ -214,14 +215,14 @@ func (vm *VM) SetBinaryHostFunc(callback func([]string, []byte) (any, error)) er
 		}
 		return vm.hostReturn(ctx, output)
 	})
-	vm.context.Globals().Set("__daeHostBin", function)
+	vm.context.Globals().Set("__kaguyaHostBin", function)
 	if vm.context.HasException() {
 		return vm.exception()
 	}
 	return vm.check()
 }
 
-// SetFeatureLoader installs __daeLoad(name) to evaluate precompiled trusted
+// SetFeatureLoader installs __kaguyaLoad(name) to evaluate precompiled trusted
 // bootstrap feature chunks lazily on first access.
 func (vm *VM) SetFeatureLoader(loader func(string) ([]byte, error)) error {
 	if err := vm.check(); err != nil {
@@ -266,7 +267,7 @@ func (vm *VM) SetFeatureLoader(loader func(string) ([]byte, error)) error {
 		}
 		return res
 	})
-	vm.context.Globals().Set("__daeLoad", function)
+	vm.context.Globals().Set("__kaguyaLoad", function)
 	if vm.context.HasException() {
 		return vm.exception()
 	}
@@ -397,7 +398,7 @@ func (vm *VM) SetInputJSON(data []byte) error {
 		return vm.exception()
 	}
 	// Set transfers ownership of the parsed value to the global object.
-	vm.context.Globals().Set("__daeInput", value)
+	vm.context.Globals().Set("__kaguyaInput", value)
 	if vm.context.HasException() {
 		return vm.exception()
 	}
@@ -419,7 +420,7 @@ func (vm *VM) SetBinaryBodies(requestBody, responseBody []byte) error {
 			v.Free()
 			return vm.exception()
 		}
-		vm.context.Globals().Set("__daeRequestBody", v)
+		vm.context.Globals().Set("__kaguyaRequestBody", v)
 		if vm.context.HasException() {
 			return vm.exception()
 		}
@@ -430,7 +431,7 @@ func (vm *VM) SetBinaryBodies(requestBody, responseBody []byte) error {
 			v.Free()
 			return vm.exception()
 		}
-		vm.context.Globals().Set("__daeResponseBody", v)
+		vm.context.Globals().Set("__kaguyaResponseBody", v)
 		if vm.context.HasException() {
 			return vm.exception()
 		}
@@ -438,7 +439,7 @@ func (vm *VM) SetBinaryBodies(requestBody, responseBody []byte) error {
 	return vm.check()
 }
 
-// Dispatch delivers an HTTP/timer event to the bootstrap's __daeDispatch.
+// Dispatch delivers an HTTP/timer event to the bootstrap's __kaguyaDispatch.
 func (vm *VM) Dispatch(id int, data string) error {
 	if err := vm.check(); err != nil {
 		return err
@@ -453,7 +454,7 @@ func (vm *VM) Dispatch(id int, data string) error {
 	if payload.IsException() {
 		return vm.exception()
 	}
-	return vm.result(vm.context.Globals().Call("__daeDispatch", eventID, payload))
+	return vm.result(vm.context.Globals().Call("__kaguyaDispatch", eventID, payload))
 }
 
 // ExecutePendingJobs drains JS microtasks, checking the invocation deadline

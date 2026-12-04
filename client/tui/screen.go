@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 // Package tui provides a zero-dependency terminal UI engine and interactive
-// Moon observability console for dae and dae-client.
+// Moon observability console for kaguya and kaguya-client.
 package tui
 
 import (
@@ -10,7 +11,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/daeuniverse/dae/pkg/terminaltext"
+	"github.com/LostAttractor/kaguya/pkg/terminaltext"
 	"github.com/jedib0t/go-pretty/v6/text"
 )
 

@@ -9,7 +9,7 @@ import (
 	"syscall"
 	"testing"
 
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy"
 	"github.com/LostAttractor/quic-go"
 )
 

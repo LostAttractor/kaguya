@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Reproduce dae's HTTP/2 package from an official Go toolchain."""
+"""Reproduce kaguya's HTTP/2 package from an official Go toolchain."""
 
 import argparse
 import hashlib
@@ -32,7 +32,7 @@ def generate(goroot, output):
             text = data.decode()
             for name in ("httpcommon", "httpsfv"):
                 text = text.replace('"net/http/internal/' + name + '"',
-                                    '"github.com/daeuniverse/dae/internal/http2/internal/' + name + '"')
+                                    '"github.com/LostAttractor/kaguya/internal/http2/internal/' + name + '"')
             # Use the public net/http sentinels and content sniffer. Keeping
             # their identity is essential for ReverseProxy's ErrAbortHandler.
             text = text.replace('"net/http/internal"', 'internal "net/http"')
@@ -65,7 +65,7 @@ def main():
     parser.add_argument("--check", action="store_true", help="verify the pinned source and patch reproduce checked-in files")
     args = parser.parse_args()
     goroot = args.goroot or Path(subprocess.check_output(["go", "env", "GOROOT"], text=True).strip())
-    with tempfile.TemporaryDirectory(prefix="dae-http2-") as directory:
+    with tempfile.TemporaryDirectory(prefix="kaguya-http2-") as directory:
         output = Path(directory)
         names = generate(goroot, output)
         if args.check:

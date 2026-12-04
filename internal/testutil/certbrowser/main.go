@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 // certbrowser serves the production certificate API and Web CSP for browser tests.
 package main
@@ -21,10 +22,10 @@ import (
 	"syscall"
 	"time"
 
-	contract "github.com/daeuniverse/dae/api"
-	"github.com/daeuniverse/dae/component/ca"
-	"github.com/daeuniverse/dae/internal/apiserver"
-	"github.com/daeuniverse/dae/internal/webui"
+	contract "github.com/LostAttractor/kaguya/api"
+	"github.com/LostAttractor/kaguya/component/ca"
+	"github.com/LostAttractor/kaguya/internal/apiserver"
+	"github.com/LostAttractor/kaguya/internal/webui"
 )
 
 func main() {
@@ -82,7 +83,7 @@ func sessionBrowser(authority *ca.Authority) error {
 	proxy := &httputil.ReverseProxy{Transport: transport, Rewrite: func(r *httputil.ProxyRequest) {
 		r.SetURL(upstream)
 		r.Out.Host = upstream.Host
-		r.Out.Header.Set("X-Dae-Proxy", "1")
+		r.Out.Header.Set("X-Kaguya-Proxy", "1")
 	}}
 	origins := map[string]string{"direct": upstream.String()}
 	var webOrigins []string

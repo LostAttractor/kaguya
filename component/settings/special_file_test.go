@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package settings
 
@@ -27,7 +28,7 @@ func TestSettingsRejectFIFOWithoutBlocking(t *testing.T) {
 		// A subprocess makes a blocking-open regression bounded and leak-free.
 		ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
 		cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestSettingsRejectFIFOChild$")
-		cmd.Env = append(os.Environ(), "DAE_TEST_SETTINGS_FIFO="+path)
+		cmd.Env = append(os.Environ(), "KAGUYA_TEST_SETTINGS_FIFO="+path)
 		output, err := cmd.CombinedOutput()
 		cancel()
 		if err != nil {
@@ -37,7 +38,7 @@ func TestSettingsRejectFIFOWithoutBlocking(t *testing.T) {
 }
 
 func TestSettingsRejectFIFOChild(t *testing.T) {
-	path := os.Getenv("DAE_TEST_SETTINGS_FIFO")
+	path := os.Getenv("KAGUYA_TEST_SETTINGS_FIFO")
 	if path == "" {
 		t.Skip("subprocess helper")
 	}

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package daemon
 
@@ -11,7 +12,7 @@ import (
 )
 
 func TestDaemonLockExcludesConcurrentStarts(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "dae.lock")
+	path := filepath.Join(t.TempDir(), "kaguya.lock")
 	owner, err := acquireDaemonLock(path)
 	if err != nil {
 		t.Fatal(err)
@@ -21,7 +22,7 @@ func TestDaemonLockExcludesConcurrentStarts(t *testing.T) {
 	if other, err := acquireDaemonLock(path); err == nil {
 		other.Close()
 		t.Fatal("concurrent daemon acquired the lock")
-	} else if !strings.Contains(err.Error(), "already running") || !strings.Contains(err.Error(), "dae reload") {
+	} else if !strings.Contains(err.Error(), "already running") || !strings.Contains(err.Error(), "kaguya reload") {
 		t.Fatalf("missing reload guidance: %v", err)
 	}
 	if err := owner.Close(); err != nil {
@@ -76,7 +77,7 @@ func TestStartupRejectsInvalidInheritedDescriptors(t *testing.T) {
 }
 
 func TestDaemonLockOpenFailureIsNotRunningInstance(t *testing.T) {
-	_, err := acquireDaemonLock(filepath.Join(t.TempDir(), "missing", "dae.lock"))
+	_, err := acquireDaemonLock(filepath.Join(t.TempDir(), "missing", "kaguya.lock"))
 	if !errors.Is(err, os.ErrNotExist) || strings.Contains(err.Error(), "already running") {
 		t.Fatalf("misreported lock failure: %v", err)
 	}

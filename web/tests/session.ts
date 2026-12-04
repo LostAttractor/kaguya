@@ -12,7 +12,7 @@ import { apiTarget } from "../tooling/api-target.ts";
 import { cdp } from "./cdp.ts";
 
 const exec = promisify(execFile);
-const temporary = await mkdtemp(join(tmpdir(), "dae-session-browser-"));
+const temporary = await mkdtemp(join(tmpdir(), "kaguya-session-browser-"));
 const children: ChildProcess[] = [];
 const root = join(temporary, "ca.pem"), key = join(temporary, "ca.key");
 const assets = join(temporary, "public");
@@ -39,7 +39,7 @@ function output(child: ChildProcess, pattern: RegExp, stderr = false): Promise<s
 let socket: WebSocket | undefined;
 try {
   await mkdir(assets);
-  await exec("openssl", ["req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:P-256", "-nodes", "-keyout", key, "-out", root, "-subj", "/CN=dae session browser CA", "-days", "1", "-addext", "basicConstraints=critical,CA:TRUE", "-addext", "keyUsage=critical,keyCertSign,cRLSign"]);
+  await exec("openssl", ["req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:P-256", "-nodes", "-keyout", key, "-out", root, "-subj", "/CN=Kaguya session browser CA", "-days", "1", "-addext", "basicConstraints=critical,CA:TRUE", "-addext", "keyUsage=critical,keyCertSign,cRLSign"]);
   const binary = join(temporary, "server");
   await exec("go", ["build", "-o", binary, "./internal/testutil/certbrowser"], { cwd: repo });
   const server = spawn(binary, [root, key, assets, "session"], { stdio: ["ignore", "pipe", "pipe"] });
@@ -51,7 +51,7 @@ try {
     const directory = join(assets, name);
     await mkdir(directory);
     const target = apiTarget(name === "same-site" || name === "cross-site" ? origins.direct : "");
-    await writeFile(join(directory, "dae-web.json"), JSON.stringify({ api_origin: target }));
+    await writeFile(join(directory, "kaguya-web.json"), JSON.stringify({ api_origin: target }));
     await writeFile(join(directory, "api.js"), apiModule);
     await writeFile(join(directory, "probe.js"), `
       import {request, certificateRequest, apiOrigin, errorStatus, errorMessage, HTTPError} from "./api.js";
@@ -63,13 +63,13 @@ try {
       window.checkCA = () => result(certificateRequest);
       window.publicProof = () => fetch(new URL("/api/certificate/tests/not-a-challenge", apiOrigin()), {mode: "cors", credentials: "omit", redirect: "error"}).then(response => response.status);
     `);
-    await writeFile(join(directory, "index.html"), '<!doctype html><title>dae session test</title><script type="module" src="/probe.js"></script>');
+    await writeFile(join(directory, "index.html"), '<!doctype html><title>kaguya session test</title><script type="module" src="/probe.js"></script>');
   }
 
   const profile = join(temporary, "profile"), database = join(profile, ".pki", "nssdb");
   await mkdir(database, { recursive: true });
   await exec("certutil", ["-N", "--empty-password", "-d", `sql:${database}`]);
-  await exec("certutil", ["-A", "-d", `sql:${database}`, "-n", "dae-session-test", "-t", "C,,", "-i", root]);
+  await exec("certutil", ["-A", "-d", `sql:${database}`, "-n", "kaguya-session-test", "-t", "C,,", "-i", root]);
   const browser = spawn(process.env.CHROMIUM || "chromium", ["--headless", "--disable-gpu", "--no-first-run", "--no-proxy-server", "--remote-debugging-port=0", `--user-data-dir=${join(profile, "browser")}`, "about:blank"], { stdio: ["ignore", "ignore", "pipe"], env: { ...process.env, HOME: profile, XDG_CONFIG_HOME: join(profile, "config"), XDG_CACHE_HOME: join(profile, "cache") } });
   children.push(browser);
   const endpoint = new URL(await output(browser, /DevTools listening on (ws:\/\/\S+)/, true));
@@ -98,7 +98,7 @@ try {
     assert.equal(result.ok, false, JSON.stringify(result));
     assert.equal(result.status, status, `error is readable, not a CORS/network failure: ${JSON.stringify(result)}`);
   };
-  const cookies = async () => (await call("Network.getCookies", { urls: Object.values(origins) })).cookies.filter(cookie => cookie.name === "__Host-dae-session");
+  const cookies = async () => (await call("Network.getCookies", { urls: Object.values(origins) })).cookies.filter(cookie => cookie.name === "__Host-kaguya-session");
 
   for (const name of ["direct", "same-site", "proxy"] as const) {
     for (const role of ["user", "admin"] as const) {
@@ -138,7 +138,7 @@ try {
   }
 
   await page("same-site");
-  await call("Network.setCookie", { url: origins.direct, name: "__Host-dae-session", value: "stale", secure: true, httpOnly: true, sameSite: "Strict", path: "/" });
+  await call("Network.setCookie", { url: origins.direct, name: "__Host-kaguya-session", value: "stale", secure: true, httpOnly: true, sameSite: "Strict", path: "/" });
   const stale = await request("/api/status");
   denied(stale, 401);
   assert.equal(stale.invalidSession, true, "same-site Web can identify an invalid session");

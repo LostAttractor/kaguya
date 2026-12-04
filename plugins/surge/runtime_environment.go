@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package surge
 
@@ -26,13 +27,13 @@ func scriptEnvironment() map[string]string {
 	}
 	env := map[string]string{
 		"system": runtime.GOOS, "language": strings.ReplaceAll(language, "_", "-"), "device-model": model,
-		"surge-version": "", "surge-build": "", "dae-runtime": compiledJSRuntime,
+		"surge-version": "", "surge-build": "", "kaguya-runtime": compiledJSRuntime,
 	}
 	if build, ok := debug.ReadBuildInfo(); ok {
-		env["dae-version"] = build.Main.Version
+		env["kaguya-version"] = build.Main.Version
 		for _, setting := range build.Settings {
 			if setting.Key == "vcs.revision" {
-				env["dae-build"] = setting.Value
+				env["kaguya-build"] = setting.Value
 			}
 		}
 	}

@@ -18,7 +18,7 @@ const (
 )
 
 // Drop counts the UDP datagrams this process discarded in one direction for
-// one reason, inside one outbound transport, or in dae's own UDP datapath and
+// one reason, inside one outbound transport, or in kaguya's own UDP datapath and
 // local sockets when transport is empty. Only the layer that discards a
 // datagram counts it; callers told of a drop, as by ErrPacketDropped, do not
 // count it again. A nil Drop counts nothing.

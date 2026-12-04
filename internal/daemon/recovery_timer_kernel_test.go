@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package daemon
 
@@ -15,9 +16,9 @@ import (
 	"github.com/cilium/ebpf"
 	"github.com/cilium/ebpf/asm"
 	"github.com/cilium/ebpf/link"
-	"github.com/daeuniverse/dae/common/consts"
-	"github.com/daeuniverse/dae/component/plugin"
-	"github.com/daeuniverse/dae/config"
+	"github.com/LostAttractor/kaguya/common/consts"
+	"github.com/LostAttractor/kaguya/component/plugin"
+	"github.com/LostAttractor/kaguya/config"
 	"github.com/google/nftables"
 	"github.com/google/nftables/expr"
 	"github.com/vishvananda/netlink"
@@ -25,7 +26,7 @@ import (
 
 // Run alone with private PID, mount and network namespaces, /run and bpffs.
 func TestFailedRecoveryTimerPinsKernel(t *testing.T) {
-	if os.Geteuid() != 0 || os.Getenv("DAE_TEST_ISOLATED") != "1" {
+	if os.Geteuid() != 0 || os.Getenv("KAGUYA_TEST_ISOLATED") != "1" {
 		t.Skip("requires root in isolated PID, mount and network namespaces")
 	}
 	must := func(err error) {
@@ -34,14 +35,14 @@ func TestFailedRecoveryTimerPinsKernel(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if os.Getenv("DAE_TIMER_RECOVERY_CHILD") == "1" {
+	if os.Getenv("KAGUYA_TIMER_RECOVERY_CHILD") == "1" {
 		startup, err := OpenStartup()
 		must(err)
 		defer startup.Close()
-		path := os.Getenv("DAE_TIMER_RECOVERY_CONFIG")
+		path := os.Getenv("KAGUYA_TIMER_RECOVERY_CONFIG")
 		conf, dirs, err := config.Load(path)
 		must(err)
-		resolver, err := InstallDefaultResolver(conf.Global.SoMarkFromDae, conf.Global.DNSResolver)
+		resolver, err := InstallDefaultResolver(conf.Global.SoMarkFromKaguya, conf.Global.DNSResolver)
 		must(err)
 		failure := errors.New("live plugin constructor failure")
 		definitions := map[string]plugin.Definition{"fixture": {
@@ -66,8 +67,8 @@ func TestFailedRecoveryTimerPinsKernel(t *testing.T) {
 	must(err)
 	must(netlink.LinkSetUp(loopback))
 	dir := t.TempDir()
-	t.Setenv("DAE_LOCATION_CACHE", dir)
-	configPath := filepath.Join(dir, "config.dae")
+	t.Setenv("KAGUYA_LOCATION_CACHE", dir)
+	configPath := filepath.Join(dir, "config.kaguya")
 	must(os.WriteFile(configPath, []byte("global { disable_waiting_network:true auto_config_kernel_parameter:true lan_interface:timer-lan0 }\nplugins { fixture {} }\nrouting { fallback:direct }\n"), 0600))
 	conn := &nftables.Conn{}
 	table := conn.AddTable(&nftables.Table{Family: nftables.TableFamilyINet, Name: "timer_recovery"})
@@ -94,7 +95,7 @@ func TestFailedRecoveryTimerPinsKernel(t *testing.T) {
 	must(err)
 	for attempt := range 2 {
 		command := exec.CommandContext(t.Context(), executable, "-test.run=^TestFailedRecoveryTimerPinsKernel$", "-test.v", "-test.timeout=45s")
-		command.Env = append(os.Environ(), "DAE_TIMER_RECOVERY_CHILD=1", "DAE_TIMER_RECOVERY_CONFIG="+configPath)
+		command.Env = append(os.Environ(), "KAGUYA_TIMER_RECOVERY_CHILD=1", "KAGUYA_TIMER_RECOVERY_CONFIG="+configPath)
 		output, err := command.CombinedOutput()
 		t.Logf("recovery attempt %d:\n%s", attempt+1, output)
 		must(err)

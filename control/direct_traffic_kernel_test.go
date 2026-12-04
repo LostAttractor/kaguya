@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
@@ -9,10 +10,10 @@ import (
 	"time"
 
 	"github.com/cilium/ebpf"
-	"github.com/daeuniverse/dae/api"
-	"github.com/daeuniverse/dae/common"
-	"github.com/daeuniverse/dae/common/consts"
-	"github.com/daeuniverse/dae/internal/routingabi"
+	"github.com/LostAttractor/kaguya/api"
+	"github.com/LostAttractor/kaguya/common"
+	"github.com/LostAttractor/kaguya/common/consts"
+	"github.com/LostAttractor/kaguya/internal/routingabi"
 	"golang.org/x/sys/unix"
 )
 
@@ -90,7 +91,7 @@ func TestKernelDirectTraffic(t *testing.T) {
 	query, _ := routingKernelPacket(client, resolver, consts.L4ProtoType_UDP)
 	reply, _ := routingKernelPacket(resolver, client, consts.L4ProtoType_UDP)
 	run(t, "lan_ingress_l2", query, 0, 7) // Captured DNS is not kernel direct.
-	run(t, "lan_egress_l2", reply, 0xdae0dae0, next)
+	run(t, "lan_egress_l2", reply, 0x4b475941, next)
 	check(t)
 
 	t.Run("observed inbound UDP", func(t *testing.T) {

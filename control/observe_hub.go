@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
@@ -14,10 +15,10 @@ import (
 	"time"
 
 	"github.com/cilium/ebpf"
-	"github.com/daeuniverse/dae/api"
-	"github.com/daeuniverse/dae/common/keylog"
-	"github.com/daeuniverse/dae/common/stats"
-	"github.com/daeuniverse/dae/config"
+	"github.com/LostAttractor/kaguya/api"
+	"github.com/LostAttractor/kaguya/common/keylog"
+	"github.com/LostAttractor/kaguya/common/stats"
+	"github.com/LostAttractor/kaguya/config"
 	log "github.com/sirupsen/logrus"
 )
 

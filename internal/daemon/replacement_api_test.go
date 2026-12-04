@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package daemon
 
@@ -15,19 +16,19 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/api"
-	"github.com/daeuniverse/dae/api/client"
-	"github.com/daeuniverse/dae/component/network"
-	"github.com/daeuniverse/dae/config"
-	"github.com/daeuniverse/dae/internal/apiserver"
-	"github.com/daeuniverse/dae/internal/handoff"
-	"github.com/daeuniverse/dae/internal/testutil"
+	"github.com/LostAttractor/kaguya/api"
+	"github.com/LostAttractor/kaguya/api/client"
+	"github.com/LostAttractor/kaguya/component/network"
+	"github.com/LostAttractor/kaguya/config"
+	"github.com/LostAttractor/kaguya/internal/apiserver"
+	"github.com/LostAttractor/kaguya/internal/handoff"
+	"github.com/LostAttractor/kaguya/internal/testutil"
 	"golang.org/x/sys/unix"
 )
 
 func TestExecutableOperationAuthenticationAndOwnership(t *testing.T) {
 	o := newOperations()
-	path := filepath.Join(t.TempDir(), "dae.sock")
+	path := filepath.Join(t.TempDir(), "kaguya.sock")
 	server, err := apiserver.Listen("unix", path)
 	if err != nil {
 		t.Fatal(err)

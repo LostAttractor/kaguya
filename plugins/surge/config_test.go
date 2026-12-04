@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/config"
-	"github.com/daeuniverse/dae/pkg/config_parser"
+	"github.com/LostAttractor/kaguya/config"
+	"github.com/LostAttractor/kaguya/pkg/config_parser"
 )
 
 func TestSurgeHTTPPolicyDependencies(t *testing.T) {
@@ -188,7 +188,7 @@ two'
     expanded { link: 'file:expanded' }
     empty_arguments { link: 'file:empty' arguments {} }
     simple: 'file:simple'
-    'file:///var/lib/dae/anonymous'
+    'file:///var/lib/kaguya/anonymous'
   }
   module { 'http://example.com/another.sgmodule' }
  }
@@ -212,7 +212,7 @@ routing { fallback: direct }
 		{Name: "expanded", Link: "file:expanded"},
 		{Name: "empty_arguments", Link: "file:empty"},
 		{Name: "simple", Link: "file:simple"},
-		{Link: "file:///var/lib/dae/anonymous"},
+		{Link: "file:///var/lib/kaguya/anonymous"},
 		{Link: "http://example.com/another.sgmodule"},
 	}
 	if !reflect.DeepEqual(decodedSurge(t, conf).Modules, want) {

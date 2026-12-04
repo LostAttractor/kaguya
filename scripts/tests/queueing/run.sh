@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs one queueing experiment as root: the client namespace plays the LAN,
-# dae and the router's WAN qdisc; the server namespace relays and reflects.
+# kaguya and the router's WAN qdisc; the server namespace relays and reflects.
 #
 #   run.sh TEST_BINARY LABEL [NAME=VALUE...]
 #
@@ -16,7 +16,7 @@
 #   LAN_RATE=           replies reach the LAN host through transparent sockets,
 #                       on the client's loopback shaped to this rate (tc units)
 #                       until the load stops; unset, the test takes them
-#   OUT=/tmp/dae-queueing  where LABEL.json, LABEL.tc and LABEL.nstat are
+#   OUT=/tmp/kaguya-queueing  where LABEL.json, LABEL.tc and LABEL.nstat are
 #                       written; a run whose server namespace dropped UDP
 #                       fails and leaves no LABEL.json
 # The client and the server run on disjoint halves of the physical cores.
@@ -42,7 +42,7 @@ RATE=${RATE:-40mbit}
 RETURN_DELAY=${RETURN_DELAY:-90ms}
 CC=${CC:-bbr}
 ECN=${ECN:-0}
-OUT=${OUT:-/tmp/dae-queueing}
+OUT=${OUT:-/tmp/kaguya-queueing}
 mkdir -p "$OUT"
 
 # Without SMT siblings in common, so that neither side slows the other.
@@ -88,7 +88,7 @@ ip -n "$server" link set qexpb up
 ip netns exec "$client" sysctl -qw net.ipv4.tcp_wmem="4096 16384 655360" net.ipv4.tcp_ecn="$ECN"
 ip netns exec "$server" sysctl -qw net.ipv4.tcp_rmem="4096 131072 26214400"
 # tc's rtt keyword would set the target to rtt/20; netlink sets both.
-env DAE_QUEUE_EXP=1 QEXP_CAKE_DEV=qexpa QEXP_CAKE_RATE="$RATE" ip netns exec "$client" \
+env KAGUYA_QUEUE_EXP=1 QEXP_CAKE_DEV=qexpa QEXP_CAKE_RATE="$RATE" ip netns exec "$client" \
 	"$BIN" -test.run '^TestQueueingExperimentCake$' >/dev/null
 tins=$(ip netns exec "$client" tc -s qdisc show dev qexpa)
 best_effort() { awk -v row="$1" '$1 == row { print $3 }' <<<"$tins"; }
@@ -96,7 +96,7 @@ best_effort() { awk -v row="$1" '$1 == row { print $3 }' <<<"$tins"; }
 	{ echo "cake's Best Effort tin is not target 5ms interval 50ms:" >&2; echo "$tins" >&2; exit 1; }
 ip netns exec "$server" tc qdisc replace dev qexpb root netem delay "$RETURN_DELAY" limit 100000
 
-env DAE_QUEUE_EXP=1 QEXP_SERVER=10.77.0.2 ip netns exec "$server" taskset -c "$server_cpus" \
+env KAGUYA_QUEUE_EXP=1 QEXP_SERVER=10.77.0.2 ip netns exec "$server" taskset -c "$server_cpus" \
 	"$BIN" -test.run '^TestQueueingExperimentServer$' -test.timeout=$((minutes + 1))m >"$OUT/$LABEL.server.log" 2>&1 &
 pids+=($!)
 for _ in $(seq 50); do
@@ -104,7 +104,7 @@ for _ in $(seq 50); do
 	sleep 0.1
 done
 
-env DAE_QUEUE_EXP=1 QEXP_SERVER=10.77.0.2 QEXP_CAKE_DEV=qexpa QEXP_LAN_RATE="${LAN_RATE:-}" QEXP_OUT="$report.tmp" QEXP_RETURN_DELAY="$RETURN_DELAY" QEXP_LABEL="$LABEL" \
+env KAGUYA_QUEUE_EXP=1 QEXP_SERVER=10.77.0.2 QEXP_CAKE_DEV=qexpa QEXP_LAN_RATE="${LAN_RATE:-}" QEXP_OUT="$report.tmp" QEXP_RETURN_DELAY="$RETURN_DELAY" QEXP_LABEL="$LABEL" \
 	QEXP_RATE="$RATE" QEXP_CC="$CC" QEXP_ECN="$ECN" \
 	QEXP_BINARY="${QEXP_BINARY:-$(sha256sum "$BIN" | cut -d' ' -f1)}" ip netns exec "$client" taskset -c "$client_cpus" \
 	"$BIN" -test.run '^TestQueueingExperimentClient$' -test.timeout=${minutes}m >"$OUT/$LABEL.client.log" 2>&1 &

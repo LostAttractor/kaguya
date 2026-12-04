@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package resource
 
@@ -285,7 +286,7 @@ func TestCacheConcurrentPublicationAndPrune(t *testing.T) {
 		t.Fatalf("prune removed active/unrelated entries: %v", entries)
 	}
 	for _, entry := range entries {
-		if strings.HasPrefix(entry.Name(), ".dae-") {
+		if strings.HasPrefix(entry.Name(), ".kaguya-") {
 			t.Fatal("temporary file leak")
 		}
 	}

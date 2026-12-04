@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package daemon
 
@@ -9,17 +10,17 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/common/stats"
-	"github.com/daeuniverse/dae/component/settings"
-	"github.com/daeuniverse/dae/config"
-	"github.com/daeuniverse/dae/control"
+	"github.com/LostAttractor/kaguya/common/stats"
+	"github.com/LostAttractor/kaguya/component/settings"
+	"github.com/LostAttractor/kaguya/config"
+	"github.com/LostAttractor/kaguya/control"
 	"github.com/vishvananda/netlink"
 )
 
 // Run alone in a fresh process and mount/network namespace with writable bpffs;
 // daemon network namespace ownership lasts for the process lifetime.
 func TestDaemonReloadRefreshesAPIAddressesKernel(t *testing.T) {
-	if os.Getenv("DAE_TEST_ISOLATED") != "1" {
+	if os.Getenv("KAGUYA_TEST_ISOLATED") != "1" {
 		t.Skip("requires isolated network/mount namespaces and BPF privileges")
 	}
 	loopback, err := netlink.LinkByName("lo")
@@ -36,8 +37,8 @@ func TestDaemonReloadRefreshesAPIAddressesKernel(t *testing.T) {
 		_ = netlink.AddrDel(loopback, newAddress)
 	})
 	dir := t.TempDir()
-	t.Setenv("DAE_LOCATION_CACHE", dir)
-	path := filepath.Join(dir, "config.dae")
+	t.Setenv("KAGUYA_LOCATION_CACHE", dir)
+	path := filepath.Join(dir, "config.kaguya")
 	if err := os.WriteFile(path, []byte("global { disable_waiting_network:true }\napi { listen:'0.0.0.0:8081' }\nrouting { fallback:block }"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -45,7 +46,7 @@ func TestDaemonReloadRefreshesAPIAddressesKernel(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	resolver, err := InstallDefaultResolver(conf.Global.SoMarkFromDae, conf.Global.DNSResolver)
+	resolver, err := InstallDefaultResolver(conf.Global.SoMarkFromKaguya, conf.Global.DNSResolver)
 	if err != nil {
 		t.Fatal(err)
 	}

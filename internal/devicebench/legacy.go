@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package devicebench
 
@@ -11,11 +12,11 @@ import (
 	"io"
 	"net"
 
-	"github.com/daeuniverse/dae/pkg/outbound/ciphers"
-	"github.com/daeuniverse/dae/pkg/outbound/protocol/shadowsocks"
-	"github.com/daeuniverse/dae/pkg/outbound/protocol/shadowsocks_stream"
-	"github.com/daeuniverse/dae/pkg/outbound/protocol/vmess"
-	ssr "github.com/daeuniverse/dae/pkg/outbound/transport/shadowsocksr/proto"
+	"github.com/LostAttractor/kaguya/pkg/outbound/ciphers"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol/shadowsocks"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol/shadowsocks_stream"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol/vmess"
+	ssr "github.com/LostAttractor/kaguya/pkg/outbound/transport/shadowsocksr/proto"
 )
 
 const (
@@ -28,7 +29,7 @@ const (
 type legacySession func(net.Conn) (net.Conn, error)
 
 func newLegacySession(profile string) (legacySession, error) {
-	const password = "dae in-memory benchmark"
+	const password = "kaguya in-memory benchmark"
 	switch profile {
 	case "ss":
 		conf := ciphers.AeadCiphersConf["aes-128-gcm"]

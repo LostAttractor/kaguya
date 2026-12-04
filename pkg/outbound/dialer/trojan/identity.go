@@ -1,6 +1,6 @@
 package trojan
 
-import "github.com/daeuniverse/dae/pkg/outbound/dialer"
+import "github.com/LostAttractor/kaguya/pkg/outbound/dialer"
 
 func (s *Trojan) ConnectionIdentity() string {
 	config := *s

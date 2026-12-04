@@ -1,4 +1,4 @@
-<!-- NOTE: Please read the contribution guidelines before submitting your patch, and ensure you followed them all: https://github.com/lostattractor/dae/blob/next/docs/en/development/contribute.md -->
+<!-- NOTE: Please read the contribution guidelines before submitting your patch, and ensure you followed them all: https://github.com/LostAttractor/kaguya/blob/main/docs/en/development/contribute.md -->
 
 ### Background
 

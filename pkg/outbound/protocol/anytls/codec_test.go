@@ -14,8 +14,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
-	"github.com/daeuniverse/dae/pkg/outbound/protocol"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol"
 )
 
 // Decode the peer wire independently of the production encoder.
@@ -48,7 +48,7 @@ func TestClientPreambleOnceAndUint16StreamFraming(t *testing.T) {
 		t.Fatal(err)
 	}
 	commands, ids, bodies := peerFrames(t, <-carrier.frames)
-	if !bytes.Equal(commands, []byte{cmdSettings, cmdSYN, cmdPSH}) || ids[0] != 0 || ids[1] != ids[2] || !bytes.HasPrefix(bodies[0], []byte("v=2\nclient=dae\n")) {
+	if !bytes.Equal(commands, []byte{cmdSettings, cmdSYN, cmdPSH}) || ids[0] != 0 || ids[1] != ids[2] || !bytes.HasPrefix(bodies[0], []byte("v=2\nclient=kaguya\n")) {
 		t.Fatalf("first carrier write commands=%v ids=%v", commands, ids)
 	}
 	if _, err := session.newStreamContext(context.Background(), "second.test:80"); err != nil {

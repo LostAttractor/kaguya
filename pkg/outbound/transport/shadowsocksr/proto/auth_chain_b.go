@@ -3,8 +3,8 @@ package proto
 import (
 	"sort"
 
-	"github.com/daeuniverse/dae/pkg/outbound/common"
-	"github.com/daeuniverse/dae/pkg/outbound/transport/shadowsocksr/internal/crypto"
+	"github.com/LostAttractor/kaguya/pkg/outbound/common"
+	"github.com/LostAttractor/kaguya/pkg/outbound/transport/shadowsocksr/internal/crypto"
 )
 
 func NewAuthChainB() IProtocol {

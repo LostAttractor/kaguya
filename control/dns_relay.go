@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
@@ -15,15 +16,15 @@ import (
 	"sync"
 	"time"
 
-	"github.com/daeuniverse/dae/api"
-	"github.com/daeuniverse/dae/common"
-	"github.com/daeuniverse/dae/common/consts"
-	"github.com/daeuniverse/dae/common/netutils"
-	"github.com/daeuniverse/dae/common/resource"
-	"github.com/daeuniverse/dae/component/outbound"
-	"github.com/daeuniverse/dae/component/outbound/dialer"
-	"github.com/daeuniverse/dae/component/plugin"
-	"github.com/daeuniverse/dae/pkg/outbound/pool"
+	"github.com/LostAttractor/kaguya/api"
+	"github.com/LostAttractor/kaguya/common"
+	"github.com/LostAttractor/kaguya/common/consts"
+	"github.com/LostAttractor/kaguya/common/netutils"
+	"github.com/LostAttractor/kaguya/common/resource"
+	"github.com/LostAttractor/kaguya/component/outbound"
+	"github.com/LostAttractor/kaguya/component/outbound/dialer"
+	"github.com/LostAttractor/kaguya/component/plugin"
+	"github.com/LostAttractor/kaguya/pkg/outbound/pool"
 	dns "github.com/miekg/dns"
 	log "github.com/sirupsen/logrus"
 )
@@ -77,7 +78,7 @@ func (r *dnsRelay) Close() error {
 }
 
 // scopedDNSDestination binds a link-local IPv6 DNS target to the trusted host
-// interface index captured by eBPF. Ingress sockets inside daeNetns report the
+// interface index captured by eBPF. Ingress sockets inside kaguyaNetns report the
 // netkit peer's scope rather than the host link, so override replaces it.
 func scopedDNSDestination(dst netip.AddrPort, ifindex uint32, override bool) netip.AddrPort {
 	if ifindex == 0 || !dst.IsValid() || !dst.Addr().Is6() || !dst.Addr().IsLinkLocalUnicast() {
@@ -163,7 +164,7 @@ func (c *ControlPlane) dnsRequest(wire []byte, network string, src, dst netip.Ad
 func (c *ControlPlane) dnsEgress(group *outbound.DialerGroup, path *dialer.Dialer, direct bool, mark uint32) string {
 	if direct {
 		if mark == 0 {
-			mark = c.soMarkFromDae
+			mark = c.soMarkFromKaguya
 		}
 		return "direct/" + strconv.FormatUint(uint64(mark), 10)
 	}

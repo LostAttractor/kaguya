@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package cmd
 
@@ -17,7 +18,7 @@ func TestRunArgumentsAfterConfigRepair(t *testing.T) {
 			if err := command.ParseFlags(args); err != nil {
 				t.Fatal(err)
 			}
-			cfgFile = "repaired config.dae"
+			cfgFile = "repaired config.kaguya"
 			launch := commandArguments(command)
 			if launch[0] != "run" {
 				t.Fatalf("subcommand: %v", launch)
@@ -26,7 +27,7 @@ func TestRunArgumentsAfterConfigRepair(t *testing.T) {
 			if err := candidate.ParseFlags(launch[1:]); err != nil {
 				t.Fatal(err)
 			}
-			if cfgFile != "repaired config.dae" || !disableAuthSudo || disableTimestamp || logFile != "--config" || logFileMaxSize != 17 {
+			if cfgFile != "repaired config.kaguya" || !disableAuthSudo || disableTimestamp || logFile != "--config" || logFileMaxSize != 17 {
 				t.Fatalf("candidate arguments changed effective options: %v", launch)
 			}
 		})
@@ -50,7 +51,7 @@ func TestRunValidatesFlagsBeforeElevation(t *testing.T) {
 	cmd = newRunCommand(nil)
 	cmd.SetOut(io.Discard)
 	cmd.SetErr(io.Discard)
-	cmd.SetArgs([]string{"-c", "config.dae", "--logfile-maxsize", "-1"})
+	cmd.SetArgs([]string{"-c", "config.kaguya", "--logfile-maxsize", "-1"})
 	if err := cmd.Execute(); err == nil || !strings.Contains(err.Error(), "logfile-maxsize") {
 		t.Fatalf("expected negative logfile-maxsize error, got %v", err)
 	}
@@ -58,7 +59,7 @@ func TestRunValidatesFlagsBeforeElevation(t *testing.T) {
 	cmd = newRunCommand(nil)
 	cmd.SetOut(io.Discard)
 	cmd.SetErr(io.Discard)
-	cmd.SetArgs([]string{"-c", "config.dae", "--logfile-maxbackups", "-1"})
+	cmd.SetArgs([]string{"-c", "config.kaguya", "--logfile-maxbackups", "-1"})
 	if err := cmd.Execute(); err == nil || !strings.Contains(err.Error(), "logfile-maxbackups") {
 		t.Fatalf("expected negative logfile-maxbackups error, got %v", err)
 	}
@@ -66,7 +67,7 @@ func TestRunValidatesFlagsBeforeElevation(t *testing.T) {
 	cmd = newRunCommand(nil)
 	cmd.SetOut(io.Discard)
 	cmd.SetErr(io.Discard)
-	cmd.SetArgs([]string{"config.dae"})
+	cmd.SetArgs([]string{"config.kaguya"})
 	if err := cmd.Execute(); err == nil {
 		t.Fatal("expected unexpected positional argument error")
 	}

@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package kernel
 
 import (
 	"fmt"
 
-	internal "github.com/daeuniverse/dae/pkg/ebpf_internal"
+	internal "github.com/LostAttractor/kaguya/pkg/ebpf_internal"
 )
 
-// CheckVersion verifies that the running kernel meets dae's minimum requirement.
+// CheckVersion verifies that the running kernel meets kaguya's minimum requirement.
 func CheckVersion() error {
 	version, err := internal.KernelVersion()
 	if err != nil {

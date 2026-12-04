@@ -660,7 +660,7 @@ export function UnifiedInspectorContent({
     setKeylogBusy(true);
     setExportError(null);
     try {
-      const filename = keylogFilter.flow_id ? `dae-flow-${flowID}.keylog` : `dae-exchange-${exchangeId}.keylog`;
+      const filename = keylogFilter.flow_id ? `kaguya-flow-${flowID}.keylog` : `kaguya-exchange-${exchangeId}.keylog`;
       await downloadKeylog(keylogFilter, filename);
     } catch (err) {
       setExportError({ title: "Keylog export failed", description: errorMessage(err) });
@@ -710,7 +710,7 @@ export function UnifiedInspectorContent({
         : buildRawHttpRequest(activeExchange, detail?.request_headers ?? [], bodyData?.request);
     try {
       if (message instanceof Blob) {
-        triggerBlobDownload(message, `dae-request-${activeExchange.id}.http`);
+        triggerBlobDownload(message, `kaguya-request-${activeExchange.id}.http`);
         return;
       }
       await navigator.clipboard.writeText(message);

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package settings
 
@@ -13,7 +14,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/daeuniverse/dae/common/selector"
+	"github.com/LostAttractor/kaguya/common/selector"
 )
 
 func savedPath(name string) *selector.Path {
@@ -230,7 +231,7 @@ func TestStoreSaveFailurePreservesState(t *testing.T) {
 		}
 		assertOriginal(s)
 	}
-	temps, err := filepath.Glob(filepath.Join(filepath.Dir(path), ".dae-*"))
+	temps, err := filepath.Glob(filepath.Join(filepath.Dir(path), ".kaguya-*"))
 	if err != nil || len(temps) != 0 {
 		t.Fatalf("failed save left temporary files: %v, %v", temps, err)
 	}

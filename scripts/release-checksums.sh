@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 set -euo pipefail
 if [[ $# != 1 ]]; then
     echo "usage: $0 BINARY" >&2

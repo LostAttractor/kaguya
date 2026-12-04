@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
-#ifndef DAE_ROUTING_POLICY_H
-#define DAE_ROUTING_POLICY_H
+/* Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net> */
+#ifndef KAGUYA_ROUTING_POLICY_H
+#define KAGUYA_ROUTING_POLICY_H
 
 #include "routing_abi.h"
 
@@ -67,4 +68,4 @@ enum route_step_result route_apply(struct route_state *state,
 				   const struct route_params *params,
 				   __u32 action_word, __u32 mark, __u32 rule_id);
 
-#endif /* DAE_ROUTING_POLICY_H */
+#endif /* KAGUYA_ROUTING_POLICY_H */

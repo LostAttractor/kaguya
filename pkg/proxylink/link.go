@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 // Package proxylink handles the textual conventions shared by proxy links,
 // subscriptions and named upstreams. It has no runtime or daemon dependencies.

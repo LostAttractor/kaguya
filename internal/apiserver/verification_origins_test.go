@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package apiserver
 
@@ -14,11 +15,11 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/daeuniverse/dae/api"
-	"github.com/daeuniverse/dae/api/client"
-	"github.com/daeuniverse/dae/component/ca"
-	mitmverify "github.com/daeuniverse/dae/component/mitm/verify"
-	"github.com/daeuniverse/dae/component/plugin"
+	"github.com/LostAttractor/kaguya/api"
+	"github.com/LostAttractor/kaguya/api/client"
+	"github.com/LostAttractor/kaguya/component/ca"
+	mitmverify "github.com/LostAttractor/kaguya/component/mitm/verify"
+	"github.com/LostAttractor/kaguya/component/plugin"
 )
 
 func TestVerificationOriginsWithAPIHandler(t *testing.T) {

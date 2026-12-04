@@ -1,6 +1,7 @@
 //go:build linux && surge_nodejs
 
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package nodejs
 
@@ -12,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	surgeapi "github.com/daeuniverse/dae/plugins/surge/api"
-	"github.com/daeuniverse/dae/plugins/surge/internal/processgroup"
+	surgeapi "github.com/LostAttractor/kaguya/plugins/surge/api"
+	"github.com/LostAttractor/kaguya/plugins/surge/internal/processgroup"
 )
 
 func waitPoolStats(t *testing.T, p *Pool, ready func(surgeapi.NodeJSRuntimeStatus) bool) surgeapi.NodeJSRuntimeStatus {

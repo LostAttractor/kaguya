@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package jq
 
@@ -17,8 +18,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/pkg/membuffer"
-	"github.com/daeuniverse/dae/plugins/surge/internal/processgroup"
+	"github.com/LostAttractor/kaguya/pkg/membuffer"
+	"github.com/LostAttractor/kaguya/plugins/surge/internal/processgroup"
 )
 
 func init() {
@@ -85,7 +86,7 @@ func testPool(tb testing.TB) *Pool {
 }
 
 func TestPoolStartsWorkerAfterExecutableReplacement(t *testing.T) {
-	const fixture = "DAE_TEST_JQ_REPLACED_IMAGE"
+	const fixture = "KAGUYA_TEST_JQ_REPLACED_IMAGE"
 	if os.Getenv(fixture) == "1" {
 		pool := testPool(t)
 		result, err := pool.Apply(t.Context(), ".value += 1", []byte(`{"value":2}`), 1024, membuffer.NewBudget(4096))

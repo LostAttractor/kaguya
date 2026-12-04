@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package ca
 
@@ -37,7 +38,7 @@ func TestCARejectsSpecialFiles(t *testing.T) {
 			// Isolate a blocking regression so the test can kill it cleanly.
 			ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
 			cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestCARejectsSpecialFilesChild$")
-			cmd.Env = append(os.Environ(), "DAE_TEST_FIFO_CERT="+certPath, "DAE_TEST_FIFO_KEY="+keyPath)
+			cmd.Env = append(os.Environ(), "KAGUYA_TEST_FIFO_CERT="+certPath, "KAGUYA_TEST_FIFO_KEY="+keyPath)
 			output, err := cmd.CombinedOutput()
 			cancel()
 			if err != nil {
@@ -48,11 +49,11 @@ func TestCARejectsSpecialFiles(t *testing.T) {
 }
 
 func TestCARejectsSpecialFilesChild(t *testing.T) {
-	cert := os.Getenv("DAE_TEST_FIFO_CERT")
+	cert := os.Getenv("KAGUYA_TEST_FIFO_CERT")
 	if cert == "" {
 		t.Skip("subprocess helper")
 	}
-	if _, err := Load(cert, os.Getenv("DAE_TEST_FIFO_KEY")); err == nil || !strings.Contains(err.Error(), "not a regular file") {
+	if _, err := Load(cert, os.Getenv("KAGUYA_TEST_FIFO_KEY")); err == nil || !strings.Contains(err.Error(), "not a regular file") {
 		t.Fatalf("expected non-regular-file rejection: %v", err)
 	}
 }

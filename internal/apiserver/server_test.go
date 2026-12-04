@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package apiserver
 
@@ -133,7 +134,7 @@ func TestUnixListenerPreservesNonSocketPath(t *testing.T) {
 }
 
 func TestCloseDoesNotRemoveReplacementSocket(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "dae.sock")
+	path := filepath.Join(t.TempDir(), "kaguya.sock")
 	first, err := Listen("unix", path)
 	if err != nil {
 		t.Fatal(err)
@@ -157,7 +158,7 @@ func TestReloadDrainsBothTransports(t *testing.T) {
 		t.Run(network, func(t *testing.T) {
 			address := "127.0.0.1:0"
 			if network == "unix" {
-				address = filepath.Join(t.TempDir(), "dae.sock")
+				address = filepath.Join(t.TempDir(), "kaguya.sock")
 			}
 			server, err := Listen(network, address)
 			if err != nil {

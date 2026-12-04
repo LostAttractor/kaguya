@@ -2,7 +2,7 @@
 export type ColorModePreference = "system" | "light" | "dark";
 export type ResolvedColorMode = "light" | "dark";
 
-const STORAGE_KEY = "dae.colorMode";
+const STORAGE_KEY = "kaguya.colorMode";
 const listeners = new Set<() => void>();
 
 let currentPreference: ColorModePreference = "system";

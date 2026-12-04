@@ -2359,13 +2359,13 @@ describe("topology path correlation", () => {
           download_rate_bps: 100_000 * (6 - i),
         }),
       ),
-      makeNode("src:proc:dae", "source", "process", "dae", { active_flows: 2, download_rate_bps: 50_000 }),
+      makeNode("src:proc:kaguya", "source", "process", "kaguya", { active_flows: 2, download_rate_bps: 50_000 }),
       makeNode("out:direct", "outbound", "direct", "direct", { active_flows: 32 }),
       makeNode("dst:domain:cdn.example", "destination", "domain", "cdn.example", { active_flows: 32 }),
     ];
     const lanAndLocalEdges: TopologyEdge[] = [
       ...Array.from({ length: 6 }, (_, i) => makeEdge(`src:dev:02:00:00:00:00:0${i + 1}`, "out:direct")),
-      makeEdge("src:proc:dae", "out:direct"),
+      makeEdge("src:proc:kaguya", "out:direct"),
       makeEdge("out:direct", "dst:domain:cdn.example"),
     ];
     const stemLayout = computeTopologyLayout({ nodes: lanAndLocalNodes, edges: lanAndLocalEdges });
@@ -3273,7 +3273,7 @@ describe("rendering bug fixes (#122: zero disconnected trunks, site_subframe cle
     const lan = Array.from({ length: 8 }, (_, i) => makeNode(`src:lan:${i}`, "source", "device", `LanDev${i}`, { origin: "lan" }));
     const local = [
       makeNode("src:local:dns", "source", "process", "coredns", { origin: "local" }),
-      makeNode("src:local:dae", "source", "process", "dae", { origin: "local" }),
+      makeNode("src:local:kaguya", "source", "process", "kaguya", { origin: "local" }),
     ];
     const rules = ["r1", "r2", "r3", "r4", "r5"].map(r => makeNode(`pol:${r}`, "policy", "rule", `rule(${r})`));
     const hubs = [
@@ -4466,7 +4466,7 @@ describe("Phase D: LAN/WAN interface zoning, expandable Linux bridge ports, inbo
       active_flows: 2,
       download_rate_bps: 50_000,
     });
-    const localProc = makeNode("src:proc:dae", "source", "process", "dae", {
+    const localProc = makeNode("src:proc:kaguya", "source", "process", "kaguya", {
       origin: "local",
       active_flows: 6,
       download_rate_bps: 300_000,

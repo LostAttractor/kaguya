@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
@@ -7,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/cilium/ebpf"
-	"github.com/daeuniverse/dae/common/consts"
+	"github.com/LostAttractor/kaguya/common/consts"
 )
 
 func TestRuntimeRejectsSocketMarkChangeBeforeKernelPreparation(t *testing.T) {
@@ -15,13 +16,13 @@ func TestRuntimeRejectsSocketMarkChangeBeforeKernelPreparation(t *testing.T) {
 	// Represent a loaded generation without creating kernel resources: a
 	// rejected candidate must return before touching any shared map or BPF API.
 	r.shared = map[string]*ebpf.Map{"loaded": nil}
-	r.soMarkFromDae = 0x100
+	r.soMarkFromKaguya = 0x100
 	if err := r.CheckSocketMark(0x100); err != nil {
 		t.Fatalf("unchanged mark rejected: %v", err)
 	}
 	for _, mark := range []uint32{0, 0x200, consts.TproxyMark} {
 		err := r.CheckSocketMark(mark)
-		if err == nil || !strings.Contains(err.Error(), "so_mark_from_dae") {
+		if err == nil || !strings.Contains(err.Error(), "so_mark_from_kaguya") {
 			t.Fatalf("changed/reserved mark accepted: %v", err)
 		}
 		_, prepareErr := prepareBPF(t.Context(), r, mark, nil, false)

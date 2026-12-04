@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package subscription
 
@@ -15,7 +16,7 @@ import (
 
 func TestRedactURLPreservesLocalFilePaths(t *testing.T) {
 	for _, test := range []struct{ source, want string }{
-		{"flowercloud:file:///run/secrets/dae/subscription/flowercloud", "flowercloud:file:///run/secrets/dae/subscription/flowercloud"},
+		{"flowercloud:file:///run/secrets/kaguya/subscription/flowercloud", "flowercloud:file:///run/secrets/kaguya/subscription/flowercloud"},
 		{"local:file:secrets/nodes.sub?token=private#fragment", "local:file:secrets/nodes.sub"},
 		{"file://user:password@/run/secrets/nodes%20name.sub?token=private#fragment", "file:///run/secrets/nodes%20name.sub"},
 		{"file:///run/secrets/nodes%0A.sub", "file:///run/secrets/nodes%0A.sub"},

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package apiserver
 
@@ -14,10 +15,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/daeuniverse/dae/api/client"
-	"github.com/daeuniverse/dae/common/persist"
-	"github.com/daeuniverse/dae/component/plugin"
-	"github.com/daeuniverse/dae/internal/testutil"
+	"github.com/LostAttractor/kaguya/api/client"
+	"github.com/LostAttractor/kaguya/common/persist"
+	"github.com/LostAttractor/kaguya/component/plugin"
+	"github.com/LostAttractor/kaguya/internal/testutil"
 )
 
 type pluginActionFunc func(context.Context, string, string, jsonv1.RawMessage) (plugin.ActionResult, error)
@@ -82,7 +83,7 @@ func TestPluginActionAPIValidationAndErrors(t *testing.T) {
 			r := httptest.NewRequest("POST", "https://192.0.2.1:8081/api/plugins/personal/actions/"+test.action, strings.NewReader(test.body))
 			var local net.Addr = &net.TCPAddr{IP: net.ParseIP("192.0.2.1"), Port: 8081}
 			if test.unix {
-				local = &net.UnixAddr{Name: "dae.sock", Net: "unix"}
+				local = &net.UnixAddr{Name: "kaguya.sock", Net: "unix"}
 			}
 			ctx, cancel := context.WithCancel(context.WithValue(t.Context(), http.LocalAddrContextKey, local))
 			defer cancel()
@@ -96,7 +97,7 @@ func TestPluginActionAPIValidationAndErrors(t *testing.T) {
 				r.Header.Set("Content-Type", "application/json")
 			}
 			if test.marker != "" {
-				r.Header.Set("X-Dae-API", test.marker)
+				r.Header.Set("X-Kaguya-API", test.marker)
 			}
 			if test.key != "" {
 				r.Header.Set("Authorization", "Bearer "+test.key)

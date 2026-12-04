@@ -104,7 +104,7 @@ def main():
         run(prefix + [str(binary), "-test.run=" + test, "-test.timeout=30s"], name + "-functional", failure)
         print(f"{name}: required (mutation detected)", flush=True)
 
-    kernel_binary = build("kernel-tests", {}, "./control/kern/tests", "dae_bpf_tests")
+    kernel_binary = build("kernel-tests", {}, "./control/kern/tests", "kaguya_bpf_tests")
     kernel_variants = {
         "kernel-full": (None, None, "Test(ReloadPendingSYNAndConsumedHandoff|ReloadInvalidatesUnboundUDPCache|DirectTCPSynReplacesPreviousRoute)$", None),
         "no-syn-handoff": ("if (tcp_handoff_live(key, tcp->seq, route_epoch, true))", "if (false && tcp_handoff_live(key, tcp->seq, route_epoch, true))", "TestReloadPendingSYNAndConsumedHandoff$", "TCP verdict=2"),
@@ -118,7 +118,7 @@ def main():
             (directory / "tproxy.c").write_text(replace((directory / "tproxy.c").read_text(), old, new))
         obj = directory / "variant.o"
         run([os.environ.get("CLANG", "clang"), "-O2", "-g", "-target", "bpfel", "-mcpu=v1", "-Wall", "-Werror", *capacity_flags, "-I", str(root / "kern"), "-c", str(directory / "tests/bpf_test.c"), "-o", str(obj)], name + "-compile")
-        run(prefix + [f"DAE_BPF_TEST_OBJECT={obj}", str(kernel_binary), "-test.run=^" + test, "-test.timeout=60s"], name + "-functional", failure)
+        run(prefix + [f"KAGUYA_BPF_TEST_OBJECT={obj}", str(kernel_binary), "-test.run=^" + test, "-test.timeout=60s"], name + "-functional", failure)
         print(f"{name}: {'required (mutation detected)' if failure else 'PASS'}", flush=True)
 
     samples = {}

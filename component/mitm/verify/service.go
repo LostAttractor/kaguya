@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 // Package mitmverify verifies transparent MITM using virtual HTTPS destinations
 // answered locally by the interception plugin, without an upstream service.
@@ -13,11 +14,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/daeuniverse/dae/api"
-	"github.com/daeuniverse/dae/component/plugin"
+	"github.com/LostAttractor/kaguya/api"
+	"github.com/LostAttractor/kaguya/component/plugin"
 )
 
-const InstanceID = "dae-mitm-test"
+const InstanceID = "kaguya-mitm-test"
 
 const DefaultIPv4 = "203.0.113.254"
 const DefaultIPv6 = "2001:db8:ffff::254"

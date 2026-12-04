@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package dnsrouter
 
@@ -8,8 +9,8 @@ import (
 	"net/netip"
 	"testing"
 
-	"github.com/daeuniverse/dae/common/netutils"
-	policy "github.com/daeuniverse/dae/plugins/dns-router/policy"
+	"github.com/LostAttractor/kaguya/common/netutils"
+	policy "github.com/LostAttractor/kaguya/plugins/dns-router/policy"
 	dns "github.com/miekg/dns"
 )
 

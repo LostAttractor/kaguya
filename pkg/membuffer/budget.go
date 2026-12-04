@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 // Package membuffer provides budgeted byte storage with explicit ownership.
 // Budgets are supplied by callers; this package has no process-wide defaults or

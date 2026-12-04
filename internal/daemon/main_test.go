@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package daemon
 
@@ -8,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/daeuniverse/dae/internal/testutil"
+	"github.com/LostAttractor/kaguya/internal/testutil"
 )
 
 func TestMain(m *testing.M) {
@@ -24,7 +25,7 @@ func TestRunRequiresStartupResources(t *testing.T) {
 
 func testStartup(t *testing.T) *Startup {
 	t.Helper()
-	lock, err := acquireDaemonLock(filepath.Join(t.TempDir(), "dae.lock"))
+	lock, err := acquireDaemonLock(filepath.Join(t.TempDir(), "kaguya.lock"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package clientset
 
@@ -12,11 +13,11 @@ import (
 )
 
 func TestKernelTransactionRestoresActualSnapshots(t *testing.T) {
-	if os.Getenv("DAE_TEST_NETFILTER") != "1" {
+	if os.Getenv("KAGUYA_TEST_NETFILTER") != "1" {
 		t.Skip("requires an isolated network namespace with CAP_NET_ADMIN")
 	}
-	const ipset = "dae_transaction"
-	const first, second = "inet/dae_transaction/first", "inet/dae_transaction/second"
+	const ipset = "kaguya_transaction"
+	const first, second = "inet/kaguya_transaction/first", "inet/kaguya_transaction/second"
 	table, _, _ := nftTarget(first)
 	conn := &nftables.Conn{}
 	t.Cleanup(func() { _ = netlink.IpsetDestroy(ipset); conn.DelTable(table); _ = conn.Flush() })
@@ -69,7 +70,7 @@ func TestKernelTransactionRestoresActualSnapshots(t *testing.T) {
 	if err := conn.Flush(); err != nil {
 		t.Fatal(err)
 	}
-	tx, err = Prepare([]Target{{IPSet: ipset, NFTSet: first, Members: [][6]byte{next}}, {NFTSet: "inet/dae_transaction/limited", Members: [][6]byte{old, next}}})
+	tx, err = Prepare([]Target{{IPSet: ipset, NFTSet: first, Members: [][6]byte{next}}, {NFTSet: "inet/kaguya_transaction/limited", Members: [][6]byte{old, next}}})
 	if err != nil {
 		t.Fatal(err)
 	}

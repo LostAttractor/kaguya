@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package surge
 
@@ -13,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/pkg/membuffer"
+	"github.com/LostAttractor/kaguya/pkg/membuffer"
 )
 
 // Minimal fixtures exercise jq language features independently of third-party modules.
@@ -96,7 +97,7 @@ func TestBodyRewriteWarnsForUnsupportedAndInvalidFilters(t *testing.T) {
 		}
 	}
 
-	t.Setenv("DAE_BODY_REWRITE_SECRET", "must not be exposed")
+	t.Setenv("KAGUYA_BODY_REWRITE_SECRET", "must not be exposed")
 	rule := testBodyRewrite(t, "env")
 	body, err := rule.Apply(context.Background(), []byte(`{}`), 1024, testBodyMemory)
 	if err != nil {

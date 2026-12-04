@@ -1,6 +1,7 @@
 //go:build cgo && !surge_nodejs
 
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package surge
 
@@ -9,11 +10,11 @@ import (
 	"runtime"
 	"testing"
 
-	"github.com/daeuniverse/dae/internal/testutil"
+	"github.com/LostAttractor/kaguya/internal/testutil"
 )
 
 func init() {
-	if os.Getenv("DAE_QEMU_TEST_WORKER") == "1" {
+	if os.Getenv("KAGUYA_QEMU_TEST_WORKER") == "1" {
 		// Package initialization runs on the initial thread. Pin it before
 		// main can migrate, then keep it parked throughout the test run.
 		runtime.LockOSThread()
@@ -22,7 +23,7 @@ func init() {
 
 func TestMain(m *testing.M) {
 	testutil.InstallOfflineResolver()
-	if os.Getenv("DAE_QEMU_TEST_WORKER") != "1" {
+	if os.Getenv("KAGUYA_QEMU_TEST_WORKER") != "1" {
 		os.Exit(m.Run())
 	}
 	// Some qemu-user targets return ENOMEM for every page in musl's

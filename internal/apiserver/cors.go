@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 package apiserver
 
 import (
 	"net/http"
 	"strings"
 
-	"github.com/daeuniverse/dae/api"
+	"github.com/LostAttractor/kaguya/api"
 )
 
 func validOrigin(r *http.Request) bool {
@@ -53,7 +54,7 @@ func (s *Handler) webOriginAllowed(raw string) bool {
 func proxyRequest(r *http.Request) bool {
 	for name := range r.Header {
 		name = strings.ToLower(name)
-		if name == "x-dae-proxy" || name == "forwarded" || name == "x-real-ip" || strings.HasPrefix(name, "x-forwarded-") {
+		if name == "x-kaguya-proxy" || name == "forwarded" || name == "x-real-ip" || strings.HasPrefix(name, "x-forwarded-") {
 			return true
 		}
 	}
@@ -111,8 +112,8 @@ func (s *Handler) prepareRequest(w http.ResponseWriter, r *http.Request) bool {
 		return false
 	}
 	mutation := r.Method == http.MethodPut || r.Method == http.MethodDelete || r.Method == http.MethodPost
-	if mutation && (strings.HasPrefix(r.URL.Path, "/api/") || len(r.CookiesNamed(sessionCookieName)) != 0) && r.Header.Get("X-Dae-API") != "1" {
-		apiError(w, 403, "changes require X-Dae-API: 1")
+	if mutation && (strings.HasPrefix(r.URL.Path, "/api/") || len(r.CookiesNamed(sessionCookieName)) != 0) && r.Header.Get("X-Kaguya-API") != "1" {
+		apiError(w, 403, "changes require X-Kaguya-API: 1")
 		return false
 	}
 	return true
@@ -130,7 +131,7 @@ func (s *Handler) preflight(w http.ResponseWriter, r *http.Request) {
 				apiError(w, 403, "API credentials require HTTPS")
 				return
 			}
-		case "", "content-type", "last-event-id", "x-dae-api", "x-dae-mitm":
+		case "", "content-type", "last-event-id", "x-kaguya-api", "x-kaguya-mitm":
 		default:
 			apiError(w, 403, "unsupported request header")
 			return
@@ -144,7 +145,7 @@ func (s *Handler) preflight(w http.ResponseWriter, r *http.Request) {
 	}
 	// Preflight never authenticates; the actual request independently checks its key, cookie or LAN identity.
 	w.Header().Set("Access-Control-Allow-Methods", "GET, HEAD, POST, PUT, DELETE")
-	w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type, Last-Event-ID, X-Dae-API, X-Dae-MITM")
+	w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type, Last-Event-ID, X-Kaguya-API, X-Kaguya-MITM")
 	w.Header().Add("Vary", "Access-Control-Request-Headers")
 	w.Header().Add("Vary", "Access-Control-Request-Method")
 	w.WriteHeader(http.StatusNoContent)

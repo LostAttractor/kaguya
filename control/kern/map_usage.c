@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 #include "vmlinux_include.h"
 #include "headers/bpf_helpers.h"
 

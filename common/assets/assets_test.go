@@ -12,8 +12,8 @@ import (
 	"time"
 
 	"github.com/adrg/xdg"
-	"github.com/daeuniverse/dae/common/consts"
-	"github.com/daeuniverse/dae/common/resource"
+	"github.com/LostAttractor/kaguya/common/consts"
+	"github.com/LostAttractor/kaguya/common/resource"
 )
 
 func TestLocationFinderPriority(t *testing.T) {
@@ -43,11 +43,11 @@ func TestLocationFinderPriority(t *testing.T) {
 			}
 			var priority, searchDirs []string
 			if env {
-				t.Setenv("DAE_LOCATION_ASSET", location)
+				t.Setenv("KAGUYA_LOCATION_ASSET", location)
 				priority = append([]string{location}, extern...)
 				searchDirs = append(append([]string{}, priority...), "/usr/local/share/"+consts.AppName, "/usr/share/"+consts.AppName)
 			} else {
-				t.Setenv("DAE_LOCATION_ASSET", "")
+				t.Setenv("KAGUYA_LOCATION_ASSET", "")
 				priority = append(append([]string{}, extern...), xdgPaths...)
 				searchDirs = priority
 			}
@@ -72,7 +72,7 @@ func TestLocationFinderPriority(t *testing.T) {
 
 func TestLocationFinderCache(t *testing.T) {
 	location, extern := t.TempDir(), t.TempDir()
-	t.Setenv("DAE_LOCATION_ASSET", location)
+	t.Setenv("KAGUYA_LOCATION_ASSET", location)
 	const filename = "asset.dat"
 	for _, path := range []string{location, extern} {
 		if err := os.WriteFile(filepath.Join(path, filename), nil, 0o600); err != nil {
@@ -103,7 +103,7 @@ func TestLocationFinderCache(t *testing.T) {
 
 func TestInputReplayFreezesAssetLocationAndBytes(t *testing.T) {
 	first, second := t.TempDir(), t.TempDir()
-	t.Setenv("DAE_LOCATION_ASSET", first)
+	t.Setenv("KAGUYA_LOCATION_ASSET", first)
 	const name = "frozen.dat"
 	path := filepath.Join(first, name)
 	if err := os.WriteFile(path, []byte("accepted"), 0600); err != nil {
@@ -138,7 +138,7 @@ func TestInputReplayFreezesAssetLocationAndBytes(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	t.Setenv("DAE_LOCATION_ASSET", second)
+	t.Setenv("KAGUYA_LOCATION_ASSET", second)
 	replay := resource.WithInputReplay(t.Context(), saved)
 	fresh := NewLocationFinder([]string{second})
 	if got, err := fresh.GetLocationAssetContext(replay, name); err != nil || got != path {

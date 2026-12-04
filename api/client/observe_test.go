@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package client
 
@@ -15,8 +16,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/api"
-	"github.com/daeuniverse/dae/internal/testutil"
+	"github.com/LostAttractor/kaguya/api"
+	"github.com/LostAttractor/kaguya/internal/testutil"
 )
 
 func TestObserveRESTEndpoints(t *testing.T) {
@@ -30,8 +31,8 @@ func TestObserveRESTEndpoints(t *testing.T) {
 		if r.Header.Get("Authorization") != "Bearer admin-secret" {
 			t.Errorf("%s %s missing Bearer token", r.Method, r.URL.Path)
 		}
-		if r.Method != http.MethodGet && r.Header.Get("X-Dae-API") != "1" {
-			t.Errorf("%s %s missing X-Dae-API: 1", r.Method, r.URL.Path)
+		if r.Method != http.MethodGet && r.Header.Get("X-Kaguya-API") != "1" {
+			t.Errorf("%s %s missing X-Kaguya-API: 1", r.Method, r.URL.Path)
 		}
 		seen = append(seen, r.Method+" "+r.URL.Path)
 
@@ -163,7 +164,7 @@ func TestObserveRESTEndpoints(t *testing.T) {
 			}
 			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 			w.Header().Set("Cache-Control", "no-store")
-			_, _ = io.WriteString(w, "# dae keylog export\nCLIENT_RANDOM aabb ccdd\n")
+			_, _ = io.WriteString(w, "# kaguya keylog export\nCLIENT_RANDOM aabb ccdd\n")
 		case "DELETE /api/moon/flows":
 			_ = json.MarshalWrite(w, api.FlowClearResponse{Schema: api.ObserveSchemaVersion, ClearedFlows: 12, ClearedDNS: 4})
 		case "DELETE /api/moon/l7":
@@ -326,7 +327,7 @@ func TestStreamKeylog(t *testing.T) {
 		if r.Method != http.MethodPost || r.URL.Path != "/api/moon/keylog/stream" || r.URL.RawQuery != "" {
 			t.Errorf("unexpected keylog stream request: %s %s?%s", r.Method, r.URL.Path, r.URL.RawQuery)
 		}
-		if r.Header.Get("Last-Event-ID") != "5" || r.Header.Get("Accept") != "text/event-stream" || r.Header.Get("X-Dae-API") != "1" {
+		if r.Header.Get("Last-Event-ID") != "5" || r.Header.Get("Accept") != "text/event-stream" || r.Header.Get("X-Kaguya-API") != "1" {
 			t.Errorf("unexpected headers: %v", r.Header)
 		}
 		w.Header().Set("Content-Type", "text/event-stream; charset=utf-8")
@@ -455,7 +456,7 @@ func TestStreamObserveOverHTTPSAndUnix(t *testing.T) {
 		if r.Method != http.MethodPost || r.URL.Path != "/api/moon/stream" || r.URL.RawQuery != "" {
 			t.Errorf("unexpected stream request: %s %s?%s", r.Method, r.URL.Path, r.URL.RawQuery)
 		}
-		if r.Header.Get("Accept") != "text/event-stream" || r.Header.Get("X-Dae-API") != "1" || r.Header.Get("Content-Type") != "application/json" {
+		if r.Header.Get("Accept") != "text/event-stream" || r.Header.Get("X-Kaguya-API") != "1" || r.Header.Get("Content-Type") != "application/json" {
 			t.Errorf("missing SSE headers: %v", r.Header)
 		}
 		var req api.ObserveStreamRequest
@@ -593,8 +594,8 @@ func TestTrafficSeriesClientMethods(t *testing.T) {
 		if r.URL.RawQuery != "" {
 			t.Errorf("%s %s carried forbidden query %q", r.Method, r.URL.Path, r.URL.RawQuery)
 		}
-		if r.Header.Get("X-Dae-API") != "1" {
-			t.Errorf("%s %s missing X-Dae-API: 1", r.Method, r.URL.Path)
+		if r.Header.Get("X-Kaguya-API") != "1" {
+			t.Errorf("%s %s missing X-Kaguya-API: 1", r.Method, r.URL.Path)
 		}
 		var req api.TrafficSeriesRequest
 		if err := json.UnmarshalRead(r.Body, &req); err != nil {

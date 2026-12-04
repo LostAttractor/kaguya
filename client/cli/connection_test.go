@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package cli
 
@@ -14,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/api/client"
+	"github.com/LostAttractor/kaguya/api/client"
 	"github.com/spf13/pflag"
 )
 
@@ -67,8 +68,8 @@ func TestConnectionErrorsAndHints(t *testing.T) {
 	var connection Connection
 	flags := pflag.NewFlagSet("test", pflag.ContinueOnError)
 	connection.Bind(flags)
-	if usage := flags.Lookup("api-key-file").Usage; !strings.Contains(usage, "DAE_API_KEY") {
-		t.Fatalf("api-key-file help missing DAE_API_KEY: %q", usage)
+	if usage := flags.Lookup("api-key-file").Usage; !strings.Contains(usage, "KAGUYA_API_KEY") {
+		t.Fatalf("api-key-file help missing KAGUYA_API_KEY: %q", usage)
 	}
 
 	dir := t.TempDir()
@@ -90,17 +91,17 @@ func TestConnectionErrorsAndHints(t *testing.T) {
 		t.Fatalf("bad CA error missing path: %v", err)
 	}
 
-	unixConn := Connection{endpoint: "unix:///run/test-dae.sock"}
+	unixConn := Connection{endpoint: "unix:///run/test-kaguya.sock"}
 	permErr := unixConn.wrapError(fmt.Errorf("dial: %w", os.ErrPermission))
-	if !errors.Is(permErr, os.ErrPermission) || !strings.Contains(permErr.Error(), "/run/test-dae.sock") {
+	if !errors.Is(permErr, os.ErrPermission) || !strings.Contains(permErr.Error(), "/run/test-kaguya.sock") {
 		t.Fatalf("permission hint lost error or path: %v", permErr)
 	}
 	missingErr := unixConn.wrapError(fmt.Errorf("dial: %w", os.ErrNotExist))
-	if !errors.Is(missingErr, os.ErrNotExist) || !strings.Contains(missingErr.Error(), "is dae running?") {
+	if !errors.Is(missingErr, os.ErrNotExist) || !strings.Contains(missingErr.Error(), "is kaguya running?") {
 		t.Fatalf("missing socket hint lost error: %v", missingErr)
 	}
-	refusedErr := unixConn.wrapError(errors.New("dial unix /run/test-dae.sock: connect: connection refused"))
-	if !strings.Contains(refusedErr.Error(), "is dae running?") || !strings.Contains(refusedErr.Error(), "/run/test-dae.sock") {
+	refusedErr := unixConn.wrapError(errors.New("dial unix /run/test-kaguya.sock: connect: connection refused"))
+	if !strings.Contains(refusedErr.Error(), "is kaguya running?") || !strings.Contains(refusedErr.Error(), "/run/test-kaguya.sock") {
 		t.Fatalf("connection-refused hint missing: %v", refusedErr)
 	}
 	apiErr := &client.Error{StatusCode: 401, Message: "unauthorized"}

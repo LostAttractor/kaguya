@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
 import (
 	"net"
 
-	"github.com/daeuniverse/dae/common/selector"
-	"github.com/daeuniverse/dae/component/settings"
+	"github.com/LostAttractor/kaguya/common/selector"
+	"github.com/LostAttractor/kaguya/component/settings"
 )
 
 func setTestClientMembers(store *settings.Store, name string, macs [][6]byte) error {

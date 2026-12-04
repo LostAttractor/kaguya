@@ -1,6 +1,7 @@
 /*
  * SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (c) 2022-2025, daeuniverse Organization <dae@v2raya.org>
+ * Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
  */
 
 package stats
@@ -9,8 +10,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/daeuniverse/dae/common"
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
+	"github.com/LostAttractor/kaguya/common"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy"
 	"github.com/prometheus/client_golang/prometheus"
 )
 
@@ -42,7 +43,7 @@ func normalizeISOCountryLabel(country string) (string, bool) {
 }
 
 // RecordGeoTraffic records bounded per-country payload bytes for Prometheus
-// export under dae_geo_traffic_bytes_total{country,direction}. Only 2-letter
+// export under kaguya_geo_traffic_bytes_total{country,direction}. Only 2-letter
 // ISO-3166 alpha-2 country codes are accepted to keep label cardinality bounded.
 func (s *Store) RecordGeoTraffic(country string, uploadBytes, downloadBytes uint64) {
 	if s == nil || (uploadBytes == 0 && downloadBytes == 0) {
@@ -86,12 +87,12 @@ type storeMetrics struct {
 func newStoreMetrics() storeMetrics {
 	return storeMetrics{
 		dialDuration: prometheus.NewHistogramVec(prometheus.HistogramOpts{
-			Name:    "dae_dial_duration_seconds",
+			Name:    "kaguya_dial_duration_seconds",
 			Help:    "Duration of outbound dial attempts in seconds.",
 			Buckets: prometheus.ExponentialBuckets(0.001, 2, 15),
 		}, pathLabels),
 		errors: prometheus.NewCounterVec(prometheus.CounterOpts{
-			Name: "dae_path_errors_total",
+			Name: "kaguya_path_errors_total",
 			Help: "Cumulative errors encountered on an outbound path.",
 		}, pathLabels),
 	}
@@ -112,75 +113,75 @@ func (m *storeMetrics) collect(ch chan<- prometheus.Metric) {
 }
 
 var (
-	processConnectionsDesc = prometheus.NewDesc("dae_process_connections_total", "Process-lifetime established connections, including retired paths.", []string{"network"}, nil)
-	processTrafficDesc     = prometheus.NewDesc("dae_process_traffic_bytes_total", "Process-lifetime payload bytes, including retired paths and observed kernel direct traffic.", []string{"network", "direction"}, nil)
-	groupConnectionsDesc   = prometheus.NewDesc("dae_group_connections_total", "Established connections of a configured outbound group, including its retired paths.", []string{"outbound", "network"}, nil)
-	groupTrafficDesc       = prometheus.NewDesc("dae_group_traffic_bytes_total", "Payload bytes of a configured outbound group, including its retired paths.", []string{"outbound", "network", "direction"}, nil)
+	processConnectionsDesc = prometheus.NewDesc("kaguya_process_connections_total", "Process-lifetime established connections, including retired paths.", []string{"network"}, nil)
+	processTrafficDesc     = prometheus.NewDesc("kaguya_process_traffic_bytes_total", "Process-lifetime payload bytes, including retired paths and observed kernel direct traffic.", []string{"network", "direction"}, nil)
+	groupConnectionsDesc   = prometheus.NewDesc("kaguya_group_connections_total", "Established connections of a configured outbound group, including its retired paths.", []string{"outbound", "network"}, nil)
+	groupTrafficDesc       = prometheus.NewDesc("kaguya_group_traffic_bytes_total", "Payload bytes of a configured outbound group, including its retired paths.", []string{"outbound", "network", "direction"}, nil)
 	pathLabels             = []string{"id", "outbound", "subtag", "dialer", "network"}
 	trafficLabels          = []string{"id", "outbound", "subtag", "dialer", "network", "direction"}
 
 	activeConnectionsDesc = prometheus.NewDesc(
-		"dae_active_connections",
+		"kaguya_active_connections",
 		"Current number of established traffic connections.",
 		pathLabels,
 		nil,
 	)
 	totalConnectionsDesc = prometheus.NewDesc(
-		"dae_connections_total",
+		"kaguya_connections_total",
 		"Cumulative number of established traffic connections.",
 		pathLabels,
 		nil,
 	)
 	fallbackConnectionsDesc = prometheus.NewDesc(
-		"dae_fallback_connections_total",
+		"kaguya_fallback_connections_total",
 		"Cumulative number of userspace connections established as direct fallback when no proxy node is available; kernel-forwarded fallback flows are not counted.",
 		nil,
 		nil,
 	)
 	trafficBytesDesc = prometheus.NewDesc(
-		"dae_traffic_bytes_total",
+		"kaguya_traffic_bytes_total",
 		"Payload bytes transferred by established traffic connections.",
 		trafficLabels,
 		nil,
 	)
 	externalCounterErrorsDesc = prometheus.NewDesc(
-		"dae_external_counter_read_errors_total",
+		"kaguya_external_counter_read_errors_total",
 		"Cumulative failures reading externally maintained traffic counters.",
 		nil,
 		nil,
 	)
 	processTimestampDesc = prometheus.NewDesc(
-		"dae_process_timestamp_seconds",
+		"kaguya_process_timestamp_seconds",
 		"Unix timestamp of a process lifecycle event.",
 		[]string{"event"},
 		nil,
 	)
 	udpPacketDropsDesc = prometheus.NewDesc(
-		"dae_udp_packet_drops_total",
-		"Process-lifetime UDP packets dropped by dae and its tproxy socket, by the layer that dropped them: an outbound transport, or none for dae's own datapath and local sockets.",
+		"kaguya_udp_packet_drops_total",
+		"Process-lifetime UDP packets dropped by kaguya and its tproxy socket, by the layer that dropped them: an outbound transport, or none for kaguya's own datapath and local sockets.",
 		[]string{"transport", "direction", "reason"},
 		nil,
 	)
 	muxLanePlacementsDesc = prometheus.NewDesc(
-		"dae_mux_lane_placements_total",
+		"kaguya_mux_lane_placements_total",
 		"Process-lifetime user streams a multiplexed transport placed in a lane: on a session of the lane, a spare session, or one of another lane.",
 		[]string{"lane", "result"},
 		nil,
 	)
 	udpQueueDelayDesc = prometheus.NewDesc(
-		"dae_udp_queue_delay_seconds",
+		"kaguya_udp_queue_delay_seconds",
 		"Process-lifetime time that UDP datagrams waited in a transport's send queue.",
 		[]string{"transport"},
 		nil,
 	)
 	geoTrafficDesc = prometheus.NewDesc(
-		"dae_geo_traffic_bytes_total",
+		"kaguya_geo_traffic_bytes_total",
 		"Process-lifetime observed payload bytes attributed to an ISO-3166 alpha-2 destination country.",
 		[]string{"country", "direction"},
 		nil,
 	)
 	inboundProbesDesc = prometheus.NewDesc(
-		"dae_inbound_probes_total",
+		"kaguya_inbound_probes_total",
 		"WAN ingress packets without a matching local socket before NAT and inbound flow observation budget drops.",
 		[]string{"type"},
 		nil,

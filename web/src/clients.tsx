@@ -42,7 +42,7 @@ function ClientImpact({ set, contextKey, request, onCompare }: { set: ClientSetS
         </div>
         <Button className="compare-target shrink-0" type="button" onClick={() => onCompare(set)}>Compare a target</Button>
       </div>
-      {impact.rules.length ? <TraceSteps steps={impact.rules} /> : <p className={note}>No active dae routing references.</p>}
+      {impact.rules.length ? <TraceSteps steps={impact.rules} /> : <p className={note}>No active Kaguya routing references.</p>}
       <div className="impact-actions grid min-w-0 justify-items-start gap-2">
         {impact.exports.map((exported, index) => <p key={index} className={note}>{exported} · external firewall rules are not evaluated.</p>)}
         <p className={note}>Policy applicability uses this device's ingress. Referenced rules still depend on their conditions and order. Compare a target to evaluate the route.</p>

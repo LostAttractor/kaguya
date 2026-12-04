@@ -1,14 +1,15 @@
 /*
  * SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (c) 2022-2025, daeuniverse Organization <dae@v2raya.org>
+ * Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
  */
 
 package dialer
 
 import (
-	"github.com/daeuniverse/dae/api"
-	"github.com/daeuniverse/dae/common/selector"
-	D "github.com/daeuniverse/dae/pkg/outbound/dialer"
+	"github.com/LostAttractor/kaguya/api"
+	"github.com/LostAttractor/kaguya/common/selector"
+	D "github.com/LostAttractor/kaguya/pkg/outbound/dialer"
 )
 
 type Property struct {

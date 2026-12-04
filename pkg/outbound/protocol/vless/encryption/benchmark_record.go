@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package encryption
 
@@ -13,7 +14,7 @@ import (
 func NewBenchmarkRecords(carrier net.Conn) (io.Writer, func() io.Reader) {
 	var secret [32]byte
 	rand.Read(secret[:])
-	seq := newSequence([]byte("dae benchmark"), secret[:])
+	seq := newSequence([]byte("kaguya benchmark"), secret[:])
 	writer := &recordConn{Conn: carrier, send: seq}
 	reader := &recordConn{Conn: carrier, recv: &sequence{AEAD: seq.AEAD}}
 	return writer, func() io.Reader {

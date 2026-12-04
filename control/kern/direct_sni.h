@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
-#ifndef DAE_DIRECT_SNI_H
-#define DAE_DIRECT_SNI_H
+/* Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net> */
+#ifndef KAGUYA_DIRECT_SNI_H
+#define KAGUYA_DIRECT_SNI_H
 
 #define SNI_HELLO_MAX 4096
 #define SNI_MAX_SEGMENTS 4
@@ -364,4 +365,4 @@ more:
 	return 0;
 }
 
-#endif /* DAE_DIRECT_SNI_H */
+#endif /* KAGUYA_DIRECT_SNI_H */

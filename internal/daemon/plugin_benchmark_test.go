@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package daemon
 
@@ -22,13 +23,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/component/mitm"
-	"github.com/daeuniverse/dae/component/plugin"
-	"github.com/daeuniverse/dae/component/pluginhost"
-	"github.com/daeuniverse/dae/config"
-	"github.com/daeuniverse/dae/internal/benchfixture"
-	"github.com/daeuniverse/dae/internal/compiledplugins"
-	"github.com/daeuniverse/dae/internal/mitmtest"
+	"github.com/LostAttractor/kaguya/component/mitm"
+	"github.com/LostAttractor/kaguya/component/plugin"
+	"github.com/LostAttractor/kaguya/component/pluginhost"
+	"github.com/LostAttractor/kaguya/config"
+	"github.com/LostAttractor/kaguya/internal/benchfixture"
+	"github.com/LostAttractor/kaguya/internal/compiledplugins"
+	"github.com/LostAttractor/kaguya/internal/mitmtest"
 	"github.com/miekg/dns"
 	log "github.com/sirupsen/logrus"
 )
@@ -105,16 +106,16 @@ func pluginBenchPath(dir, path string) string {
 // generated registry. The default fixture uses a local Surge module.
 func BenchmarkConfiguredPlugins(b *testing.B) {
 	definitions := compiledplugins.Definitions()
-	path := os.Getenv("DAE_BENCH_PLUGIN_SCENARIO")
+	path := os.Getenv("KAGUYA_BENCH_PLUGIN_SCENARIO")
 	if path == "" {
 		if _, ok := definitions["surge"]; !ok {
-			b.Skip("default scenario requires compiled Surge; set DAE_BENCH_PLUGIN_SCENARIO for another plugin")
+			b.Skip("default scenario requires compiled Surge; set KAGUYA_BENCH_PLUGIN_SCENARIO for another plugin")
 		}
 		dir := b.TempDir()
 		if err := os.CopyFS(dir, os.DirFS("testdata/plugin-benchmark")); err != nil {
 			b.Fatal(err)
 		}
-		if err := os.Chmod(filepath.Join(dir, "bench.dae"), 0600); err != nil {
+		if err := os.Chmod(filepath.Join(dir, "bench.kaguya"), 0600); err != nil {
 			b.Fatal(err)
 		}
 		path = filepath.Join(dir, "http.json")

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 "use strict";
 
 const fs = require("node:fs");
@@ -274,25 +275,25 @@ Object.setPrototypeOf(codec, null);
 const prelude = new vm.Script(`
 (function (call, callBin, getErr, takeBin, fillBody, loadFeature, codec, input, reqLen, respLen) {
   "use strict";
-  delete globalThis.__daeCall;
-  delete globalThis.__daeCallBin;
-  delete globalThis.__daeErr;
-  delete globalThis.__daeTakeBin;
-  delete globalThis.__daeFillBody;
-  delete globalThis.__daeLoadFn;
-  delete globalThis.__daeCodec;
-  delete globalThis.__daeInputText;
-  delete globalThis.__daeReqLen;
-  delete globalThis.__daeRespLen;
+  delete globalThis.__kaguyaCall;
+  delete globalThis.__kaguyaCallBin;
+  delete globalThis.__kaguyaErr;
+  delete globalThis.__kaguyaTakeBin;
+  delete globalThis.__kaguyaFillBody;
+  delete globalThis.__kaguyaLoadFn;
+  delete globalThis.__kaguyaCodec;
+  delete globalThis.__kaguyaInputText;
+  delete globalThis.__kaguyaReqLen;
+  delete globalThis.__kaguyaRespLen;
   const parse = JSON.parse;
-  globalThis.__daeHost = (...args) => {
+  globalThis.__kaguyaHost = (...args) => {
     const n = args.length;
     if (n > 5) throw new TypeError("host callback accepts at most 5 string arguments");
     const value = call(n, args[0], args[1], args[2], args[3], args[4]);
     if (value === undefined) throw new TypeError(getErr());
     return value;
   };
-  globalThis.__daeHostBin = (bin, ...args) => {
+  globalThis.__kaguyaHostBin = (bin, ...args) => {
     const n = args.length;
     if (n > 5) throw new TypeError("host callback accepts at most 5 string arguments");
     const value = callBin(bin, n, args[0], args[1], args[2], args[3], args[4]);
@@ -304,17 +305,17 @@ const prelude = new vm.Script(`
     }
     return value;
   };
-  globalThis.__daeLoad = name => loadFeature(name);
-  globalThis.__daeInput = parse(input);
+  globalThis.__kaguyaLoad = name => loadFeature(name);
+  globalThis.__kaguyaInput = parse(input);
   if (reqLen > 0) {
     const buf = new Uint8Array(reqLen);
     fillBody(0, buf);
-    globalThis.__daeRequestBody = buf;
+    globalThis.__kaguyaRequestBody = buf;
   }
   if (respLen > 0) {
     const buf = new Uint8Array(respLen);
     fillBody(1, buf);
-    globalThis.__daeResponseBody = buf;
+    globalThis.__kaguyaResponseBody = buf;
   }
   if (!Uint8Array.prototype.toBase64) Object.defineProperty(Uint8Array.prototype, "toBase64", {
     configurable: true, writable: true,
@@ -333,18 +334,18 @@ const prelude = new vm.Script(`
     return bytes;
   };
   Atomics.wait = () => { throw new TypeError("Blocking Atomics.wait is unavailable"); };
-})(__daeCall, __daeCallBin, __daeErr, __daeTakeBin, __daeFillBody, __daeLoadFn, __daeCodec, __daeInputText, __daeReqLen, __daeRespLen);
-`, {filename: "dae-node-prelude.js"});
+})(__kaguyaCall, __kaguyaCallBin, __kaguyaErr, __kaguyaTakeBin, __kaguyaFillBody, __kaguyaLoadFn, __kaguyaCodec, __kaguyaInputText, __kaguyaReqLen, __kaguyaRespLen);
+`, {filename: "kaguya-node-prelude.js"});
 
 const checkpoint = new vm.Script("");
 const dispatchScript = new vm.Script(`
 (function () {
-  const id = globalThis.__daeDispatchID, data = globalThis.__daeDispatchData;
-  delete globalThis.__daeDispatchID;
-  delete globalThis.__daeDispatchData;
-  __daeDispatch(id, data);
+  const id = globalThis.__kaguyaDispatchID, data = globalThis.__kaguyaDispatchData;
+  delete globalThis.__kaguyaDispatchID;
+  delete globalThis.__kaguyaDispatchData;
+  __kaguyaDispatch(id, data);
 })();
-`, {filename: "dae-node-dispatch.js"});
+`, {filename: "kaguya-node-dispatch.js"});
 
 function getOrCompileScript(scriptID, source, srcLen) {
   if (scriptID === 0n) {
@@ -375,16 +376,16 @@ function initContext(inputText, reqBody, respBody) {
   pendingRespBody = respBody;
   autoReset = false;
   context = vm.createContext(vm.constants.DONT_CONTEXTIFY, {microtaskMode: "afterEvaluate"});
-  context.__daeCall = host;
-  context.__daeCallBin = hostBin;
-  context.__daeErr = getHostErr;
-  context.__daeTakeBin = takeBinReply;
-  context.__daeFillBody = takeInputBody;
-  context.__daeLoadFn = loadFeature;
-  context.__daeCodec = codec;
-  context.__daeInputText = inputText;
-  context.__daeReqLen = reqBody ? reqBody.length : 0;
-  context.__daeRespLen = respBody ? respBody.length : 0;
+  context.__kaguyaCall = host;
+  context.__kaguyaCallBin = hostBin;
+  context.__kaguyaErr = getHostErr;
+  context.__kaguyaTakeBin = takeBinReply;
+  context.__kaguyaFillBody = takeInputBody;
+  context.__kaguyaLoadFn = loadFeature;
+  context.__kaguyaCodec = codec;
+  context.__kaguyaInputText = inputText;
+  context.__kaguyaReqLen = reqBody ? reqBody.length : 0;
+  context.__kaguyaRespLen = respBody ? respBody.length : 0;
   try {
     prelude.runInContext(context);
   } finally {
@@ -420,10 +421,10 @@ async function serve() {
     try {
       switch (command.op) {
         case "init":
-          bootstrap = new vm.Script(command.text, {filename: "dae-surge-bootstrap.js"});
+          bootstrap = new vm.Script(command.text, {filename: "kaguya-surge-bootstrap.js"});
           if (command.features) {
             for (const [name, src] of Object.entries(command.features)) {
-              featureScripts[name] = new vm.Script(src, {filename: "dae-surge-" + name + ".js"});
+              featureScripts[name] = new vm.Script(src, {filename: "kaguya-surge-" + name + ".js"});
             }
           }
           break;
@@ -444,8 +445,8 @@ async function serve() {
           break;
         }
         case "dispatch":
-          context.__daeDispatchID = command.id;
-          context.__daeDispatchData = command.text;
+          context.__kaguyaDispatchID = command.id;
+          context.__kaguyaDispatchData = command.text;
           dispatchScript.runInContext(context);
           break;
         case "reset":

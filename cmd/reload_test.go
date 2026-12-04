@@ -1,6 +1,7 @@
 /*
  * SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (c) 2022-2025, daeuniverse Organization <dae@v2raya.org>
+ * Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
  */
 
 package cmd
@@ -15,13 +16,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/api"
-	"github.com/daeuniverse/dae/config"
-	"github.com/daeuniverse/dae/internal/daemon"
+	"github.com/LostAttractor/kaguya/api"
+	"github.com/LostAttractor/kaguya/config"
+	"github.com/LostAttractor/kaguya/internal/daemon"
 )
 
 func TestSuspendUsesAcceptedConfigAfterFailedReload(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "config.dae")
+	path := filepath.Join(t.TempDir(), "config.kaguya")
 	if err := os.WriteFile(path, []byte("invalid configuration"), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -59,7 +60,7 @@ func TestWaitForOperationCanceledIncludesContinuationHint(t *testing.T) {
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("expected wrapped context.Canceled, got %v", err)
 	}
-	if !strings.Contains(err.Error(), "dae operation get op-42") {
+	if !strings.Contains(err.Error(), "kaguya operation get op-42") {
 		t.Fatalf("missing continuation hint: %v", err)
 	}
 }

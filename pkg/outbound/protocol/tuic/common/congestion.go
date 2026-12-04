@@ -1,7 +1,7 @@
 package common
 
 import (
-	"github.com/daeuniverse/dae/pkg/outbound/protocol/tuic/congestion"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol/tuic/congestion"
 	"github.com/LostAttractor/quic-go"
 )
 

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package plugin
 
@@ -10,7 +11,7 @@ var (
 )
 
 // IsReservedCommandName reports whether name collides with a built-in
-// `dae plugins` subcommand and cannot be used as a compiled plugin type.
+// `kaguya plugins` subcommand and cannot be used as a compiled plugin type.
 func IsReservedCommandName(name string) bool {
 	return name == "status" || name == "help"
 }

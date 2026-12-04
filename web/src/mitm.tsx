@@ -26,7 +26,7 @@ function TrustNotice({ enabled, trust, retest }: { enabled: boolean; trust: Cert
   if (enabled && trust === "unverified") return <StatusBanner tone="error" title="This browser could not verify the CA certificate"
     description="If it is not installed and trusted, this device's HTTPS connections fail while HTTPS modules are on. Install it under Certificate & browser verification and test again."
     action={<Button type="button" className="retest-certificate" onClick={retest}>Test again</Button>} />;
-  if (trust === "unavailable") return <StatusBanner tone="warning" title="Browser verification unavailable" description="Use an authorized direct connection to dae to verify this browser’s CA trust." />;
+  if (trust === "unavailable") return <StatusBanner tone="warning" title="Browser verification unavailable" description="Use an authorized direct connection to Kaguya to verify this browser’s CA trust." />;
   if (trust === "trusted") return <InlineNotice tone="success" className="trust-notice mt-1.5 text-sm">This browser trusts the CA certificate.</InlineNotice>;
   if (enabled && trust === "testing") return <p className="trust-notice mt-1.5 text-sm text-kumo-subtle" role="status">Checking that this browser trusts the CA certificate…</p>;
   return <StatusBanner tone="warning" title="Install and trust the CA certificate first"
@@ -38,7 +38,7 @@ function MITM({ mitm, trust, actions }: { mitm: MITMState; trust: CertificateTru
   async function choose(next: MITMChoice) {
     if (next === mitmChoice(mitm.override)) return;
     const saved = await actions.run(async () => actions.update(await actions.request<DeviceState>("/api/device/mitm",
-      next === "default" ? "DELETE" : "PUT", next === "default" ? undefined : { enabled: next === "on" }, { "X-Dae-MITM": mitm.ca_fingerprint })),
+      next === "default" ? "DELETE" : "PUT", next === "default" ? undefined : { enabled: next === "on" }, { "X-Kaguya-MITM": mitm.ca_fingerprint })),
     next === "default" ? `HTTPS modules follow the router default (${routerDefault}) on this device.` : `HTTPS modules turned ${next} for this device.`);
     if (saved) document.querySelector<HTMLElement>("#mitm-choice")?.focus();
   }

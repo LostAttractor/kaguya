@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package apiserver
 
@@ -12,7 +13,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/daeuniverse/dae/api"
+	"github.com/LostAttractor/kaguya/api"
 )
 
 type unreadBody struct{ t *testing.T }
@@ -85,7 +86,7 @@ func TestAccessGatePrecedesBodyAndResourceAccess(t *testing.T) {
 					r := httptest.NewRequestWithContext(t.Context(), method, "https://192.0.2.1:9080"+path, nil)
 					r.RemoteAddr = "192.0.2.10:45000"
 					r = r.WithContext(context.WithValue(r.Context(), http.LocalAddrContextKey, &net.TCPAddr{IP: net.ParseIP("192.0.2.1"), Port: 9080}))
-					r.Header.Set("X-Dae-API", "1")
+					r.Header.Set("X-Kaguya-API", "1")
 					if credentials != "" {
 						r.Header.Set("Authorization", credentials)
 					}
@@ -104,7 +105,7 @@ func TestAccessGatePrecedesBodyAndResourceAccess(t *testing.T) {
 					if w.Code != want {
 						t.Fatalf("got %d: %s", w.Code, w.Body.String())
 					}
-					if want == 401 && w.Header().Get("WWW-Authenticate") != `Bearer realm="dae"` {
+					if want == 401 && w.Header().Get("WWW-Authenticate") != `Bearer realm="kaguya"` {
 						t.Fatal("missing authentication challenge")
 					}
 					if strings.Contains(w.Body.String(), net.ErrClosed.Error()) {
@@ -158,7 +159,7 @@ func TestAccessGateResolvesPerRequestAndPassesIdentity(t *testing.T) {
 	request := func(method, path string, want int) {
 		t.Helper()
 		before := calls
-		headers := map[string]string{"X-Dae-API": "1"}
+		headers := map[string]string{"X-Kaguya-API": "1"}
 		if strings.HasSuffix(path, "/impact") {
 			headers["Authorization"] = "Bearer secret"
 		}

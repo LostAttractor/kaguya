@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package stats
 
 import (
 	"time"
 
-	"github.com/daeuniverse/dae/api"
+	"github.com/LostAttractor/kaguya/api"
 	"github.com/prometheus/client_golang/prometheus"
 )
 
@@ -28,11 +29,11 @@ type SelectionMetricsSource interface {
 var (
 	checkLatencyLabels = []string{"id", "outbound", "subtag", "dialer", "network", "sample"}
 
-	checkLatencyDesc = prometheus.NewDesc("dae_check_latency_seconds",
+	checkLatencyDesc = prometheus.NewDesc("kaguya_check_latency_seconds",
 		"Connectivity-check latency in seconds by sample type.", checkLatencyLabels, nil)
-	selectionRankDesc = prometheus.NewDesc("dae_selection_rank",
+	selectionRankDesc = prometheus.NewDesc("kaguya_selection_rank",
 		"Current selection rank of an outbound path.", pathLabels, nil)
-	selectionScoreDesc = prometheus.NewDesc("dae_selection_score_seconds",
+	selectionScoreDesc = prometheus.NewDesc("kaguya_selection_score_seconds",
 		"Policy latency plus configured offset; may be negative and is not measured latency.", pathLabels, nil)
 )
 

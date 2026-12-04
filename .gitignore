@@ -5,7 +5,7 @@
 *.tmp
 bpf*_bpfeb*.go
 bpf*_bpfel*.go
-dae
+kaguya
 go-mod/
 node_modules/
 *.log
@@ -16,8 +16,8 @@ node_modules/
 venv
 /build/
 
-/dae-client
-/dae-web/
+/kaguya-client
+/kaguya-web/
 /internal/webui/assets/
 
 # Local plugin build selection and generated registries.

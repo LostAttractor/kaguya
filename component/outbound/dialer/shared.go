@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package dialer
 
@@ -6,7 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 
-	"github.com/daeuniverse/dae/common/stats"
+	"github.com/LostAttractor/kaguya/common/stats"
 )
 
 // SharesRuntime identifies aliases that cannot provide independent failover.

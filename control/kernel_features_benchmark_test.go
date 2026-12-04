@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
@@ -26,9 +27,9 @@ func BenchmarkKernelPreflightCollection(b *testing.B) {
 	}
 	// Nonzero values retain the same verifier branches as startup. These
 	// interface IDs are never used because the benchmark only loads programs.
-	if err := production.Variables["PARAM"].Set(bpfDaeParam{
-		ControlPlanePid: uint32(os.Getpid()), Dae0Ifindex: 1, Dae0peerIfindex: 2,
-		Dae0peerMac: [6]uint8{2, 0, 0, 0, 0, 1}, HasBpfGetCurrentTask: currentTask,
+	if err := production.Variables["PARAM"].Set(bpfKaguyaParam{
+		ControlPlanePid: uint32(os.Getpid()), Kaguya0Ifindex: 1, Kaguya0peerIfindex: 2,
+		Kaguya0peerMac: [6]uint8{2, 0, 0, 0, 0, 1}, HasBpfGetCurrentTask: currentTask,
 	}); err != nil {
 		b.Fatal(err)
 	}

@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/daeuniverse/dae/component/plugin"
-	"github.com/daeuniverse/dae/pkg/membuffer"
+	"github.com/LostAttractor/kaguya/component/plugin"
+	"github.com/LostAttractor/kaguya/pkg/membuffer"
 	log "github.com/sirupsen/logrus"
 )
 

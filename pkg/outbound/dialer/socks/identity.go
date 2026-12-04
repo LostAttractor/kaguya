@@ -1,6 +1,6 @@
 package socks
 
-import "github.com/daeuniverse/dae/pkg/outbound/dialer"
+import "github.com/LostAttractor/kaguya/pkg/outbound/dialer"
 
 func (s *Socks) ConnectionIdentity() string {
 	config := *s

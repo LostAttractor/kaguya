@@ -1,6 +1,6 @@
 # Outbound
 
-`pkg/outbound` provides client-side proxy protocol chains for dae over standard `net.Conn`, `net.PacketConn`, `DialContext`, and `ListenPacket` interfaces.
+`pkg/outbound` provides client-side proxy protocol chains for kaguya over standard `net.Conn`, `net.PacketConn`, `DialContext`, and `ListenPacket` interfaces.
 
 ## Supported Protocols and Transports
 
@@ -16,7 +16,7 @@
 
 ## Dependencies and Connection Pooling
 
-`pkg/outbound` can build and retire protocol chains independently of dae's control plane, plugin host, and health checker.
+`pkg/outbound` can build and retire protocol chains independently of kaguya's control plane, plugin host, and health checker.
 
 - **Shared repo dependencies**: Only the pure link parser in `pkg/proxylink` and standard-library-only memory reservations in `pkg/membuffer`.
 - **Packet queue budget**: Packet queues share a single process-wide budget; admission never exceeds it, including for requests protected from later eviction.

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (c) 2022-2025, daeuniverse Organization <dae@v2raya.org>
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 //go:build exclude
 
@@ -82,13 +83,13 @@ int test_bridge_ingress(struct __sk_buff *skb)
 		struct ethhdr redirected;
 
 		/* A redirect needs a complete Ethernet frame at data, including
-		 * the client's original source MAC and the dae peer destination.
+		 * the client's original source MAC and the kaguya peer destination.
 		 */
 		if (verdict == TCX_REDIRECT &&
 		    (bpf_skb_load_bytes(skb, 0, &redirected, sizeof(redirected)) ||
 		     redirected.h_proto != scratch->original.h_proto ||
 		     __builtin_memcmp(redirected.h_source, scratch->original.h_source, ETH_ALEN) ||
-		     __builtin_memcmp(redirected.h_dest, (void *)&PARAM.dae0peer_mac, ETH_ALEN)))
+		     __builtin_memcmp(redirected.h_dest, (void *)&PARAM.kaguya0peer_mac, ETH_ALEN)))
 			verdict = TCX_DROP;
 		scratch->result.verdict = verdict;
 		scratch->result.mark = skb->mark;
@@ -350,7 +351,7 @@ int test_dns_reply_egress(struct __sk_buff *skb)
 
 	if (bpf_skb_set_tstamp(skb, cookie, BPF_SKB_TSTAMP_DELIVERY_MONO))
 		return TCX_DROP;
-	int ret = tproxy_dae0peer_egress(skb);
+	int ret = tproxy_kaguya0peer_egress(skb);
 
 	if (ret != TCX_NEXT)
 		return ret;

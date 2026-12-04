@@ -27,7 +27,7 @@ jobs:
       - name: Download release binaries and checksums
         uses: actions/download-artifact@v8
         with:
-          pattern: dae-*
+          pattern: kaguya-*
           merge-multiple: true
           path: release/
       - name: Publish release files

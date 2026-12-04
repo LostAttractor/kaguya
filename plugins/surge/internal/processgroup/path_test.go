@@ -1,6 +1,7 @@
 //go:build linux
 
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package processgroup
 
@@ -54,11 +55,11 @@ func TestCurrentPathCoordinates(t *testing.T) {
 	for _, tc := range []struct {
 		name, root, path, member string
 	}{
-		{"hierarchy", "/", "/app.slice/dae.service/daemon", "/app.slice/dae.service/daemon"},
-		{"mount-root-relative", "/app.slice/dae.service", "/app.slice/dae.service/daemon", "/daemon"},
-		{"namespace-relative", "/app.slice/dae.service", "/daemon", "/daemon"},
-		{"namespace-root", "/app.slice/dae.service", "/", "/"},
-		{"hierarchy-at-mount-root", "/app.slice/dae.service", "/app.slice/dae.service", "/"},
+		{"hierarchy", "/", "/app.slice/kaguya.service/daemon", "/app.slice/kaguya.service/daemon"},
+		{"mount-root-relative", "/app.slice/kaguya.service", "/app.slice/kaguya.service/daemon", "/daemon"},
+		{"namespace-relative", "/app.slice/kaguya.service", "/daemon", "/daemon"},
+		{"namespace-root", "/app.slice/kaguya.service", "/", "/"},
+		{"hierarchy-at-mount-root", "/app.slice/kaguya.service", "/app.slice/kaguya.service", "/"},
 		{"escaped-root", "/delegated space\tback\\slash", "/delegated space\tback\\slash/daemon", "/daemon"},
 		{"literal-octal-root", `/delegated\040`, `/delegated\040/daemon`, "/daemon"},
 	} {

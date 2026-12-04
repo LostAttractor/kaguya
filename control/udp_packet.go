@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
@@ -6,9 +7,9 @@ import (
 	"math/bits"
 	"time"
 
-	"github.com/daeuniverse/dae/pkg/membuffer"
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
-	"github.com/daeuniverse/dae/pkg/outbound/pool"
+	"github.com/LostAttractor/kaguya/pkg/membuffer"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy"
+	"github.com/LostAttractor/kaguya/pkg/outbound/pool"
 )
 
 // Shared by ingress tasks, sniffing packets, both directions of every MITM
@@ -94,7 +95,7 @@ var (
 	dropUploadFiltered   = netproxy.NewQuietDrop("", netproxy.DropUpload, "filtered")
 	dropDownloadFiltered = netproxy.NewQuietDrop("", netproxy.DropDownload, "filtered")
 	dropReplyQueue       = netproxy.NewDrop("", netproxy.DropDownload, "reply_queue_full")
-	// A reply arrived for an association dae has closed or is closing.
+	// A reply arrived for an association kaguya has closed or is closing.
 	dropClosedStream = netproxy.NewQuietDrop("", netproxy.DropDownload, "closed_stream")
 	// The client's reply socket had no room, or sending the reply failed.
 	dropReplySocketFull = netproxy.NewDrop("", netproxy.DropDownload, "reply_socket_full")

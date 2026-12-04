@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 package cmd
 
 import (
@@ -10,11 +11,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/daeuniverse/dae/api"
-	"github.com/daeuniverse/dae/client/cli"
-	"github.com/daeuniverse/dae/client/plugincli"
-	"github.com/daeuniverse/dae/component/plugin"
-	"github.com/daeuniverse/dae/plugins/surge"
+	"github.com/LostAttractor/kaguya/api"
+	"github.com/LostAttractor/kaguya/client/cli"
+	"github.com/LostAttractor/kaguya/client/plugincli"
+	"github.com/LostAttractor/kaguya/component/plugin"
+	"github.com/LostAttractor/kaguya/plugins/surge"
 	"github.com/spf13/cobra"
 )
 
@@ -83,7 +84,7 @@ func TestPluginsCommandsUseDaemonReportsWithoutSetup(t *testing.T) {
 			t.Fatalf("missing %v: %v", path, err)
 		}
 	}
-	if !strings.Contains(command.Example, "dae plugins status") {
+	if !strings.Contains(command.Example, "kaguya plugins status") {
 		t.Fatalf("plugins command missing Example: %q", command.Example)
 	}
 	demoCmd, _, err := command.Find([]string{"demo"})
@@ -91,16 +92,16 @@ func TestPluginsCommandsUseDaemonReportsWithoutSetup(t *testing.T) {
 		t.Fatalf("generic plugin help mismatch: short=%q example=%q err=%v", demoCmd.Short, demoCmd.Example, err)
 	}
 	if demoCmd.PersistentFlags().Lookup("instance") != nil {
-		t.Fatal("attached dae plugin subgroup shadowed parent --instance flag")
+		t.Fatal("attached kaguya plugin subgroup shadowed parent --instance flag")
 	}
 	surgeCmd, _, err := command.Find([]string{"surge"})
 	if err != nil || !strings.Contains(surgeCmd.Short, "Inspect and manage surge") {
 		t.Fatalf("multi-command plugin help mismatch: short=%q err=%v", surgeCmd.Short, err)
 	}
-	root := &cobra.Command{Use: "dae"}
+	root := &cobra.Command{Use: "kaguya"}
 	root.AddCommand(command)
 	if _, _, err := root.Find([]string{"surge", "status"}); err == nil {
-		t.Fatal("legacy dae surge command survived")
+		t.Fatal("legacy kaguya surge command survived")
 	}
 }
 

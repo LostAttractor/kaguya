@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package cmd
 
@@ -12,7 +13,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/daeuniverse/dae/component/plugin"
+	"github.com/LostAttractor/kaguya/component/plugin"
 	"github.com/spf13/cobra"
 )
 
@@ -28,13 +29,13 @@ func TestValidateUsesStartupChecks(t *testing.T) {
 		{name: "runtime preflight", sections: `plugins { fixture {} }`, preflightError: true, wantError: "runtime unavailable"},
 		{name: "valid", sections: `api { listen: '127.0.0.1:2023' } mitm { enabled: true } plugins { fixture {} }`},
 		{name: "bare API port without LAN", sections: `api { listen: 2023 }`, wantError: "global.lan_interface"},
-		{name: "unmatched LAN pattern", global: `lan_interface: dae-test-nonexistent-*`, sections: `api { listen: 2023 }`},
+		{name: "unmatched LAN pattern", global: `lan_interface: kaguya-test-nonexistent-*`, sections: `api { listen: 2023 }`},
 		{name: "disabled plugin", sections: `plugins { absent { enabled: false } }`},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			cache := t.TempDir()
-			t.Setenv("DAE_LOCATION_CACHE", cache)
-			path := filepath.Join(t.TempDir(), "config.dae")
+			t.Setenv("KAGUYA_LOCATION_CACHE", cache)
+			path := filepath.Join(t.TempDir(), "config.kaguya")
 			content := "global { " + test.global + " }\nrouting { fallback: direct }\n" + test.sections
 			if err := os.WriteFile(path, []byte(content), 0600); err != nil {
 				t.Fatal(err)
@@ -77,7 +78,7 @@ func TestValidateUsesStartupChecks(t *testing.T) {
 
 func TestValidatePositionalAndConfirmationOutput(t *testing.T) {
 	dir := t.TempDir()
-	path := filepath.Join(dir, "config.dae")
+	path := filepath.Join(dir, "config.kaguya")
 	if err := os.WriteFile(path, []byte("global {}\nrouting { fallback: direct }\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -100,12 +101,12 @@ func TestValidatePositionalAndConfirmationOutput(t *testing.T) {
 	}
 
 	// Includes count is reported when multiple files are loaded.
-	child := filepath.Join(dir, "child.dae")
+	child := filepath.Join(dir, "child.kaguya")
 	if err := os.WriteFile(child, []byte("routing { fallback: direct }\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	mainCfg := filepath.Join(dir, "main.dae")
-	if err := os.WriteFile(mainCfg, []byte("include { child.dae }\nglobal {}\n"), 0600); err != nil {
+	mainCfg := filepath.Join(dir, "main.kaguya")
+	if err := os.WriteFile(mainCfg, []byte("include { child.kaguya }\nglobal {}\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
 	command := newValidateCommand(nil)
@@ -133,7 +134,7 @@ func TestCompletionWritesToCommandStdoutAndIsVisible(t *testing.T) {
 	if completionCmd.Hidden {
 		t.Fatal("completion command should be visible in help")
 	}
-	parent := &cobra.Command{Use: "dae"}
+	parent := &cobra.Command{Use: "kaguya"}
 	parent.AddCommand(&cobra.Command{
 		Use:       completionCmd.Use,
 		Args:      completionCmd.Args,
@@ -178,7 +179,7 @@ func TestAssignCommandGroups(t *testing.T) {
 		{"trace", groupDiagnostics},
 		{"completion", groupDiagnostics},
 	}
-	root := &cobra.Command{Use: "dae"}
+	root := &cobra.Command{Use: "kaguya"}
 	for _, tc := range expected {
 		root.AddCommand(&cobra.Command{Use: tc.name})
 	}

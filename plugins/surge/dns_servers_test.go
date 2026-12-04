@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package surge
 
@@ -10,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/component/plugin"
-	"github.com/daeuniverse/dae/pkg/config_parser"
-	dnsrouter "github.com/daeuniverse/dae/plugins/dns-router"
+	"github.com/LostAttractor/kaguya/component/plugin"
+	"github.com/LostAttractor/kaguya/pkg/config_parser"
+	dnsrouter "github.com/LostAttractor/kaguya/plugins/dns-router"
 	"github.com/miekg/dns"
 )
 

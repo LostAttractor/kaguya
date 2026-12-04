@@ -16,7 +16,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/daeuniverse/dae/internal/http2/internal/httpsfv"
+	"github.com/LostAttractor/kaguya/internal/http2/internal/httpsfv"
 
 	"golang.org/x/net/http2/hpack"
 

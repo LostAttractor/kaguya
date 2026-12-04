@@ -1,6 +1,7 @@
 /*
  * SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (c) 2022-2025, daeuniverse Organization <dae@v2raya.org>
+ * Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
  */
 
 package control
@@ -16,12 +17,12 @@ import (
 	"time"
 
 	"github.com/bits-and-blooms/bloom/v3"
-	"github.com/daeuniverse/dae/api"
-	"github.com/daeuniverse/dae/common/consts"
-	"github.com/daeuniverse/dae/common/selector"
-	"github.com/daeuniverse/dae/component/outbound"
-	"github.com/daeuniverse/dae/component/settings"
-	"github.com/daeuniverse/dae/config"
+	"github.com/LostAttractor/kaguya/api"
+	"github.com/LostAttractor/kaguya/common/consts"
+	"github.com/LostAttractor/kaguya/common/selector"
+	"github.com/LostAttractor/kaguya/component/outbound"
+	"github.com/LostAttractor/kaguya/component/settings"
+	"github.com/LostAttractor/kaguya/config"
 	log "github.com/sirupsen/logrus"
 )
 
@@ -66,7 +67,7 @@ type ControlPlane struct {
 	rerouteMode            consts.RerouteMode
 	sniffingTimeout        time.Duration
 	sniffVerifyMode        consts.SniffVerifyMode
-	soMarkFromDae          uint32
+	soMarkFromKaguya          uint32
 	mptcp                  bool
 	markedDirectDialers    sync.Map
 

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package dnsrouter_test
 
@@ -14,13 +15,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/component/mitm"
-	"github.com/daeuniverse/dae/component/plugin"
-	"github.com/daeuniverse/dae/component/pluginhost"
-	"github.com/daeuniverse/dae/pkg/config_parser"
-	cache "github.com/daeuniverse/dae/plugins/dns-cache"
-	router "github.com/daeuniverse/dae/plugins/dns-router"
-	"github.com/daeuniverse/dae/plugins/surge"
+	"github.com/LostAttractor/kaguya/component/mitm"
+	"github.com/LostAttractor/kaguya/component/plugin"
+	"github.com/LostAttractor/kaguya/component/pluginhost"
+	"github.com/LostAttractor/kaguya/pkg/config_parser"
+	cache "github.com/LostAttractor/kaguya/plugins/dns-cache"
+	router "github.com/LostAttractor/kaguya/plugins/dns-router"
+	"github.com/LostAttractor/kaguya/plugins/surge"
 	dns "github.com/miekg/dns"
 )
 

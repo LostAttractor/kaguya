@@ -6,7 +6,7 @@ import (
 	"net"
 	"net/netip"
 
-	"github.com/daeuniverse/dae/pkg/outbound/pool"
+	"github.com/LostAttractor/kaguya/pkg/outbound/pool"
 )
 
 // WriteNetAddr avoids formatting and reparsing the IP on every UDP packet.

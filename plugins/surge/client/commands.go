@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 // Package client provides Surge commands and report rendering without loading
 // the script runtime. Command entry points register Commands explicitly.
@@ -7,10 +8,10 @@ package client
 import (
 	"fmt"
 
-	"github.com/daeuniverse/dae/api"
-	"github.com/daeuniverse/dae/client/plugincli"
-	"github.com/daeuniverse/dae/pkg/clitable"
-	surgeapi "github.com/daeuniverse/dae/plugins/surge/api"
+	"github.com/LostAttractor/kaguya/api"
+	"github.com/LostAttractor/kaguya/client/plugincli"
+	"github.com/LostAttractor/kaguya/pkg/clitable"
+	surgeapi "github.com/LostAttractor/kaguya/plugins/surge/api"
 	"github.com/spf13/cobra"
 )
 
@@ -36,9 +37,9 @@ func NewSurgeStatusCommand(fetch plugincli.StatusSource) *cobra.Command {
 		return err
 	})
 	command.Short = "Show Surge modules, tasks, notifications, and runtime status."
-	command.Example = `  dae plugins surge status
-  dae plugins surge status -v
-  dae plugins --instance personal surge status --json`
+	command.Example = `  kaguya plugins surge status
+  kaguya plugins surge status -v
+  kaguya plugins --instance personal surge status --json`
 	command.Flags().BoolVarP(&verbose, "verbose", "v", false, "Show all retained notifications and full RFC3339 task timestamps")
 	return command
 }

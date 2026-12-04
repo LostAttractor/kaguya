@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package geoip
 
@@ -18,8 +19,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/common/assets"
-	"github.com/daeuniverse/dae/pkg/geodata"
+	"github.com/LostAttractor/kaguya/common/assets"
+	"github.com/LostAttractor/kaguya/pkg/geodata"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -533,7 +534,7 @@ func TestAutoDiscoverPrefersCountryMMDBOverCityAndGeoIPDat(t *testing.T) {
 
 func TestDiscoveryErrorPreservesSnapshot(t *testing.T) {
 	dir := t.TempDir()
-	t.Setenv("DAE_LOCATION_ASSET", dir)
+	t.Setenv("KAGUYA_LOCATION_ASSET", dir)
 	countryPath := writeTestMMDB(t, t.TempDir(), "country.mmdb", "GeoLite2-Country", 4,
 		[]testNet{{"192.0.2.0/24", 0}}, mmdbMap("country", mmdbMap("iso_code", mmdbStr("US"))))
 	asnPath := writeTestMMDB(t, t.TempDir(), "asn.mmdb", "GeoLite2-ASN", 4,

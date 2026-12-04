@@ -1963,19 +1963,19 @@
       "browserSession": {
         "type": "apiKey",
         "in": "cookie",
-        "name": "__Host-dae-session",
+        "name": "__Host-kaguya-session",
         "description": "Seven-day, host-bound signed session issued only by raw-key login. Secure, HttpOnly, Path=/, SameSite=Strict; no Domain. Browser origins must be same-site and approved by web_origins (same-origin by default)."
       },
       "pprofBasic": {
         "type": "http",
         "scheme": "basic",
-        "description": "pprof only: username dae and password api.admin_key. Requires HTTPS."
+        "description": "pprof only: username kaguya and password api.admin_key. Requires HTTPS."
       }
     }
   },
   "info": {
-    "description": "Status schema 19. Tables report kernel and userspace capacity, full-table behavior, optional usage errors and server-computed alerts; a full LRU table normally evicts rather than rejecting new entries. Direct fallback connections are a single process-lifetime counter outside path statistics. Node latency includes successful probes only; selection reports degradation and scoring independently. Domain tables report the estimated retained history bytes and its budget, domain/IP and pair counts, kernel candidates and time-based GC. User and administrator APIs on api.listen, disabled by default. A port binds configured LAN interfaces; an explicit IP:port binds that address. The mode-0600 Unix socket always provides local administration. Administrator credentials include user privileges. Device identity is independent of privileges and requires verified LAN ingress. Mutations require X-Dae-API: 1. JSON APIs reject query parameters. web_origins restricts all browser origins, defaulting to same-origin; cross-site management requests are rejected. Browsers use HttpOnly session cookies, tools use raw keys. Reverse proxies require HTTPS upstream, the literal upstream Host, preserved Origin and X-Dae-Proxy: 1. Forwarding headers only remove LAN/self and browser-trust-proof capabilities; they never grant identity. Plain HTTP is limited to CA bootstrap operations. A challenge proof requires HTTPS. Unix peer credentials authorize local administration independently of TCP security schemes.",
-    "title": "dae runtime API",
+    "description": "Status schema 19. Tables report kernel and userspace capacity, full-table behavior, optional usage errors and server-computed alerts; a full LRU table normally evicts rather than rejecting new entries. Direct fallback connections are a single process-lifetime counter outside path statistics. Node latency includes successful probes only; selection reports degradation and scoring independently. Domain tables report the estimated retained history bytes and its budget, domain/IP and pair counts, kernel candidates and time-based GC. User and administrator APIs on api.listen, disabled by default. A port binds configured LAN interfaces; an explicit IP:port binds that address. The mode-0600 Unix socket always provides local administration. Administrator credentials include user privileges. Device identity is independent of privileges and requires verified LAN ingress. Mutations require X-Kaguya-API: 1. JSON APIs reject query parameters. web_origins restricts all browser origins, defaulting to same-origin; cross-site management requests are rejected. Browsers use HttpOnly session cookies, tools use raw keys. Reverse proxies require HTTPS upstream, the literal upstream Host, preserved Origin and X-Kaguya-Proxy: 1. Forwarding headers only remove LAN/self and browser-trust-proof capabilities; they never grant identity. Plain HTTP is limited to CA bootstrap operations. A challenge proof requires HTTPS. Unix peer credentials authorize local administration independently of TCP security schemes.",
+    "title": "kaguya runtime API",
     "version": "1.0.0"
   },
   "openapi": "3.1.0",
@@ -2080,7 +2080,7 @@
         "description": "Create a short-lived trust challenge using user access. Requires a direct TCP connection; reverse proxies are rejected. A new temporary leaf proves trust independently of stored exceptions for the management certificate.",
         "parameters": [
           {
-            "name": "X-Dae-API",
+            "name": "X-Kaguya-API",
             "in": "header",
             "required": true,
             "schema": {
@@ -2113,9 +2113,9 @@
           },
           {}
         ],
-        "x-dae-access": "user",
-        "x-dae-connection": "direct",
-        "x-dae-http-bootstrap": true
+        "x-kaguya-access": "user",
+        "x-kaguya-connection": "direct",
+        "x-kaguya-http-bootstrap": true
       }
     },
     "/api/certificate/tests/{id}": {
@@ -2152,8 +2152,8 @@
           }
         },
         "security": [],
-        "x-dae-access": "challenge",
-        "x-dae-connection": "direct"
+        "x-kaguya-access": "challenge",
+        "x-kaguya-connection": "direct"
       }
     },
     "/api/certificate": {
@@ -2185,8 +2185,8 @@
           },
           {}
         ],
-        "x-dae-access": "user",
-        "x-dae-http-bootstrap": true
+        "x-kaguya-access": "user",
+        "x-kaguya-http-bootstrap": true
       }
     },
     "/api/device": {
@@ -2217,8 +2217,8 @@
           },
           {}
         ],
-        "x-dae-access": "user",
-        "x-dae-connection": "device"
+        "x-kaguya-access": "user",
+        "x-kaguya-connection": "device"
       }
     },
     "/api/device/status": {
@@ -2249,8 +2249,8 @@
           },
           {}
         ],
-        "x-dae-access": "user",
-        "x-dae-connection": "device"
+        "x-kaguya-access": "user",
+        "x-kaguya-connection": "device"
       }
     },
     "/api/device/traffic/series": {
@@ -2260,7 +2260,7 @@
         "description": "Strictly scoped to the requesting LAN device's verified MAC address. Supports rolling 1m, 15m, 1h, and 24h windows with zero cross-device or flow PII.",
         "parameters": [
           {
-            "name": "X-Dae-API",
+            "name": "X-Kaguya-API",
             "in": "header",
             "required": true,
             "schema": {
@@ -2303,8 +2303,8 @@
           },
           {}
         ],
-        "x-dae-access": "user",
-        "x-dae-connection": "device"
+        "x-kaguya-access": "user",
+        "x-kaguya-connection": "device"
       }
     },
     "/api/device/mitm-tests": {
@@ -2314,7 +2314,7 @@
         "description": "Unix uses local socket permissions. TCP requires user or administrator credentials over HTTPS, or explicitly enabled anonymous verified LAN access. Current-device requests additionally require verified LAN identity.",
         "parameters": [
           {
-            "name": "X-Dae-API",
+            "name": "X-Kaguya-API",
             "in": "header",
             "required": true,
             "schema": {
@@ -2347,8 +2347,8 @@
           },
           {}
         ],
-        "x-dae-access": "user",
-        "x-dae-connection": "device"
+        "x-kaguya-access": "user",
+        "x-kaguya-connection": "device"
       }
     },
     "/api/device/mitm-tests/{id}": {
@@ -2389,8 +2389,8 @@
           },
           {}
         ],
-        "x-dae-access": "user",
-        "x-dae-connection": "device"
+        "x-kaguya-access": "user",
+        "x-kaguya-connection": "device"
       }
     },
     "/api/device/mitm": {
@@ -2400,14 +2400,14 @@
           {
             "description": "Current CA SHA-256 fingerprint.",
             "in": "header",
-            "name": "X-Dae-MITM",
+            "name": "X-Kaguya-MITM",
             "required": true,
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "X-Dae-API",
+            "name": "X-Kaguya-API",
             "in": "header",
             "required": true,
             "schema": {
@@ -2441,8 +2441,8 @@
           },
           {}
         ],
-        "x-dae-access": "user",
-        "x-dae-connection": "device"
+        "x-kaguya-access": "user",
+        "x-kaguya-connection": "device"
       },
       "put": {
         "operationId": "setMITM",
@@ -2450,14 +2450,14 @@
           {
             "description": "Current CA SHA-256 fingerprint.",
             "in": "header",
-            "name": "X-Dae-MITM",
+            "name": "X-Kaguya-MITM",
             "required": true,
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "X-Dae-API",
+            "name": "X-Kaguya-API",
             "in": "header",
             "required": true,
             "schema": {
@@ -2501,8 +2501,8 @@
           },
           {}
         ],
-        "x-dae-access": "user",
-        "x-dae-connection": "device"
+        "x-kaguya-access": "user",
+        "x-kaguya-connection": "device"
       }
     },
     "/api/device/sets/{name}": {
@@ -2519,7 +2519,7 @@
             }
           },
           {
-            "name": "X-Dae-API",
+            "name": "X-Kaguya-API",
             "in": "header",
             "required": true,
             "schema": {
@@ -2553,8 +2553,8 @@
           },
           {}
         ],
-        "x-dae-access": "user",
-        "x-dae-connection": "device"
+        "x-kaguya-access": "user",
+        "x-kaguya-connection": "device"
       },
       "put": {
         "operationId": "joinSet",
@@ -2569,7 +2569,7 @@
             }
           },
           {
-            "name": "X-Dae-API",
+            "name": "X-Kaguya-API",
             "in": "header",
             "required": true,
             "schema": {
@@ -2603,8 +2603,8 @@
           },
           {}
         ],
-        "x-dae-access": "user",
-        "x-dae-connection": "device"
+        "x-kaguya-access": "user",
+        "x-kaguya-connection": "device"
       }
     },
     "/api/selectors": {
@@ -2636,7 +2636,7 @@
           {}
         ],
         "summary": "List manual selectors (requires administration)",
-        "x-dae-access": "user"
+        "x-kaguya-access": "user"
       }
     },
     "/api/selectors/{group}": {
@@ -2654,7 +2654,7 @@
             }
           },
           {
-            "name": "X-Dae-API",
+            "name": "X-Kaguya-API",
             "in": "header",
             "required": true,
             "schema": {
@@ -2687,7 +2687,7 @@
           }
         ],
         "summary": "Restore an explicitly configured selector(n) default; 409 when none exists",
-        "x-dae-access": "admin"
+        "x-kaguya-access": "admin"
       },
       "put": {
         "description": "Unix uses local socket permissions. TCP requires administrator credentials over HTTPS. LAN access alone never grants administration.",
@@ -2703,7 +2703,7 @@
             }
           },
           {
-            "name": "X-Dae-API",
+            "name": "X-Kaguya-API",
             "in": "header",
             "required": true,
             "schema": {
@@ -2746,7 +2746,7 @@
           }
         ],
         "summary": "Override a selector",
-        "x-dae-access": "admin"
+        "x-kaguya-access": "admin"
       }
     },
     "/api/plugins/{instance}/actions/{action}": {
@@ -2774,7 +2774,7 @@
             }
           },
           {
-            "name": "X-Dae-API",
+            "name": "X-Kaguya-API",
             "in": "header",
             "required": true,
             "schema": {
@@ -2823,7 +2823,7 @@
             "browserSession": []
           }
         ],
-        "x-dae-access": "admin"
+        "x-kaguya-access": "admin"
       }
     },
     "/api/probes": {
@@ -2833,7 +2833,7 @@
         "description": "Requires administration. Uses the outbound's configured DNS probe, existing concurrency bounds and timeouts. No arbitrary URL, network, or timeout overrides are accepted. node_id selects one path; omission or an empty value selects all paths. Returns 202 immediately with accepted IDs; repeated requests for queued/running work coalesce. Selector results are available through GET /api/selectors (checking/tested/checked_at/healthy/latency_ms); other outbounds publish their runtime health and latency through GET /api/status. This is not a persistent probe job and does not change selection or monitoring configuration. Unknown outbound: 404; invalid node/body: 400; unchecked builtin: 409.",
         "parameters": [
           {
-            "name": "X-Dae-API",
+            "name": "X-Kaguya-API",
             "in": "header",
             "required": true,
             "schema": {
@@ -2875,7 +2875,7 @@
             "browserSession": []
           }
         ],
-        "x-dae-access": "admin"
+        "x-kaguya-access": "admin"
       }
     },
     "/api/resources": {
@@ -2906,7 +2906,7 @@
             "browserSession": []
           }
         ],
-        "x-dae-access": "admin"
+        "x-kaguya-access": "admin"
       }
     },
     "/api/resources/refresh": {
@@ -2916,7 +2916,7 @@
         "description": "Requires administration and an empty request body. Uses the accepted configuration and attempts all downloads regardless of update intervals; does not read configuration edits from disk. Returns 202 immediately; poll GET /api/operations/{id} for this request’s completion. Concurrent queued/running refreshes return 409. Refreshes and reloads publish serially. Invalid candidates leave the current runtime active; available validated snapshots can be used on download failure.",
         "parameters": [
           {
-            "name": "X-Dae-API",
+            "name": "X-Kaguya-API",
             "in": "header",
             "required": true,
             "schema": {
@@ -2948,7 +2948,7 @@
             "browserSession": []
           }
         ],
-        "x-dae-access": "admin"
+        "x-kaguya-access": "admin"
       }
     },
     "/api/operations": {
@@ -2958,7 +2958,7 @@
         "description": "Requires administration. Returns a unique operation ID immediately; poll GET /api/operations/{id} for the result. Reload reads configuration from disk; suspend disables interception; refresh uses the accepted configuration. Operations execute serially. The queue holds at most 16 pending operations; a full queue or a duplicate pending refresh returns 409. Local Unix operation routes remain available throughout plane replacement.",
         "parameters": [
           {
-            "name": "X-Dae-API",
+            "name": "X-Kaguya-API",
             "in": "header",
             "required": true,
             "schema": {
@@ -2967,7 +2967,7 @@
             }
           },
           {
-            "name": "X-Dae-Reload-Log-FD",
+            "name": "X-Kaguya-Reload-Log-FD",
             "in": "header",
             "description": "Local reload only. Stream stages and replacement startup logs to an anonymous pipe opened by the authenticated Unix peer. Requires executable_pid. Keep the descriptor open until submission returns. Read newline-delimited records: a leading ASCII record separator (0x1e) marks a stage update; other lines are logs. Output is best effort; poll the operation for its result.",
             "schema": {
@@ -3009,7 +3009,7 @@
             "browserSession": []
           }
         ],
-        "x-dae-access": "admin"
+        "x-kaguya-access": "admin"
       }
     },
     "/api/operations/{id}": {
@@ -3050,7 +3050,7 @@
             "browserSession": []
           }
         ],
-        "x-dae-access": "admin"
+        "x-kaguya-access": "admin"
       }
     },
     "/api/session": {
@@ -3082,7 +3082,7 @@
           },
           {}
         ],
-        "x-dae-access": "user"
+        "x-kaguya-access": "user"
       },
       "put": {
         "operationId": "login",
@@ -3090,7 +3090,7 @@
         "description": "Exchange a raw user or administrator key over HTTPS for a seven-day HttpOnly Cookie session scoped to the API host and role. The response never exposes the credential to JavaScript. Existing sessions, anonymous LAN access and Unix socket identity cannot issue or renew a session. Key rotation invalidates sessions for that role.",
         "parameters": [
           {
-            "name": "X-Dae-API",
+            "name": "X-Kaguya-API",
             "in": "header",
             "required": true,
             "schema": {
@@ -3112,7 +3112,7 @@
                 "schema": {
                   "type": "string"
                 },
-                "description": "__Host-dae-session; Path=/; Secure; HttpOnly; SameSite=Strict; Expires set to the absolute session deadline."
+                "description": "__Host-kaguya-session; Path=/; Secure; HttpOnly; SameSite=Strict; Expires set to the absolute session deadline."
               }
             },
             "content": {
@@ -3124,7 +3124,7 @@
             }
           }
         },
-        "x-dae-access": "user"
+        "x-kaguya-access": "user"
       },
       "delete": {
         "operationId": "logout",
@@ -3132,7 +3132,7 @@
         "description": "Clears the host-only cookie even when expired. Origin and mutation-header checks still apply. Other copies remain valid until expiry or key rotation; logout is not server-side revocation.",
         "parameters": [
           {
-            "name": "X-Dae-API",
+            "name": "X-Kaguya-API",
             "in": "header",
             "required": true,
             "schema": {
@@ -3147,7 +3147,7 @@
           }
         },
         "security": [],
-        "x-dae-access": "public"
+        "x-kaguya-access": "public"
       }
     },
     "/api/status": {
@@ -3179,7 +3179,7 @@
           {}
         ],
         "summary": "Read the runtime snapshot",
-        "x-dae-access": "user"
+        "x-kaguya-access": "user"
       }
     },
     "/api/traffic/series": {
@@ -3189,7 +3189,7 @@
         "description": "Unix uses local socket permissions. TCP requires user or administrator credentials over HTTPS, or explicitly enabled anonymous verified LAN access. Supports rolling 1m, 15m, 1h, and 24h windows.",
         "parameters": [
           {
-            "name": "X-Dae-API",
+            "name": "X-Kaguya-API",
             "in": "header",
             "required": true,
             "schema": {
@@ -3232,7 +3232,7 @@
           },
           {}
         ],
-        "x-dae-access": "user"
+        "x-kaguya-access": "user"
       }
     },
     "/api/certificate/ca.pem": {
@@ -3263,8 +3263,8 @@
           },
           {}
         ],
-        "x-dae-access": "user",
-        "x-dae-http-bootstrap": true
+        "x-kaguya-access": "user",
+        "x-kaguya-http-bootstrap": true
       }
     },
     "/api/certificate/ca.cer": {
@@ -3295,8 +3295,8 @@
           },
           {}
         ],
-        "x-dae-access": "user",
-        "x-dae-http-bootstrap": true
+        "x-kaguya-access": "user",
+        "x-kaguya-http-bootstrap": true
       }
     },
     "/api/certificate/ca.mobileconfig": {
@@ -3327,15 +3327,15 @@
           },
           {}
         ],
-        "x-dae-access": "user",
-        "x-dae-http-bootstrap": true
+        "x-kaguya-access": "user",
+        "x-kaguya-http-bootstrap": true
       }
     },
     "/metrics": {
       "get": {
         "operationId": "metrics",
         "summary": "Prometheus metrics",
-        "x-dae-access": "user",
+        "x-kaguya-access": "user",
         "security": [
           {
             "bearerAuth": []
@@ -3363,8 +3363,8 @@
       "get": {
         "operationId": "pprofIndex",
         "summary": "Standard Go pprof index",
-        "x-dae-access": "admin",
-        "description": "Enabled by api.pprof. Unix requires no key. HTTPS requires the administrator Bearer credential or Basic username dae and administrator key as password. Standard pprof query parameters are accepted.",
+        "x-kaguya-access": "admin",
+        "description": "Enabled by api.pprof. Unix requires no key. HTTPS requires the administrator Bearer credential or Basic username kaguya and administrator key as password. Standard pprof query parameters are accepted.",
         "security": [
           {
             "bearerAuth": []
@@ -3418,8 +3418,8 @@
       "get": {
         "operationId": "pprofProfile",
         "summary": "Standard Go pprof profile",
-        "x-dae-access": "admin",
-        "description": "Enabled by api.pprof. Unix requires no key. HTTPS requires the administrator Bearer credential or Basic username dae and administrator key as password. Standard pprof query parameters are accepted.",
+        "x-kaguya-access": "admin",
+        "description": "Enabled by api.pprof. Unix requires no key. HTTPS requires the administrator Bearer credential or Basic username kaguya and administrator key as password. Standard pprof query parameters are accepted.",
         "security": [
           {
             "bearerAuth": []
@@ -3473,8 +3473,8 @@
       "get": {
         "operationId": "pprofHeap",
         "summary": "Standard Go pprof heap",
-        "x-dae-access": "admin",
-        "description": "Enabled by api.pprof. Unix requires no key. HTTPS requires the administrator Bearer credential or Basic username dae and administrator key as password. Standard pprof query parameters are accepted.",
+        "x-kaguya-access": "admin",
+        "description": "Enabled by api.pprof. Unix requires no key. HTTPS requires the administrator Bearer credential or Basic username kaguya and administrator key as password. Standard pprof query parameters are accepted.",
         "security": [
           {
             "bearerAuth": []
@@ -3528,8 +3528,8 @@
       "get": {
         "operationId": "pprofAllocs",
         "summary": "Standard Go pprof allocs",
-        "x-dae-access": "admin",
-        "description": "Enabled by api.pprof. Unix requires no key. HTTPS requires the administrator Bearer credential or Basic username dae and administrator key as password. Standard pprof query parameters are accepted.",
+        "x-kaguya-access": "admin",
+        "description": "Enabled by api.pprof. Unix requires no key. HTTPS requires the administrator Bearer credential or Basic username kaguya and administrator key as password. Standard pprof query parameters are accepted.",
         "security": [
           {
             "bearerAuth": []
@@ -3583,8 +3583,8 @@
       "get": {
         "operationId": "pprofGoroutine",
         "summary": "Standard Go pprof goroutine",
-        "x-dae-access": "admin",
-        "description": "Enabled by api.pprof. Unix requires no key. HTTPS requires the administrator Bearer credential or Basic username dae and administrator key as password. Standard pprof query parameters are accepted.",
+        "x-kaguya-access": "admin",
+        "description": "Enabled by api.pprof. Unix requires no key. HTTPS requires the administrator Bearer credential or Basic username kaguya and administrator key as password. Standard pprof query parameters are accepted.",
         "security": [
           {
             "bearerAuth": []
@@ -3638,8 +3638,8 @@
       "get": {
         "operationId": "pprofBlock",
         "summary": "Standard Go pprof block",
-        "x-dae-access": "admin",
-        "description": "Enabled by api.pprof. Unix requires no key. HTTPS requires the administrator Bearer credential or Basic username dae and administrator key as password. Standard pprof query parameters are accepted.",
+        "x-kaguya-access": "admin",
+        "description": "Enabled by api.pprof. Unix requires no key. HTTPS requires the administrator Bearer credential or Basic username kaguya and administrator key as password. Standard pprof query parameters are accepted.",
         "security": [
           {
             "bearerAuth": []
@@ -3693,8 +3693,8 @@
       "get": {
         "operationId": "pprofMutex",
         "summary": "Standard Go pprof mutex",
-        "x-dae-access": "admin",
-        "description": "Enabled by api.pprof. Unix requires no key. HTTPS requires the administrator Bearer credential or Basic username dae and administrator key as password. Standard pprof query parameters are accepted.",
+        "x-kaguya-access": "admin",
+        "description": "Enabled by api.pprof. Unix requires no key. HTTPS requires the administrator Bearer credential or Basic username kaguya and administrator key as password. Standard pprof query parameters are accepted.",
         "security": [
           {
             "bearerAuth": []
@@ -3748,8 +3748,8 @@
       "get": {
         "operationId": "pprofThreadcreate",
         "summary": "Standard Go pprof threadcreate",
-        "x-dae-access": "admin",
-        "description": "Enabled by api.pprof. Unix requires no key. HTTPS requires the administrator Bearer credential or Basic username dae and administrator key as password. Standard pprof query parameters are accepted.",
+        "x-kaguya-access": "admin",
+        "description": "Enabled by api.pprof. Unix requires no key. HTTPS requires the administrator Bearer credential or Basic username kaguya and administrator key as password. Standard pprof query parameters are accepted.",
         "security": [
           {
             "bearerAuth": []
@@ -3803,8 +3803,8 @@
       "get": {
         "operationId": "pprofTrace",
         "summary": "Standard Go pprof trace",
-        "x-dae-access": "admin",
-        "description": "Enabled by api.pprof. Unix requires no key. HTTPS requires the administrator Bearer credential or Basic username dae and administrator key as password. Standard pprof query parameters are accepted.",
+        "x-kaguya-access": "admin",
+        "description": "Enabled by api.pprof. Unix requires no key. HTTPS requires the administrator Bearer credential or Basic username kaguya and administrator key as password. Standard pprof query parameters are accepted.",
         "security": [
           {
             "bearerAuth": []
@@ -3858,8 +3858,8 @@
       "get": {
         "operationId": "pprofCmdline",
         "summary": "Standard Go pprof cmdline",
-        "x-dae-access": "admin",
-        "description": "Enabled by api.pprof. Unix requires no key. HTTPS requires the administrator Bearer credential or Basic username dae and administrator key as password. Standard pprof query parameters are accepted.",
+        "x-kaguya-access": "admin",
+        "description": "Enabled by api.pprof. Unix requires no key. HTTPS requires the administrator Bearer credential or Basic username kaguya and administrator key as password. Standard pprof query parameters are accepted.",
         "security": [
           {
             "bearerAuth": []
@@ -3913,7 +3913,7 @@
       "get": {
         "operationId": "pprofSymbol",
         "summary": "Standard Go pprof symbol",
-        "x-dae-access": "admin",
+        "x-kaguya-access": "admin",
         "description": "Enabled by api.pprof. Accepts plus-separated program counters in the raw query.",
         "security": [
           {
@@ -3942,8 +3942,8 @@
       "post": {
         "operationId": "pprofSymbolLookup",
         "summary": "Resolve Go program counters",
-        "x-dae-access": "admin",
-        "description": "Enabled by api.pprof. Browser sessions require X-Dae-API: 1.",
+        "x-kaguya-access": "admin",
+        "description": "Enabled by api.pprof. Browser sessions require X-Kaguya-API: 1.",
         "security": [
           {
             "bearerAuth": []
@@ -3957,7 +3957,7 @@
         ],
         "parameters": [
           {
-            "name": "X-Dae-API",
+            "name": "X-Kaguya-API",
             "in": "header",
             "description": "Required with a session cookie.",
             "schema": {

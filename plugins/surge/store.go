@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package surge
 
@@ -6,8 +7,8 @@ import (
 	"context"
 	"net"
 
-	"github.com/daeuniverse/dae/common/macaddr"
-	surgeapi "github.com/daeuniverse/dae/plugins/surge/api"
+	"github.com/LostAttractor/kaguya/common/macaddr"
+	surgeapi "github.com/LostAttractor/kaguya/plugins/surge/api"
 )
 
 func (e *Engine) MigrateScriptStore(ctx context.Context, request surgeapi.ScriptStoreMigrateRequest) (surgeapi.ScriptStoreMigrateResponse, error) {

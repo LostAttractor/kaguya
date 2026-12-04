@@ -15,9 +15,9 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/daeuniverse/dae/pkg/outbound/dialer"
-	transporttls "github.com/daeuniverse/dae/pkg/outbound/transport/tls"
-	"github.com/daeuniverse/dae/pkg/outbound/transport/ws"
+	"github.com/LostAttractor/kaguya/pkg/outbound/dialer"
+	transporttls "github.com/LostAttractor/kaguya/pkg/outbound/transport/tls"
+	"github.com/LostAttractor/kaguya/pkg/outbound/transport/ws"
 )
 
 func TestFragmentConfigValidation(t *testing.T) {

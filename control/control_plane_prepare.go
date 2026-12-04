@@ -1,6 +1,7 @@
 /*
  * SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (c) 2022-2025, daeuniverse Organization <dae@v2raya.org>
+ * Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
  */
 
 package control
@@ -18,8 +19,8 @@ import (
 
 	"github.com/cilium/ebpf"
 	"github.com/cilium/ebpf/asm"
-	"github.com/daeuniverse/dae/common/resource"
-	"github.com/daeuniverse/dae/internal/routingabi"
+	"github.com/LostAttractor/kaguya/common/resource"
+	"github.com/LostAttractor/kaguya/internal/routingabi"
 	log "github.com/sirupsen/logrus"
 )
 
@@ -36,7 +37,7 @@ func (c *ControlPlane) PrepareKernelBindings(ctx context.Context, runtime *Runti
 	if c.routingMatcher == nil {
 		return errors.New("compiled routing is required for kernel preparation")
 	}
-	preparation, err := prepareControlPlane(ctx, runtime, c.soMarkFromDae, c.routingMatcher, c.kernelRouteLog)
+	preparation, err := prepareControlPlane(ctx, runtime, c.soMarkFromKaguya, c.routingMatcher, c.kernelRouteLog)
 	if err != nil {
 		return err
 	}
@@ -49,12 +50,12 @@ func (c *ControlPlane) PrepareKernelBindings(ctx context.Context, runtime *Runti
 func prepareControlPlane(
 	ctx context.Context,
 	runtime *Runtime,
-	soMarkFromDae uint32,
+	soMarkFromKaguya uint32,
 	routing *RoutingMatcher,
 	kernelRouteLog bool,
 ) (*ControlPlanePreparation, error) {
 	started := time.Now()
-	bpf, err := prepareBPF(ctx, runtime, soMarkFromDae, routing, kernelRouteLog)
+	bpf, err := prepareBPF(ctx, runtime, soMarkFromKaguya, routing, kernelRouteLog)
 	if err != nil {
 		return nil, err
 	}
@@ -62,7 +63,7 @@ func prepareControlPlane(
 	return &ControlPlanePreparation{bpf: bpf, isReload: runtime.IsReload()}, nil
 }
 
-func prepareBPF(ctx context.Context, runtime *Runtime, soMarkFromDae uint32, routing *RoutingMatcher, kernelRouteLog bool) (_ *BPFState, err error) {
+func prepareBPF(ctx context.Context, runtime *Runtime, soMarkFromKaguya uint32, routing *RoutingMatcher, kernelRouteLog bool) (_ *BPFState, err error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -83,7 +84,7 @@ func prepareBPF(ctx context.Context, runtime *Runtime, soMarkFromDae uint32, rou
 	if runtime.offline {
 		return nil, net.ErrClosed
 	}
-	if err := runtime.prepareHost(ctx, soMarkFromDae); err != nil {
+	if err := runtime.prepareHost(ctx, soMarkFromKaguya); err != nil {
 		return nil, err
 	}
 
@@ -169,7 +170,7 @@ func prepareBPF(ctx context.Context, runtime *Runtime, soMarkFromDae uint32, rou
 	if err := runtime.pinUDPTimers(); err != nil {
 		return nil, errors.Join(err, bpf.Close())
 	}
-	runtime.soMarkFromDae = soMarkFromDae
+	runtime.soMarkFromKaguya = soMarkFromKaguya
 	if contextErr := ctx.Err(); contextErr != nil {
 		return nil, errors.Join(contextErr, bpf.Close())
 	}

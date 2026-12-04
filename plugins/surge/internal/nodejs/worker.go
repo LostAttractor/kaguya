@@ -1,6 +1,7 @@
 //go:build linux && surge_nodejs
 
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package nodejs
 
@@ -18,7 +19,7 @@ import (
 	"time"
 	"unsafe"
 
-	"github.com/daeuniverse/dae/plugins/surge/internal/processgroup"
+	"github.com/LostAttractor/kaguya/plugins/surge/internal/processgroup"
 )
 
 //go:embed worker.js

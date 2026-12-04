@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package apiserver
 
@@ -20,7 +21,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/daeuniverse/dae/api"
+	"github.com/LostAttractor/kaguya/api"
 	log "github.com/sirupsen/logrus"
 )
 
@@ -163,7 +164,7 @@ func (s *Handler) registerMoonRoutes(mux *http.ServeMux) {
 	}))
 	stream("/api/moon/keylog/export", serveObserveExport(func(r *http.Request, req api.KeylogExportRequest) ([]byte, string, string, error) {
 		data, err := obs.ExportKeylog(r.Context(), req)
-		return data, "text/plain; charset=utf-8", "dae-sslkeylog.txt", err
+		return data, "text/plain; charset=utf-8", "kaguya-sslkeylog.txt", err
 	}))
 }
 
@@ -451,7 +452,7 @@ func (s *Handler) runKeylogStream(w http.ResponseWriter, r *http.Request, store 
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		if err := writeFrame(func() error {
 			w.WriteHeader(http.StatusOK)
-			_, err := io.WriteString(w, "# dae keylog stream\n")
+			_, err := io.WriteString(w, "# kaguya keylog stream\n")
 			return err
 		}); err != nil {
 			return

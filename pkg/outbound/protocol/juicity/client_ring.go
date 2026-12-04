@@ -3,7 +3,7 @@ package juicity
 import (
 	"context"
 
-	"github.com/daeuniverse/dae/pkg/outbound/protocol/tuic/common"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol/tuic/common"
 )
 
 type clientRing struct {

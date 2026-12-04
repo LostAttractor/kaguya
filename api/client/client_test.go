@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package client
 
@@ -17,8 +18,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/api"
-	"github.com/daeuniverse/dae/internal/testutil"
+	"github.com/LostAttractor/kaguya/api"
+	"github.com/LostAttractor/kaguya/internal/testutil"
 )
 
 func TestSettingsRequests(t *testing.T) {
@@ -41,7 +42,7 @@ func TestSettingsRequests(t *testing.T) {
 			}
 			_, _ = io.WriteString(w, `{}`)
 		case 4, 5:
-			if r.URL.Path != "/api/device/mitm" || r.Header.Get("X-Dae-MITM") != "fingerprint" {
+			if r.URL.Path != "/api/device/mitm" || r.Header.Get("X-Kaguya-MITM") != "fingerprint" {
 				t.Error("missing MITM confirmation")
 			}
 			if requests == 4 && (r.Method != "PUT" || string(body) != `{"enabled":false}`) {
@@ -56,7 +57,7 @@ func TestSettingsRequests(t *testing.T) {
 			if requests == 7 {
 				want = `{"outbound":"proxy/香港"}`
 			}
-			if r.Method != "POST" || r.URL.Path != "/api/probes" || string(body) != want || r.Header.Get("X-Dae-API") != "1" || r.Header.Get("Content-Type") != "application/json" {
+			if r.Method != "POST" || r.URL.Path != "/api/probes" || string(body) != want || r.Header.Get("X-Kaguya-API") != "1" || r.Header.Get("Content-Type") != "application/json" {
 				t.Errorf("unexpected probe request: %s %s %s", r.Method, r.URL.EscapedPath(), body)
 			}
 			w.WriteHeader(http.StatusAccepted)
@@ -166,7 +167,7 @@ func TestEndpointNormalization(t *testing.T) {
 		{"https://[0:0:0:0:0:FFFF:7F00:1]:443", "https://[::ffff:127.0.0.1]"},
 		{"https://[FE80::1%25LAN]:00443/", "https://[fe80::1%25LAN]"},
 		{"https://[fe80::1%25LAN]:09080", "https://[fe80::1%25LAN]:9080"},
-		{"unix:///tmp/dae.sock", "http://localhost"},
+		{"unix:///tmp/kaguya.sock", "http://localhost"},
 	} {
 		t.Run(test.endpoint, func(t *testing.T) {
 			c, err := New(Options{Endpoint: test.endpoint})
@@ -183,7 +184,7 @@ func TestEndpointNormalization(t *testing.T) {
 
 func TestEndpointValidation(t *testing.T) {
 	for _, endpoint := range []string{
-		"/var/run/dae.sock", "unix://host/tmp/sock", "unix:///", "http://user:pass@127.0.0.1",
+		"/var/run/kaguya.sock", "unix://host/tmp/sock", "unix:///", "http://user:pass@127.0.0.1",
 		"http://127.0.0.1/api", "http://127.0.0.1?", "http://127.0.0.1/#token", "https://127.0.0.1#",
 		"https://:443", "https://127.0.0.1:", "https://127.0.0.1:0", "https://127.0.0.1:65536",
 		"https://[not-an-ip]", "https://[127.0.0.1]", "https://::1", "https://[2001:db8::1%25eth0]", "https://[fe80::1%25LAN]:", "https://*.example",
@@ -324,7 +325,7 @@ func TestReloadLogHeaderKeepsLegacyRequestBody(t *testing.T) {
 	}
 	logFD := strconv.Itoa(int(writer.Fd()))
 	server := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != "POST" || r.URL.Path != "/api/operations" || r.Header.Get("X-Dae-API") != "1" || r.Header.Get(api.ReloadLogFDHeader) != logFD {
+		if r.Method != "POST" || r.URL.Path != "/api/operations" || r.Header.Get("X-Kaguya-API") != "1" || r.Header.Get(api.ReloadLogFDHeader) != logFD {
 			t.Errorf("unexpected reload request: %s %s %v", r.Method, r.URL.Path, r.Header)
 		}
 		var legacy struct {

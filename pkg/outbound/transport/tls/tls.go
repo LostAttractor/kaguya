@@ -7,9 +7,9 @@ import (
 	"net"
 	"strings"
 
-	outboundcommon "github.com/daeuniverse/dae/pkg/outbound/common"
-	"github.com/daeuniverse/dae/pkg/outbound/dialer"
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
+	outboundcommon "github.com/LostAttractor/kaguya/pkg/outbound/common"
+	"github.com/LostAttractor/kaguya/pkg/outbound/dialer"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy"
 	utls "github.com/refraction-networking/utls"
 )
 

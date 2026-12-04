@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
@@ -16,16 +17,16 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/daeuniverse/dae/api"
-	"github.com/daeuniverse/dae/common"
-	"github.com/daeuniverse/dae/common/consts"
-	localca "github.com/daeuniverse/dae/component/ca"
-	"github.com/daeuniverse/dae/component/outbound"
-	"github.com/daeuniverse/dae/component/outbound/dialer"
-	"github.com/daeuniverse/dae/component/settings"
-	"github.com/daeuniverse/dae/config"
-	"github.com/daeuniverse/dae/internal/apiserver"
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
+	"github.com/LostAttractor/kaguya/api"
+	"github.com/LostAttractor/kaguya/common"
+	"github.com/LostAttractor/kaguya/common/consts"
+	localca "github.com/LostAttractor/kaguya/component/ca"
+	"github.com/LostAttractor/kaguya/component/outbound"
+	"github.com/LostAttractor/kaguya/component/outbound/dialer"
+	"github.com/LostAttractor/kaguya/component/settings"
+	"github.com/LostAttractor/kaguya/config"
+	"github.com/LostAttractor/kaguya/internal/apiserver"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy"
 )
 
 func newAPITestPlane(t *testing.T, store *settings.Store) *ControlPlane {
@@ -50,7 +51,7 @@ func apiTestRequest(handler http.Handler, method, path, body, token string) *htt
 	r := httptest.NewRequest(method, "https://192.0.2.1:9080"+path, strings.NewReader(body))
 	r = r.WithContext(context.WithValue(r.Context(), http.LocalAddrContextKey, &net.TCPAddr{IP: net.ParseIP("192.0.2.1"), Port: 9080}))
 	r.RemoteAddr = "192.0.2.10:45000"
-	r.Header.Set("X-Dae-API", "1")
+	r.Header.Set("X-Kaguya-API", "1")
 	r.Header.Set("Content-Type", "application/json")
 	if token != "" {
 		r.Header.Set("Authorization", "Bearer "+token)
@@ -450,7 +451,7 @@ func TestManagedMITMRequiresMITMAuthority(t *testing.T) {
 					t.Fatalf("managed MITM availability differs from write capability: %s", deviceResponse.Body.String())
 				}
 				withFingerprint := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-					r.Header.Set("X-Dae-MITM", authority.Fingerprint())
+					r.Header.Set("X-Kaguya-MITM", authority.Fingerprint())
 					handler.ServeHTTP(w, r)
 				})
 				response := apiTestRequest(withFingerprint, change.method, "/api/devices/02:00:00:00:00:0a/mitm", change.body, "test-secret")

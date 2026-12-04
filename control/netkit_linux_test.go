@@ -3,6 +3,7 @@
 /*
  * SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (c) 2022-2025, daeuniverse Organization <dae@v2raya.org>
+ * Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
  */
 
 package control
@@ -25,8 +26,8 @@ import (
 
 func requireNetkitIntegration(t *testing.T) {
 	t.Helper()
-	if os.Getenv("DAE_NETKIT_TEST") != "1" {
-		t.Skip("set DAE_NETKIT_TEST=1 to enable")
+	if os.Getenv("KAGUYA_NETKIT_TEST") != "1" {
+		t.Skip("set KAGUYA_NETKIT_TEST=1 to enable")
 	}
 	if os.Geteuid() != 0 {
 		t.Skip("root is required")
@@ -144,8 +145,8 @@ func TestNetkitAndTCXProgramSpecs(t *testing.T) {
 		programType ebpf.ProgramType
 		attachType  ebpf.AttachType
 	}{
-		{"tproxy_dae0peer_ingress", ebpf.SchedCLS, ebpf.AttachNetkitPrimary},
-		{"tproxy_dae0_ingress", ebpf.SchedCLS, ebpf.AttachNetkitPeer},
+		{"tproxy_kaguya0peer_ingress", ebpf.SchedCLS, ebpf.AttachNetkitPrimary},
+		{"tproxy_kaguya0_ingress", ebpf.SchedCLS, ebpf.AttachNetkitPeer},
 		{"tproxy_sk_lookup", ebpf.SkLookup, ebpf.AttachSkLookup},
 		{"lan_ingress_l2", ebpf.SchedCLS, ebpf.AttachNone},
 		{"lan_ingress_l3", ebpf.SchedCLS, ebpf.AttachNone},

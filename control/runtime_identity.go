@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
@@ -13,8 +14,8 @@ import (
 	"github.com/cilium/ebpf"
 	ciliumLink "github.com/cilium/ebpf/link"
 	"github.com/cilium/ebpf/rlimit"
-	"github.com/daeuniverse/dae/common/consts"
-	"github.com/daeuniverse/dae/internal/kernel"
+	"github.com/LostAttractor/kaguya/common/consts"
+	"github.com/LostAttractor/kaguya/internal/kernel"
 )
 
 // Socket identity is host-owned and precedes any persistent outbound socket.
@@ -44,7 +45,7 @@ func (s *socketIdentity) Close() (err error) {
 
 // PrepareUserspace supplies borrowed process resources and installs only the
 // socket-owner hooks needed by WAN. Full business BPF is installed afterwards.
-func (r *Runtime) PrepareUserspace(ctx context.Context, soMarkFromDae uint32, wan bool) (UserspaceResources, error) {
+func (r *Runtime) PrepareUserspace(ctx context.Context, soMarkFromKaguya uint32, wan bool) (UserspaceResources, error) {
 	if err := r.waitForRetirement(ctx); err != nil {
 		return UserspaceResources{}, err
 	}
@@ -53,7 +54,7 @@ func (r *Runtime) PrepareUserspace(ctx context.Context, soMarkFromDae uint32, wa
 	if r.offline {
 		return UserspaceResources{}, net.ErrClosed
 	}
-	if err := r.prepareHost(ctx, soMarkFromDae); err != nil {
+	if err := r.prepareHost(ctx, soMarkFromKaguya); err != nil {
 		return UserspaceResources{}, err
 	}
 	interfaces, err := r.Interfaces()
@@ -73,7 +74,7 @@ func (r *Runtime) PrepareUserspace(ctx context.Context, soMarkFromDae uint32, wa
 			if err != nil {
 				return UserspaceResources{}, err
 			}
-			if err := spec.Variables["PARAM"].Set(bpfDaeParam{HasBpfGetCurrentTask: hasCurrentTask}); err != nil {
+			if err := spec.Variables["PARAM"].Set(bpfKaguyaParam{HasBpfGetCurrentTask: hasCurrentTask}); err != nil {
 				return UserspaceResources{}, err
 			}
 			opts := &ebpf.CollectionOptions{Cache: kernelBTFCache}
@@ -185,8 +186,8 @@ func (r *Runtime) prepareKernelPinsAt(pinPath string) error {
 }
 
 // prepareHost establishes the interface view before userspace routing is compiled.
-func (r *Runtime) prepareHost(ctx context.Context, soMarkFromDae uint32) error {
-	if err := r.checkSocketMark(soMarkFromDae); err != nil {
+func (r *Runtime) prepareHost(ctx context.Context, soMarkFromKaguya uint32) error {
+	if err := r.checkSocketMark(soMarkFromKaguya); err != nil {
 		return err
 	}
 	if err := kernel.CheckVersion(); err != nil {
@@ -197,17 +198,17 @@ func (r *Runtime) prepareHost(ctx context.Context, soMarkFromDae uint32) error {
 	}
 
 	r.kernelOwned = true
-	InitDaeNetns()
+	InitKaguyaNetns()
 	if err := InitSysctlManager(); err != nil {
 		return err
 	}
 	if r.staged {
-		if err := GetDaeNetns().inheritSysctls(); err != nil {
+		if err := GetKaguyaNetns().inheritSysctls(); err != nil {
 			return fmt.Errorf("validate inherited namespace sysctls: %w", err)
 		}
 	}
-	if err := GetDaeNetns().Setup(); err != nil {
-		return fmt.Errorf("failed to setup dae netns: %w", err)
+	if err := GetKaguyaNetns().Setup(); err != nil {
+		return fmt.Errorf("failed to setup kaguya netns: %w", err)
 	}
 	if err := ctx.Err(); err != nil {
 		return err

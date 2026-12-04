@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package clitable
 
@@ -62,8 +63,8 @@ func TestThemeStylingAndLayoutMethods(t *testing.T) {
 		t.Fatalf("Section = %q", sec)
 	}
 
-	kv := PlainTheme(0).KV([][2]string{{"Name", "dae"}, {"Not after:", "2030"}})
-	if kv != "Name:       dae\nNot after:  2030" {
+	kv := PlainTheme(0).KV([][2]string{{"Name", "kaguya"}, {"Not after:", "2030"}})
+	if kv != "Name:       kaguya\nNot after:  2030" {
 		t.Fatalf("KV = %q", kv)
 	}
 	if PlainTheme(0).KV(nil) != "" {

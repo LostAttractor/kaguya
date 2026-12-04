@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package cmd
 
@@ -12,10 +13,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/daeuniverse/dae/client/cli"
-	"github.com/daeuniverse/dae/common"
-	localca "github.com/daeuniverse/dae/component/ca"
-	"github.com/daeuniverse/dae/pkg/clitable"
+	"github.com/LostAttractor/kaguya/client/cli"
+	"github.com/LostAttractor/kaguya/common"
+	localca "github.com/LostAttractor/kaguya/component/ca"
+	"github.com/LostAttractor/kaguya/pkg/clitable"
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
 )
@@ -34,8 +35,8 @@ func newCACommand() *cobra.Command {
 	ca := &cobra.Command{Use: "ca", Short: "Generate, inspect and export the local CA shared by API HTTPS and MITM."}
 	caDir := filepath.Join(common.CacheDirectory(), localca.ManagedDirectory)
 	defaultCert, defaultKey := localca.ManagedPaths(caDir)
-	ca.PersistentFlags().StringVar(&certPath, "cert", defaultCert, "CA certificate path (PEM or DER; default under DAE_LOCATION_CACHE or /var/lib/dae)")
-	ca.PersistentFlags().StringVar(&keyPath, "key", defaultKey, "CA private key path (PEM; default under DAE_LOCATION_CACHE or /var/lib/dae)")
+	ca.PersistentFlags().StringVar(&certPath, "cert", defaultCert, "CA certificate path (PEM or DER; default under KAGUYA_LOCATION_CACHE or /var/lib/kaguya)")
+	ca.PersistentFlags().StringVar(&keyPath, "key", defaultKey, "CA private key path (PEM; default under KAGUYA_LOCATION_CACHE or /var/lib/kaguya)")
 	_ = ca.MarkPersistentFlagFilename("cert", "pem", "crt", "cer", "der")
 	_ = ca.MarkPersistentFlagFilename("key", "key", "pem")
 
@@ -67,7 +68,7 @@ func newCACommand() *cobra.Command {
 				return err
 			}
 			theme, _ := clitable.NewTheme(cmd.OutOrStdout(), "auto")
-			cmd.Printf("Created CA certificate: %s\nPrivate key: %s (keep on the dae host)\n", certPath, keyPath)
+			cmd.Printf("Created CA certificate: %s\nPrivate key: %s (keep on the kaguya host)\n", certPath, keyPath)
 			return printCAInfo(cmd.OutOrStdout(), cert, theme)
 		},
 	}
@@ -167,7 +168,7 @@ func newCACommand() *cobra.Command {
 func readLocalCA(certPath string, isDefault bool) (*x509.Certificate, error) {
 	cert, err := localca.ReadCertificate(certPath)
 	if err != nil && isDefault && errors.Is(err, os.ErrNotExist) {
-		return nil, fmt.Errorf("%w (run 'dae ca generate' to create one)", err)
+		return nil, fmt.Errorf("%w (run 'kaguya ca generate' to create one)", err)
 	}
 	return cert, err
 }

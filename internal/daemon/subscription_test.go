@@ -15,9 +15,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/config"
-	"github.com/daeuniverse/dae/internal/daemon/subscription"
-	"github.com/daeuniverse/dae/pkg/outbound/protocol/direct"
+	"github.com/LostAttractor/kaguya/config"
+	"github.com/LostAttractor/kaguya/internal/daemon/subscription"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol/direct"
 )
 
 func TestResolveNodeDescriptorsRunsSubscriptionsConcurrentlyInOrder(t *testing.T) {
@@ -49,7 +49,7 @@ func TestResolveNodeDescriptorsRunsSubscriptionsConcurrentlyInOrder(t *testing.T
 		err         error
 	}
 	subscriptionDir := t.TempDir()
-	t.Setenv("DAE_LOCATION_CACHE", subscriptionDir)
+	t.Setenv("KAGUYA_LOCATION_CACHE", subscriptionDir)
 	done := make(chan result, 1)
 	go func() {
 		descriptors, err := resolveNodeDescriptors(context.Background(), conf, false, subscriptionDir, resolve, nodePreparation{})
@@ -112,7 +112,7 @@ func TestWaitForNetworkOnlineCanBeCanceled(t *testing.T) {
 
 func TestSubscriptionResourceCacheOptions(t *testing.T) {
 	configDir, cacheDir := t.TempDir(), t.TempDir()
-	t.Setenv("DAE_LOCATION_CACHE", cacheDir)
+	t.Setenv("KAGUYA_LOCATION_CACHE", cacheDir)
 	for _, enabled := range []bool{false, true} {
 		conf := &config.Config{Global: config.Global{DisableWaitingNetwork: true, ResourceCache: enabled}, Subscription: []config.Subscription{{Link: "https://example.com/nodes"}}}
 		resolve := func(_ context.Context, _ *http.Client, opts subscription.ResolveOptions, _ string, _ func(string) error) (string, []string, error) {
@@ -135,7 +135,7 @@ func TestResolveNodeDescriptorsDoesNotCreateDirectoriesWithoutPersistentDownload
 	root := t.TempDir()
 	configDir := filepath.Join(root, "missing-config")
 	cacheDir := filepath.Join(root, "missing-cache")
-	t.Setenv("DAE_LOCATION_CACHE", cacheDir)
+	t.Setenv("KAGUYA_LOCATION_CACHE", cacheDir)
 	conf := &config.Config{Global: config.Global{DisableWaitingNetwork: true}}
 	if _, err := resolveNodeDescriptors(context.Background(), conf, false, configDir, nil, nodePreparation{}); err != nil {
 		t.Fatal(err)
@@ -156,7 +156,7 @@ func subscriptionTestContent(host string) (string, []byte) {
 
 func TestResolveNodeDescriptorsLocalFileUsesConfigurationDirectory(t *testing.T) {
 	configDir, cacheDir := t.TempDir(), t.TempDir()
-	t.Setenv("DAE_LOCATION_CACHE", cacheDir)
+	t.Setenv("KAGUYA_LOCATION_CACHE", cacheDir)
 	node, content := subscriptionTestContent("configured.example")
 	_, otherContent := subscriptionTestContent("cached.example")
 	for dir, data := range map[string][]byte{configDir: content, cacheDir: otherContent} {
@@ -180,8 +180,8 @@ func TestResolveNodeDescriptorsLocalFileUsesConfigurationDirectory(t *testing.T)
 func TestResolveNodeDescriptorsAbsoluteSecretSymlink(t *testing.T) {
 	root := t.TempDir()
 	configDir, cacheDir := filepath.Join(root, "missing-config"), filepath.Join(root, "missing-cache")
-	t.Setenv("DAE_LOCATION_CACHE", cacheDir)
-	secretDir := filepath.Join(root, "run", "secrets.d", "1", "dae", "subscription")
+	t.Setenv("KAGUYA_LOCATION_CACHE", cacheDir)
+	secretDir := filepath.Join(root, "run", "secrets.d", "1", "kaguya", "subscription")
 	if err := os.MkdirAll(secretDir, 0700); err != nil {
 		t.Fatal(err)
 	}
@@ -192,7 +192,7 @@ func TestResolveNodeDescriptorsAbsoluteSecretSymlink(t *testing.T) {
 	if err := os.Symlink("secrets.d/1", filepath.Join(root, "run", "secrets")); err != nil {
 		t.Fatal(err)
 	}
-	source := (&url.URL{Scheme: "file", Path: filepath.Join(root, "run", "secrets", "dae", "subscription", "flowercloud")}).String()
+	source := (&url.URL{Scheme: "file", Path: filepath.Join(root, "run", "secrets", "kaguya", "subscription", "flowercloud")}).String()
 	conf := &config.Config{
 		Global:       config.Global{DisableWaitingNetwork: true},
 		Subscription: []config.Subscription{{Name: "flowercloud", Link: source}},
@@ -211,7 +211,7 @@ func TestResolveNodeDescriptorsAbsoluteSecretSymlink(t *testing.T) {
 func TestResolveNodeDescriptorsPersistsAndFallsBackInCacheDirectory(t *testing.T) {
 	root := t.TempDir()
 	configDir, cacheDir := filepath.Join(root, "missing-config"), filepath.Join(root, "cache")
-	t.Setenv("DAE_LOCATION_CACHE", cacheDir)
+	t.Setenv("KAGUYA_LOCATION_CACHE", cacheDir)
 	node, content := subscriptionTestContent("cached.example")
 	var timedOut atomic.Bool
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -261,7 +261,7 @@ func TestResolveNodeDescriptorsPersistsAndFallsBackInCacheDirectory(t *testing.T
 
 func TestResolveNodeDescriptorsPrunesOnlyCacheDirectory(t *testing.T) {
 	configDir, cacheDir := t.TempDir(), t.TempDir()
-	t.Setenv("DAE_LOCATION_CACHE", cacheDir)
+	t.Setenv("KAGUYA_LOCATION_CACHE", cacheDir)
 	for _, dir := range []string{configDir, cacheDir} {
 		persistDir := filepath.Join(dir, "resources", "subscriptions")
 		if err := os.MkdirAll(persistDir, 0700); err != nil {

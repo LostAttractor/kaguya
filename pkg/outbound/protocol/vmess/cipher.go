@@ -14,7 +14,7 @@ import (
 	mathrand "math/rand/v2"
 	"time"
 
-	"github.com/daeuniverse/dae/pkg/outbound/pool"
+	"github.com/LostAttractor/kaguya/pkg/outbound/pool"
 	"golang.org/x/crypto/chacha20poly1305"
 )
 

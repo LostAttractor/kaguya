@@ -62,10 +62,10 @@ instant of path migration. The model adapts through subsequent feedback.
 
 ## Verification
 
-From the dae repository root (which pins the quic-go fork):
+From the kaguya repository root (which pins the quic-go fork):
 
 ```sh
-go test github.com/daeuniverse/dae/pkg/outbound/protocol/tuic/congestion/...
+go test github.com/LostAttractor/kaguya/pkg/outbound/protocol/tuic/congestion/...
 go test github.com/LostAttractor/quic-go/internal/ackhandler github.com/LostAttractor/quic-go
 ```
 

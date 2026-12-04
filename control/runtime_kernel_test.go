@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
@@ -12,7 +13,7 @@ import (
 
 	"github.com/cilium/ebpf"
 	"github.com/cilium/ebpf/link"
-	"github.com/daeuniverse/dae/common/consts"
+	"github.com/LostAttractor/kaguya/common/consts"
 	"github.com/vishvananda/netlink"
 	"golang.org/x/sys/unix"
 )
@@ -53,7 +54,7 @@ func TestRuntimeKernelGenerationIsolationAndLinkUpdate(t *testing.T) {
 	if err := r.retainMaps(old); err != nil {
 		t.Fatal(err)
 	}
-	device := &netlink.Dummy{LinkAttrs: netlink.LinkAttrs{Name: fmt.Sprintf("dae-rt-%d", os.Getpid()%100000)}}
+	device := &netlink.Dummy{LinkAttrs: netlink.LinkAttrs{Name: fmt.Sprintf("kaguya-rt-%d", os.Getpid()%100000)}}
 	if err := netlink.LinkAdd(device); err != nil {
 		t.Fatal(err)
 	}

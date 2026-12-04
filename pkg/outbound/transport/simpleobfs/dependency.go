@@ -2,7 +2,7 @@ package simpleobfs
 
 import (
 	"errors"
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy"
 	"io"
 	"net"
 )

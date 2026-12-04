@@ -1,6 +1,7 @@
 /*
 *  SPDX-License-Identifier: AGPL-3.0-only
 *  Copyright (c) 2022-2025, daeuniverse Organization <dae@v2raya.org>
+*  Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
  */
 
 package control
@@ -17,7 +18,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy"
 )
 
 // DefaultAnyfromCacheTTL is the eviction interval when GetOrCreate is called with ttl <= 0.
@@ -254,7 +255,7 @@ func listenAnyfrom(lAddr netip.AddrPort) (*net.UDPConn, error) {
 		KeepAlive: 0,
 	}
 
-	pc, err := GetDaeNetns().With(func() (net.PacketConn, error) {
+	pc, err := GetKaguyaNetns().With(func() (net.PacketConn, error) {
 		return lc.ListenPacket(context.Background(), "udp", lAddr.String())
 	})
 	if err != nil {

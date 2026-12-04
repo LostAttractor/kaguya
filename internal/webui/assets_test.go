@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 //go:build !no_webui
 
@@ -189,10 +190,10 @@ func TestAssetRepresentations(t *testing.T) {
 func TestWebConfigIgnoresCompressedSidecar(t *testing.T) {
 	dir := t.TempDir()
 	writeMetadata(t, dir, "https://api.example")
-	if err := os.WriteFile(filepath.Join(dir, "dae-web.json.gz"), []byte("stale sidecar"), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "kaguya-web.json.gz"), []byte("stale sidecar"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	request := httptest.NewRequest("GET", "/dae-web.json", nil)
+	request := httptest.NewRequest("GET", "/kaguya-web.json", nil)
 	request.Header.Set("Accept-Encoding", "gzip")
 	w := httptest.NewRecorder()
 	Handler(dir).ServeHTTP(w, request)

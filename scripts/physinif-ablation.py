@@ -50,7 +50,7 @@ def main():
         # Reconstruct the original four-helper reader for repeatable comparisons
         # after the optimization, without relying on a historical checkout.
         "probe-read": [
-            ("bridge.h", "struct skb_ext___dae_bridge *ext;", "struct skb_ext___dae_bridge *ext = NULL;", 1),
+            ("bridge.h", "struct skb_ext___kaguya_bridge *ext;", "struct skb_ext___kaguya_bridge *ext = NULL;", 1),
             ("bridge.h", "__u8 offset;", "__u8 active = 0, offset = 0;", 1),
             ("bridge.h", "if (!(skb->active_extensions & (1U << id)))", "if (bpf_core_read(&active, sizeof(active), &skb->active_extensions) || !(active & (1U << id)))", 1),
             ("bridge.h", "ext = skb->extensions;\n\tif (!ext)", "if (bpf_core_read(&ext, sizeof(ext), &skb->extensions) || !ext)", 1),
@@ -91,12 +91,12 @@ def main():
         objects[name] = obj
 
     binary = output / "kern.test"
-    run(["go", "test", "-c", "-tags", "dae_bpf_tests", "-o", str(binary), "./control/kern/tests"], "build.log")
+    run(["go", "test", "-c", "-tags", "kaguya_bpf_tests", "-o", str(binary), "./control/kern/tests"], "build.log")
     cpu = min(os.sched_getaffinity(0))
     prefix = ["taskset", "-c", str(cpu)] + ([] if os.geteuid() == 0 else ["sudo", "-n"])
 
     def test_command(name, *flags):
-        return prefix + ["env", "GOMAXPROCS=1", f"DAE_BPF_TEST_OBJECT={objects[name]}", str(binary), *flags]
+        return prefix + ["env", "GOMAXPROCS=1", f"KAGUYA_BPF_TEST_OBJECT={objects[name]}", str(binary), *flags]
 
     netfilter = {}
     for name in objects:

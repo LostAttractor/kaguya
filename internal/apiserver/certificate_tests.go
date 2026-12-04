@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package apiserver
 
@@ -14,9 +15,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/daeuniverse/dae/api"
-	"github.com/daeuniverse/dae/common/persist"
-	localca "github.com/daeuniverse/dae/component/ca"
+	"github.com/LostAttractor/kaguya/api"
+	"github.com/LostAttractor/kaguya/common/persist"
+	localca "github.com/LostAttractor/kaguya/component/ca"
 )
 
 const (

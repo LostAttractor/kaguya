@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
@@ -14,9 +15,9 @@ import (
 
 	"github.com/cilium/ebpf"
 	"github.com/cilium/ebpf/link"
-	"github.com/daeuniverse/dae/common/consts"
-	"github.com/daeuniverse/dae/component/network"
-	"github.com/daeuniverse/dae/internal/handoff"
+	"github.com/LostAttractor/kaguya/common/consts"
+	"github.com/LostAttractor/kaguya/component/network"
+	"github.com/LostAttractor/kaguya/internal/handoff"
 	log "github.com/sirupsen/logrus"
 	"github.com/vishvananda/netlink"
 	"golang.org/x/sys/unix"
@@ -406,7 +407,7 @@ func (r *Runtime) stageReplacementLocked(c *ControlPlane) error {
 	r.current = c
 	r.planes[c.routingGeneration] = c
 	r.mu.Unlock()
-	SetAnyfromSoMark(c.soMarkFromDae)
+	SetAnyfromSoMark(c.soMarkFromKaguya)
 	return nil
 }
 

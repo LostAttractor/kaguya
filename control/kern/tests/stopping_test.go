@@ -1,6 +1,7 @@
-//go:build linux && dae_bpf_tests
+//go:build linux && kaguya_bpf_tests
 
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package tests
 
@@ -12,9 +13,9 @@ import (
 	"testing"
 
 	"github.com/cilium/ebpf"
-	"github.com/daeuniverse/dae/common/consts"
-	"github.com/daeuniverse/dae/component/plugin"
-	"github.com/daeuniverse/dae/internal/routingabi"
+	"github.com/LostAttractor/kaguya/common/consts"
+	"github.com/LostAttractor/kaguya/component/plugin"
+	"github.com/LostAttractor/kaguya/internal/routingabi"
 	"golang.org/x/sys/unix"
 )
 
@@ -388,12 +389,12 @@ func TestStoppingDirectDNSUsesCurrentPolicyMark(t *testing.T) {
 }
 
 func TestStoppingRelayOnlyAllowsReset(t *testing.T) {
-	obj, err := loadTestObjects(t, "TproxyDae0Ingress", "TestpktgenMacMatch")
+	obj, err := loadTestObjects(t, "TproxyKaguya0Ingress", "TestpktgenMacMatch")
 	if err != nil {
 		t.Fatal(err)
 	}
 	packet, ctx, _ := routingFlowPacket(t, obj)
-	binary.NativeEndian.PutUint32(ctx[48:52], daeReplyMark)
+	binary.NativeEndian.PutUint32(ctx[48:52], kaguyaReplyMark)
 	if err := obj.ExitedMap.Update(uint32(0), uint8(routingabi.DAEMON_STOPPING), ebpf.UpdateAny); err != nil {
 		t.Fatal(err)
 	}
@@ -403,7 +404,7 @@ func TestStoppingRelayOnlyAllowsReset(t *testing.T) {
 		if flags&4 != 0 {
 			want = 0
 		}
-		if got, _, _, err := runBpfProgram(obj.TproxyDae0Ingress, packet, ctx); err != nil || got != want {
+		if got, _, _, err := runBpfProgram(obj.TproxyKaguya0Ingress, packet, ctx); err != nil || got != want {
 			t.Fatalf("relay flags=%#x verdict=%d want=%d: %v", flags, got, want, err)
 		}
 	}

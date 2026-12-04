@@ -14,7 +14,7 @@ import { cdp } from "./cdp.ts";
 import { transpile } from "./transpile.ts";
 
 const exec = promisify(execFile);
-const temporary = await mkdtemp(join(tmpdir(), "dae-ca-browser-"));
+const temporary = await mkdtemp(join(tmpdir(), "kaguya-ca-browser-"));
 const children: ChildProcess[] = [];
 const root = join(temporary, "ca.pem"), key = join(temporary, "ca.key");
 const assets = join(temporary, "public");
@@ -35,11 +35,11 @@ function output(child: ChildProcess, pattern: RegExp, stderr = false): Promise<s
 
 try {
   await mkdir(assets);
-  await writeFile(join(assets, "dae-web.json"), JSON.stringify({ api_origin: "" }));
+  await writeFile(join(assets, "kaguya-web.json"), JSON.stringify({ api_origin: "" }));
   await writeFile(join(assets, "api.js"), await transpile("api", "esm"));
   await writeFile(join(assets, "probe.js"), 'import {certificateRequest} from "./api.js"; window.checkCA = () => certificateRequest().then(proof => ({ok: true, proof}), error => ({ok: false, error: String(error)}));');
-  await writeFile(join(assets, "index.html"), '<!doctype html><title>dae certificate test</title><script type="module" src="/probe.js"></script>');
-  await exec("openssl", ["req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:P-256", "-nodes", "-keyout", key, "-out", root, "-subj", "/CN=dae trust regression CA", "-days", "1", "-addext", "basicConstraints=critical,CA:TRUE", "-addext", "keyUsage=critical,keyCertSign,cRLSign"]);
+  await writeFile(join(assets, "index.html"), '<!doctype html><title>kaguya certificate test</title><script type="module" src="/probe.js"></script>');
+  await exec("openssl", ["req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:P-256", "-nodes", "-keyout", key, "-out", root, "-subj", "/CN=Kaguya trust regression CA", "-days", "1", "-addext", "basicConstraints=critical,CA:TRUE", "-addext", "keyUsage=critical,keyCertSign,cRLSign"]);
   const binary = join(temporary, "server");
   await exec("go", ["build", "-o", binary, "./internal/testutil/certbrowser"], { cwd: repo });
   const server = spawn(binary, [root, key, assets], { stdio: ["ignore", "pipe", "pipe"] });
@@ -70,7 +70,7 @@ try {
     const database = join(profile, ".pki", "nssdb");
     await mkdir(database, { recursive: true });
     await exec("certutil", ["-N", "--empty-password", "-d", `sql:${database}`]);
-    if (trusted) await exec("certutil", ["-A", "-d", `sql:${database}`, "-n", "dae-test", "-t", "C,,", "-i", root]);
+    if (trusted) await exec("certutil", ["-A", "-d", `sql:${database}`, "-n", "kaguya-test", "-t", "C,,", "-i", root]);
     const browser = spawn(process.env.CHROMIUM || "chromium", ["--headless", "--disable-gpu", "--no-first-run", "--no-proxy-server", "--remote-debugging-port=0", `--user-data-dir=${join(profile, "browser")}`, "about:blank"], { stdio: ["ignore", "ignore", "pipe"], env: { ...process.env, HOME: profile, XDG_CONFIG_HOME: join(profile, "config"), XDG_CACHE_HOME: join(profile, "cache") } });
     children.push(browser);
     const endpoint = new URL(await output(browser, /DevTools listening on (ws:\/\/\S+)/, true));

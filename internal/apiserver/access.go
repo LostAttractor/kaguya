@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 package apiserver
 
 import (
@@ -7,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/daeuniverse/dae/api"
+	"github.com/LostAttractor/kaguya/api"
 )
 
 type accessPolicy uint8
@@ -95,8 +96,8 @@ func (s *Handler) authorize(w http.ResponseWriter, r *http.Request, policy acces
 			who.role, who.expires, ok = s.sessionRole(cookies[0].Value, r.Host)
 		}
 		if !ok {
-			w.Header().Set("X-Dae-Session-Invalid", "1")
-			w.Header().Add("Access-Control-Expose-Headers", "X-Dae-Session-Invalid")
+			w.Header().Set("X-Kaguya-Session-Invalid", "1")
+			w.Header().Add("Access-Control-Expose-Headers", "X-Kaguya-Session-Invalid")
 			return who, authenticationError(w)
 		}
 	} else if policy&accessAdmin != 0 || !s.options.AllowLANAnonymous || proxied {

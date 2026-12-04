@@ -19,7 +19,7 @@ IFS=, read -ra bins <<<"$1"
 REPS=${2:-2}
 shift $(($# < 2 ? $# : 2))
 [[ "$REPS" =~ ^[1-9][0-9]*$ ]] || { echo "REPS must be a positive integer" >&2; exit 1; }
-OUT=${OUT:-/tmp/dae-queueing}
+OUT=${OUT:-/tmp/kaguya-queueing}
 read -ra sudo <<<"${SUDO:-sudo -n}"
 [ -z "$(ls -A "$OUT" 2>/dev/null)" ] || { echo "OUT=$OUT is not empty" >&2; exit 1; }
 tags=()

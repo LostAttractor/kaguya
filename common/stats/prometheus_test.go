@@ -1,6 +1,7 @@
 /*
  * SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (c) 2022-2025, daeuniverse Organization <dae@v2raya.org>
+ * Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
  */
 
 package stats
@@ -12,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/api"
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
+	"github.com/LostAttractor/kaguya/api"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy"
 	"github.com/prometheus/client_golang/prometheus"
 	dto "github.com/prometheus/client_model/go"
 )
@@ -69,7 +70,7 @@ func TestStoreMetricsKeepLifetimeValuesAcrossCurrentReset(t *testing.T) {
 		"last":   0.042,
 		"moving": 0.050,
 	} {
-		metric, ok := gatheredPathMetric(t, registry, "dae_check_latency_seconds", path, map[string]string{"sample": sample})
+		metric, ok := gatheredPathMetric(t, registry, "kaguya_check_latency_seconds", path, map[string]string{"sample": sample})
 		if !ok {
 			t.Fatalf("check latency sample %s is absent", sample)
 		}
@@ -77,42 +78,42 @@ func TestStoreMetricsKeepLifetimeValuesAcrossCurrentReset(t *testing.T) {
 			t.Fatalf("check latency sample %s = %v, want %v", sample, value, want)
 		}
 	}
-	if metric, ok := gatheredPathMetric(t, registry, "dae_selection_rank", path, nil); !ok || metric.GetGauge().GetValue() != 2 {
+	if metric, ok := gatheredPathMetric(t, registry, "kaguya_selection_rank", path, nil); !ok || metric.GetGauge().GetValue() != 2 {
 		t.Fatalf("selection rank = %+v, present=%v", metric, ok)
 	}
 	source.snapshots[0].Latency = api.LatencyStats{}
 	source.snapshots[0].Score = -time.Second
-	if metric, ok := gatheredPathMetric(t, registry, "dae_check_latency_seconds", path, map[string]string{"sample": "moving"}); !ok || metric.GetGauge().GetValue() != 0 {
+	if metric, ok := gatheredPathMetric(t, registry, "kaguya_check_latency_seconds", path, map[string]string{"sample": "moving"}); !ok || metric.GetGauge().GetValue() != 0 {
 		t.Fatalf("zero measured latency = %+v, present=%v", metric, ok)
 	}
-	if metric, ok := gatheredPathMetric(t, registry, "dae_selection_score_seconds", path, nil); !ok || metric.GetGauge().GetValue() != -1 {
+	if metric, ok := gatheredPathMetric(t, registry, "kaguya_selection_score_seconds", path, nil); !ok || metric.GetGauge().GetValue() != -1 {
 		t.Fatalf("signed selection score = %+v, present=%v", metric, ok)
 	}
 	source.snapshots[0].Ranked = false
-	if _, ok := gatheredPathMetric(t, registry, "dae_selection_rank", path, nil); ok {
+	if _, ok := gatheredPathMetric(t, registry, "kaguya_selection_rank", path, nil); ok {
 		t.Fatal("ineligible path retained a stale rank")
 	}
-	if metric, ok := gatheredPathMetric(t, registry, "dae_path_errors_total", path, nil); !ok || metric.GetCounter().GetValue() != 1 {
+	if metric, ok := gatheredPathMetric(t, registry, "kaguya_path_errors_total", path, nil); !ok || metric.GetCounter().GetValue() != 1 {
 		t.Fatalf("path error counter = %+v, present=%v", metric, ok)
 	}
-	if metric, ok := gatheredPathMetric(t, registry, "dae_dial_duration_seconds", path, nil); !ok || metric.GetHistogram().GetSampleCount() != 1 {
+	if metric, ok := gatheredPathMetric(t, registry, "kaguya_dial_duration_seconds", path, nil); !ok || metric.GetHistogram().GetSampleCount() != 1 {
 		t.Fatalf("dial histogram = %+v, present=%v", metric, ok)
 	}
 
 	store.Reconcile(nil, nil)
-	if _, ok := gatheredPathMetric(t, registry, "dae_check_latency_seconds", path, map[string]string{"sample": "last"}); ok {
+	if _, ok := gatheredPathMetric(t, registry, "kaguya_check_latency_seconds", path, map[string]string{"sample": "last"}); ok {
 		t.Fatal("current check metric survived reset")
 	}
-	if _, ok := gatheredPathMetric(t, registry, "dae_selection_rank", path, nil); ok {
+	if _, ok := gatheredPathMetric(t, registry, "kaguya_selection_rank", path, nil); ok {
 		t.Fatal("current selection rank survived reset")
 	}
-	if _, ok := gatheredPathMetric(t, registry, "dae_selection_score_seconds", path, nil); ok {
+	if _, ok := gatheredPathMetric(t, registry, "kaguya_selection_score_seconds", path, nil); ok {
 		t.Fatal("current selection score survived reset")
 	}
-	if metric, ok := gatheredPathMetric(t, registry, "dae_path_errors_total", path, nil); !ok || metric.GetCounter().GetValue() != 1 {
+	if metric, ok := gatheredPathMetric(t, registry, "kaguya_path_errors_total", path, nil); !ok || metric.GetCounter().GetValue() != 1 {
 		t.Fatalf("lifetime error counter after reset = %+v, present=%v", metric, ok)
 	}
-	if metric, ok := gatheredPathMetric(t, registry, "dae_dial_duration_seconds", path, nil); !ok || metric.GetHistogram().GetSampleCount() != 1 {
+	if metric, ok := gatheredPathMetric(t, registry, "kaguya_dial_duration_seconds", path, nil); !ok || metric.GetHistogram().GetSampleCount() != 1 {
 		t.Fatalf("lifetime dial histogram after reset = %+v, present=%v", metric, ok)
 	}
 }
@@ -148,7 +149,7 @@ func TestStoreExportsUDPPacketDrops(t *testing.T) {
 	}
 	exported, found := 0, false
 	for _, family := range families {
-		if family.GetName() != "dae_udp_packet_drops_total" {
+		if family.GetName() != "kaguya_udp_packet_drops_total" {
 			continue
 		}
 		for _, metric := range family.GetMetric() {
@@ -185,7 +186,7 @@ func TestStoreExportsUDPQueueDelay(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, family := range families {
-		if family.GetName() != "dae_udp_queue_delay_seconds" {
+		if family.GetName() != "kaguya_udp_queue_delay_seconds" {
 			continue
 		}
 		for _, metric := range family.GetMetric() {
@@ -220,7 +221,7 @@ func TestStoreExportsMuxLanePlacements(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, family := range families {
-		if family.GetName() != "dae_mux_lane_placements_total" {
+		if family.GetName() != "kaguya_mux_lane_placements_total" {
 			continue
 		}
 		for _, metric := range family.GetMetric() {
@@ -253,7 +254,7 @@ func TestStoreExportsInboundProbesFromSharedReader(t *testing.T) {
 	}
 	got := make(map[string]float64)
 	for _, family := range families {
-		if family.GetName() != "dae_inbound_probes_total" {
+		if family.GetName() != "kaguya_inbound_probes_total" {
 			continue
 		}
 		for _, metric := range family.GetMetric() {
@@ -265,7 +266,7 @@ func TestStoreExportsInboundProbesFromSharedReader(t *testing.T) {
 		}
 	}
 	if got["tcp_syn_no_local_listener"] != 42 || got["udp_no_local_listener"] != 7 || got["budget_dropped"] != 3 {
-		t.Fatalf("dae_inbound_probes_total = %v, want tcp_syn_no_local_listener=42 udp_no_local_listener=7 budget_dropped=3", got)
+		t.Fatalf("kaguya_inbound_probes_total = %v, want tcp_syn_no_local_listener=42 udp_no_local_listener=7 budget_dropped=3", got)
 	}
 	store.SetInboundProbeReader(nil)
 	families, err = registry.Gather()
@@ -273,8 +274,8 @@ func TestStoreExportsInboundProbesFromSharedReader(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, family := range families {
-		if family.GetName() == "dae_inbound_probes_total" {
-			t.Fatal("expected dae_inbound_probes_total omitted after clearing reader")
+		if family.GetName() == "kaguya_inbound_probes_total" {
+			t.Fatal("expected kaguya_inbound_probes_total omitted after clearing reader")
 		}
 	}
 }

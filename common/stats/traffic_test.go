@@ -1,6 +1,7 @@
 /*
  * SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (c) 2022-2025, daeuniverse Organization <dae@v2raya.org>
+ * Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
  */
 
 package stats
@@ -13,8 +14,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/api"
-	"github.com/daeuniverse/dae/common"
+	"github.com/LostAttractor/kaguya/api"
+	"github.com/LostAttractor/kaguya/common"
 	"github.com/prometheus/client_golang/prometheus"
 )
 
@@ -401,16 +402,16 @@ func TestStoreCollectsConnectionMetrics(t *testing.T) {
 	uploadFound := false
 	fallbackFound := false
 	for _, family := range families {
-		if family.GetName() == "dae_fallback_connections_total" {
+		if family.GetName() == "kaguya_fallback_connections_total" {
 			if len(family.Metric) != 1 || len(family.Metric[0].Label) != 0 {
 				t.Fatalf("fallback metric retained per-path series: %v", family)
 			}
 		}
 		for _, metric := range family.GetMetric() {
-			if family.GetName() == "dae_fallback_connections_total" && metric.GetCounter().GetValue() == 1 {
+			if family.GetName() == "kaguya_fallback_connections_total" && metric.GetCounter().GetValue() == 1 {
 				fallbackFound = true
 			}
-			if family.GetName() != "dae_traffic_bytes_total" {
+			if family.GetName() != "kaguya_traffic_bytes_total" {
 				continue
 			}
 			direction := ""

@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
-	"github.com/daeuniverse/dae/pkg/outbound/protocol/infra/socks"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol/infra/socks"
 )
 
 func TestNewSocks5CredentialValidation(t *testing.T) {

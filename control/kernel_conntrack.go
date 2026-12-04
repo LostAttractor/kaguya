@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
@@ -19,7 +20,7 @@ import (
 )
 
 func probeHostConntrack(ctx context.Context) error {
-	// Socket creation and TestRun must use the same host namespace, not daens.
+	// Socket creation and TestRun must use the same host namespace, not kaguyans.
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	if err := ctx.Err(); err != nil {

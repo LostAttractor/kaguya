@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package daemon
 
@@ -17,13 +18,13 @@ import (
 
 	"github.com/cilium/ebpf"
 	"github.com/cilium/ebpf/link"
-	"github.com/daeuniverse/dae/api"
-	"github.com/daeuniverse/dae/api/client"
-	"github.com/daeuniverse/dae/component/plugin"
-	"github.com/daeuniverse/dae/component/settings"
-	"github.com/daeuniverse/dae/config"
-	"github.com/daeuniverse/dae/control"
-	"github.com/daeuniverse/dae/internal/apiserver"
+	"github.com/LostAttractor/kaguya/api"
+	"github.com/LostAttractor/kaguya/api/client"
+	"github.com/LostAttractor/kaguya/component/plugin"
+	"github.com/LostAttractor/kaguya/component/settings"
+	"github.com/LostAttractor/kaguya/config"
+	"github.com/LostAttractor/kaguya/control"
+	"github.com/LostAttractor/kaguya/internal/apiserver"
 	"github.com/google/nftables"
 	"github.com/google/nftables/expr"
 	"github.com/vishvananda/netlink"
@@ -60,7 +61,7 @@ func TestReplacementThawsRenamedLANKernel(t *testing.T) {
 
 func testReplacementKernel(t *testing.T, mode string) {
 	t.Helper()
-	if os.Geteuid() != 0 || os.Getenv("DAE_TEST_ISOLATED") != "1" {
+	if os.Geteuid() != 0 || os.Getenv("KAGUYA_TEST_ISOLATED") != "1" {
 		t.Skip("requires root in isolated PID, mount and network namespaces")
 	}
 	t.Setenv("NOTIFY_SOCKET", "")
@@ -70,7 +71,7 @@ func testReplacementKernel(t *testing.T, mode string) {
 	}
 	t.Cleanup(startup.Close)
 	conn := &nftables.Conn{}
-	ct := conn.AddTable(&nftables.Table{Family: nftables.TableFamilyINet, Name: "dae_daemon_test"})
+	ct := conn.AddTable(&nftables.Table{Family: nftables.TableFamilyINet, Name: "kaguya_daemon_test"})
 	chain := conn.AddChain(&nftables.Chain{
 		Name: "output", Table: ct, Type: nftables.ChainTypeFilter,
 		Hooknum: nftables.ChainHookOutput, Priority: nftables.ChainPriorityFilter,
@@ -95,10 +96,10 @@ func testReplacementKernel(t *testing.T, mode string) {
 	if err := validateDaemonLock(wrongLock); err == nil || !strings.Contains(err.Error(), "different identity") {
 		t.Fatalf("unrelated inherited instance lock was accepted: %v", err)
 	}
-	t.Setenv("DAE_LOCATION_CACHE", dir)
-	path := filepath.Join(dir, "config.dae")
-	t.Setenv("DAE_REPLACEMENT_TEST_CONFIG", path)
-	text := "global { disable_waiting_network:true auto_config_kernel_parameter:true lan_interface:lan0 }\nplugins { fixture {} }\nclient { fixture { ipset:dae_replace_fixture nftset:inet/dae_replace/fixture } }\nrouting { fallback:direct }\n"
+	t.Setenv("KAGUYA_LOCATION_CACHE", dir)
+	path := filepath.Join(dir, "config.kaguya")
+	t.Setenv("KAGUYA_REPLACEMENT_TEST_CONFIG", path)
+	text := "global { disable_waiting_network:true auto_config_kernel_parameter:true lan_interface:lan0 }\nplugins { fixture {} }\nclient { fixture { ipset:kaguya_replace_fixture nftset:inet/kaguya_replace/fixture } }\nrouting { fallback:direct }\n"
 	if err := os.WriteFile(path, []byte(text), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -106,7 +107,7 @@ func testReplacementKernel(t *testing.T, mode string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	resolver, err := InstallDefaultResolver(conf.Global.SoMarkFromDae, conf.Global.DNSResolver)
+	resolver, err := InstallDefaultResolver(conf.Global.SoMarkFromKaguya, conf.Global.DNSResolver)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -124,7 +125,7 @@ func testReplacementKernel(t *testing.T, mode string) {
 	}
 	if strings.HasPrefix(mode, "readiness") {
 		// Exercise real private-generation publication and guard ownership on cold recovery.
-		if err := os.MkdirAll("/sys/fs/bpf/dae/replacement_pending", 0700); err != nil {
+		if err := os.MkdirAll("/sys/fs/bpf/kaguya/replacement_pending", 0700); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -243,14 +244,14 @@ func testReplacementKernel(t *testing.T, mode string) {
 		t.Fatal(err)
 	}
 	defer remote.Close()
-	table := &nftables.Table{Family: nftables.TableFamilyINet, Name: "dae_replace"}
+	table := &nftables.Table{Family: nftables.TableFamilyINet, Name: "kaguya_replace"}
 	requirePredecessorExports := func() {
 		t.Helper()
 		sets, err := netlink.IpsetListAll()
 		if err != nil {
 			t.Fatal(err)
 		}
-		if len(sets) != 1 || sets[0].SetName != "dae_replace_fixture" {
+		if len(sets) != 1 || sets[0].SetName != "kaguya_replace_fixture" {
 			t.Fatalf("preflight created an export or backup before commit: %+v", sets)
 		}
 		if len(sets[0].Entries) != 1 || !slices.Equal(sets[0].Entries[0].MAC, mac[:]) {
@@ -270,8 +271,8 @@ func testReplacementKernel(t *testing.T, mode string) {
 		}
 	}
 	requirePredecessorExports()
-	fixedIndex := control.GetDaeNetns().Dae0().Attrs().Index
-	fixedNamespace, err := os.Stat("/run/netns/daens")
+	fixedIndex := control.GetKaguyaNetns().Kaguya0().Attrs().Index
+	fixedNamespace, err := os.Stat("/run/netns/kaguyans")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -281,15 +282,15 @@ func testReplacementKernel(t *testing.T, mode string) {
 	}
 	requireGuardsAndFixedObjects := func() {
 		t.Helper()
-		guards, err := filepath.Glob("/sys/fs/bpf/dae/guards/*/link")
+		guards, err := filepath.Glob("/sys/fs/bpf/kaguya/guards/*/link")
 		if err != nil || len(guards) == 0 {
 			t.Fatalf("failed startup did not retain ingress guards: %v %v", guards, err)
 		}
-		link, err := netlink.LinkByName("dae0")
+		link, err := netlink.LinkByName("kaguya0")
 		if err != nil || link.Attrs().Index != fixedIndex {
 			t.Fatalf("failed startup deleted or changed the fixed veth: %v", err)
 		}
-		current, err := os.Stat("/run/netns/daens")
+		current, err := os.Stat("/run/netns/kaguyans")
 		if err != nil || !os.SameFile(current, fixedNamespace) {
 			t.Fatalf("failed startup deleted or changed the fixed namespace: %v", err)
 		}
@@ -300,9 +301,9 @@ func testReplacementKernel(t *testing.T, mode string) {
 	}
 	if strings.HasPrefix(mode, "readiness") {
 		app.staging = true
-		control.GetDaeNetns().SetOwnership(false)
+		control.GetKaguyaNetns().SetOwnership(false)
 		local.SetOwnership(false)
-		guards, err := filepath.Glob("/sys/fs/bpf/dae/guards/*/link")
+		guards, err := filepath.Glob("/sys/fs/bpf/kaguya/guards/*/link")
 		if err != nil || len(guards) == 0 {
 			t.Fatalf("private generation lost its guards before READY: %v %v", guards, err)
 		}
@@ -341,7 +342,7 @@ func testReplacementKernel(t *testing.T, mode string) {
 			if err := cleanupKernelResources(); err != nil {
 				t.Fatal(err)
 			}
-			for _, path := range []string{StatusSocketPath, "/run/netns/daens"} {
+			for _, path := range []string{StatusSocketPath, "/run/netns/kaguyans"} {
 				if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
 					t.Fatalf("successful startup retained owned path %s: %v", path, err)
 				}
@@ -369,7 +370,7 @@ func testReplacementKernel(t *testing.T, mode string) {
 		requireGuardsAndFixedObjects()
 		return
 	}
-	text = strings.Replace(text, "client {", "client { candidate { ipset:dae_replace_candidate nftset:inet/dae_replace/candidate }", 1)
+	text = strings.Replace(text, "client {", "client { candidate { ipset:kaguya_replace_candidate nftset:inet/kaguya_replace/candidate }", 1)
 	if err := os.WriteFile(path, []byte(text), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -396,7 +397,7 @@ func testReplacementKernel(t *testing.T, mode string) {
 		t.Fatal(err)
 	}
 	defer listener.Close()
-	t.Setenv("DAE_REPLACEMENT_TEST_CONTROL", controlPath)
+	t.Setenv("KAGUYA_REPLACEMENT_TEST_CONTROL", controlPath)
 	for _, canceled := range []bool{false, true} {
 		probeCtx, cancelProbe := context.WithCancel(ctx)
 		defer cancelProbe()
@@ -453,7 +454,7 @@ func testReplacementKernel(t *testing.T, mode string) {
 		requirePredecessorExports()
 		cancelProbe()
 	}
-	t.Setenv("DAE_REPLACEMENT_TEST_CONTROL", "")
+	t.Setenv("KAGUYA_REPLACEMENT_TEST_CONTROL", "")
 	oversized := newOperation()
 	app.operations.mu.Lock()
 	app.operations.records[oversized.ID].status.Trigger = strings.Repeat("x", 64<<10)
@@ -469,7 +470,7 @@ func testReplacementKernel(t *testing.T, mode string) {
 	if _, err := remote.Status(ctx); err != nil {
 		t.Fatalf("manifest preparation failure did not preserve the serving API: %v", err)
 	}
-	if guards, err := filepath.Glob("/sys/fs/bpf/dae/guards/*/link"); err != nil || len(guards) != 0 {
+	if guards, err := filepath.Glob("/sys/fs/bpf/kaguya/guards/*/link"); err != nil || len(guards) != 0 {
 		t.Fatalf("manifest preparation failure installed guards: %v %v", guards, err)
 	}
 	requirePredecessorExports()

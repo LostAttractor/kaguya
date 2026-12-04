@@ -4,8 +4,8 @@ import (
 	"errors"
 	"os"
 
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
-	"github.com/daeuniverse/dae/pkg/outbound/pool"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy"
+	"github.com/LostAttractor/kaguya/pkg/outbound/pool"
 )
 
 // AnyTLS has no per-stream receive window. Bound each unread backlog so a

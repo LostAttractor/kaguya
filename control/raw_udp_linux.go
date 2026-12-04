@@ -2,7 +2,7 @@
 
 /*
  * SPDX-License-Identifier: AGPL-3.0-only
- * Copyright (c) 2022-2026, daeuniverse Organization <dae@v2raya.org>
+ * Copyright (c) 2022-2026, kaguyauniverse Organization <kaguya@v2raya.org>
  */
 
 package control
@@ -88,10 +88,10 @@ func buildUDPv4Packet(data []byte, from, to netip.AddrPort) ([]byte, error) {
 	return udp, nil
 }
 
-func sendUDPv4RawInDaeNetns(data []byte, from, to netip.AddrPort, mark uint32, oob []byte) error {
-	ns := GetDaeNetns()
+func sendUDPv4RawInKaguyaNetns(data []byte, from, to netip.AddrPort, mark uint32, oob []byte) error {
+	ns := GetKaguyaNetns()
 	if ns == nil {
-		return fmt.Errorf("dae netns is not initialized")
+		return fmt.Errorf("kaguya netns is not initialized")
 	}
 	_, err := ns.With(func() (struct{}, error) {
 		return struct{}{}, sendUDPv4RawDirect(data, from, to, mark, oob)
@@ -180,10 +180,10 @@ func buildUDPv6Packet(data []byte, from, to netip.AddrPort) ([]byte, error) {
 	return udp, nil
 }
 
-func sendUDPv6RawInDaeNetns(data []byte, from, to netip.AddrPort, mark uint32, oob []byte) error {
-	ns := GetDaeNetns()
+func sendUDPv6RawInKaguyaNetns(data []byte, from, to netip.AddrPort, mark uint32, oob []byte) error {
+	ns := GetKaguyaNetns()
 	if ns == nil {
-		return fmt.Errorf("dae netns is not initialized")
+		return fmt.Errorf("kaguya netns is not initialized")
 	}
 	_, err := ns.With(func() (struct{}, error) {
 		return struct{}{}, sendUDPv6RawDirect(data, from, to, mark, oob)

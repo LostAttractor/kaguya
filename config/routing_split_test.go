@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 package config
 
 import (
@@ -8,20 +9,20 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/daeuniverse/dae/pkg/config_parser"
+	"github.com/LostAttractor/kaguya/pkg/config_parser"
 )
 
 func TestRoutingRuleSetsSplitAcrossIncludes(t *testing.T) {
 	dir := t.TempDir()
-	entry := filepath.Join(dir, "config.dae")
+	entry := filepath.Join(dir, "config.kaguya")
 	writeConfigFile(t, entry, `global {}
- include { config.d/*.dae }
+ include { config.d/*.kaguya }
  routing { use: base, proxy_rules
  fallback: proxy }
  `)
-	writeConfigFile(t, filepath.Join(dir, "config.d/10-base.dae"), `routing { rule_set { base { dip(192.168.0.0/16) -> direct } } }`)
-	writeConfigFile(t, filepath.Join(dir, "config.d/20-proxy.dae"), `routing { rule_set { proxy_rules { domain(full: example.com) -> proxy } } }`)
-	writeConfigFile(t, filepath.Join(dir, "config.d/30-interfaces.dae"), `routing { policy { lan { use: base
+	writeConfigFile(t, filepath.Join(dir, "config.d/10-base.kaguya"), `routing { rule_set { base { dip(192.168.0.0/16) -> direct } } }`)
+	writeConfigFile(t, filepath.Join(dir, "config.d/20-proxy.kaguya"), `routing { rule_set { proxy_rules { domain(full: example.com) -> proxy } } }`)
+	writeConfigFile(t, filepath.Join(dir, "config.d/30-interfaces.kaguya"), `routing { policy { lan { use: base
  fallback: direct } }
  interface { br-lan: lan } }`)
 	sections, entries, err := NewMerger(entry).Merge()
@@ -112,13 +113,13 @@ func TestRoutingDeclarationsCannotBeAppendedAcrossFiles(t *testing.T) {
 	for _, kind := range []string{"rule_set", "policy"} {
 		t.Run(kind, func(t *testing.T) {
 			dir := t.TempDir()
-			entry := filepath.Join(dir, "config.dae")
+			entry := filepath.Join(dir, "config.kaguya")
 			body := "dport(80) -> direct"
 			if kind == "policy" {
 				body += "\nfallback: direct"
 			}
-			writeConfigFile(t, entry, "global {}\ninclude { child.dae }\nrouting { fallback: direct\n"+kind+" { a { "+body+" } } }")
-			writeConfigFile(t, filepath.Join(dir, "child.dae"), "routing { "+kind+" { a { "+body+" } } }")
+			writeConfigFile(t, entry, "global {}\ninclude { child.kaguya }\nrouting { fallback: direct\n"+kind+" { a { "+body+" } } }")
+			writeConfigFile(t, filepath.Join(dir, "child.kaguya"), "routing { "+kind+" { a { "+body+" } } }")
 			sections, _, err := NewMerger(entry).Merge()
 			if err != nil {
 				t.Fatal(err)

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package mitm
 
@@ -11,8 +12,8 @@ import (
 	"strings"
 	"testing"
 
-	localca "github.com/daeuniverse/dae/component/ca"
-	"github.com/daeuniverse/dae/component/plugin"
+	localca "github.com/LostAttractor/kaguya/component/ca"
+	"github.com/LostAttractor/kaguya/component/plugin"
 	log "github.com/sirupsen/logrus"
 )
 
@@ -66,7 +67,7 @@ func TestHTTPStageMetricsAndFirstEvents(t *testing.T) {
 				}
 				counts := map[string]uint64{}
 				for _, family := range families {
-					if family.GetName() != "dae_mitm_http_stage_duration_seconds" {
+					if family.GetName() != "kaguya_mitm_http_stage_duration_seconds" {
 						continue
 					}
 					for _, metric := range family.Metric {

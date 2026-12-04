@@ -1,6 +1,7 @@
 //go:build cgo && linux && !surge_nodejs
 
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package quickjs
 
@@ -31,7 +32,7 @@ func BenchmarkHostString(b *testing.B) {
 			}
 			b.ReportAllocs()
 			for b.Loop() {
-				if err := vm.Eval("__daeHost(payload)"); err != nil {
+				if err := vm.Eval("__kaguyaHost(payload)"); err != nil {
 					b.Fatal(err)
 				}
 			}

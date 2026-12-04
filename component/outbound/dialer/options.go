@@ -1,6 +1,7 @@
 /*
  * SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (c) 2022-2025, daeuniverse Organization <dae@v2raya.org>
+ * Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
  */
 
 package dialer
@@ -8,16 +9,16 @@ package dialer
 import (
 	"time"
 
-	"github.com/daeuniverse/dae/common/keylog"
-	"github.com/daeuniverse/dae/config"
-	D "github.com/daeuniverse/dae/pkg/outbound/dialer"
+	"github.com/LostAttractor/kaguya/common/keylog"
+	"github.com/LostAttractor/kaguya/config"
+	D "github.com/LostAttractor/kaguya/pkg/outbound/dialer"
 )
 
 // GlobalOption contains validated configuration. Connectivity workers require
 // positive CheckInterval and CheckIntervalMax; config validation owns those bounds.
 type GlobalOption struct {
 	D.ExtraOption
-	SoMarkFromDae     uint32
+	SoMarkFromKaguya     uint32
 	Mptcp             bool
 	TCPFastOpen       bool
 	DNSResolver       string
@@ -30,7 +31,7 @@ type GlobalOption struct {
 
 func NewGlobalOption(global *config.Global) *GlobalOption {
 	return &GlobalOption{
-		SoMarkFromDae:       global.SoMarkFromDae,
+		SoMarkFromKaguya:       global.SoMarkFromKaguya,
 		Mptcp:               global.Mptcp,
 		TCPFastOpen:         global.TCPFastOpen,
 		DNSResolver:         global.DNSResolver,

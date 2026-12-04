@@ -5,8 +5,8 @@ import (
 	"net"
 	"net/http"
 
-	"github.com/daeuniverse/dae/component/mitm"
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
+	"github.com/LostAttractor/kaguya/component/mitm"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy"
 )
 
 // Keep the accepted connection's lifetime across per-request route plans.

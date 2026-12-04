@@ -7,8 +7,8 @@ import (
 	"net"
 	"testing"
 
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
-	proto "github.com/daeuniverse/dae/pkg/outbound/pkg/gun_proto"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy"
+	proto "github.com/LostAttractor/kaguya/pkg/outbound/pkg/gun_proto"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )

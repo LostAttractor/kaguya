@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package surge
 
@@ -7,8 +8,8 @@ import (
 	"net"
 	"net/netip"
 
-	"github.com/daeuniverse/dae/common/macaddr"
-	"github.com/daeuniverse/dae/component/plugin"
+	"github.com/LostAttractor/kaguya/common/macaddr"
+	"github.com/LostAttractor/kaguya/component/plugin"
 )
 
 type ScriptScopeKind uint8

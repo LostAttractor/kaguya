@@ -7,10 +7,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
-	P "github.com/daeuniverse/dae/pkg/outbound/protocol"
-	"github.com/daeuniverse/dae/pkg/outbound/protocol/hysteria2/internal/protocol"
-	"github.com/daeuniverse/dae/pkg/outbound/protocol/hysteria2/internal/utils"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy"
+	P "github.com/LostAttractor/kaguya/pkg/outbound/protocol"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol/hysteria2/internal/protocol"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol/hysteria2/internal/utils"
 )
 
 type tcpConn struct {

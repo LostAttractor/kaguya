@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package dnscache
 
@@ -7,9 +8,9 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/daeuniverse/dae/api"
-	"github.com/daeuniverse/dae/component/plugin"
-	cachepolicy "github.com/daeuniverse/dae/pkg/dnscache"
+	"github.com/LostAttractor/kaguya/api"
+	"github.com/LostAttractor/kaguya/component/plugin"
+	cachepolicy "github.com/LostAttractor/kaguya/pkg/dnscache"
 )
 
 // ExplainDNSCache peeks at the exact cache key without moving its LRU position,

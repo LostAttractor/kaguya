@@ -150,7 +150,7 @@ function streamURL(origin: string): URL {
 
 /**
  * Resilient POST SSE client using fetch() + ReadableStream.
- * Handles X-Dae-API: 1, HttpOnly session cookies, reconnection with
+ * Handles X-Kaguya-API: 1, HttpOnly session cookies, reconnection with
  * exponential backoff, and visibility-based suspension.
  */
 export class ObserveStreamClient {
@@ -268,7 +268,7 @@ export class ObserveStreamClient {
     const headers: Record<string, string> = {
       "Content-Type": "application/json",
       Accept: "text/event-stream",
-      "X-Dae-API": "1",
+      "X-Kaguya-API": "1",
     };
     if (this.lastEventId) {
       headers["Last-Event-ID"] = this.lastEventId;

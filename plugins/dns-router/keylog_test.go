@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package dnsrouter
 
@@ -9,11 +10,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/common/keylog"
-	"github.com/daeuniverse/dae/common/netutils"
-	"github.com/daeuniverse/dae/component/plugin"
-	"github.com/daeuniverse/dae/pkg/config_parser"
-	policy "github.com/daeuniverse/dae/plugins/dns-router/policy"
+	"github.com/LostAttractor/kaguya/common/keylog"
+	"github.com/LostAttractor/kaguya/common/netutils"
+	"github.com/LostAttractor/kaguya/component/plugin"
+	"github.com/LostAttractor/kaguya/pkg/config_parser"
+	policy "github.com/LostAttractor/kaguya/plugins/dns-router/policy"
 	dns "github.com/miekg/dns"
 )
 

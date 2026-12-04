@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
-	gun "github.com/daeuniverse/dae/pkg/outbound/pkg/gun_proto"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy"
+	gun "github.com/LostAttractor/kaguya/pkg/outbound/pkg/gun_proto"
 	grpcapi "google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/test/bufconn"

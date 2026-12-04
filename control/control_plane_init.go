@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
@@ -7,11 +8,11 @@ import (
 	"fmt"
 
 	"github.com/bits-and-blooms/bloom/v3"
-	"github.com/daeuniverse/dae/common"
-	"github.com/daeuniverse/dae/common/clientmatch"
-	"github.com/daeuniverse/dae/common/consts"
-	"github.com/daeuniverse/dae/component/settings"
-	"github.com/daeuniverse/dae/config"
+	"github.com/LostAttractor/kaguya/common"
+	"github.com/LostAttractor/kaguya/common/clientmatch"
+	"github.com/LostAttractor/kaguya/common/consts"
+	"github.com/LostAttractor/kaguya/component/settings"
+	"github.com/LostAttractor/kaguya/config"
 )
 
 // Validate policy before consuming prepared resources. No workers, transports,
@@ -26,7 +27,7 @@ func configuredControlPlane(conf *config.Config, global *config.Global, runtimeS
 			return nil, fmt.Errorf("mitm client_source_address: %w", err)
 		}
 	}
-	if err = common.ValidateSoMarkFromDae(global.SoMarkFromDae); err != nil {
+	if err = common.ValidateSoMarkFromKaguya(global.SoMarkFromKaguya); err != nil {
 		return nil, err
 	}
 	if err := consts.VerifyRerouteMode(string(global.RerouteMode)); err != nil {
@@ -79,7 +80,7 @@ func configuredControlPlane(conf *config.Config, global *config.Global, runtimeS
 		rerouteMode:               global.RerouteMode,
 		sniffVerifyMode:           global.SniffVerifyMode,
 		sniffingTimeout:           sniffingTimeout,
-		soMarkFromDae:             global.SoMarkFromDae,
+		soMarkFromKaguya:             global.SoMarkFromKaguya,
 		mptcp:                     global.Mptcp,
 	}, nil
 }

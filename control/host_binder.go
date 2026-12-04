@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
@@ -14,9 +15,9 @@ import (
 
 	"github.com/cilium/ebpf"
 	ciliumLink "github.com/cilium/ebpf/link"
-	"github.com/daeuniverse/dae/common/consts"
-	"github.com/daeuniverse/dae/component/network"
-	"github.com/daeuniverse/dae/internal/bridgeorigin"
+	"github.com/LostAttractor/kaguya/common/consts"
+	"github.com/LostAttractor/kaguya/component/network"
+	"github.com/LostAttractor/kaguya/internal/bridgeorigin"
 	log "github.com/sirupsen/logrus"
 	"github.com/vishvananda/netlink"
 	"golang.org/x/sys/unix"
@@ -229,7 +230,7 @@ func (c *hostBinder) attachHostTCXProgram(linkIndex int, spec hostTCXProgram) (b
 		return false, fmt.Errorf("invalid host TCX role %d", spec.role)
 	}
 
-	// Keep programs that were attached before dae ahead of its pair.
+	// Keep programs that were attached before kaguya ahead of its pair.
 	anchor := ciliumLink.Anchor(ciliumLink.Tail())
 	if companion, exists := c.hostTCXLink(linkIndex, companionRole); exists {
 		if before {

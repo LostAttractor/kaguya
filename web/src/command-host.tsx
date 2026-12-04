@@ -35,8 +35,8 @@ export function createCommandHost(container: HTMLElement, getContext: () => Comm
   const togglePalette = () => show(open === "palette" ? null : "palette");
   const toggleShortcuts = () => show(open === "shortcuts" ? null : "shortcuts");
 
-  window.addEventListener("dae-open-command-palette", togglePalette);
-  window.addEventListener("dae-open-shortcuts", toggleShortcuts);
+  window.addEventListener("kaguya-open-command-palette", togglePalette);
+  window.addEventListener("kaguya-open-shortcuts", toggleShortcuts);
 
   return {
     update() { if (open === "palette") show(open); },

@@ -1,4 +1,4 @@
-# dae Web design rules
+# kaguya Web design rules
 
 These rules keep the panel visually consistent. [Kumo](https://kumo-ui.com), the
 design system behind Cloudflare's dashboard, owns the tokens: palette, type scale,

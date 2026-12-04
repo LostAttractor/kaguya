@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package api
 
@@ -21,7 +22,7 @@ var (
 
 const ObserveSchemaVersion = 1
 
-const ObserveStreamStartHeader = "X-Dae-Stream-Started-At"
+const ObserveStreamStartHeader = "X-Kaguya-Stream-Started-At"
 
 // GeoLocation describes geographic and autonomous system metadata resolved for an IP.
 type GeoLocation struct {
@@ -67,7 +68,7 @@ type FlowRuleAttribution struct {
 	Sources    []DiagnosticSource `json:"sources,omitempty"`
 }
 
-// FlowRecord describes an active, closed, or blocked L3/L4 flow observed by dae.
+// FlowRecord describes an active, closed, or blocked L3/L4 flow observed by Kaguya.
 type FlowRecord struct {
 	ID                string               `json:"id"`
 	FlowID            uint64               `json:"flow_id,string"`

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 """Exercise digest handoffs and publication gates without a remote registry."""
 
 import hashlib
@@ -16,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 class ContainerPublishTest(unittest.TestCase):
     def setUp(self):
-        temporary = tempfile.TemporaryDirectory(prefix='dae container test ')
+        temporary = tempfile.TemporaryDirectory(prefix='kaguya container test ')
         self.addCleanup(temporary.cleanup)
         self.directory = Path(temporary.name)
         self.digests = self.directory / 'digests'
@@ -28,7 +29,7 @@ class ContainerPublishTest(unittest.TestCase):
         for target in self.targets:
             digest = 'sha256:' + hashlib.sha256(target['platform'].encode()).hexdigest()
             (self.digests / f'{target["id"]}.digest').write_text(digest + '\n')
-            self.references.append('registry.example/dae@' + digest)
+            self.references.append('registry.example/kaguya@' + digest)
             parts = target['platform'].split('/')
             platform = {'os': parts[0], 'architecture': parts[1]}
             if len(parts) == 3:
@@ -58,9 +59,9 @@ if '--dry-run' in args:
 ''')
         docker.chmod(0o755)
         self.environment = dict(os.environ, PATH=f'{tools}:{os.environ["PATH"]}',
-                                IMAGE='registry.example/dae', MATRIX_JSON=json.dumps({'include': self.targets}),
+                                IMAGE='registry.example/kaguya', MATRIX_JSON=json.dumps({'include': self.targets}),
                                 DIGEST_DIRECTORY=str(self.digests),
-                                TAGS='registry.example/dae:sha-fixture\nregistry.example/dae:next',
+                                TAGS='registry.example/kaguya:sha-fixture\nregistry.example/kaguya:main',
                                 FIXTURE_CALL_LOG=str(self.log), FIXTURE_INDEX=str(self.index_path))
 
     def publish(self, **environment):
@@ -75,8 +76,8 @@ if '--dry-run' in args:
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.calls(), [
             ['buildx', 'imagetools', 'create', '--dry-run', *self.references],
-            ['buildx', 'imagetools', 'create', '--tag', 'registry.example/dae:sha-fixture',
-             '--tag', 'registry.example/dae:next', *self.references],
+            ['buildx', 'imagetools', 'create', '--tag', 'registry.example/kaguya:sha-fixture',
+             '--tag', 'registry.example/kaguya:main', *self.references],
         ])
 
     def test_missing_or_extra_digest_artifacts_cannot_publish(self):
@@ -90,7 +91,7 @@ if '--dry-run' in args:
         self.assertEqual(self.calls(), [])
 
     def test_invalid_digest_or_foreign_tag_cannot_publish(self):
-        self.assertNotEqual(self.publish(TAGS='another.example/dae:next').returncode, 0)
+        self.assertNotEqual(self.publish(TAGS='another.example/kaguya:main').returncode, 0)
         self.assertNotEqual(self.publish(TAGS='').returncode, 0)
         (self.digests / 'linux-amd64.digest').write_text('sha256:invalid\n')
         self.assertNotEqual(self.publish().returncode, 0)
@@ -120,14 +121,14 @@ class BuildContextTest(unittest.TestCase):
         if not shutil.which('docker') or subprocess.run(
                 ['docker', 'version'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode:
             self.skipTest('Docker daemon unavailable')
-        with tempfile.TemporaryDirectory(prefix='dae-context-') as temp:
+        with tempfile.TemporaryDirectory(prefix='kaguya-context-') as temp:
             context = Path(temp) / 'src'
             output = Path(temp) / 'output'
             context.mkdir()
             shutil.copyfile(ROOT / '.dockerignore', context / '.dockerignore')
             (context / 'Dockerfile').write_text('FROM scratch\nCOPY . /\n')
             included = {'Makefile', 'main.go', 'web/src/app.ts', 'plugins.cfg.example', 'third_party/module/go.mod'}
-            excluded = {'config.dae', 'web/.env.local', 'web/.npmrc', 'local.key', 'private.json',
+            excluded = {'config.kaguya', 'web/.env.local', 'web/.npmrc', 'local.key', 'private.json',
                         'web/src/public/local.html', 'build/backup.go', 'internal/webui/assets/local.js'}
             for name in included | excluded:
                 path = context / name

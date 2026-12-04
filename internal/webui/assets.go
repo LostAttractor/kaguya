@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 //go:build !no_webui
 
@@ -13,7 +14,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/daeuniverse/dae/internal/httpencoding"
+	"github.com/LostAttractor/kaguya/internal/httpencoding"
 )
 
 // These names follow Vite's content-hashed JS/CSS output convention.
@@ -45,13 +46,13 @@ func serveAsset(files fs.FS, w http.ResponseWriter, r *http.Request) bool {
 	w.Header().Add("Vary", "Accept-Encoding")
 	gzipQuality, identityQuality := httpencoding.Qualities(r.Header)
 	compressed := false
-	// The browser must receive the same configuration that dae reads for CSP.
-	if name != "dae-web.json" && gzipQuality > 0 && gzipQuality >= identityQuality {
+	// The browser must receive the same configuration that kaguya reads for CSP.
+	if name != "kaguya-web.json" && gzipQuality > 0 && gzipQuality >= identityQuality {
 		if zipped, err := files.Open(name + ".gz"); err == nil {
 			defer zipped.Close()
 			zipInfo, err := zipped.Stat()
 			reader, seekable := zipped.(io.ReadSeeker)
-			// An external bundle can be edited without restarting dae. Do not
+			// An external bundle can be edited without restarting kaguya. Do not
 			// serve a sidecar older than its source file.
 			if err == nil && zipInfo.Mode().IsRegular() && seekable && !zipInfo.ModTime().Before(info.ModTime()) {
 				content = reader

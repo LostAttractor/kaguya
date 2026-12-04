@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package routing
 
@@ -14,9 +15,9 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/daeuniverse/dae/common/assets"
-	"github.com/daeuniverse/dae/common/resource"
-	"github.com/daeuniverse/dae/pkg/config_parser"
+	"github.com/LostAttractor/kaguya/common/assets"
+	"github.com/LostAttractor/kaguya/common/resource"
+	"github.com/LostAttractor/kaguya/pkg/config_parser"
 	"github.com/oschwald/maxminddb-golang/v2"
 )
 
@@ -81,7 +82,7 @@ func writeTestMMDB(t testing.TB, version int, networks []mmdbTestNetwork, record
 	content = append(content, mmdbTestMap(
 		"binary_format_major_version", mmdbTestUint(2),
 		"binary_format_minor_version", mmdbTestUint(0),
-		"database_type", mmdbTestString("dae-test"),
+		"database_type", mmdbTestString("kaguya-test"),
 		"ip_version", mmdbTestUint(version),
 		"record_size", mmdbTestUint(24),
 		"node_count", mmdbTestUint(len(nodes)),

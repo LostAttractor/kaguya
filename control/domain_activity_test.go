@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
@@ -11,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/component/sniffing"
+	"github.com/LostAttractor/kaguya/component/sniffing"
 )
 
 func TestTCPDomainActivityPreservesDataAndHalfClose(t *testing.T) {

@@ -1,6 +1,6 @@
 /*
  * SPDX-License-Identifier: AGPL-3.0-only
- * Copyright (c) 2022-2026, daeuniverse Organization <dae@v2raya.org>
+ * Copyright (c) 2022-2026, kaguyauniverse Organization <kaguya@v2raya.org>
  */
 
 package subscription
@@ -22,8 +22,8 @@ import (
 	"testing"
 	"time"
 
-	componentoutbound "github.com/daeuniverse/dae/component/outbound"
-	"github.com/daeuniverse/dae/config"
+	componentoutbound "github.com/LostAttractor/kaguya/component/outbound"
+	"github.com/LostAttractor/kaguya/config"
 	log "github.com/sirupsen/logrus"
 )
 
@@ -162,7 +162,7 @@ func TestResolveSubscriptionRemoteLimitsAndUserAgent(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			body := &closeTrackingBody{Reader: bytes.NewReader(tt.data)}
 			client := &http.Client{Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
-				if req.Method != "GET" || req.Header.Get("User-Agent") != "dae/"+config.Version+" (like v2rayA/1.0 WebRequestHelper) (like v2rayN/1.0 WebRequestHelper)" {
+				if req.Method != "GET" || req.Header.Get("User-Agent") != "kaguya/"+config.Version+" (like v2rayA/1.0 WebRequestHelper) (like v2rayN/1.0 WebRequestHelper)" {
 					t.Fatalf("request=%v", req)
 				}
 				return &http.Response{StatusCode: tt.status, ContentLength: tt.length, Body: body}, nil

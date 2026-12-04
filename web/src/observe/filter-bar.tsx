@@ -374,7 +374,7 @@ export function FilterBar({
               id="observe-filter-input"
               aria-keyshortcuts={liveShortcuts ? "/" : undefined}
               title={liveShortcuts ? "Search flows (/)" : undefined}
-              aria-label="Filter flows or enter dae predicate expression"
+              aria-label="Filter flows or enter Kaguya predicate expression"
               placeholder="Search flows or enter a filter"
               aria-invalid={Boolean(inputError)}
               aria-describedby={inputError ? "observe-filter-error" : undefined}

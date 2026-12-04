@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package cmd
 
@@ -14,15 +15,15 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/daeuniverse/dae/api"
-	"github.com/daeuniverse/dae/client/cli"
-	"github.com/daeuniverse/dae/client/plugincli"
-	"github.com/daeuniverse/dae/common/persist"
-	"github.com/daeuniverse/dae/component/plugin"
-	"github.com/daeuniverse/dae/internal/apiserver"
-	"github.com/daeuniverse/dae/internal/testutil"
-	"github.com/daeuniverse/dae/plugins/surge"
-	surgeapi "github.com/daeuniverse/dae/plugins/surge/api"
+	"github.com/LostAttractor/kaguya/api"
+	"github.com/LostAttractor/kaguya/client/cli"
+	"github.com/LostAttractor/kaguya/client/plugincli"
+	"github.com/LostAttractor/kaguya/common/persist"
+	"github.com/LostAttractor/kaguya/component/plugin"
+	"github.com/LostAttractor/kaguya/internal/apiserver"
+	"github.com/LostAttractor/kaguya/internal/testutil"
+	"github.com/LostAttractor/kaguya/plugins/surge"
+	surgeapi "github.com/LostAttractor/kaguya/plugins/surge/api"
 )
 
 type commandActionFunc func(context.Context, string, string, jsonv1.RawMessage) (plugin.ActionResult, error)
@@ -32,7 +33,7 @@ func (f commandActionFunc) InvokeAction(ctx context.Context, instance, action st
 }
 
 func TestSurgeStoreMigrationDaemonCommandAPI(t *testing.T) {
-	t.Setenv("DAE_API_KEY", "secret")
+	t.Setenv("KAGUYA_API_KEY", "secret")
 	for _, published := range []bool{false, true} {
 		t.Run(map[bool]string{false: "success", true: "published"}[published], func(t *testing.T) {
 			var mutations atomic.Int32
@@ -53,7 +54,7 @@ func TestSurgeStoreMigrationDaemonCommandAPI(t *testing.T) {
 				return plugin.ActionResult{Status: http.StatusOK, Body: surgeapi.ScriptStoreMigrateResponse{Instance: instance, FromMAC: request.FromMAC, ToMAC: request.ToMAC, KeysMoved: 3}}, nil
 			})}))
 			defer server.Close()
-			t.Setenv("DAE_API_CA", testutil.TLSFile(t, server))
+			t.Setenv("KAGUYA_API_CA", testutil.TLSFile(t, server))
 			var connection cli.Connection
 			definition := surge.Plugin
 			definition.Configure = func(plugin.Spec) (plugin.Configured, error) {

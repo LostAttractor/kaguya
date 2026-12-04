@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package devicebench
 
@@ -12,8 +13,8 @@ import (
 	"net"
 	"sync"
 
-	"github.com/daeuniverse/dae/control"
-	"github.com/daeuniverse/dae/pkg/outbound/protocol/shadowsocks_2022"
+	"github.com/LostAttractor/kaguya/control"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol/shadowsocks_2022"
 )
 
 const (

@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 /* Copyright (c) 2022-2025, daeuniverse Organization <dae@v2raya.org> */
 
-#ifndef DAE_UTP_H
-#define DAE_UTP_H
+#ifndef KAGUYA_UTP_H
+#define KAGUYA_UTP_H
 
 #define UTP_MAX_EXTENSIONS 4
 #define UTP_SYN_MAX_LEN 128
@@ -136,4 +136,4 @@ is_utp(const struct __sk_buff *skb, const struct parsed_pkt *pkt)
 	return extension == UTP_EXT_NONE && offset == datagram_end;
 }
 
-#endif /* DAE_UTP_H */
+#endif /* KAGUYA_UTP_H */

@@ -24,7 +24,7 @@ on:
       - "kern/headers"
   push:
     branches:
-      - next
+      - main
     paths: *compiler-inputs
 
 permissions: read-all
@@ -71,7 +71,7 @@ jobs:
           mv build/ebpf-test/kernel.test build/ebpf-test/bpf-tests-clang-${{ matrix.llvm }}
 
       - name: Link the daemon with the generated BPF objects
-        run: GOWORK=off CC="$CLANG" make dae WEBUI=n PLUGINS_CONFIG=plugins.cfg.example
+        run: GOWORK=off CC="$CLANG" make kaguya WEBUI=n PLUGINS_CONFIG=plugins.cfg.example
 
       - name: Save BPF tests
         uses: actions/upload-artifact@v7

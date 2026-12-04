@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package apiserver
 
@@ -9,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/component/network"
+	"github.com/LostAttractor/kaguya/component/network"
 	"github.com/vishvananda/netlink"
 )
 
@@ -30,7 +31,7 @@ func TestLANListenerRejectsEnslavedLink(t *testing.T) {
 }
 
 func TestLANListenerBridgePortPreparationKeepsOldListener(t *testing.T) {
-	if os.Getenv("DAE_TEST_ISOLATED") != "1" {
+	if os.Getenv("KAGUYA_TEST_ISOLATED") != "1" {
 		t.Skip("requires isolated network namespace and NET_ADMIN")
 	}
 	bridge := &netlink.Bridge{Name: "api-test-br"}

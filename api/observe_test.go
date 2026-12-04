@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package api
 
@@ -10,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/daeuniverse/dae/internal/testutil"
+	"github.com/LostAttractor/kaguya/internal/testutil"
 )
 
 func TestObserveGeoCoordinatePairs(t *testing.T) {
@@ -143,7 +144,7 @@ func TestObserveOpenAPIMatchesWireTypes(t *testing.T) {
 
 func TestObserveOpenAPIRoutesAreAdminOnlyAndWired(t *testing.T) {
 	type operation struct {
-		Access     string             `json:"x-dae-access"`
+		Access     string             `json:"x-kaguya-access"`
 		Security   []map[string][]any `json:"security"`
 		Parameters []map[string]any   `json:"parameters"`
 		Responses  map[string]struct {
@@ -198,7 +199,7 @@ func TestObserveOpenAPIRoutesAreAdminOnlyAndWired(t *testing.T) {
 				t.Fatalf("%s %s: %v", method, path, err)
 			}
 			if op.Access != "admin" {
-				t.Errorf("%s %s: x-dae-access = %q, want admin", method, path, op.Access)
+				t.Errorf("%s %s: x-kaguya-access = %q, want admin", method, path, op.Access)
 			}
 			for _, sec := range op.Security {
 				if len(sec) == 0 {

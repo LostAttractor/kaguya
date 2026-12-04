@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
@@ -12,8 +13,8 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/daeuniverse/dae/common/consts"
-	"github.com/daeuniverse/dae/pkg/config_parser"
+	"github.com/LostAttractor/kaguya/common/consts"
+	"github.com/LostAttractor/kaguya/pkg/config_parser"
 	"github.com/vishvananda/netlink"
 )
 
@@ -125,7 +126,7 @@ func TestAPIAddressRefreshConcurrentReaders(t *testing.T) {
 }
 
 func TestExplicitAPIAddressLifecycle(t *testing.T) {
-	if os.Getenv("DAE_TEST_API_NETNS") != "1" {
+	if os.Getenv("KAGUYA_TEST_API_NETNS") != "1" {
 		t.Skip("requires an isolated network namespace with CAP_NET_ADMIN")
 	}
 	lo, err := netlink.LinkByName("lo")

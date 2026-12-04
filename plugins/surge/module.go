@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 // Package surge implements Surge HTTP processing, background scripts and selected routing features.
 package surge
@@ -13,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/daeuniverse/dae/component/plugin"
+	"github.com/LostAttractor/kaguya/component/plugin"
 	"github.com/dlclark/regexp2/syntax"
 	"github.com/robfig/cron/v3"
 )
@@ -52,7 +53,7 @@ type Module struct {
 type Script struct {
 	Name, Type, Pattern, Path, Source, Argument string
 	ArgumentSet                                 bool
-	IsolateLAN, IsolateLANSet                   bool // Set only by dae module descriptors, not sgmodule parameters.
+	IsolateLAN, IsolateLANSet                   bool // Set only by kaguya module descriptors, not sgmodule parameters.
 	FullHeaderMode                              bool
 	CronExp                                     string
 	RequiresBody, BinaryBodyMode                bool

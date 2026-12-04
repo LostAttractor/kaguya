@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
@@ -11,10 +12,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/daeuniverse/dae/api"
-	"github.com/daeuniverse/dae/common/keylog"
-	"github.com/daeuniverse/dae/common/stats"
-	"github.com/daeuniverse/dae/pkg/geoip"
+	"github.com/LostAttractor/kaguya/api"
+	"github.com/LostAttractor/kaguya/common/keylog"
+	"github.com/LostAttractor/kaguya/common/stats"
+	"github.com/LostAttractor/kaguya/pkg/geoip"
 )
 
 const (
@@ -276,7 +277,7 @@ func (a *ObserveStatsAggregator) RecordFlowOpen(flow *api.FlowRecord) {
 }
 
 // RecordFlowDelta records incremental payload byte deltas into stats.Store's
-// bounded Prometheus counter dae_geo_traffic_bytes_total{country,direction}.
+// bounded Prometheus counter kaguya_geo_traffic_bytes_total{country,direction}.
 func (a *ObserveStatsAggregator) RecordFlowDelta(flow *api.FlowRecord, deltaUp, deltaDown uint64) {
 	if a == nil || flow == nil || (deltaUp == 0 && deltaDown == 0) {
 		return

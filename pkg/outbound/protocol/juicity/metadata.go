@@ -7,7 +7,7 @@ import (
 	"io"
 	"net"
 
-	"github.com/daeuniverse/dae/pkg/outbound/protocol"
+	"github.com/LostAttractor/kaguya/pkg/outbound/protocol"
 )
 
 type Metadata struct {

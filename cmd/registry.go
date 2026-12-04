@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package cmd
 
@@ -6,8 +7,8 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 
-	"github.com/daeuniverse/dae/common"
-	"github.com/daeuniverse/dae/control"
+	"github.com/LostAttractor/kaguya/common"
+	"github.com/LostAttractor/kaguya/control"
 	"github.com/spf13/cobra"
 )
 
@@ -21,7 +22,7 @@ func newRegistryCommand() *cobra.Command {
 		Short: "Print the persisted domain registry as JSON without changing it.",
 		Long: "Read the published baseline and replay its valid journal prefix. " +
 			"Expired evidence is included. This is a disk view, not the running daemon's live state. " +
-			"The directory defaults to DAE_LOCATION_CACHE or /var/lib/dae.",
+			"The directory defaults to KAGUYA_LOCATION_CACHE or /var/lib/kaguya.",
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			cmd.SilenceUsage = true

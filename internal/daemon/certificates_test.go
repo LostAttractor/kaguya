@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package daemon
 
@@ -14,16 +15,16 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/api"
-	localca "github.com/daeuniverse/dae/component/ca"
-	"github.com/daeuniverse/dae/config"
-	"github.com/daeuniverse/dae/control"
-	"github.com/daeuniverse/dae/internal/apiserver"
+	"github.com/LostAttractor/kaguya/api"
+	localca "github.com/LostAttractor/kaguya/component/ca"
+	"github.com/LostAttractor/kaguya/config"
+	"github.com/LostAttractor/kaguya/control"
+	"github.com/LostAttractor/kaguya/internal/apiserver"
 )
 
 func TestCertificatePreparationLifecycle(t *testing.T) {
 	base := t.TempDir()
-	t.Setenv("DAE_LOCATION_CACHE", base)
+	t.Setenv("KAGUYA_LOCATION_CACHE", base)
 	conf := mitmConfigForTest(t, "")
 	local, err := prepareCertificates(conf, nil)
 	if err != nil || local == nil {
@@ -97,7 +98,7 @@ func TestCertificatePreparationLifecycle(t *testing.T) {
 }
 
 func TestAPIOnlyHTTPSAndFailedCertificateReload(t *testing.T) {
-	t.Setenv("DAE_LOCATION_CACHE", t.TempDir())
+	t.Setenv("KAGUYA_LOCATION_CACHE", t.TempDir())
 	server, err := apiserver.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -112,7 +113,7 @@ func TestAPIOnlyHTTPSAndFailedCertificateReload(t *testing.T) {
 	}
 	app := &application{datapath: control.NewRuntime(), conf: conf, certificates: certificates, plane: &control.ControlPlane{}, managementAPI: server}
 	app.publishAPI()
-	root, err := localca.ReadCertificate(filepath.Join(os.Getenv("DAE_LOCATION_CACHE"), "pki", "ca.pem"))
+	root, err := localca.ReadCertificate(filepath.Join(os.Getenv("KAGUYA_LOCATION_CACHE"), "pki", "ca.pem"))
 	if err != nil {
 		t.Fatal(err)
 	}

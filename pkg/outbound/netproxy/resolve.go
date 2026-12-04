@@ -4,7 +4,7 @@ import (
 	"context"
 	"net"
 
-	"github.com/daeuniverse/dae/pkg/outbound/common"
+	"github.com/LostAttractor/kaguya/pkg/outbound/common"
 )
 
 // ResolveUDPAddr uses the physical entry's resolver when available. Proxy

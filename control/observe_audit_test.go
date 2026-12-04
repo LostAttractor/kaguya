@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
@@ -15,8 +16,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/api"
-	"github.com/daeuniverse/dae/common/keylog"
+	"github.com/LostAttractor/kaguya/api"
+	"github.com/LostAttractor/kaguya/common/keylog"
 )
 
 func gzipBytes(t *testing.T, raw []byte) []byte {
@@ -96,16 +97,16 @@ func TestAuditExportL7ExplicitExchangeIDs(t *testing.T) {
 						Text string `json:"text"`
 					} `json:"content"`
 				} `json:"response"`
-				Dae struct {
+				Kaguya struct {
 					ID string `json:"id"`
-				} `json:"_dae"`
+				} `json:"_kaguya"`
 			} `json:"entries"`
 		} `json:"log"`
 	}
 	if err := json.Unmarshal(harData, &har); err != nil {
 		t.Fatalf("decode HAR: %v", err)
 	}
-	if len(har.Log.Entries) != 1 || har.Log.Entries[0].Dae.ID != "ex-2" || har.Log.Entries[0].Response.Content.Text != "body-2" {
+	if len(har.Log.Entries) != 1 || har.Log.Entries[0].Kaguya.ID != "ex-2" || har.Log.Entries[0].Response.Content.Text != "body-2" {
 		t.Fatalf("unexpected HAR entries: %+v", har.Log.Entries)
 	}
 

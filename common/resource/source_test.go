@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package resource
 
@@ -25,8 +26,8 @@ func TestParseSourceSyntax(t *testing.T) {
 		{"file:nodes.sub", filepath.Join(dir, "nodes.sub"), true},
 		{"file:sub/nodes%20with%20spaces%252F.sub", filepath.Join(dir, "sub/nodes with spaces%2F.sub"), true},
 		{"file:../nodes.sub", filepath.Join(filepath.Dir(dir), "nodes.sub"), true},
-		{"file:///var/lib/dae/nodes%20with%20spaces.sub", "/var/lib/dae/nodes with spaces.sub", false},
-		{"file:/var/lib/dae/nodes.sub", "/var/lib/dae/nodes.sub", false},
+		{"file:///var/lib/kaguya/nodes%20with%20spaces.sub", "/var/lib/kaguya/nodes with spaces.sub", false},
+		{"file:/var/lib/kaguya/nodes.sub", "/var/lib/kaguya/nodes.sub", false},
 	} {
 		t.Run(test.raw, func(t *testing.T) {
 			got, err := Parse(test.raw, dir)
@@ -43,7 +44,7 @@ func TestParseSourceSyntax(t *testing.T) {
 		})
 	}
 	for _, raw := range []string{
-		"nodes.sub", "/var/lib/dae/nodes.sub", "//example.com/nodes.sub", "",
+		"nodes.sub", "/var/lib/kaguya/nodes.sub", "//example.com/nodes.sub", "",
 		"ftp://example.com/nodes.sub", "https:opaque", "http:///nodes.sub",
 		"file://relative/nodes.sub", "file://localhost/nodes.sub", "file://user:password@host/nodes.sub",
 		"file:", "file://", "file:relative?query", "file:relative?", "file:relative#fragment", "file:relative#",
@@ -80,7 +81,7 @@ func TestSplitAllowsSourceSchemesAsNames(t *testing.T) {
 	for _, wantName := range []string{"file", "http", "https"} {
 		for _, wantLink := range []string{
 			"http://example.com/sub", "https://example.com/sub",
-			"file:nodes.sub", "file:///etc/dae/nodes.sub",
+			"file:nodes.sub", "file:///etc/kaguya/nodes.sub",
 			"https:invalid-opaque", "HTTP://example.com/sub",
 		} {
 			raw := wantName + ":" + wantLink
@@ -101,10 +102,10 @@ func TestResolveDependencies(t *testing.T) {
 		{"https://example.com/final/module.sgmodule", "//cdn.example/script.js", "https://cdn.example/script.js"},
 		{"http://example.com/module", "https://cdn.example/script.js", "https://cdn.example/script.js"},
 		{"http://example.com/module", "http://cdn.example/script.js", "http://cdn.example/script.js"},
-		{"/etc/dae/modules/module.sgmodule", "../script.js", "/etc/dae/script.js"},
-		{"/etc/dae/modules/module.sgmodule", "file:script%20name.js", "/etc/dae/modules/script name.js"},
-		{"/etc/dae/modules/module.sgmodule", "file:///run/dae/script.js", "/run/dae/script.js"},
-		{"/etc/dae/modules/module.sgmodule", "http://example.com/script.js", "http://example.com/script.js"},
+		{"/etc/kaguya/modules/module.sgmodule", "../script.js", "/etc/kaguya/script.js"},
+		{"/etc/kaguya/modules/module.sgmodule", "file:script%20name.js", "/etc/kaguya/modules/script name.js"},
+		{"/etc/kaguya/modules/module.sgmodule", "file:///run/kaguya/script.js", "/run/kaguya/script.js"},
+		{"/etc/kaguya/modules/module.sgmodule", "http://example.com/script.js", "http://example.com/script.js"},
 	} {
 		got, err := Resolve(test.base, test.reference)
 		if err != nil || got.Location != test.want {
@@ -117,8 +118,8 @@ func TestResolveDependencies(t *testing.T) {
 		{"https://example.com/module", "file:///etc/passwd"},
 		{"http://example.com/module", `sub\script.js`},
 		{"http://example.com/module", "ftp://example.com/script.js"},
-		{"/etc/dae/module", "/etc/dae/script.js"},
-		{"/etc/dae/module", ""},
+		{"/etc/kaguya/module", "/etc/kaguya/script.js"},
+		{"/etc/kaguya/module", ""},
 		{"module.sgmodule", "script.js"},
 	} {
 		if got, err := Resolve(test.base, test.reference); err == nil {
@@ -134,7 +135,7 @@ func TestResourceDiagnosticsRedactRemoteSecrets(t *testing.T) {
 		{"http:https://user:password@example.com/path-token?query-token#fragment", "http:https://example.com"},
 		{"file:file:nodes.sub", "file:file:nodes.sub"},
 		{"file:local%20nodes.sub", "file:local%20nodes.sub"},
-		{"local:file:///etc/dae/nodes.sub?secret#fragment", "local:file:///etc/dae/nodes.sub"},
+		{"local:file:///etc/kaguya/nodes.sub?secret#fragment", "local:file:///etc/kaguya/nodes.sub"},
 	} {
 		if got := RedactURL(test.raw); got != test.want {
 			t.Errorf("RedactURL(%q) = %q, want %q", test.raw, got, test.want)

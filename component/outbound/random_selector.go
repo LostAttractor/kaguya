@@ -4,8 +4,8 @@ import (
 	"math"
 	mathrand "math/rand/v2"
 
-	"github.com/daeuniverse/dae/common"
-	"github.com/daeuniverse/dae/component/outbound/dialer"
+	"github.com/LostAttractor/kaguya/common"
+	"github.com/LostAttractor/kaguya/component/outbound/dialer"
 )
 
 func (g *DialerGroup) preferredRandomCandidates(networkType *common.NetworkType) []selectorCandidate {

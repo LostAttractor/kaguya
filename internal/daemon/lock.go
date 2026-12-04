@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package daemon
 
@@ -10,7 +11,7 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-const daemonLockPath = "/var/run/dae.lock"
+const daemonLockPath = "/var/run/kaguya.lock"
 
 // AcquireLock excludes other instances before configuration or resource loading.
 func AcquireLock() (*os.File, error) {
@@ -44,7 +45,7 @@ func acquireDaemonLock(path string) (*os.File, error) {
 	file := os.NewFile(uintptr(fd), path)
 	if err := unix.Flock(fd, unix.LOCK_EX|unix.LOCK_NB); err != nil {
 		if errors.Is(err, unix.EWOULDBLOCK) {
-			err = errors.New("dae is already running; use 'dae reload' to reload configuration or replace the running executable")
+			err = errors.New("kaguya is already running; use 'kaguya reload' to reload configuration or replace the running executable")
 		} else {
 			err = fmt.Errorf("acquire daemon lock: %w", err)
 		}

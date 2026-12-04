@@ -20,7 +20,7 @@ import {
   formatEndpoint,
   formatRuleCompact,
   formatRuleReadable,
-  isDaePredicateExpression,
+  isKaguyaPredicateExpression,
   isFilterEmpty,
   matchesDNSQuery,
   matchesFlow,
@@ -239,7 +239,7 @@ test("SSE parser handles split UTF-8 chunks, CRLF, comments, multi-line data, id
 });
 
 test("clearing cold history removes unparsed rows and preserves Overview snapshots", () => {
-  const p = "dae.observe.v1/";
+  const p = "kaguya.observe.v1/";
   const backing = new Map([
     [p + "flow/a", "broken flow"], [p + "dns/b", "broken dns"],
     [p + "stats/overview/1m", JSON.stringify({ observed_at: "2026-11-21T05:00:00Z" })],
@@ -294,7 +294,7 @@ test("SSE bounds fragmented lines and multiline payloads by wire bytes", () => {
   assert.throws(() => multiline.feed(Uint8Array.of(10)), /exceeds 16 MiB/);
 });
 
-test("ObserveStreamClient streams POST SSE with X-Dae-API, Last-Event-ID, and fatal-error stop", async () => {
+test("ObserveStreamClient streams POST SSE with X-Kaguya-API, Last-Event-ID, and fatal-error stop", async () => {
   const received: ObserveStreamEvent[] = [];
   const statuses: Array<[StreamStatus, string | null | undefined]> = [];
   const calls: Array<{ url: string; headers: Record<string, string>; body: string }> = [];
@@ -346,7 +346,7 @@ test("ObserveStreamClient streams POST SSE with X-Dae-API, Last-Event-ID, and fa
   assert.equal(received[0]!.seq, 11);
   assert.equal(calls.length, 2);
   assert.equal(calls[0]!.url, "https://192.168.1.1:9080/api/moon/stream");
-  assert.equal(calls[0]!.headers["x-dae-api"], "1");
+  assert.equal(calls[0]!.headers["x-kaguya-api"], "1");
   assert.equal(calls[0]!.headers["last-event-id"], undefined);
   assert.equal(calls[1]!.headers["last-event-id"], "11");
   assert.ok(statuses.some(([s, e]) => s === "error" && e === "unsupported stream request"));
@@ -517,9 +517,9 @@ test("validates Go-only drafts before using the live stream and ignores supersed
   assert.deepEqual(store.getState().filter, pinned, "a newly opened URL starts with the pinned query");
   const invalid = store.commitFilterDraft();
   assert.equal(probes.length, 1, "Add and hydration share the same pending probe");
-  probes[0]!.reject(new Error("Unknown dae predicate"));
+  probes[0]!.reject(new Error("Unknown Kaguya predicate"));
   assert.equal(await invalid, false);
-  assert.equal(store.getState().filterDraftError, "Unknown dae predicate");
+  assert.equal(store.getState().filterDraftError, "Unknown Kaguya predicate");
   assert.equal(store.getState().filterDraft, "badpredicate(foo)");
   assert.deepEqual(store.getState().filter, pinned);
   assert.equal(streams.length, 1);
@@ -1942,7 +1942,7 @@ test("traffic series keeps a Unix epoch timestamp and skips invalid clock sample
   assert.deepEqual(points.map(point => point.x), [0, 5_000]);
 });
 
-test("formatRuleCompact condenses dae rule expressions cleanly without weird truncation", () => {
+test("formatRuleCompact condenses Kaguya rule expressions cleanly without weird truncation", () => {
   assert.equal(formatRuleCompact('dip(geoip: "cn") -> direct'), "geoip:cn");
   assert.equal(formatRuleCompact("dip(geoip:cn)"), "geoip:cn");
   assert.equal(formatRuleCompact('domain(geosite: "github") -> proxy_jp'), "geosite:github");
@@ -1966,15 +1966,15 @@ test("formatRuleCompact condenses dae rule expressions cleanly without weird tru
   assert.equal(formatRuleCompact(""), "");
 });
 
-test("unified Filter+DSL input auto-detects dae predicate expressions and formats readable rules", () => {
-  assert.equal(isDaePredicateExpression("domain(suffix: google.com)"), true);
-  assert.equal(isDaePredicateExpression("!domain(suffix: google.com)"), true);
-  assert.equal(isDaePredicateExpression("dip(geoip: cn) && dport(443)"), true);
-  assert.equal(isDaePredicateExpression("(l4proto(udp) || sport(53))"), true);
-  assert.equal(isDaePredicateExpression("expr: pname(curl)"), true);
-  assert.equal(isDaePredicateExpression("outbound:proxy"), false);
-  assert.equal(isDaePredicateExpression("-country:CN"), false);
-  assert.equal(isDaePredicateExpression("cloudflare"), false);
+test("unified Filter+DSL input auto-detects Kaguya predicate expressions and formats readable rules", () => {
+  assert.equal(isKaguyaPredicateExpression("domain(suffix: google.com)"), true);
+  assert.equal(isKaguyaPredicateExpression("!domain(suffix: google.com)"), true);
+  assert.equal(isKaguyaPredicateExpression("dip(geoip: cn) && dport(443)"), true);
+  assert.equal(isKaguyaPredicateExpression("(l4proto(udp) || sport(53))"), true);
+  assert.equal(isKaguyaPredicateExpression("expr: pname(curl)"), true);
+  assert.equal(isKaguyaPredicateExpression("outbound:proxy"), false);
+  assert.equal(isKaguyaPredicateExpression("-country:CN"), false);
+  assert.equal(isKaguyaPredicateExpression("cloudflare"), false);
 
   assert.deepEqual(parseQuickFilterToken("expr: l4proto(udp)"), { expr: "l4proto(udp)" });
   assert.deepEqual(parseQuickFilterToken("domain(suffix: bilibili.com)"), { expr: "domain(suffix: bilibili.com)" });
@@ -1990,7 +1990,7 @@ test("unified Filter+DSL input auto-detects dae predicate expressions and format
   assert.deepEqual(parseQuickFilterToken("-outbound:direct"), { exclude: { outbounds: ["direct"] } });
   assert.deepEqual(parseQuickFilterToken("!country:CN"), { exclude: { countries: ["CN"] } });
 
-  // Readable rules preserve full dae matcher syntax without ugly truncation.
+  // Readable rules preserve full Kaguya matcher syntax without ugly truncation.
   assert.equal(formatRuleReadable('dip(geoip: "cn") -> direct'), "dip(geoip: cn)");
   assert.equal(formatRuleReadable('domain(suffix: "bilibili.com") -> direct'), "domain(suffix: bilibili.com)");
   assert.equal(formatRuleReadable('l4proto("udp") -> proxy'), "l4proto(udp)");
@@ -2583,12 +2583,12 @@ test("flow_batch events coalesce upserts and removals in store and ObserveHistor
   quotaHist.put("flow", "quota-fail", makeFlow({ id: "quota-fail", flow_id: "2001" }));
   quotaHist.put("flow", "quota-ok", makeFlow({ id: "quota-ok", flow_id: "2002" }));
   quotaHist.flush();
-  assert.equal(backing.has("dae.observe.v1/flow/quota-fail"), false);
-  assert.equal(backing.has("dae.observe.v1/flow/quota-ok"), true);
+  assert.equal(backing.has("kaguya.observe.v1/flow/quota-fail"), false);
+  assert.equal(backing.has("kaguya.observe.v1/flow/quota-ok"), true);
   // Retrying later after quota clears does not suffer leaked total bytes.
   quotaHist.put("flow", "quota-after", makeFlow({ id: "quota-after", flow_id: "2003" }));
   quotaHist.flush();
-  assert.equal(backing.has("dae.observe.v1/flow/quota-after"), true);
+  assert.equal(backing.has("kaguya.observe.v1/flow/quota-after"), true);
   quotaHist.close();
 
   store.destroy();

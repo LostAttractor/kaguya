@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/api"
+	"github.com/LostAttractor/kaguya/api"
 )
 
 func TestStatusRecoveryUsesActualDeadlineAndExecutor(t *testing.T) {

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package pluginhost
 
@@ -10,8 +11,8 @@ import (
 	"path/filepath"
 	"reflect"
 
-	"github.com/daeuniverse/dae/component/plugin"
-	"github.com/daeuniverse/dae/pkg/membuffer"
+	"github.com/LostAttractor/kaguya/component/plugin"
+	"github.com/LostAttractor/kaguya/pkg/membuffer"
 	"github.com/prometheus/client_golang/prometheus"
 	log "github.com/sirupsen/logrus"
 	"golang.org/x/sync/errgroup"
@@ -300,7 +301,7 @@ func (p *PreparedResources) BuildInstances(ctx context.Context, services plugin.
 			return instances, fmt.Errorf("plugins.%s storage: %w", spec.ID, err)
 		}
 		registry := prometheus.NewRegistry()
-		local.Metrics = prometheus.WrapRegistererWithPrefix("dae_plugin_", prometheus.WrapRegistererWith(prometheus.Labels{
+		local.Metrics = prometheus.WrapRegistererWithPrefix("kaguya_plugin_", prometheus.WrapRegistererWith(prometheus.Labels{
 			"plugin_type": spec.Type, "plugin_instance": spec.ID,
 		}, registry))
 		implementation, buildErr := prepared.Build(ctx, local)

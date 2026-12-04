@@ -17,7 +17,7 @@ import (
 	"time"
 	"weak"
 
-	"github.com/daeuniverse/dae/pkg/membuffer"
+	"github.com/LostAttractor/kaguya/pkg/membuffer"
 	log "github.com/sirupsen/logrus"
 	"golang.org/x/sys/unix"
 )

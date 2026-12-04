@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
@@ -38,7 +39,7 @@ func TestClientScopeFollowsOnlyReceiveTopology(t *testing.T) {
 
 func TestValidateLANClientMACRejectsInvalidPeers(t *testing.T) {
 	mac := [6]byte{2, 0, 0, 0, 0, 1}
-	for _, source := range []string{"", "127.0.0.1", "::1", "0.0.0.0", "::", "224.0.0.1", "ff02::1%lo", "255.255.255.255", "fe80::1", "fe80::1%missing-dae-test-interface", "fe80::1%0", "fe80::1%2147483647"} {
+	for _, source := range []string{"", "127.0.0.1", "::1", "0.0.0.0", "::", "224.0.0.1", "ff02::1%lo", "255.255.255.255", "fe80::1", "fe80::1%missing-kaguya-test-interface", "fe80::1%0", "fe80::1%2147483647"} {
 		t.Run(source, func(t *testing.T) {
 			addr, _ := netip.ParseAddr(source)
 			if err := validateLANClientMAC(addr, mac); err == nil {

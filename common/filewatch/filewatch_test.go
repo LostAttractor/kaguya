@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package filewatch
 
@@ -93,7 +94,7 @@ func TestWatchCoalescesChangesAndIgnoresOtherFiles(t *testing.T) {
 
 func TestWatchTracksAncestorReplacement(t *testing.T) {
 	base := t.TempDir()
-	ancestor := filepath.Join(base, "dae")
+	ancestor := filepath.Join(base, "kaguya")
 	filename := filepath.Join(ancestor, "cache", "state.json")
 	if err := os.MkdirAll(filepath.Dir(filename), 0700); err != nil {
 		t.Fatal(err)

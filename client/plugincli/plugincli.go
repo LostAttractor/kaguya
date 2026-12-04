@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 // Package plugincli defines lightweight, daemon-free CLI command registration
-// and report rendering helpers shared by dae, dae-client, and plugins.
+// and report rendering helpers shared by kaguya, kaguya-client, and plugins.
 package plugincli
 
 import (
@@ -16,10 +17,10 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/daeuniverse/dae/api"
-	"github.com/daeuniverse/dae/client/progress"
-	"github.com/daeuniverse/dae/pkg/clitable"
-	"github.com/daeuniverse/dae/pkg/terminaltext"
+	"github.com/LostAttractor/kaguya/api"
+	"github.com/LostAttractor/kaguya/client/progress"
+	"github.com/LostAttractor/kaguya/pkg/clitable"
+	"github.com/LostAttractor/kaguya/pkg/terminaltext"
 	"github.com/spf13/cobra"
 )
 

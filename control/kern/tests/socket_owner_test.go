@@ -1,6 +1,7 @@
-//go:build linux && dae_bpf_tests
+//go:build linux && kaguya_bpf_tests
 
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package tests
 
@@ -37,7 +38,7 @@ var errMPTCPUnavailable = errors.New("MPTCP unavailable")
 // network namespace opens the connection; the cgroup carries the ownership
 // hooks and a probe that reads the owner of every segment's socket.
 func TestMPTCPSubflowOwner(t *testing.T) {
-	if os.Getenv("DAE_SOCKET_OWNER_CHILD") == "1" {
+	if os.Getenv("KAGUYA_SOCKET_OWNER_CHILD") == "1" {
 		err := mptcpJoinClient()
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
@@ -54,7 +55,7 @@ func TestMPTCPSubflowOwner(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cgroup, err := os.MkdirTemp("/sys/fs/cgroup", "dae-socket-owner-test-")
+	cgroup, err := os.MkdirTemp("/sys/fs/cgroup", "kaguya-socket-owner-test-")
 	if err != nil {
 		t.Skip("cgroup2 at /sys/fs/cgroup is required:", err)
 	}
@@ -87,7 +88,7 @@ func TestMPTCPSubflowOwner(t *testing.T) {
 		t.Fatal(err)
 	}
 	cmd := exec.CommandContext(t.Context(), binary, "-test.run=^TestMPTCPSubflowOwner$")
-	cmd.Env = append(os.Environ(), "DAE_SOCKET_OWNER_CHILD=1")
+	cmd.Env = append(os.Environ(), "KAGUYA_SOCKET_OWNER_CHILD=1")
 	cmd.SysProcAttr = &syscall.SysProcAttr{Cloneflags: unix.CLONE_NEWNET, UseCgroupFD: true, CgroupFD: int(dir.Fd())}
 	output, err := cmd.CombinedOutput()
 	if cmd.ProcessState != nil && cmd.ProcessState.ExitCode() == mptcpUnavailableExit {

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 // Package settings persists API choices independently of the configuration file.
 package settings
@@ -17,10 +18,10 @@ import (
 	"slices"
 	"sync"
 
-	"github.com/daeuniverse/dae/common/fileio"
-	"github.com/daeuniverse/dae/common/macaddr"
-	"github.com/daeuniverse/dae/common/persist"
-	"github.com/daeuniverse/dae/common/selector"
+	"github.com/LostAttractor/kaguya/common/fileio"
+	"github.com/LostAttractor/kaguya/common/macaddr"
+	"github.com/LostAttractor/kaguya/common/persist"
+	"github.com/LostAttractor/kaguya/common/selector"
 	"golang.org/x/sys/unix"
 )
 

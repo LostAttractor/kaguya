@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 /* Only compiled for constant generation, never loaded into the kernel.
  * Typed globals retain every enum in BTF, including purely numeric layouts.
  */

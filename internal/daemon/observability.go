@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 package daemon
 
 import (
 	"net/http"
 
-	"github.com/daeuniverse/dae/common/stats"
-	"github.com/daeuniverse/dae/component/mitm"
-	"github.com/daeuniverse/dae/control"
+	"github.com/LostAttractor/kaguya/common/stats"
+	"github.com/LostAttractor/kaguya/component/mitm"
+	"github.com/LostAttractor/kaguya/control"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 )
@@ -22,11 +23,11 @@ type registryMetrics struct {
 }
 
 var (
-	registryPairs      = prometheus.NewDesc("dae_domain_registry_pairs", "Current retained DNS domain-IP pairs.", nil, nil)
-	registryMemory     = prometheus.NewDesc("dae_domain_registry_estimated_bytes", "Estimated bytes of retained DNS domain-IP history, not process memory usage.", nil, nil)
-	registryLimit      = prometheus.NewDesc("dae_domain_registry_memory_limit_bytes", "Configured budget for estimated retained DNS domain-IP history bytes.", nil, nil)
-	registryIncomplete = prometheus.NewDesc("dae_domain_registry_incomplete_buckets", "Current buckets with incomplete pair history.", nil, nil)
-	registryOmissions  = prometheus.NewDesc("dae_domain_registry_pair_omissions_total", "DNS domain-IP pair omission events since startup.", nil, nil)
+	registryPairs      = prometheus.NewDesc("kaguya_domain_registry_pairs", "Current retained DNS domain-IP pairs.", nil, nil)
+	registryMemory     = prometheus.NewDesc("kaguya_domain_registry_estimated_bytes", "Estimated bytes of retained DNS domain-IP history, not process memory usage.", nil, nil)
+	registryLimit      = prometheus.NewDesc("kaguya_domain_registry_memory_limit_bytes", "Configured budget for estimated retained DNS domain-IP history bytes.", nil, nil)
+	registryIncomplete = prometheus.NewDesc("kaguya_domain_registry_incomplete_buckets", "Current buckets with incomplete pair history.", nil, nil)
+	registryOmissions  = prometheus.NewDesc("kaguya_domain_registry_pair_omissions_total", "DNS domain-IP pair omission events since startup.", nil, nil)
 )
 
 func (m registryMetrics) Describe(ch chan<- *prometheus.Desc) {

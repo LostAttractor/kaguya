@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package daemon
 
@@ -9,9 +10,9 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/daeuniverse/dae/component/mitm"
-	"github.com/daeuniverse/dae/component/plugin"
-	"github.com/daeuniverse/dae/control"
+	"github.com/LostAttractor/kaguya/component/mitm"
+	"github.com/LostAttractor/kaguya/component/plugin"
+	"github.com/LostAttractor/kaguya/control"
 )
 
 type sharedStateFixture struct{ closes atomic.Int32 }
@@ -27,7 +28,7 @@ func (*sharedStatePlugin) Plan() plugin.Plan { return plugin.Plan{} }
 func (p *sharedStatePlugin) Close() error    { return p.release() }
 
 func TestLoadMITMSharesRuntimeStatesAcrossGenerations(t *testing.T) {
-	t.Setenv("DAE_LOCATION_CACHE", t.TempDir())
+	t.Setenv("KAGUYA_LOCATION_CACHE", t.TempDir())
 	runtime := control.NewRuntime()
 	t.Cleanup(func() { _ = runtime.Close() })
 	conf := mitmConfigForTest(t, `mitm { enabled: false } plugins { fixture { type: fixture } }`)

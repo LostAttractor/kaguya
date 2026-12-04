@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
@@ -15,14 +16,14 @@ import (
 
 	"github.com/cilium/ebpf"
 	"github.com/cilium/ebpf/link"
-	"github.com/daeuniverse/dae/common/keylog"
-	"github.com/daeuniverse/dae/component/mitm"
-	"github.com/daeuniverse/dae/component/network"
-	"github.com/daeuniverse/dae/component/outbound"
-	"github.com/daeuniverse/dae/component/plugin"
-	"github.com/daeuniverse/dae/component/pluginhost"
-	"github.com/daeuniverse/dae/internal/routingabi"
-	"github.com/daeuniverse/dae/pkg/membuffer"
+	"github.com/LostAttractor/kaguya/common/keylog"
+	"github.com/LostAttractor/kaguya/component/mitm"
+	"github.com/LostAttractor/kaguya/component/network"
+	"github.com/LostAttractor/kaguya/component/outbound"
+	"github.com/LostAttractor/kaguya/component/plugin"
+	"github.com/LostAttractor/kaguya/component/pluginhost"
+	"github.com/LostAttractor/kaguya/internal/routingabi"
+	"github.com/LostAttractor/kaguya/pkg/membuffer"
 	log "github.com/sirupsen/logrus"
 )
 
@@ -98,7 +99,7 @@ type Runtime struct {
 	tcpMonitor        tcpRelayMonitor
 	listener          *Listener
 	ingress           sync.WaitGroup
-	soMarkFromDae     uint32
+	soMarkFromKaguya     uint32
 	outboundResources outbound.Resources
 	pluginStates      pluginhost.StatePool
 	bodyMemory        *membuffer.Budget
@@ -551,7 +552,7 @@ func (r *Runtime) Close() error {
 			r.closeErr = errors.Join(r.closeErr, m.Close())
 		}
 		if r.kernelOwned {
-			if ns := GetDaeNetns(); ns != nil {
+			if ns := GetKaguyaNetns(); ns != nil {
 				r.closeErr = errors.Join(r.closeErr, ns.Close())
 			}
 			CloseSysctlManager()

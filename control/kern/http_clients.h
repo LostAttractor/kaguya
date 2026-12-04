@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
-#ifndef DAE_HTTP_CLIENTS_H
-#define DAE_HTTP_CLIENTS_H
+/* Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net> */
+#ifndef KAGUYA_HTTP_CLIENTS_H
+#define KAGUYA_HTTP_CLIENTS_H
 
 /* An immutable inner trie is replaced as one unit. Every lookup for a packet
  * uses this one snapshot, preserving override and ordered-rule precedence.
@@ -45,4 +46,4 @@ static __always_inline bool http_client_allowed(const struct route_params *param
 	return best.allow != 0;
 }
 
-#endif /* DAE_HTTP_CLIENTS_H */
+#endif /* KAGUYA_HTTP_CLIENTS_H */

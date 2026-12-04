@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package cmd
 
@@ -15,11 +16,11 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/daeuniverse/dae/api"
-	"github.com/daeuniverse/dae/api/client"
-	"github.com/daeuniverse/dae/client/cli"
-	"github.com/daeuniverse/dae/cmd/internal"
-	"github.com/daeuniverse/dae/internal/handoff"
+	"github.com/LostAttractor/kaguya/api"
+	"github.com/LostAttractor/kaguya/api/client"
+	"github.com/LostAttractor/kaguya/client/cli"
+	"github.com/LostAttractor/kaguya/cmd/internal"
+	"github.com/LostAttractor/kaguya/internal/handoff"
 	"github.com/spf13/cobra"
 )
 
@@ -93,7 +94,7 @@ func waitForOperation(ctx context.Context, opts operationWaitOptions) (string, e
 		return "", fmt.Errorf("%s timed out after %v (operation %s)", opts.kind, opts.timeout, opts.id)
 	}
 	if errors.Is(ctx.Err(), context.Canceled) && opts.id != "" {
-		return "", fmt.Errorf("interrupted while waiting for %s (operation %s continues on daemon; check with 'dae operation get %s'): %w", opts.kind, opts.id, opts.id, ctx.Err())
+		return "", fmt.Errorf("interrupted while waiting for %s (operation %s continues on daemon; check with 'kaguya operation get %s'): %w", opts.kind, opts.id, opts.id, ctx.Err())
 	}
 	return "", ctx.Err()
 }
@@ -116,7 +117,7 @@ func newReloadCommand(suspend bool) *cobra.Command {
 	if suspend {
 		kind = "suspend"
 		short = "Suspend traffic interception without stopping the daemon."
-		long = "Put the running dae daemon into a suspended (no-load) state without exiting. Recover it with 'dae reload'."
+		long = "Put the running kaguya daemon into a suspended (no-load) state without exiting. Recover it with 'kaguya reload'."
 	}
 	var connection cli.Connection
 	var abort bool
@@ -242,7 +243,7 @@ func authorizeBinaryReload(ctx context.Context, cmd *cobra.Command, remote *clie
 	if err := flags.Set("binary", binary); err != nil {
 		return err
 	}
-	// Privilege helpers need not retain DAE_API_ENDPOINT or the working directory.
+	// Privilege helpers need not retain KAGUYA_API_ENDPOINT or the working directory.
 	if err := flags.Set("api", flags.Lookup("api").Value.String()); err != nil {
 		return err
 	}

@@ -14,7 +14,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/daeuniverse/dae/common/fileio"
+	"github.com/LostAttractor/kaguya/common/fileio"
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
 	"golang.org/x/net/idna"

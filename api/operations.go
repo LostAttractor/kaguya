@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package api
 
 import "time"
 
 // ReloadLogFDHeader names the optional local reload log pipe descriptor.
-const ReloadLogFDHeader = "X-Dae-Reload-Log-FD"
+const ReloadLogFDHeader = "X-Kaguya-Reload-Log-FD"
 
 // Operation identifies one daemon-owned configuration transaction. IDs are
 // unique across daemon restarts; polling never aliases a later transaction.

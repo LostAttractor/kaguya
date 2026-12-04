@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package daemon
 
@@ -14,17 +15,17 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/daeuniverse/dae/api"
-	"github.com/daeuniverse/dae/common/resource"
-	"github.com/daeuniverse/dae/config"
-	"github.com/daeuniverse/dae/control"
-	"github.com/daeuniverse/dae/internal/apiserver"
-	"github.com/daeuniverse/dae/internal/handoff"
+	"github.com/LostAttractor/kaguya/api"
+	"github.com/LostAttractor/kaguya/common/resource"
+	"github.com/LostAttractor/kaguya/config"
+	"github.com/LostAttractor/kaguya/control"
+	"github.com/LostAttractor/kaguya/internal/apiserver"
+	"github.com/LostAttractor/kaguya/internal/handoff"
 	log "github.com/sirupsen/logrus"
 	"golang.org/x/sys/unix"
 )
 
-const replacementEnv = "DAE_EXEC_FD"
+const replacementEnv = "KAGUYA_EXEC_FD"
 const replacementTimeout = 3 * time.Minute
 
 type replacementManifest struct {
@@ -109,7 +110,7 @@ func readReplacement(value string) (_ *replacementState, resultErr error) {
 			return nil, fmt.Errorf("inherited %s: %w", name, err)
 		}
 	}
-	for _, name := range []string{"lock", "hostns", "daens", "local", "inputs"} {
+	for _, name := range []string{"lock", "hostns", "kaguyans", "local", "inputs"} {
 		if state.files[name] == nil {
 			return nil, fmt.Errorf("missing inherited %s", name)
 		}
@@ -127,7 +128,7 @@ func readReplacement(value string) (_ *replacementState, resultErr error) {
 
 func replacementResource(name string, links int) bool {
 	switch name {
-	case "lock", "hostns", "daens", "local", "management", "inputs":
+	case "lock", "hostns", "kaguyans", "local", "management", "inputs":
 		return true
 	}
 	kind, value, ok := strings.Cut(name, "/")
@@ -144,7 +145,7 @@ func validateReplacementResource(name string, file *os.File) error {
 	case name == "inputs":
 		_, err := handoff.SealedFileSize(file, resource.MaxInputArchiveBytes)
 		return err
-	case name == "hostns" || name == "daens":
+	case name == "hostns" || name == "kaguyans":
 		kind, err := unix.IoctlRetInt(fd, unix.NS_GET_NSTYPE)
 		if err != nil || kind != unix.CLONE_NEWNET {
 			return errors.Join(errors.New("not a network namespace"), err)
@@ -268,11 +269,11 @@ func (a *application) replace(ctx context.Context, id string, executable, logPip
 	defer snapshot.Release()
 	deadline, _ := ctx.Deadline()
 	status, _ := a.operations.Operation(id)
-	ns := control.GetDaeNetns()
+	ns := control.GetKaguyaNetns()
 	manifest := replacementManifest{Protocol: handoff.Protocol, PID: os.Getpid(), Deadline: deadline,
 		ProcessName: control.CurrentProcessIdentity().Name,
 		Operation:   status, Files: make(map[string]int), Links: snapshot.Links,
-		HostIndex: ns.Dae0().Attrs().Index, PeerIndex: ns.Dae0Peer().Attrs().Index,
+		HostIndex: ns.Kaguya0().Attrs().Index, PeerIndex: ns.Kaguya0Peer().Attrs().Index,
 		LAN: a.conf.Global.LanInterface, WAN: a.conf.Global.WanInterface}
 	var files []*os.File
 	defer func() {
@@ -301,11 +302,11 @@ func (a *application) replace(ctx context.Context, id string, executable, logPip
 	if err := duplicate("lock", int(a.options.Startup.lock.Fd())); err != nil {
 		return "", err
 	}
-	host, dae := ns.NamespaceFDs()
+	host, kaguya := ns.NamespaceFDs()
 	if err := duplicate("hostns", host); err != nil {
 		return "", err
 	}
-	if err := duplicate("daens", dae); err != nil {
+	if err := duplicate("kaguyans", kaguya); err != nil {
 		return "", err
 	}
 	local, err := a.localAPI.File()
@@ -383,7 +384,7 @@ func (a *application) replace(ctx context.Context, id string, executable, logPip
 		return "", errors.New("replacement interrupted by a stop signal")
 	}
 	env := replacementEnvironment(replacementEnv, int(state.Fd()))
-	args := append([]string{"dae"}, a.options.LaunchArgs...)
+	args := append([]string{"kaguya"}, a.options.LaunchArgs...)
 	return "", handoff.Exec(executable, args, env, files)
 }
 
@@ -404,7 +405,7 @@ func (a *application) finishStartup(ctx context.Context) error {
 		return errors.Join(fmt.Errorf("finish startup: %w", err), a.datapath.GoOffline())
 	}
 	if a.staging {
-		control.GetDaeNetns().SetOwnership(true)
+		control.GetKaguyaNetns().SetOwnership(true)
 		a.localAPI.SetOwnership(true)
 		a.staging = false
 	}
@@ -431,7 +432,7 @@ type preparedReplacement struct {
 
 func (a *application) preflightReplacement(ctx context.Context, executable, logPipe *os.File) (_ *preparedReplacement, resultErr error) {
 	started := time.Now()
-	inputs, err := handoff.NewSealableFile("dae-prepared-inputs")
+	inputs, err := handoff.NewSealableFile("kaguya-prepared-inputs")
 	if err != nil {
 		return nil, err
 	}

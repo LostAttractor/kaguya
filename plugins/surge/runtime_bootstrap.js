@@ -1,12 +1,12 @@
 // Host capabilities are captured and removed from the global namespace.
 (function (host, hostBin, input, loadChunk, reqBodyBin, respBodyBin) {
   "use strict";
-  delete globalThis.__daeHost;
-  delete globalThis.__daeHostBin;
-  delete globalThis.__daeInput;
-  delete globalThis.__daeLoad;
-  delete globalThis.__daeRequestBody;
-  delete globalThis.__daeResponseBody;
+  delete globalThis.__kaguyaHost;
+  delete globalThis.__kaguyaHostBin;
+  delete globalThis.__kaguyaInput;
+  delete globalThis.__kaguyaLoad;
+  delete globalThis.__kaguyaRequestBody;
+  delete globalThis.__kaguyaResponseBody;
 
   // Capture the backend's base64 intrinsics before running user scripts. Native
   // encoding avoids building one temporary JS string for every three bytes.
@@ -478,7 +478,7 @@
     }
     return id;
   }
-  globalThis.__daeDispatch = (id, json) => {
+  globalThis.__kaguyaDispatch = (id, json) => {
     const callback = callbacks.get(id);
     if (!callback || completed) return;
     if (!intervalIDs.has(id)) callbacks.delete(id);
@@ -587,4 +587,4 @@
     () => loadChunk("fetch")((method, options, callback) => httpRequest(method, options, callback, true)));
   defineLazy(["crypto", "Crypto", "SubtleCrypto", "CryptoKey"],
     () => loadChunk("crypto")(host, toBase64, decodeBase64, hostBin), "crypto");
-})(globalThis.__daeHost, globalThis.__daeHostBin, globalThis.__daeInput, globalThis.__daeLoad, globalThis.__daeRequestBody, globalThis.__daeResponseBody);
+})(globalThis.__kaguyaHost, globalThis.__kaguyaHostBin, globalThis.__kaguyaInput, globalThis.__kaguyaLoad, globalThis.__kaguyaRequestBody, globalThis.__kaguyaResponseBody);

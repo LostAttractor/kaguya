@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
@@ -8,10 +9,10 @@ import (
 	"maps"
 	"slices"
 
-	"github.com/daeuniverse/dae/component/clientset"
+	"github.com/LostAttractor/kaguya/component/clientset"
 )
 
-// Exported sets are usable without a dae routing rule. Description-only entries
+// Exported sets are usable without a Kaguya routing rule. Description-only entries
 // still require a routing reference before exposing a device self-service toggle.
 func (c *ControlPlane) clientSets() []string {
 	names := c.routingState.ClientSets()

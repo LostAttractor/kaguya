@@ -11,11 +11,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/daeuniverse/dae/api"
-	"github.com/daeuniverse/dae/common"
-	D "github.com/daeuniverse/dae/pkg/outbound/dialer"
-	"github.com/daeuniverse/dae/pkg/outbound/netproxy"
-	proxyhttp "github.com/daeuniverse/dae/pkg/outbound/protocol/http"
+	"github.com/LostAttractor/kaguya/api"
+	"github.com/LostAttractor/kaguya/common"
+	D "github.com/LostAttractor/kaguya/pkg/outbound/dialer"
+	"github.com/LostAttractor/kaguya/pkg/outbound/netproxy"
+	proxyhttp "github.com/LostAttractor/kaguya/pkg/outbound/protocol/http"
 )
 
 type authProxyParent struct{}

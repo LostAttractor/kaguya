@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026, ChaosAttractor <root@lostattractor.net>
 
 package control
 
@@ -14,8 +15,8 @@ import (
 
 	"github.com/cilium/ebpf"
 	"github.com/cilium/ebpf/link"
-	"github.com/daeuniverse/dae/common/consts"
-	"github.com/daeuniverse/dae/internal/routingabi"
+	"github.com/LostAttractor/kaguya/common/consts"
+	"github.com/LostAttractor/kaguya/internal/routingabi"
 	"github.com/vishvananda/netns"
 	"golang.org/x/sys/unix"
 )
@@ -23,14 +24,14 @@ import (
 // Old sockets close before any new downstream program is installed.
 // Exercise both internal link types without sharing generation-private maps.
 func TestReplacementBlockAndIdleResetKernel(t *testing.T) {
-	if os.Getenv("DAE_TEST_ISOLATED") != "1" {
+	if os.Getenv("KAGUYA_TEST_ISOLATED") != "1" {
 		t.Skip("requires isolated network/mount namespaces and BPF privileges")
 	}
 	for _, device := range []string{"netkit", "veth"} {
 		for _, origin := range []string{"LAN", "WAN"} {
 			for _, family := range []string{"4", "6"} {
 				t.Run(device+"/"+origin+"/IPv"+family, func(t *testing.T) {
-					withInternalLinkDatapath(t, device, origin == "LAN", func(ns *DaeNetns, old *bpfObjects, links []link.Link) {
+					withInternalLinkDatapath(t, device, origin == "LAN", func(ns *KaguyaNetns, old *bpfObjects, links []link.Link) {
 						testReplacementBlock(t, ns, old, links, family)
 					})
 				})
@@ -39,7 +40,7 @@ func TestReplacementBlockAndIdleResetKernel(t *testing.T) {
 	}
 }
 
-func testReplacementBlock(t *testing.T, ns *DaeNetns, old *bpfObjects, links []link.Link, family string) {
+func testReplacementBlock(t *testing.T, ns *KaguyaNetns, old *bpfObjects, links []link.Link, family string) {
 	t.Helper()
 	must := func(err error) {
 		t.Helper()
@@ -49,7 +50,7 @@ func testReplacementBlock(t *testing.T, ns *DaeNetns, old *bpfObjects, links []l
 	}
 	spec, err := loadBpf()
 	must(err)
-	var params bpfDaeParam
+	var params bpfKaguyaParam
 	must(old.PARAM.Get(&params))
 	must(spec.Variables["PARAM"].Set(params))
 	for _, m := range spec.Maps {
@@ -203,9 +204,9 @@ func testReplacementBlock(t *testing.T, ns *DaeNetns, old *bpfObjects, links []l
 	nextRuntime.shared["exited_map"] = next.ExitedMap
 	nextRuntime.current = &ControlPlane{core: &controlPlaneCore{closed: t.Context()}}
 	if ingressRole == hostTCXLanIngress {
-		nextRuntime.current.lanInterface = []string{"dae-uplink"}
+		nextRuntime.current.lanInterface = []string{"kgy-uplink"}
 	} else {
-		nextRuntime.current.wanInterface = []string{"dae-uplink"}
+		nextRuntime.current.wanInterface = []string{"kgy-uplink"}
 	}
 	for i, d := range snapshot.Links {
 		l := snapshot.links[i]

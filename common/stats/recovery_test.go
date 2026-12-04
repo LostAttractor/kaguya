@@ -49,8 +49,8 @@ func TestRecoveryMetricsKeepIndependentEventsAndBoundLabels(t *testing.T) {
 		}
 	}
 	for name, expected := range map[string]float64{
-		"dae_relay_failures_total": 5, "dae_resource_failures_total": 1,
-		"dae_reconnect_attempts_total": 1, "dae_node_unavailable_total": 1,
+		"kaguya_relay_failures_total": 5, "kaguya_resource_failures_total": 1,
+		"kaguya_reconnect_attempts_total": 1, "kaguya_node_unavailable_total": 1,
 	} {
 		if counts[name] != expected {
 			t.Errorf("%s = %v, want %v", name, counts[name], expected)

@@ -1,6 +1,6 @@
 package tuic
 
-import "github.com/daeuniverse/dae/pkg/outbound/dialer"
+import "github.com/LostAttractor/kaguya/pkg/outbound/dialer"
 
 func (s *Tuic) ConnectionIdentity() string {
 	config := *s
