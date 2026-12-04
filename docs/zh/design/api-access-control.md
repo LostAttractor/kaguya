@@ -4,6 +4,11 @@
 
 ## 信任边界与身份裁决顺序
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../assets/api-security-dark.svg">
+  <img alt="API 访问控制与浏览器安全模型" src="../../assets/api-security.svg" width="100%">
+</picture>
+
 所有管理接口请求在进入业务 Handler 之前，先按严格不降级的顺序完成唯一身份裁决：
 
 1. **本地 Unix 套接字（`/var/run/kaguya.sock`）**：连接建立时校验内核 `SO_PEERCRED` 对端凭据，授予本地 `admin` 权限，且拒绝携带反向代理头的请求。

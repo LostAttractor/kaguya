@@ -21,16 +21,10 @@
 
 `make check-boundaries` and `make client-test` enforce strict one-way layering:
 
-```mermaid
-flowchart TD
-  CLI["cmd/kaguya-client & client/*"] --> API["api & api/client"]
-  Daemon["internal/daemon"] --> Control["control/*"]
-  Daemon --> APIServer["internal/apiserver"]
-  Daemon --> Plugins["plugins/* (via internal/compiledplugins)"]
-  Control --> Component["component/{mitm,outbound,routing,pluginhost}"]
-  Plugins --> Contract["component/plugin & pkg/*"]
-  Component --> OutboundLib["pkg/outbound, pkg/membuffer, pkg/config_parser"]
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../assets/package-boundaries-dark.svg">
+  <img alt="Package Architecture & Enforced Dependency Boundaries" src="../../assets/package-boundaries.svg" width="100%">
+</picture>
 
 - **`control` isolation**: `control` never imports `internal/daemon`, `internal/apiserver`, `internal/webui`, `api/client`, or concrete `plugins/*`.
 - **`internal/apiserver` isolation**: Depends on typed `api` interfaces rather than `control`, `plugins/*`, or `internal/daemon`.

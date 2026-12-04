@@ -4,6 +4,8 @@
 
 `kaguya explain`（同时集成于 `kaguya-client` 与 Web 面板 **Explain** 页面）可在**不向目标发送真实流量、不污染缓存/LRU 计数且不触发脚本副作用**的前提下，静态推演连接路由、DNS 策略、域名证据、出站组评分及 HTTP 插件匹配结果。
 
+![CLI 路由诊断与高可用状态运行演示](https://kaguya-assets.lostattractor.net/demos/v1/demo-cli-explain.webp)
+
 ## 子命令与常用示例
 
 ```sh

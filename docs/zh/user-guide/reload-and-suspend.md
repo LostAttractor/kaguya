@@ -14,7 +14,7 @@ sudo systemctl reload kaguya
 
 - **候选代预备校验**：新配置、远程资源、插件实例与 eBPF 程序会在后台完整构建并校验通过后才原子切换；若任何一步失败，当前在线配置与流量不受影响。
 - **无变化状态复用**：配置未发生变化的出站会话、`dns-cache` 缓存项、`DomainRegistry` 历史证据以及未改动的插件实例在热重载后直接复用。
-- **取消正在进行的重载**：若重载因等待订阅下载或节点探测耗时过长，可执行 `sudo kaguya reload --abort`（或 `kaguya operation reload --abort`）中止候选任务。
+- **主动断开存量连接**：需要切流时立即断开已有连接（而非平滑保持）时，可附加 `-a` / `--abort`（`sudo kaguya reload --abort`）。等待期间按 `Ctrl-C` 仅退出客户端轮询，后台重载任务仍会继续，可通过 `kaguya operation get <id>` 查看进度。
 
 ## 挂起流量拦截（Suspend）
 

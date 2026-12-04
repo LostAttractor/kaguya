@@ -15,6 +15,8 @@ Kaguya 仅在**以下三个条件同时满足**时才对连接执行 HTTP/1.1、
   <img alt="MITM 准入与插件中间件链" src="../../assets/mitm-plugin-chain.svg" width="100%">
 </picture>
 
+![可编程七层 MITM 运行演示](https://kaguya-assets.lostattractor.net/demos/v1/demo-mitm-l7.webp)
+
 ## 配置 `mitm {}` 与 `plugins {}`
 
 ```text

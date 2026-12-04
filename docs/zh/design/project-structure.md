@@ -21,16 +21,10 @@
 
 `make check-boundaries` 与 `make client-test` 在构建与测试时强制校验单向分层：
 
-```mermaid
-flowchart TD
-  CLI["cmd/kaguya-client 与 client/*"] --> API["api 与 api/client"]
-  Daemon["internal/daemon"] --> Control["control/*"]
-  Daemon --> APIServer["internal/apiserver"]
-  Daemon --> Plugins["plugins/*（经 internal/compiledplugins 注册）"]
-  Control --> Component["component/{mitm,outbound,routing,pluginhost}"]
-  Plugins --> Contract["component/plugin 与 pkg/*"]
-  Component --> OutboundLib["pkg/outbound、pkg/membuffer、pkg/config_parser"]
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../assets/package-boundaries-dark.svg">
+  <img alt="项目包分层与静态强约束依赖边界" src="../../assets/package-boundaries.svg" width="100%">
+</picture>
 
 - **`control` 层隔离**：严禁反向导入 `internal/daemon`、`internal/apiserver`、`internal/webui`、`api/client` 或任何具体 `plugins/*` 实现。
 - **`internal/apiserver` 隔离**：仅面向 `api` 契约接口编程，不耦合 `control`、`plugins/*` 或守护进程生命周期。

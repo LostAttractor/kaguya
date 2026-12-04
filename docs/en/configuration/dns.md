@@ -6,6 +6,11 @@ Kaguya has **no top-level `dns {}` block**. Core DNS handling is a transparent p
 
 ## Core Transparent Relay & `DomainRegistry`
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../assets/dns-domain-registry-dark.svg">
+  <img alt="Transparent Port-53 DNS Chain & DomainRegistry" src="../../assets/dns-domain-registry.svg" width="100%">
+</picture>
+
 1. **Port-53 capture**: TCP and UDP packets to destination port 53 (unless exempted with `-> must` in `rules {}`) enter Kaguya's userspace DNS chain and forward to their routed destination (`direct` or proxy outbound).
 2. **`DomainRegistry` persistence**:
    - Validated `A` and `AAAA` answers delivered to clients are recorded in memory (`global.dns_registry_memory_limit`, default `64MiB`) with a sliding retention floor of `max(TTL, global.dns_retention_window)` (default `168h`), projected into eBPF's `domain_routing_map`, and journaled to `/var/lib/kaguya/domain-registry.{base,journal}`.

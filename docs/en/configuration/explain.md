@@ -4,6 +4,8 @@
 
 `kaguya explain` (also available in `kaguya-client` and the Web **Explain** tab) evaluates how the active daemon configuration handles a hypothetical connection, DNS query, domain record, outbound group, or HTTP plugin chain **without sending target traffic, mutating caches, or executing scripts**.
 
+![CLI route explain and HA status demo](https://kaguya-assets.lostattractor.net/demos/v1/demo-cli-explain.webp)
+
 ## Subcommands & Examples
 
 ```sh

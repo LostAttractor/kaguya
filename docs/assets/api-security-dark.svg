@@ -1,0 +1,144 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 566" width="1240" height="566" role="img" aria-labelledby="api-security-dark-title api-security-dark-desc" id="api-security-dark-root">
+  <title id="api-security-dark-title">Kaguya API Access Control, Principal Resolution &amp; Browser Defenses</title>
+  <desc id="api-security-dark-desc">Shows four non-escalating authentication paths resolving to admin or user principals, enforced browser origin/CSRF/CA-fingerprint/reverse-proxy defense gates, and strict role-scoped API endpoints.</desc>
+  <defs>
+    <marker id="api-security-dark-arr-default" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#94a3b8"/></marker>
+    <marker id="api-security-dark-arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#60a5fa"/></marker>
+    <marker id="api-security-dark-arr-violet" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#a78bfa"/></marker>
+    <marker id="api-security-dark-arr-emerald" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#34d399"/></marker>
+    <marker id="api-security-dark-arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#fbbf24"/></marker>
+    <marker id="api-security-dark-arr-cyan" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#22d3ee"/></marker>
+    <marker id="api-security-dark-arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#fb7185"/></marker>
+    <marker id="api-security-dark-arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#64748b"/></marker>
+  </defs>
+  <!-- Zones -->
+  <rect x="16" y="16" width="372" height="496" rx="10" fill="#3b82f6" fill-opacity="0.065" stroke="#60a5fa" stroke-opacity="0.48" stroke-width="1.15"/>
+  <circle cx="30" cy="32" r="3" fill="#60a5fa"/>
+  <text x="39" y="35.5" fill="#93c5fd" font-size="10" font-weight="700" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" letter-spacing="0.07em">1. PRINCIPAL RESOLUTION</text>
+  <text x="376" y="35.5" fill="#94a3b8" font-size="9.5" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" text-anchor="end">fail-closed</text>
+  <rect x="420" y="16" width="404" height="496" rx="10" fill="#8b5cf6" fill-opacity="0.065" stroke="#a78bfa" stroke-opacity="0.48" stroke-width="1.15"/>
+  <circle cx="434" cy="32" r="3" fill="#a78bfa"/>
+  <text x="443" y="35.5" fill="#c4b5fd" font-size="10" font-weight="700" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" letter-spacing="0.07em">2. BROWSER &amp; PROXY DEFENSE GATES</text>
+  <text x="812" y="35.5" fill="#94a3b8" font-size="9.5" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" text-anchor="end">CSRF · Origin · CSP</text>
+  <rect x="856" y="16" width="368" height="496" rx="10" fill="#10b981" fill-opacity="0.065" stroke="#34d399" stroke-opacity="0.48" stroke-width="1.15"/>
+  <circle cx="870" cy="32" r="3" fill="#34d399"/>
+  <text x="879" y="35.5" fill="#6ee7b7" font-size="10" font-weight="700" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" letter-spacing="0.07em">3. ROLE-SCOPED ENDPOINTS</text>
+  <!-- Edges -->
+  <path d="M 374,100 H 404 V 276 H 436" fill="none" stroke="#60a5fa" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#api-security-dark-arr-blue)"/>
+  <path d="M 374,208 H 404" fill="none" stroke="#a78bfa" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 374,316 H 404" fill="none" stroke="#22d3ee" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 374,424 H 404 V 276" fill="none" stroke="#fbbf24" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 404,122 H 436" fill="none" stroke="#a78bfa" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#api-security-dark-arr-violet)"/>
+  <path d="M 404,424 H 436" fill="none" stroke="#fb7185" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#api-security-dark-arr-rose)"/>
+  <path d="M 808,122 H 840 V 156 H 872" fill="none" stroke="#a78bfa" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#api-security-dark-arr-violet)"/>
+  <path d="M 808,276 H 840 V 156" fill="none" stroke="#60a5fa" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 808,424 H 840 V 368 H 872" fill="none" stroke="#34d399" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#api-security-dark-arr-emerald)"/>
+  <!-- Nodes -->
+  <rect x="30" y="56" width="344" height="88" rx="8" fill="#161b22"/>
+  <rect x="30" y="56" width="344" height="88" rx="8" fill="#3b82f6" fill-opacity="0.13" stroke="#60a5fa" stroke-width="1.3"/>
+  <rect x="30.8" y="64" width="3.2" height="72" rx="1.6" fill="#60a5fa"/>
+  <g aria-hidden="true" transform="translate(44,92.0) scale(0.68)" fill="none" stroke="#93c5fd" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 10l3 2.5l-3 2.5M12.5 15h4.5"/></g>
+  <text x="66" y="98.0" fill="#f1f5f9" font-size="11.5" font-weight="650" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Unix Socket (/var/run/kaguya.sock)</text>
+  <text x="66" y="112.0" fill="#94a3b8" font-size="9.4" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace">Linux SO_PEERCRED · admin · rejects proxy headers</text>
+  <rect x="30" y="164" width="344" height="88" rx="8" fill="#161b22"/>
+  <rect x="30" y="164" width="344" height="88" rx="8" fill="#8b5cf6" fill-opacity="0.13" stroke="#a78bfa" stroke-width="1.3"/>
+  <rect x="30.8" y="172" width="3.2" height="72" rx="1.6" fill="#a78bfa"/>
+  <g aria-hidden="true" transform="translate(44,200.0) scale(0.68)" fill="none" stroke="#c4b5fd" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="M11 12l8.5 -8.5M16 7l2.5 2.5M18 5l2.5 2.5"/></g>
+  <text x="66" y="206.0" fill="#f1f5f9" font-size="11.5" font-weight="650" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">HTTPS Authorization: Bearer &lt;key&gt;</text>
+  <text x="66" y="220.0" fill="#94a3b8" font-size="9.4" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace">Constant-time admin_key / user_key · 401 fail-closed</text>
+  <rect x="30" y="272" width="344" height="88" rx="8" fill="#161b22"/>
+  <rect x="30" y="272" width="344" height="88" rx="8" fill="#06b6d4" fill-opacity="0.12" stroke="#22d3ee" stroke-width="1.3"/>
+  <rect x="30.8" y="280" width="3.2" height="72" rx="1.6" fill="#22d3ee"/>
+  <g aria-hidden="true" transform="translate(44,308.0) scale(0.68)" fill="none" stroke="#67e8f9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11v-4a4 4 0 0 1 8 0v4"/><circle cx="12" cy="16" r="1"/></g>
+  <text x="66" y="314.0" fill="#f1f5f9" font-size="11.5" font-weight="650" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Signed Cookie (__Host-kaguya-session)</text>
+  <text x="66" y="328.0" fill="#94a3b8" font-size="9.4" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace">HMAC-SHA256 bound to Host + key · instant rotation</text>
+  <rect x="30" y="380" width="344" height="88" rx="8" fill="#161b22"/>
+  <rect x="30" y="380" width="344" height="88" rx="8" fill="#f59e0b" fill-opacity="0.12" stroke="#fbbf24" stroke-width="1.3"/>
+  <rect x="30.8" y="388" width="3.2" height="72" rx="1.6" fill="#fbbf24"/>
+  <g aria-hidden="true" transform="translate(44,416.0) scale(0.68)" fill="none" stroke="#fcd34d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 19h18"/><path d="M5 6h14a1 1 0 0 1 1 1v8a1 1 0 0 1 -1 1h-14a1 1 0 0 1 -1 -1v-8a1 1 0 0 1 1 -1z"/></g>
+  <text x="66" y="422.0" fill="#f1f5f9" font-size="11.5" font-weight="650" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Direct LAN (allow_lan_anonymous)</text>
+  <text x="66" y="436.0" fill="#94a3b8" font-size="9.4" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace">Kernel-verified LAN device → user · no Forwarded/*</text>
+  <rect x="436" y="56" width="372" height="134" rx="8" fill="#161b22"/>
+  <rect x="436" y="56" width="372" height="134" rx="8" fill="#8b5cf6" fill-opacity="0.13" stroke="#a78bfa" stroke-width="1.35"/>
+  <rect x="436.8" y="66" width="3.2" height="114" rx="1.6" fill="#a78bfa"/>
+  <g aria-hidden="true" transform="translate(450,66.5) scale(0.68)" fill="none" stroke="#c4b5fd" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5 -3.5 7.5 -8 9c-4.5 -1.5 -8 -4 -8 -9v-6l8 -3z"/><path d="M9.5 12l1.8 1.8l3.7 -3.8"/></g>
+  <text x="471" y="79" fill="#f1f5f9" font-size="12.2" font-weight="650" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Origin Allowlist &amp; Fetch Metadata</text>
+  <rect x="748.8" y="66" width="49.2" height="17" rx="4" fill="#8b5cf6" fill-opacity="0.22"/>
+  <text x="773.4" y="77.5" fill="#c4b5fd" font-size="8.8" font-weight="600" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" text-anchor="middle">ORIGIN</text>
+  <line x1="448" y1="89" x2="796" y2="89" stroke="#334155" stroke-opacity="0.55" stroke-width="0.8"/>
+  <text x="450" y="105" fill="#cbd5e1" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Browser Origin / Sec-Fetch-* must match</text>
+  <text x="450" y="121" fill="#cbd5e1" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">same-origin or exact HTTPS api.web_origins</text>
+  <line x1="450" y1="130" x2="796" y2="130" stroke="#334155" stroke-opacity="0.45" stroke-width="0.8" stroke-dasharray="3,3"/>
+  <text x="450" y="143" fill="#cbd5e1" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Sec-Fetch-Site: cross-site management</text>
+  <text x="450" y="159" fill="#cbd5e1" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">requests are unconditionally rejected</text>
+  <rect x="436" y="208" width="372" height="136" rx="8" fill="#161b22"/>
+  <rect x="436" y="208" width="372" height="136" rx="8" fill="#3b82f6" fill-opacity="0.13" stroke="#60a5fa" stroke-width="1.35"/>
+  <rect x="436.8" y="218" width="3.2" height="116" rx="1.6" fill="#60a5fa"/>
+  <g aria-hidden="true" transform="translate(450,218.5) scale(0.68)" fill="none" stroke="#93c5fd" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11v-4a4 4 0 0 1 8 0v4"/><circle cx="12" cy="16" r="1"/></g>
+  <text x="471" y="231" fill="#f1f5f9" font-size="12.2" font-weight="650" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Custom Header &amp; Fingerprint Gates</text>
+  <rect x="761.2" y="218" width="36.8" height="17" rx="4" fill="#3b82f6" fill-opacity="0.22"/>
+  <text x="779.6" y="229.5" fill="#93c5fd" font-size="8.8" font-weight="600" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" text-anchor="middle">CSRF</text>
+  <line x1="448" y1="241" x2="796" y2="241" stroke="#334155" stroke-opacity="0.55" stroke-width="0.8"/>
+  <text x="450" y="257" fill="#cbd5e1" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Mutating /api/* requires header:</text>
+  <text x="450" y="273" fill="#94a3b8" font-size="9.6" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace">X-Kaguya-API: 1  (blocks form CSRF)</text>
+  <line x1="450" y1="282" x2="796" y2="282" stroke="#334155" stroke-opacity="0.45" stroke-width="0.8" stroke-dasharray="3,3"/>
+  <text x="450" y="295" fill="#cbd5e1" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">MITM toggles require current CA SHA-256:</text>
+  <text x="450" y="311" fill="#94a3b8" font-size="9.6" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace">X-Kaguya-MITM: &lt;ca-sha256&gt;</text>
+  <rect x="436" y="362" width="372" height="134" rx="8" fill="#161b22"/>
+  <rect x="436" y="362" width="372" height="134" rx="8" fill="#f43f5e" fill-opacity="0.13" stroke="#fb7185" stroke-width="1.35"/>
+  <rect x="436.8" y="372" width="3.2" height="114" rx="1.6" fill="#fb7185"/>
+  <g aria-hidden="true" transform="translate(450,372.5) scale(0.68)" fill="none" stroke="#fda4af" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9 16h-18z"/><path d="M12 9v4M12 16.5v.5"/></g>
+  <text x="471" y="385" fill="#f1f5f9" font-size="12.2" font-weight="650" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Reverse Proxy Privilege Reduction &amp; CSP</text>
+  <rect x="717.8" y="372" width="80.2" height="17" rx="4" fill="#f43f5e" fill-opacity="0.22"/>
+  <text x="757.9" y="383.5" fill="#fda4af" font-size="8.8" font-weight="600" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" text-anchor="middle">PROXY / CSP</text>
+  <line x1="448" y1="395" x2="796" y2="395" stroke="#334155" stroke-opacity="0.55" stroke-width="0.8"/>
+  <text x="450" y="411" fill="#cbd5e1" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">X-Kaguya-Proxy: 1 or Forwarded/* strips</text>
+  <text x="450" y="427" fill="#cbd5e1" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">implicit LAN identity &amp; CA/MITM challenges</text>
+  <line x1="450" y1="436" x2="796" y2="436" stroke="#334155" stroke-opacity="0.45" stroke-width="0.8" stroke-dasharray="3,3"/>
+  <text x="450" y="449" fill="#cbd5e1" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Strict CSP: script-src &#x27;self&#x27;, style-src &#x27;self&#x27;</text>
+  <text x="450" y="465" fill="#cbd5e1" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Zero inline &lt;style&gt;, zero external CDNs</text>
+  <rect x="872" y="56" width="336" height="200" rx="8" fill="#161b22"/>
+  <rect x="872" y="56" width="336" height="200" rx="8" fill="#8b5cf6" fill-opacity="0.13" stroke="#a78bfa" stroke-width="1.35"/>
+  <rect x="872.8" y="66" width="3.2" height="180" rx="1.6" fill="#a78bfa"/>
+  <g aria-hidden="true" transform="translate(886,66.5) scale(0.68)" fill="none" stroke="#c4b5fd" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5 -3.5 7.5 -8 9c-4.5 -1.5 -8 -4 -8 -9v-6l8 -3z"/><path d="M9.5 12l1.8 1.8l3.7 -3.8"/></g>
+  <text x="907" y="79" fill="#f1f5f9" font-size="12.2" font-weight="650" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Administrator Role (admin)</text>
+  <rect x="1155.0" y="66" width="43.0" height="17" rx="4" fill="#8b5cf6" fill-opacity="0.22"/>
+  <text x="1176.5" y="77.5" fill="#c4b5fd" font-size="8.8" font-weight="600" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" text-anchor="middle">ADMIN</text>
+  <line x1="884" y1="89" x2="1196" y2="89" stroke="#334155" stroke-opacity="0.55" stroke-width="0.8"/>
+  <text x="886" y="105" fill="#cbd5e1" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">· Moon telemetry &amp; live SSE (/api/moon/*)</text>
+  <text x="886" y="121" fill="#cbd5e1" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">· Dynamic L7 inspect &amp; TLS keylog export</text>
+  <text x="886" y="137" fill="#cbd5e1" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">· Config reload, suspend &amp; same-PID replace</text>
+  <text x="886" y="153" fill="#cbd5e1" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">· Plugin status, Surge store &amp; global settings</text>
+  <text x="886" y="169" fill="#cbd5e1" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">· Explicit-MAC management across all devices</text>
+  <rect x="886.0" y="231" width="103.2" height="17" rx="4" fill="#21262d" stroke="#30363d" stroke-width="0.8"/>
+  <text x="937.6" y="242.5" fill="#cbd5e1" font-size="8.8" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" text-anchor="middle">Unix / admin_key</text>
+  <rect x="872" y="280" width="336" height="178" rx="8" fill="#161b22"/>
+  <rect x="872" y="280" width="336" height="178" rx="8" fill="#10b981" fill-opacity="0.13" stroke="#34d399" stroke-width="1.35"/>
+  <rect x="872.8" y="290" width="3.2" height="158" rx="1.6" fill="#34d399"/>
+  <g aria-hidden="true" transform="translate(886,290.5) scale(0.68)" fill="none" stroke="#6ee7b7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M3 19v-1a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v1"/><circle cx="16.5" cy="9" r="2.2"/><path d="M16.5 14a3.5 3.5 0 0 1 4.5 3.4v1.6"/></g>
+  <text x="907" y="303" fill="#f1f5f9" font-size="12.2" font-weight="650" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">User Role (user)</text>
+  <rect x="1161.2" y="290" width="36.8" height="17" rx="4" fill="#10b981" fill-opacity="0.22"/>
+  <text x="1179.6" y="301.5" fill="#6ee7b7" font-size="8.8" font-weight="600" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" text-anchor="middle">USER</text>
+  <line x1="884" y1="313" x2="1196" y2="313" stroke="#334155" stroke-opacity="0.55" stroke-width="0.8"/>
+  <text x="886" y="329" fill="#cbd5e1" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">· Self-device routing group &amp; client-set</text>
+  <text x="886" y="345" fill="#cbd5e1" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">  self-service (join / leave)</text>
+  <text x="886" y="361" fill="#cbd5e1" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">· Self-device CA download &amp; MITM toggle</text>
+  <text x="886" y="377" fill="#cbd5e1" font-size="10.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">· Route explain diagnostics &amp; basic status</text>
+  <line x1="886" y1="386" x2="1196" y2="386" stroke="#334155" stroke-opacity="0.45" stroke-width="0.8" stroke-dasharray="3,3"/>
+  <text x="886" y="399" fill="#6ee7b7" font-size="10" font-weight="650" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace">Cannot read Moon logs or other MACs</text>
+  <rect x="886.0" y="433" width="131.7" height="17" rx="4" fill="#21262d" stroke="#30363d" stroke-width="0.8"/>
+  <text x="951.9" y="444.5" fill="#cbd5e1" font-size="8.8" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace" text-anchor="middle">user_key / direct LAN</text>
+  <!-- Edge Labels -->
+  
+  <!-- Legend -->
+  <line x1="18" y1="532" x2="1222" y2="532" stroke="#334155" stroke-opacity="0.55" stroke-width="1"/>
+  <line x1="22.0" y1="548" x2="44.0" y2="548" stroke="#60a5fa" stroke-width="1.8" marker-end="url(#api-security-dark-arr-blue)"/>
+  <text x="50.0" y="551.5" fill="#94a3b8" font-size="10.2" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Admin socket &amp; CSRF gates</text>
+  <line x1="226.0" y1="548" x2="248.0" y2="548" stroke="#a78bfa" stroke-width="1.8" marker-end="url(#api-security-dark-arr-violet)"/>
+  <text x="254.0" y="551.5" fill="#94a3b8" font-size="10.2" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">HTTPS Bearer auth &amp; admin endpoints</text>
+  <line x1="490.0" y1="548" x2="512.0" y2="548" stroke="#34d399" stroke-width="1.8" marker-end="url(#api-security-dark-arr-emerald)"/>
+  <text x="518.0" y="551.5" fill="#94a3b8" font-size="10.2" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">User-scoped self-service endpoints</text>
+  <line x1="748.0" y1="548" x2="770.0" y2="548" stroke="#fb7185" stroke-width="1.8" marker-end="url(#api-security-dark-arr-rose)"/>
+  <text x="776.0" y="551.5" fill="#94a3b8" font-size="10.2" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">Reverse-proxy privilege reduction &amp; CSP</text>
+</svg>

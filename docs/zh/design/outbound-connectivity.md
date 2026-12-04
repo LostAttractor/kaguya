@@ -6,15 +6,10 @@
 
 每个出站组（`group`）按 `tcp4`、`tcp6`、`udp4`、`udp6` 四个传输维度独立维护节点健康状态与延迟评分：
 
-```mermaid
-stateDiagram-v2
-  [*] --> Probing: 启动 / 热重载
-  Probing --> Healthy: 探测成功并记录 RTT
-  Probing --> Unavailable: 组内候选全部不可达
-  Healthy --> Healthy: 周期巡检 (check_interval)
-  Healthy --> Unavailable: 实际转发故障 / 巡检失败
-  Unavailable --> Healthy: 指数退避重试 (1s .. check_interval_max)
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../assets/outbound-connectivity-dark.svg">
+  <img alt="出站健康状态机与内核降级租约" src="../../assets/outbound-connectivity.svg" width="100%">
+</picture>
 
 - **防抖迟滞与主备切换**：延迟策略（`min_moving_avg`、`min`、`min_avg10`）仅在新候选节点优势超过 `check_tolerance` 时才切换，避免临界抖动；`failover` 策略仅在更高优先级节点持续健康满 `failure_recovery` 后才执行回切。
 - **会话级故障隔离**：HTTP/2、QUIC 与多路复用连接池（`pkg/outbound/netproxy`）严格区分单流业务错误与底层物理通道断连，仅在真实路径失效时触发快速重探测。

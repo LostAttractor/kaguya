@@ -11,19 +11,6 @@ Kaguya 的核心设计准则是：**尽可能将工作留在 eBPF 内核态，�
   <img alt="Kaguya 数据平面架构" src="../assets/data-plane.svg" width="100%">
 </picture>
 
-```mermaid
-flowchart LR
-  Client["本机进程 / 局域网设备"] --> TCX["TCX Ingress / Egress (eBPF)"]
-  TCX -- "direct / block" --> Native["Linux 原生内核转发 / 丢弃"]
-  TCX -- "proxy / 53 端口 / dnat / bump / MITM" --> Link["kaguya0 <-> kaguya0peer (kaguyans)"]
-  Link --> SkLookup["SK_LOOKUP -> 用户态监听套接字"]
-  SkLookup --> CP["用户态控制平面"]
-  CP --> DNS["DNS 中继 + 插件链 + DomainRegistry"]
-  CP --> MITM["HTTP/1.1、H2、H3 MITM + 插件"]
-  CP --> Outbound["出站拨号器 / Direct / Block"]
-  DNS -. "回填 domain_routing_map" .-> TCX
-```
-
 ## 数据包处理生命周期
 
 1. **套接字归属与入站接口识别**：

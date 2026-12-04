@@ -27,6 +27,11 @@ api {
 
 ## Roles & Authentication
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../assets/api-security-dark.svg">
+  <img alt="API Access Control & Browser Security Model" src="../../assets/api-security.svg" width="100%">
+</picture>
+
 | Access Mode | Role Granted | Capabilities |
 | --- | --- | --- |
 | Local Unix socket (`/var/run/kaguya.sock`) | `admin` | Full control, including `reload --replace` / `--binary` |

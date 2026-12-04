@@ -6,15 +6,10 @@
 
 Moon 在固定容量的内存环形缓冲区中融合四路遥测信号，不产生无界堆增长或隐式磁盘写入：
 
-```mermaid
-flowchart LR
-  BPF["eBPF RingBuf（可选内核直连流与 SNI 事件）"] --> Hub["Moon 核心汇聚器"]
-  CP["用户态 TCP / UDP 转发层"] --> Hub
-  DNS["DNS 插件链与 DomainRegistry"] --> Hub
-  MITM["MITM 七层抓包器 + TLS Keylog"] --> Hub
-  Hub --> SSE["POST /api/moon/stream（支持游标续传的 SSE 流）"]
-  Hub --> Query["多维聚合查询与 HAR/JSONL/CSV 导出"]
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../assets/moon-observability-dark.svg">
+  <img alt="Moon 与 Pancake 可观测性架构" src="../../assets/moon-observability.svg" width="100%">
+</picture>
 
 - **活跃连接表与历史流环**：实时维护活跃连接状态（开启 `kernel_flow_events` 时同步消费 eBPF 直连建连/关闭事件），并在关闭后归档至容量为 `observability.flow_history_size` 的完成流环形队列。
 - **DNS 与七层报文关联**：通过流 ID、源设备与时间窗口关联 DNS 解析记录和按需捕获的 HTTP/1.1、HTTP/2、HTTP/3 事务（含请求/响应头、受预算限制的正文快照及插件改写摘要）。

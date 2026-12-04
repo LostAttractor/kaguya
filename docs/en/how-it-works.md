@@ -11,19 +11,6 @@ Kaguya's core design rule is **keep work in eBPF; send only explicitly matched p
   <img alt="Kaguya Data Plane" src="../assets/data-plane.svg" width="100%">
 </picture>
 
-```mermaid
-flowchart LR
-  Client["Local Process / LAN Device"] --> TCX["TCX Ingress / Egress (eBPF)"]
-  TCX -- "direct / block" --> Native["Linux Kernel Forwarding / Drop"]
-  TCX -- "proxy / port 53 / dnat / bump / MITM" --> Link["kaguya0 <-> kaguya0peer (kaguyans)"]
-  Link --> SkLookup["SK_LOOKUP -> Userspace Listener"]
-  SkLookup --> CP["Userspace Control Plane"]
-  CP --> DNS["DNS Relay + Plugins + DomainRegistry"]
-  CP --> MITM["HTTP/1.1, H2, H3 MITM + Plugins"]
-  CP --> Outbound["Outbound Dialer / Direct / Block"]
-  DNS -. "Update domain_routing_map" .-> TCX
-```
-
 ## Packet Lifecycle
 
 1. **Socket & interface classification**:

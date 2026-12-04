@@ -4,6 +4,11 @@
 
 ## Trust Boundaries & Principal Resolution
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../assets/api-security-dark.svg">
+  <img alt="API Access Control & Browser Security Model" src="../../assets/api-security.svg" width="100%">
+</picture>
+
 Every incoming API request resolves to a single non-escalating principal before handler execution:
 
 1. **Unix domain socket (`/var/run/kaguya.sock`)**: Verified via Linux `SO_PEERCRED` before accepting client requests; grants `admin` role without network exposure and rejects browser proxy markers.

@@ -6,15 +6,10 @@
 
 Moon aggregates four correlated telemetry streams inside fixed-capacity in-memory rings without unbounded heap growth or disk writes:
 
-```mermaid
-flowchart LR
-  BPF["eBPF RingBuf (optional direct flows & SNI)"] --> Hub["Moon Hub"]
-  CP["Userspace TCP / UDP Relay"] --> Hub
-  DNS["DNS Chain & DomainRegistry"] --> Hub
-  MITM["MITM L7 Inspector + TLS Keylog"] --> Hub
-  Hub --> SSE["POST /api/moon/stream (Resumable SSE)"]
-  Hub --> Query["REST Queries, Aggregations & Exports"]
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../assets/moon-observability-dark.svg">
+  <img alt="Moon & Pancake Observability Architecture" src="../../assets/moon-observability.svg" width="100%">
+</picture>
 
 - **Active & historical flow table**: Tracks active userspace flows (and optional eBPF direct-flow lifecycle events when `kernel_flow_events` is enabled) plus a ring of `observability.flow_history_size` completed flows.
 - **DNS & L7 rings**: Correlates DNS exchanges (`qname`, answers, upstream, cache status) and opt-in MITM HTTP/1.1, HTTP/2, HTTP/3 exchanges (`flow_id`, request/response headers, optional bounded body snapshots, and plugin mutation summaries).

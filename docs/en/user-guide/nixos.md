@@ -12,10 +12,8 @@ Because Kaguya pins its eBPF kernel headers and QUIC/QuickJS/Yamux forks as Git 
 {
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
-    kaguya = {
-      url = "git+https://github.com/LostAttractor/kaguya?submodules=1";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
+    # Keep kaguya's own locked nixpkgs so its Go 1.27 / pnpm dependency hashes match:
+    kaguya.url = "git+https://github.com/LostAttractor/kaguya?submodules=1";
   };
 
   outputs = { self, nixpkgs, kaguya, ... }: {
@@ -125,8 +123,8 @@ in
 # Build the kaguya package directly from the flake:
 nix build "git+https://github.com/LostAttractor/kaguya?submodules=1"
 
-# Enter the full development shell (Go 1.27, Clang/LLVM, Node.js 26, pnpm, QuickJS):
-nix develop
+# Enter the full development shell (shell.nix: Go 1.27, Clang/LLVM, Node.js 26, pnpm, QuickJS):
+nix-shell
 
 # Run the Firecracker kernel checks and NixOS QEMU/KVM integration tests:
 nix flake check -L
