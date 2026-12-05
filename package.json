@@ -8,6 +8,7 @@
   "repository": "github:LostAttractor/kaguya",
   "scripts": {
     "check-broken-link": "node hack/docs/check-links.mjs ./docs/ ./plugins/ ./examples/ pkg/outbound/README.md component/plugin/README.md 'README*.md'",
+    "generate-demos": "node hack/docs/demos/generate.mjs",
     "markdown-lint": "markdownlint --config .markdownlint.jsonc --rules ./hack/docs/markdown-rules.cjs './docs/**/*.md' './plugins/**/*.md' './examples/**/*.md' pkg/outbound/README.md component/plugin/README.md 'README*.md'",
     "markdown-lint-fix": "pnpm run markdown-lint --fix",
     "test-doc-tools": "node --test hack/docs/docs.test.mjs",

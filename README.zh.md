@@ -32,7 +32,7 @@ Kaguya 在网关侧支持覆盖 **HTTP/1.1、HTTP/2 与 HTTP/3 (QUIC)** 的透�
   - **[`kaguya-mitm-youtube`](https://github.com/LostAttractor/kaguya-mitm-youtube)** —— 原生 Go 编写的 YouTube H2/H3 与 UMP 流式去广告插件。
   - **[`kaguya-mitm-bilijump`](https://github.com/LostAttractor/kaguya-mitm-bilijump)** —— 原生 Go 编写的哔哩哔哩恰饭片段识别与跳过插件。
 
-![可编程七层 MITM 运行演示](https://kaguya-assets.lostattractor.net/demos/v1/demo-mitm-l7.webp)
+![可编程七层 MITM 运行演示](https://kaguya-assets.lostattractor.net/demos/v2/demo-mitm-l7.webp)
 
 ### Moon ...And Pancake! —— CLI 与 Web 同级的可观测性
 

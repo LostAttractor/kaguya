@@ -32,7 +32,7 @@ Kaguya supports transparent gateway-side MITM across **HTTP/1.1, HTTP/2, and HTT
   - **[`kaguya-mitm-youtube`](https://github.com/LostAttractor/kaguya-mitm-youtube)** — Native Go YouTube H2/H3 & UMP streaming ad-filtering plugin.
   - **[`kaguya-mitm-bilijump`](https://github.com/LostAttractor/kaguya-mitm-bilijump)** — Native Go Bilibili sponsor-segment detection and skipping plugin.
 
-![Programmable L7 MITM live pipeline demo](https://kaguya-assets.lostattractor.net/demos/v1/demo-mitm-l7.webp)
+![Programmable L7 MITM live pipeline demo](https://kaguya-assets.lostattractor.net/demos/v2/demo-mitm-l7.webp)
 
 ### Moon ...And Pancake! — Unified CLI & Web Observability
 
