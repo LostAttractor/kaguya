@@ -14,11 +14,11 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/cilium/ebpf"
 	"github.com/LostAttractor/kaguya/api"
 	"github.com/LostAttractor/kaguya/common/keylog"
 	"github.com/LostAttractor/kaguya/common/stats"
 	"github.com/LostAttractor/kaguya/config"
+	"github.com/cilium/ebpf"
 	log "github.com/sirupsen/logrus"
 )
 
@@ -159,6 +159,8 @@ type ObserveHub struct {
 	hooks             atomic.Pointer[ObserveControlPlaneHooks]
 	generation        atomic.Uint32
 	flowRevision      atomic.Uint64
+	dnsRevision       atomic.Uint64
+	activeCount       atomic.Int64
 	nextFlowID        *atomic.Uint64
 	nextEventSeq      atomic.Uint64
 	nextSubID         atomic.Uint64
@@ -181,6 +183,8 @@ type ObserveHub struct {
 	l7Session         atomic.Pointer[time.Time]
 
 	flowsMu                sync.RWMutex
+	flowSnapBuildMu        sync.Mutex
+	flowSnapCache          atomic.Pointer[cachedFlowSnapshot]
 	flowPublishMu          [64]sync.Mutex // serialize delivery for each flow without holding flowsMu
 	maxActiveFlows         int
 	activeByID             map[uint64]*hubFlowEntry
@@ -213,6 +217,7 @@ type ObserveHub struct {
 	subs            map[uint64]*observeSubscriber
 	subsSnapshot    atomic.Pointer[[]*observeSubscriber]
 	topologyStreams map[string]*observeTopologyStream
+	statsStreams    map[string]*observeStatsStream
 	topologySticky  *topologyStickyStore
 	pollerStop      chan struct{}
 	bgWG            sync.WaitGroup
@@ -263,6 +268,7 @@ func NewObserveHub(opts ObserveHubOptions) *ObserveHub {
 		ipToMACPending:  make(map[string]*ipMACLookup, observeIPToMACQueueSize),
 		subs:            make(map[uint64]*observeSubscriber),
 		topologyStreams: make(map[string]*observeTopologyStream),
+		statsStreams:    make(map[string]*observeStatsStream),
 		topologySticky:  newTopologyStickyStore(),
 		closeCh:         make(chan struct{}),
 		nextFlowID:      new(atomic.Uint64),
@@ -328,7 +334,7 @@ func (h *ObserveHub) SetControlPlaneHooks(hooks *ObserveControlPlaneHooks) {
 	h.kernelObsMu.Unlock()
 	if hooks != nil {
 		h.generation.Store(hooks.Generation)
-		if h.Aggregator != nil && h.Aggregator.store != nil {
+		if h.Aggregator.store != nil {
 			h.Aggregator.store.SetInboundProbeReader(hooks.InboundProbes)
 		}
 		if hooks.InspectStatus != nil {
@@ -339,7 +345,7 @@ func (h *ObserveHub) SetControlPlaneHooks(hooks *ObserveControlPlaneHooks) {
 			h.SetInspectActive(false)
 		}
 	} else {
-		if h.Aggregator != nil && h.Aggregator.store != nil {
+		if h.Aggregator.store != nil {
 			h.Aggregator.store.SetInboundProbeReader(nil)
 		}
 		h.SetInspectActive(false)
@@ -362,18 +368,37 @@ func (h *ObserveHub) syncFlowPollerLocked() {
 	}
 }
 
+type pollFlowScratch struct {
+	kernelIDs     []uint64
+	kernelLookups []kernelFlowLookup
+	expiredRefs   []expiredFlowRef
+	udpPending    []udpFlowSample
+}
+
+type expiredFlowRef struct {
+	id        uint64
+	startedAt time.Time
+}
+
+type udpFlowSample struct {
+	id, up, down uint64
+}
+
 func (h *ObserveHub) pollFlows(stop <-chan struct{}) {
 	ticker := time.NewTicker(directTCPPollInterval)
 	defer ticker.Stop()
 	var after uint64
+	var scratch pollFlowScratch
 	for {
 		select {
 		case <-stop:
 			return
 		case now := <-ticker.C:
-			h.expireFlowRates(now)
-			if hooks := h.hooks.Load(); hooks != nil && hooks.KernelFlowEventsSupported && hooks.LookupKernelFlow != nil {
-				after = h.pollKernelFlows(hooks.LookupKernelFlow, after)
+			if h.activeCount.Load() > 0 {
+				h.expireFlowRatesWithScratch(now, &scratch)
+				if hooks := h.hooks.Load(); hooks != nil && hooks.KernelFlowEventsSupported && hooks.LookupKernelFlow != nil {
+					after = h.pollKernelFlowsWithScratch(hooks.LookupKernelFlow, after, &scratch)
+				}
 			}
 			_ = h.reconcileKernelObserve(false)
 		}
@@ -383,25 +408,28 @@ func (h *ObserveHub) pollFlows(stop <-chan struct{}) {
 // Reconcile published IDs against the connection maps shared by all generations.
 // A dropped close event, silent UDP expiry or replaced tuple cannot keep a row active.
 func (h *ObserveHub) pollKernelFlows(lookup func(kernelFlowLookup) (kernelFlowState, error), after uint64) uint64 {
+	var scratch pollFlowScratch
+	return h.pollKernelFlowsWithScratch(lookup, after, &scratch)
+}
+
+func (h *ObserveHub) pollKernelFlowsWithScratch(lookup func(kernelFlowLookup) (kernelFlowState, error), after uint64, scratch *pollFlowScratch) uint64 {
 	const maxLookups = 1024
+	ids := scratch.kernelIDs[:0]
 	h.flowsMu.RLock()
-	var ids []uint64
 	for entry := h.activeHead; entry != nil; entry = entry.next {
 		if entry.kernel.id != 0 {
-			if ids == nil {
-				ids = make([]uint64, 0, len(h.activeByID))
-			}
 			ids = append(ids, entry.kernel.id)
 		}
 	}
 	h.flowsMu.RUnlock()
+	scratch.kernelIDs = ids
 	if len(ids) == 0 {
 		return after
 	}
 	slices.Sort(ids)
 	start, _ := slices.BinarySearch(ids, after+1)
 	count := min(len(ids), maxLookups)
-	flows := make([]kernelFlowLookup, 0, count)
+	flows := scratch.kernelLookups[:0]
 	h.flowsMu.RLock()
 	for i := range count {
 		after = ids[(start+i)%len(ids)]
@@ -410,6 +438,7 @@ func (h *ObserveHub) pollKernelFlows(lookup func(kernelFlowLookup) (kernelFlowSt
 		}
 	}
 	h.flowsMu.RUnlock()
+	scratch.kernelLookups = flows
 	for _, flow := range flows {
 		state, err := lookup(flow)
 		if err != nil && !errors.Is(err, ebpf.ErrKeyNotExist) {
@@ -425,13 +454,13 @@ func (h *ObserveHub) pollKernelFlows(lookup func(kernelFlowLookup) (kernelFlowSt
 }
 
 func (h *ObserveHub) expireFlowRates(now time.Time) {
-	type flowRef struct {
-		id        uint64
-		startedAt time.Time
-	}
-	var expired []flowRef
-	type udpSample struct{ id, up, down uint64 }
-	var pending []udpSample
+	var scratch pollFlowScratch
+	h.expireFlowRatesWithScratch(now, &scratch)
+}
+
+func (h *ObserveHub) expireFlowRatesWithScratch(now time.Time, scratch *pollFlowScratch) {
+	expired := scratch.expiredRefs[:0]
+	pending := scratch.udpPending[:0]
 	h.flowsMu.Lock()
 	subs := h.subsSnapshot.Load()
 	sendUpdates := subs != nil && slices.ContainsFunc(*subs, func(s *observeSubscriber) bool { return s.wantFlows })
@@ -447,7 +476,7 @@ func (h *ObserveHub) expireFlowRates(now time.Time) {
 			up, down := udp.upload, udp.download
 			udp.mu.Unlock()
 			if up > flow.UploadBytes || down > flow.DownloadBytes {
-				pending = append(pending, udpSample{flow.FlowID, up, down})
+				pending = append(pending, udpFlowSample{flow.FlowID, up, down})
 				continue
 			}
 		}
@@ -457,13 +486,15 @@ func (h *ObserveHub) expireFlowRates(now time.Time) {
 		flow.UploadRateBPS, flow.DownloadRateBPS = 0, 0
 		changed = true
 		if sendUpdates {
-			expired = append(expired, flowRef{flow.FlowID, flow.StartedAt})
+			expired = append(expired, expiredFlowRef{flow.FlowID, flow.StartedAt})
 		}
 	}
 	if changed {
-		h.flowRevision.Add(1) // topology and stats refresh from the revision
+		h.flowRevision.Add(1) // topology, stats, and cached snapshots refresh from the revision
 	}
 	h.flowsMu.Unlock()
+	scratch.expiredRefs = expired
+	scratch.udpPending = pending
 	for _, sample := range pending {
 		h.updateFlow(sample.id, sample.up, sample.down, nil, false)
 	}
@@ -539,12 +570,14 @@ func (h *ObserveHub) syncCollectionLocked() {
 		h.udpEndpoints = nil
 		h.activeByID, h.dialTargets = nil, nil
 		h.activeHead, h.activeTail = nil, nil
+		h.activeCount.Store(0)
 		h.pendingKernelCloses, h.pendingKernelCloseIDs, h.pendingKernelCloseNext = nil, nil, 0
 		h.discardedHistory = discardedFlowHistory{}
+		h.flowRevision.Add(1)
+		h.flowSnapCache.Store(nil)
 		h.flowsMu.Unlock()
 		h.Aggregator.clearFlowSamples()
 		h.L7Store.clearLiveEvidence()
-		h.flowRevision.Add(1)
 	}
 	h.clearIdleClientIdentity()
 	h.syncFlowPollerLocked()
@@ -590,6 +623,7 @@ func (h *ObserveHub) configureCollection(history *int, kernel *bool) {
 				h.resizeHistory(size)
 				if size == 0 {
 					h.DNSStore.Clear()
+					h.dnsRevision.Add(1)
 					if h.inspectActive.Load() {
 						h.L7Store.clearMetadata()
 					} else {
@@ -624,6 +658,8 @@ func (h *ObserveHub) resizeHistory(size int) {
 		h.histCap = 0
 		h.historySlotByID = nil
 		h.histCapAtomic.Store(0)
+		h.flowRevision.Add(1)
+		h.flowSnapCache.Store(nil)
 		return
 	}
 	keep := min(h.histCount, size)
@@ -655,6 +691,8 @@ func (h *ObserveHub) resizeHistory(size int) {
 	h.histCap = size
 	h.historySlotByID = nextSlot
 	h.histCapAtomic.Store(int64(size))
+	h.flowRevision.Add(1)
+	h.flowSnapCache.Store(nil)
 }
 
 // EmitReload broadcasts a reload notification to all active SSE subscribers
@@ -695,6 +733,8 @@ func (h *ObserveHub) Close() error {
 			sub.closeChannel(true)
 		}
 		clear(h.subs)
+		clear(h.topologyStreams)
+		clear(h.statsStreams)
 		h.publishSubsSnapshotLocked()
 		h.syncCollectionLocked()
 	}
@@ -709,21 +749,22 @@ func (h *ObserveHub) Close() error {
 	defer h.ingestMu.Unlock()
 	h.flowsMu.Lock()
 	h.activeByID, h.activeHead, h.activeTail = nil, nil, nil
+	h.activeCount.Store(0)
 	h.history, h.historySlotByID, h.histHead, h.histCount, h.histCap = nil, nil, 0, 0, 0
 	h.dialTargets, h.pendingKernelCloses, h.pendingKernelCloseIDs = nil, nil, nil
 	h.histCapAtomic.Store(0)
+	h.flowRevision.Add(1)
+	h.flowSnapCache.Store(nil)
 	h.flowsMu.Unlock()
 	h.L7Store.Clear()
 	h.DNSStore.Clear()
 	h.topologySticky.Clear()
-	if h.Aggregator != nil {
-		h.Aggregator.Close()
-	}
+	h.Aggregator.Close()
 	err := kernelErr
 	if h.Geo != nil {
 		err = errors.Join(err, h.Geo.Close())
 	}
-	if !h.borrowKeylog && h.Keylog != nil {
+	if !h.borrowKeylog {
 		err = errors.Join(err, h.Keylog.Close())
 	}
 	return err
@@ -979,6 +1020,7 @@ func (h *ObserveHub) setActiveFlowMAC(id uint64, mac string, since time.Time) {
 	if entry.flow.Hostname == "" && hostByMAC != "" {
 		entry.flow.Hostname = hostByMAC
 	}
+	h.flowRevision.Add(1)
 	flow := entry.flow
 	h.flowsMu.Unlock()
 	if flow.Hostname != "" {

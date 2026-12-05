@@ -153,13 +153,13 @@ type harKaguyaMeta struct {
 }
 
 type harEntry struct {
-	StartedDateTime string      `json:"startedDateTime"`
-	Time            float64     `json:"time"`
-	Request         harRequest  `json:"request"`
-	Response        harResponse `json:"response"`
-	Cache           struct{}    `json:"cache"`
-	Timings         harTimings  `json:"timings"`
-	Kaguya             harKaguyaMeta  `json:"_kaguya"`
+	StartedDateTime string        `json:"startedDateTime"`
+	Time            float64       `json:"time"`
+	Request         harRequest    `json:"request"`
+	Response        harResponse   `json:"response"`
+	Cache           struct{}      `json:"cache"`
+	Timings         harTimings    `json:"timings"`
+	Kaguya          harKaguyaMeta `json:"_kaguya"`
 }
 
 // ExportL7 encodes matching L7 exchanges as HAR 1.2 (default) or NDJSON.
@@ -220,7 +220,7 @@ func (h *ObserveHub) ExportL7(ctx context.Context, req api.L7ExportRequest) ([]b
 				break
 			}
 		}
-	} else if h.L7Store != nil {
+	} else {
 		resp, err := h.L7Store.queryWithMaxLimit(api.L7QueryRequest{Filter: req.Filter, Limit: limit}, now, maxL7ExportLimit)
 		if err != nil {
 			return nil, "", "", fmt.Errorf("%w: %v", ErrObserveInvalid, err)
@@ -238,7 +238,7 @@ func (h *ObserveHub) ExportL7(ctx context.Context, req api.L7ExportRequest) ([]b
 
 	var decodedBodyUsed int64
 	loadBody := func(detail *api.L7ExchangeDetail) (*api.L7BodyResponse, error) {
-		if !req.IncludeBodies || h.L7Store == nil {
+		if !req.IncludeBodies {
 			return nil, nil
 		}
 		if !detail.Exchange.HasRequestBody && !detail.Exchange.HasResponseBody {
@@ -447,7 +447,7 @@ func buildHAREntry(detail api.L7ExchangeDetail, body *api.L7BodyResponse) harEnt
 			BodySize:    ex.ResponseBytes,
 		},
 		Timings: timings,
-		Kaguya:     meta,
+		Kaguya:  meta,
 	}
 }
 

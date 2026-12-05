@@ -7,6 +7,7 @@ import (
 	"cmp"
 	"math"
 	"slices"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -25,7 +26,143 @@ const (
 	maxObserveGeoTargets  = 5
 	maxObserveGeoCities   = 16
 	maxScopedSeriesPoints = 144
+
+	maxDNSBucketSamples = 32
+	maxDNSBucketKeys    = 16
 )
+
+type dnsCountBucket struct {
+	bucketStart time.Time
+	queries     uint64
+	errors      uint64
+	cacheHits   uint64
+	totalMS     float64
+	latCount    uint64
+	latSampleN  int
+	latSamples  [maxDNSBucketSamples]float64
+	byRCode     map[string]uint64
+	byUpstream  map[string]uint64
+}
+
+type dnsCountRing struct {
+	step    time.Duration
+	buckets []dnsCountBucket
+	count   int
+}
+
+func newDNSCountRing(step time.Duration, capacity int) dnsCountRing {
+	return dnsCountRing{
+		step:    step,
+		buckets: make([]dnsCountBucket, capacity),
+	}
+}
+
+func (r *dnsCountRing) record(ts time.Time, errored, cacheHit bool, durationMS float64, rcode, upstream string) {
+	aligned := ts.Truncate(r.step)
+	slot := aligned.Unix() / int64(r.step/time.Second) % int64(len(r.buckets))
+	if slot < 0 {
+		slot += int64(len(r.buckets))
+	}
+	b := &r.buckets[slot]
+	if !b.bucketStart.Equal(aligned) {
+		if b.bucketStart.After(aligned) && !b.bucketStart.After(time.Now()) {
+			return
+		}
+		if b.bucketStart.IsZero() {
+			r.count++
+		}
+		*b = dnsCountBucket{bucketStart: aligned}
+	}
+	b.queries++
+	if errored {
+		b.errors++
+	}
+	if cacheHit {
+		b.cacheHits++
+	}
+	if durationMS >= 0 {
+		b.totalMS += durationMS
+		b.latCount++
+		if b.latSampleN < maxDNSBucketSamples {
+			b.latSamples[b.latSampleN] = durationMS
+			b.latSampleN++
+		} else {
+			// Deterministic stride replacement keeps a representative sample with zero RNG overhead.
+			b.latSamples[b.latCount%maxDNSBucketSamples] = durationMS
+		}
+	}
+	if rcode != "" {
+		if b.byRCode == nil {
+			b.byRCode = make(map[string]uint64, 4)
+		}
+		if _, ok := b.byRCode[rcode]; ok || len(b.byRCode) < maxDNSBucketKeys {
+			b.byRCode[rcode]++
+		}
+	}
+	if upstream != "" {
+		if b.byUpstream == nil {
+			b.byUpstream = make(map[string]uint64, 4)
+		}
+		if _, ok := b.byUpstream[upstream]; ok || len(b.byUpstream) < maxDNSBucketKeys {
+			b.byUpstream[upstream]++
+		}
+	}
+}
+
+func (r *dnsCountRing) summarize(now time.Time) *api.ObserveDNSSummary {
+	if r.count == 0 {
+		return nil
+	}
+	cutoff := now.Add(-r.step * time.Duration(len(r.buckets)))
+	var (
+		summary    api.ObserveDNSSummary
+		totalMS    float64
+		latCount   uint64
+		samples    []float64
+		byRCode    map[string]uint64
+		byUpstream map[string]uint64
+	)
+	for i := range r.buckets {
+		b := &r.buckets[i]
+		if b.bucketStart.IsZero() || b.bucketStart.Before(cutoff) || b.bucketStart.After(now) || b.queries == 0 {
+			continue
+		}
+		summary.Queries += b.queries
+		summary.Errors += b.errors
+		summary.CacheHits += b.cacheHits
+		totalMS += b.totalMS
+		latCount += b.latCount
+		if b.latSampleN > 0 {
+			samples = append(samples, b.latSamples[:b.latSampleN]...)
+		}
+		for k, v := range b.byRCode {
+			if byRCode == nil {
+				byRCode = make(map[string]uint64, 4)
+			}
+			byRCode[k] += v
+		}
+		for k, v := range b.byUpstream {
+			if byUpstream == nil {
+				byUpstream = make(map[string]uint64, 4)
+			}
+			byUpstream[k] += v
+		}
+	}
+	if summary.Queries == 0 {
+		return nil
+	}
+	if latCount > 0 {
+		summary.AvgMS = totalMS / float64(latCount)
+	}
+	if len(samples) > 0 {
+		slices.Sort(samples)
+		p95Idx := min(len(samples)-1, int(float64(len(samples)-1)*0.95))
+		summary.P95MS = samples[p95Idx]
+	}
+	summary.ByRCode = byRCode
+	summary.ByUpstream = byUpstream
+	return &summary
+}
 
 type flowCountBucket struct {
 	bucketStart       time.Time
@@ -179,15 +316,25 @@ type ObserveStatsAggregator struct {
 	store           *stats.Store
 	trafficSeriesFn func(window string, now time.Time) (api.TrafficSeriesResponse, error)
 
-	mu             sync.RWMutex
-	deltas         []observedByteDelta
-	nextDelta      int
-	evictedThrough int64
-	coverageStart  time.Time
-	ring1mFlow     flowCountRing // 12 x 5s flow/block counts
-	ring15mFlow    flowCountRing // 90 x 10s flow/block counts
-	ring1hFlow     flowCountRing // 60 x 1m flow/block counts
-	ring24hFlow    flowCountRing // 144 x 10m flow/block counts
+	mu            sync.RWMutex
+	coverageStart time.Time
+	ring1mFlow    flowCountRing // 12 x 5s flow/block counts
+	ring15mFlow   flowCountRing // 90 x 10s flow/block counts
+	ring1hFlow    flowCountRing // 60 x 1m flow/block counts
+	ring24hFlow   flowCountRing // 144 x 10m flow/block counts
+
+	dnsMu      sync.RWMutex
+	ring1mDNS  dnsCountRing
+	ring15mDNS dnsCountRing
+	ring1hDNS  dnsCountRing
+	ring24hDNS dnsCountRing
+
+	deltaMu         sync.RWMutex
+	deltas          []observedByteDelta
+	nextDelta       int
+	evictedThrough  int64
+	lastDeltaAt     int64
+	deltasUnordered bool
 
 	// Optional router origin location for World Map traffic arcs.
 	origin *api.GeoLocation
@@ -206,6 +353,10 @@ func NewObserveStatsAggregator(store *stats.Store) *ObserveStatsAggregator {
 		ring15mFlow:   newFlowCountRing(10*time.Second, 90),
 		ring1hFlow:    newFlowCountRing(time.Minute, 60),
 		ring24hFlow:   newFlowCountRing(10*time.Minute, 144),
+		ring1mDNS:     newDNSCountRing(api.TrafficHistoryInterval, api.TrafficHistorySampleCount),
+		ring15mDNS:    newDNSCountRing(10*time.Second, 90),
+		ring1hDNS:     newDNSCountRing(time.Minute, 60),
+		ring24hDNS:    newDNSCountRing(10*time.Minute, 144),
 	}
 }
 
@@ -245,12 +396,61 @@ func (a *ObserveStatsAggregator) Close() {
 }
 
 func (a *ObserveStatsAggregator) clearFlowSamples() {
+	a.deltaMu.Lock()
+	a.deltas, a.nextDelta, a.evictedThrough, a.lastDeltaAt, a.deltasUnordered = nil, 0, 0, 0, false
+	a.deltaMu.Unlock()
 	a.mu.Lock()
-	defer a.mu.Unlock()
-	a.deltas, a.nextDelta, a.evictedThrough = nil, 0, 0
 	for _, ring := range []*flowCountRing{&a.ring1mFlow, &a.ring15mFlow, &a.ring1hFlow, &a.ring24hFlow} {
 		clear(ring.buckets)
 		ring.count = 0
+	}
+	a.mu.Unlock()
+	a.clearDNSSamples()
+}
+
+func (a *ObserveStatsAggregator) clearDNSSamples() {
+	a.dnsMu.Lock()
+	for _, ring := range []*dnsCountRing{&a.ring1mDNS, &a.ring15mDNS, &a.ring1hDNS, &a.ring24hDNS} {
+		clear(ring.buckets)
+		ring.count = 0
+	}
+	a.dnsMu.Unlock()
+}
+
+// RecordDNSQuery updates fixed-memory rolling DNS metric rings so DNS stats
+// remain accurate even when FlowHistorySize == 0 (pure streaming mode).
+func (a *ObserveStatsAggregator) RecordDNSQuery(rec *api.DNSQueryRecord) {
+	if a == nil || rec == nil {
+		return
+	}
+	ts := rec.Timestamp
+	if ts.IsZero() {
+		ts = time.Now()
+	}
+	errored := rec.Error != "" || (rec.RCode != "" && !strings.EqualFold(rec.RCode, "NOERROR"))
+	a.dnsMu.Lock()
+	a.ring1mDNS.record(ts, errored, rec.CacheHit, rec.DurationMS, rec.RCode, rec.Upstream)
+	a.ring15mDNS.record(ts, errored, rec.CacheHit, rec.DurationMS, rec.RCode, rec.Upstream)
+	a.ring1hDNS.record(ts, errored, rec.CacheHit, rec.DurationMS, rec.RCode, rec.Upstream)
+	a.ring24hDNS.record(ts, errored, rec.CacheHit, rec.DurationMS, rec.RCode, rec.Upstream)
+	a.dnsMu.Unlock()
+}
+
+func (a *ObserveStatsAggregator) summarizeDNSWindow(window string, now time.Time) *api.ObserveDNSSummary {
+	if a == nil {
+		return nil
+	}
+	a.dnsMu.RLock()
+	defer a.dnsMu.RUnlock()
+	switch window {
+	case api.TrafficWindow1m:
+		return a.ring1mDNS.summarize(now)
+	case api.TrafficWindow15m:
+		return a.ring15mDNS.summarize(now)
+	case api.TrafficWindow1h:
+		return a.ring1hDNS.summarize(now)
+	default:
+		return a.ring24hDNS.summarize(now)
 	}
 }
 
@@ -287,25 +487,30 @@ func (a *ObserveStatsAggregator) RecordFlowDelta(flow *api.FlowRecord, deltaUp, 
 		at = time.Now()
 	}
 	isMITM := isObservedMITMFlow(flow)
-	if flow.FlowID != 0 || isMITM {
+	if flow.FlowID != 0 {
+		atNS := at.UnixNano()
+		delta := observedByteDelta{flow.FlowID, atNS, deltaUp, deltaDown}
+		const maxDeltas = 65536
+		a.deltaMu.Lock()
+		if len(a.deltas) > 0 && atNS < a.lastDeltaAt {
+			a.deltasUnordered = true
+		}
+		a.lastDeltaAt = atNS
+		if len(a.deltas) < maxDeltas {
+			a.deltas = append(a.deltas, delta)
+		} else {
+			a.evictedThrough = max(a.evictedThrough, a.deltas[a.nextDelta].at)
+			a.deltas[a.nextDelta] = delta
+			a.nextDelta = (a.nextDelta + 1) % maxDeltas
+		}
+		a.deltaMu.Unlock()
+	}
+	if isMITM {
 		a.mu.Lock()
-		if flow.FlowID != 0 {
-			delta := observedByteDelta{flow.FlowID, at.UnixNano(), deltaUp, deltaDown}
-			const maxDeltas = 65536
-			if len(a.deltas) < maxDeltas {
-				a.deltas = append(a.deltas, delta)
-			} else {
-				a.evictedThrough = max(a.evictedThrough, a.deltas[a.nextDelta].at)
-				a.deltas[a.nextDelta] = delta
-				a.nextDelta = (a.nextDelta + 1) % maxDeltas
-			}
-		}
-		if isMITM {
-			a.ring1mFlow.recordMITMBytes(at, deltaUp, deltaDown)
-			a.ring15mFlow.recordMITMBytes(at, deltaUp, deltaDown)
-			a.ring1hFlow.recordMITMBytes(at, deltaUp, deltaDown)
-			a.ring24hFlow.recordMITMBytes(at, deltaUp, deltaDown)
-		}
+		a.ring1mFlow.recordMITMBytes(at, deltaUp, deltaDown)
+		a.ring15mFlow.recordMITMBytes(at, deltaUp, deltaDown)
+		a.ring1hFlow.recordMITMBytes(at, deltaUp, deltaDown)
+		a.ring24hFlow.recordMITMBytes(at, deltaUp, deltaDown)
 		a.mu.Unlock()
 	}
 	if flow.DestGeo != nil && flow.DestGeo.CountryCode != "" {
@@ -349,19 +554,42 @@ func (a *ObserveStatsAggregator) windowBytes(flows []*api.FlowRecord, start, end
 		startNS = start.UnixNano()
 	}
 	a.mu.RLock()
-	discarded := a.evictedThrough
 	coverageStart := a.coverageStart
+	a.mu.RUnlock()
+
+	a.deltaMu.RLock()
+	discarded := a.evictedThrough
 	incomplete := !start.IsZero() && (discarded >= startNS && discarded != 0 || start.Before(coverageStart))
 	var inWindow []observedByteDelta
 	if len(selected) > 0 && len(a.deltas) > 0 {
-		inWindow = make([]observedByteDelta, 0, min(len(a.deltas), 256))
-		for _, d := range a.deltas {
-			if d.at >= startNS && d.at <= endNS {
-				inWindow = append(inWindow, d)
+		if !a.deltasUnordered {
+			// Binary search each sorted ring segment in O(log N) instead of scanning all 65,536 entries.
+			appendRange := func(seg []observedByteDelta) {
+				if len(seg) == 0 || seg[len(seg)-1].at < startNS || seg[0].at > endNS {
+					return
+				}
+				lo := sort.Search(len(seg), func(i int) bool { return seg[i].at >= startNS })
+				hi := sort.Search(len(seg), func(i int) bool { return seg[i].at > endNS })
+				if lo < hi {
+					inWindow = append(inWindow, seg[lo:hi]...)
+				}
+			}
+			if a.nextDelta == 0 {
+				appendRange(a.deltas)
+			} else {
+				appendRange(a.deltas[a.nextDelta:])
+				appendRange(a.deltas[:a.nextDelta])
+			}
+		} else {
+			inWindow = make([]observedByteDelta, 0, min(len(a.deltas), 256))
+			for _, d := range a.deltas {
+				if d.at >= startNS && d.at <= endNS {
+					inWindow = append(inWindow, d)
+				}
 			}
 		}
 	}
-	a.mu.RUnlock()
+	a.deltaMu.RUnlock()
 	for _, d := range inWindow {
 		flags, ok := selected[d.id]
 		if !ok {
@@ -867,12 +1095,15 @@ func (a *ObserveStatsAggregator) buildStatsWithFilter(
 	var dnsSummary *api.ObserveDNSSummary
 	if dnsStore != nil {
 		dnsSummary = dnsStore.SummarizeWindow(start, end, filter)
-		if dnsSummary != nil {
-			summary.DNSQueries = dnsSummary.Queries
-			summary.DNSErrors = dnsSummary.Errors
-			summary.DNSCacheHits = dnsSummary.CacheHits
-			summary.AvgDNSMS = dnsSummary.AvgMS
-		}
+	}
+	if dnsSummary == nil && !seriesScoped && !hasExplicitRange {
+		dnsSummary = a.summarizeDNSWindow(window, now)
+	}
+	if dnsSummary != nil {
+		summary.DNSQueries = dnsSummary.Queries
+		summary.DNSErrors = dnsSummary.Errors
+		summary.DNSCacheHits = dnsSummary.CacheHits
+		summary.AvgDNSMS = dnsSummary.AvgMS
 	}
 
 	geoSlice := make([]api.ObserveGeoStat, 0, len(geoMap))

@@ -181,7 +181,7 @@ func (h *ObserveHub) prepareObservability(previous *config.Observability, cfg co
 	}
 	h.settingsMu.Lock()
 	p := &PreparedObservability{hub: h, previous: previous, config: cfg, finder: finder}
-	if h.Keylog != nil && (previous == nil || !reflect.DeepEqual(previous.Keylog, cfg.Keylog)) {
+	if previous == nil || !reflect.DeepEqual(previous.Keylog, cfg.Keylog) {
 		var err error
 		p.keylog, err = PrepareObservabilityKeylog(h.Keylog, cfg.Keylog)
 		if err != nil {
@@ -690,7 +690,7 @@ func (c *ControlPlane) attachObserveHub(hub *ObserveHub, isReload bool) {
 // RefreshRouterOrigin reprojects the current WAN addresses against the active GeoIP database.
 func (c *ControlPlane) RefreshRouterOrigin() {
 	hub := c.observeHub()
-	if c == nil || hub == nil || hub.Aggregator == nil {
+	if c == nil || hub == nil {
 		return
 	}
 	if c.core != nil && c.core.netmon != nil {
@@ -699,7 +699,7 @@ func (c *ControlPlane) RefreshRouterOrigin() {
 }
 
 func (c *ControlPlane) syncRouterOriginFromSnapshot(hub *ObserveHub, snapshot network.HostNetworkSnapshot) {
-	if hub == nil || hub.Aggregator == nil || hub.Geo == nil {
+	if hub == nil || hub.Geo == nil {
 		return
 	}
 	hub.Aggregator.SetRouterOriginLocation(hub.Geo.ResolveRouterOriginFromSnapshot(snapshot))

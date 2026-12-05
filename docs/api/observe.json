@@ -860,6 +860,7 @@
           "mark": {"type": "integer", "minimum": 0},
           "outbound": {"type": "string"},
           "original_outbound": {"type": "string"},
+          "dial_target": {"type": "string", "description": "Resolved upstream dial target (e.g. host:port or proxy endpoint) streamed inline so pure-stream clients do not lose dial metadata."},
           "node_id": {"type": "string"},
           "node_name": {"type": "string"},
           "reason": {"type": "string"},
@@ -1150,6 +1151,7 @@
           "throttle_ms": {"type": "integer", "minimum": 50, "maximum": 10000},
           "batch_ms": {"type": "integer", "minimum": 0, "maximum": 5000, "description": "Optional server-side coalescing window in milliseconds for flow events. Zero sends immediate per-event frames."},
           "snapshot": {"type": "boolean"},
+          "include_l7_detail": {"type": "boolean", "description": "When true, each live l7 stream event carries a bounded inline l7_detail snapshot (headers, timings, plugin steps, WS frames, gRPC info) so zero-retention clients can inspect exchanges without hitting GET /api/moon/l7/{id}."},
           "top_k": {"type": "integer", "minimum": 1, "maximum": 100, "description": "Maximum entries per stats breakdown (default 10)."},
           "topology_max_nodes": {"type": "integer", "minimum": 1, "maximum": 500},
           "topology_column_limits": {
@@ -1180,6 +1182,7 @@
           "topology": {"$ref": "#/components/schemas/TopologyResponse"},
           "stats": {"$ref": "#/components/schemas/ObserveStatsResponse"},
           "l7": {"$ref": "#/components/schemas/L7Exchange"},
+          "l7_detail": {"$ref": "#/components/schemas/L7ExchangeDetail", "description": "Bounded inline L7ExchangeDetail delivered when include_l7_detail is enabled."},
           "dns": {"$ref": "#/components/schemas/DNSQueryRecord"},
           "keylog_status": {"$ref": "#/components/schemas/KeylogStatus", "description": "Recording state and counters for the Capture panel."},
           "dropped": {"type": "integer", "minimum": 0}
@@ -2037,7 +2040,8 @@
         "type": "object",
         "additionalProperties": false,
         "properties": {
-          "kernel_flow_events": {"type": "boolean", "description": "Allow kernel flow telemetry during demand-driven or explicitly retained collection. False disables kernel telemetry even with eligible subscribers."}
+          "kernel_flow_events": {"type": "boolean", "description": "Allow kernel flow telemetry during demand-driven or explicitly retained collection. False disables kernel telemetry even with eligible subscribers."},
+          "flow_history_size": {"type": "integer", "minimum": 0, "maximum": 131072, "description": "Runtime completed-flow ring buffer capacity. Zero enables pure on-demand streaming; positive values retain bounded flow/DNS/L7 history on the daemon."}
         }
       }
     }

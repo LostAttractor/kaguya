@@ -119,6 +119,7 @@ type FlowRecord struct {
 	Mark              uint32               `json:"mark,omitzero"`
 	Outbound          string               `json:"outbound,omitempty"`
 	OriginalOutbound  string               `json:"original_outbound,omitempty"`
+	DialTarget        string               `json:"dial_target,omitempty"`
 	NodeID            string               `json:"node_id,omitempty"`
 	NodeName          string               `json:"node_name,omitempty"`
 	Reason            string               `json:"reason,omitempty"` // policy, no_connectivity, skipped_no_connectivity, fallback
@@ -387,6 +388,7 @@ type ObserveStreamRequest struct {
 	ThrottleMS           int            `json:"throttle_ms,omitzero"`
 	BatchMS              int            `json:"batch_ms,omitzero"` // Optional server-side flow event coalescing window (0 = immediate).
 	Snapshot             bool           `json:"snapshot,omitzero"`
+	IncludeL7Detail      bool           `json:"include_l7_detail,omitzero"` // Stream L7ExchangeDetail (headers/timings/plugins/WS/gRPC) inline on l7 events.
 	TopK                 int            `json:"top_k,omitzero"`
 	TopologyMaxNodes     int            `json:"topology_max_nodes,omitzero"`
 	TopologyColumnLimits map[string]int `json:"topology_column_limits,omitempty"`
@@ -405,6 +407,7 @@ type ObserveStreamEvent struct {
 	Topology       *TopologyResponse     `json:"topology,omitempty"`
 	Stats          *ObserveStatsResponse `json:"stats,omitempty"`
 	L7             *L7Exchange           `json:"l7,omitempty"`
+	L7Detail       *L7ExchangeDetail     `json:"l7_detail,omitempty"`
 	DNS            *DNSQueryRecord       `json:"dns,omitempty"`
 	KeylogStatus   *KeylogStatus         `json:"keylog_status,omitempty"`
 	Dropped        uint64                `json:"dropped,omitzero"`
@@ -1134,4 +1137,5 @@ type ObserveCapabilities struct {
 
 type ObserveSettingsRequest struct {
 	KernelFlowEvents *bool `json:"kernel_flow_events,omitempty"`
+	FlowHistorySize  *int  `json:"flow_history_size,omitempty"`
 }

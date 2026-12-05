@@ -6,6 +6,7 @@ package control
 import (
 	"cmp"
 	"context"
+	"encoding/json/v2"
 	"fmt"
 	"reflect"
 	"slices"
@@ -13,6 +14,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+	"unicode/utf8"
 
 	"github.com/LostAttractor/kaguya/api"
 	"github.com/LostAttractor/kaguya/common/keylog"
@@ -29,12 +31,14 @@ type observeSubscriber struct {
 	wantL7           bool
 	wantDNS          bool
 	wantKeylogStatus bool
+	includeL7Detail  bool
 	flowFilter       *CompiledFlowFilter
 	l7Filter         *CompiledL7Filter
 	dnsFilter        *CompiledDNSFilter
 	window           string
 	topK             int
 	topology         *observeTopologyStream
+	stats            *observeStatsStream
 	throttle         time.Duration
 	batchDur         time.Duration
 	refreshFlows     atomic.Bool
@@ -60,6 +64,32 @@ type observeTopologyStream struct {
 	nodeHealth    map[string]ObserveNodeHealth
 	interfaces    []api.TopologyInterface
 	snapshot      *api.TopologyResponse
+}
+
+type observeStatsStream struct {
+	key           string
+	request       api.ObserveStatsRequest
+	filter        *CompiledFlowFilter
+	subscribers   int // guarded by ObserveHub.subsMu
+	mu            sync.Mutex
+	flowRevision  uint64
+	dnsRevision   uint64
+	kernelSince   time.Time
+	inboundProbes *api.InboundProbeSummary
+	snapshot      *api.ObserveStatsResponse
+}
+
+func statsRequestKey(req api.ObserveStatsRequest, normalizedWindow string) (string, error) {
+	canonical := api.ObserveStatsRequest{
+		Window: normalizedWindow,
+		TopK:   req.TopK,
+		Filter: req.Filter,
+	}
+	raw, err := json.Marshal(canonical, json.Deterministic(true))
+	if err != nil {
+		return "", err
+	}
+	return string(raw), nil
 }
 
 func isTerminalFlowState(state string) bool {
@@ -153,6 +183,7 @@ func (h *ObserveHub) syncKeylogFlows() {
 	}
 	for id := range ids {
 		if flow, ok := h.flowByID(id); ok {
+			h.flowRevision.Add(1)
 			previous := flow
 			previous.HasKeylog = !flow.HasKeylog
 			h.publishFlowEventFor("flow_update", &flow, flowEventContext{previous: &previous})
@@ -227,16 +258,15 @@ func (h *ObserveHub) flowForPublication(flow *api.FlowRecord, rename bool) (api.
 }
 
 func (h *ObserveHub) publishFlowEventFor(eventType string, flow *api.FlowRecord, ctx flowEventContext) {
-	if eventType == "flow_close" && flow.L7Count > 0 && h.L7Store != nil {
+	if eventType == "flow_close" && flow.L7Count > 0 {
 		ctx.evidence = h.L7Store.takeLiveEvidence(flow.FlowID)
 	}
 	subsPtr := h.subsSnapshot.Load()
 	if subsPtr == nil || len(*subsPtr) == 0 {
 		return
 	}
-	h.flowRevision.Add(1)
 	if !slices.ContainsFunc(*subsPtr, func(sub *observeSubscriber) bool { return sub.wantFlows }) {
-		return // topology and stats subscribers refresh from the revision
+		return // topology and stats subscribers refresh from the revision bumped on mutation
 	}
 	h.deliverFlowEvent(*subsPtr, eventType, flow, ctx, new(api.FlowRecord))
 }
@@ -324,6 +354,7 @@ func (h *ObserveHub) deliverFlowEvent(subs []*observeSubscriber, eventType strin
 			if !exists {
 				if len(sub.batchFlows) >= maxObserveBatchFlows {
 					sub.dropped.Add(1)
+					sub.refreshFlows.Store(true)
 					sub.flowMu.Unlock()
 					continue
 				}
@@ -414,6 +445,96 @@ func (h *ObserveHub) flushFlowBatch(sub *observeSubscriber, now time.Time, gen u
 	}
 }
 
+const (
+	maxStreamL7Headers          = 64
+	maxStreamL7HeaderValueBytes = 1024
+	maxStreamL7PluginSteps      = 32
+	maxStreamL7WSFrames         = 32
+	maxStreamL7WSPreviewBytes   = 512
+	maxStreamL7GRPCLengths      = 64
+)
+
+func trimStreamString(s string, maxBytes int) string {
+	if len(s) <= maxBytes {
+		return s
+	}
+	for maxBytes > 0 && !utf8.RuneStart(s[maxBytes]) {
+		maxBytes--
+	}
+	return s[:maxBytes]
+}
+
+func boundStreamL7Headers(src []api.L7Header) []api.L7Header {
+	if len(src) == 0 {
+		return nil
+	}
+	n := min(len(src), maxStreamL7Headers)
+	out := make([]api.L7Header, n)
+	for i := range n {
+		out[i] = api.L7Header{
+			Name:     trimStreamString(src[i].Name, 256),
+			Value:    trimStreamString(src[i].Value, maxStreamL7HeaderValueBytes),
+			Redacted: src[i].Redacted,
+			Length:   src[i].Length,
+		}
+	}
+	return out
+}
+
+func boundStreamL7Detail(detail *api.L7ExchangeDetail, projectedEx api.L7Exchange) *api.L7ExchangeDetail {
+	if detail == nil {
+		return nil
+	}
+	out := &api.L7ExchangeDetail{
+		Schema:                api.ObserveSchemaVersion,
+		Exchange:              projectedEx,
+		Timings:               detail.Timings,
+		RequestHeaders:        boundStreamL7Headers(detail.RequestHeaders),
+		ResponseHeaders:       boundStreamL7Headers(detail.ResponseHeaders),
+		ResponseTrailers:      boundStreamL7Headers(detail.ResponseTrailers),
+		RequestHeadIncomplete: detail.RequestHeadIncomplete,
+		RequestBodyTruncated:  detail.RequestBodyTruncated,
+		RequestBodyOmitted:    detail.RequestBodyOmitted,
+		ResponseBodyTruncated: detail.ResponseBodyTruncated,
+		ResponseBodyOmitted:   detail.ResponseBodyOmitted,
+		WSRxBytes:             detail.WSRxBytes,
+		WSTxBytes:             detail.WSTxBytes,
+		WSRxFrames:            detail.WSRxFrames,
+		WSTxFrames:            detail.WSTxFrames,
+	}
+	if len(detail.PluginSteps) > 0 {
+		n := min(len(detail.PluginSteps), maxStreamL7PluginSteps)
+		out.PluginSteps = make([]api.L7PluginStep, n)
+		for i := range n {
+			step := detail.PluginSteps[i]
+			step.HeaderChanges = slices.Clone(step.HeaderChanges)
+			step.Error = trimStreamString(step.Error, maxStreamL7HeaderValueBytes)
+			out.PluginSteps[i] = step
+		}
+	}
+	if len(detail.WSFrames) > 0 {
+		n := min(len(detail.WSFrames), maxStreamL7WSFrames)
+		out.WSFrames = make([]api.L7WSFrame, n)
+		for i := range n {
+			fr := detail.WSFrames[i]
+			fr.Preview = trimStreamString(fr.Preview, maxStreamL7WSPreviewBytes)
+			out.WSFrames[i] = fr
+		}
+	}
+	if detail.GRPC != nil {
+		g := *detail.GRPC
+		g.Message = trimStreamString(g.Message, maxStreamL7HeaderValueBytes)
+		if len(g.RequestLengths) > 0 {
+			g.RequestLengths = slices.Clone(g.RequestLengths[:min(len(g.RequestLengths), maxStreamL7GRPCLengths)])
+		}
+		if len(g.ResponseLengths) > 0 {
+			g.ResponseLengths = slices.Clone(g.ResponseLengths[:min(len(g.ResponseLengths), maxStreamL7GRPCLengths)])
+		}
+		out.GRPC = &g
+	}
+	return out
+}
+
 func (h *ObserveHub) publishL7Event(ex *api.L7Exchange, detail *api.L7ExchangeDetail) {
 	subsPtr := h.subsSnapshot.Load()
 	if subsPtr == nil || len(*subsPtr) == 0 {
@@ -421,7 +542,10 @@ func (h *ObserveHub) publishL7Event(ex *api.L7Exchange, detail *api.L7ExchangeDe
 	}
 	now := time.Now()
 	gen := h.generation.Load()
-	var sharedCopy *api.L7Exchange
+	var (
+		sharedCopy   *api.L7Exchange
+		sharedDetail *api.L7ExchangeDetail
+	)
 	for _, sub := range *subsPtr {
 		if !sub.wantL7 {
 			continue
@@ -435,12 +559,20 @@ func (h *ObserveHub) publishL7Event(ex *api.L7Exchange, detail *api.L7ExchangeDe
 			h.projectExchangeKeylog(&cp)
 			sharedCopy = &cp
 		}
+		var eventDetail *api.L7ExchangeDetail
+		if sub.includeL7Detail && detail != nil {
+			if sharedDetail == nil {
+				sharedDetail = boundStreamL7Detail(detail, *sharedCopy)
+			}
+			eventDetail = sharedDetail
+		}
 		sub.trySend(api.ObserveStreamEvent{
 			Seq:        h.nextEventSeq.Add(1),
 			Type:       "l7",
 			Timestamp:  now,
 			Generation: gen,
 			L7:         sharedCopy,
+			L7Detail:   eventDetail,
 		})
 	}
 }
@@ -570,6 +702,7 @@ func (h *ObserveHub) Subscribe(ctx context.Context, req api.ObserveStreamRequest
 	}
 	sub.window = win
 	sub.topK = req.TopK
+	sub.includeL7Detail = req.IncludeL7Detail
 	var topologyRequest api.TopologyRequest
 	var topologyKey string
 	if sub.wantTopo {
@@ -584,6 +717,20 @@ func (h *ObserveHub) Subscribe(ctx context.Context, req api.ObserveStreamRequest
 			return nil, fmt.Errorf("%w: %v", ErrObserveInvalid, err)
 		}
 		topologyKey = key
+	}
+	var statsRequest api.ObserveStatsRequest
+	var statsKey string
+	if sub.wantStats {
+		statsRequest = api.ObserveStatsRequest{
+			Window: win,
+			TopK:   req.TopK,
+			Filter: req.Filter,
+		}
+		key, err := statsRequestKey(statsRequest, win)
+		if err != nil {
+			return nil, fmt.Errorf("%w: %v", ErrObserveInvalid, err)
+		}
+		statsKey = key
 	}
 
 	throttleMS := req.ThrottleMS
@@ -625,6 +772,15 @@ func (h *ObserveHub) Subscribe(ctx context.Context, req api.ObserveStreamRequest
 		}
 		stream.subscribers++
 		sub.topology = stream
+	}
+	if sub.wantStats {
+		stream := h.statsStreams[statsKey]
+		if stream == nil {
+			stream = &observeStatsStream{key: statsKey, request: statsRequest, filter: flowFilter}
+			h.statsStreams[statsKey] = stream
+		}
+		stream.subscribers++
+		sub.stats = stream
 	}
 	h.publishSubsSnapshotLocked()
 	h.syncCollectionLocked()
@@ -676,6 +832,12 @@ func (h *ObserveHub) runSubscriberLoop(ctx context.Context, sub *observeSubscrib
 				delete(h.topologyStreams, stream.key)
 			}
 		}
+		if stream := sub.stats; stream != nil {
+			stream.subscribers--
+			if stream.subscribers == 0 {
+				delete(h.statsStreams, stream.key)
+			}
+		}
 		h.publishSubsSnapshotLocked()
 		h.syncCollectionLocked()
 		h.subsMu.Unlock()
@@ -686,9 +848,8 @@ func (h *ObserveHub) runSubscriberLoop(ctx context.Context, sub *observeSubscrib
 	}()
 
 	var lastBuild time.Time
-	var lastRevision uint64
-	var lastGen uint32
 	var lastTopology *api.TopologyResponse
+	var lastStats *api.ObserveStatsResponse
 	var lastKeylog *api.KeylogStatus
 	var retryFlowSnapshotAt time.Time
 	emitPeriodic := func(now time.Time, gen uint32, includeFlowSnapshot bool) {
@@ -706,13 +867,16 @@ func (h *ObserveHub) runSubscriberLoop(ctx context.Context, sub *observeSubscrib
 		}
 		revision := h.flowRevision.Load()
 		// Idle connections lose their rates and rolling windows advance even without new events.
-		timeChanged := now.Sub(lastBuild) >= api.TrafficHistoryInterval
-		changed := lastBuild.IsZero() || revision != lastRevision || gen != lastGen || timeChanged
+		timeChanged := lastBuild.IsZero() || now.Sub(lastBuild) >= api.TrafficHistoryInterval
 		refresh := sub.refreshFlows.Swap(false)
 		retryDue := !retryFlowSnapshotAt.IsZero() && !now.Before(retryFlowSnapshotAt)
-		timeAffectsFilter := sub.flowFilter.windowDur > 0 || sub.flowFilter.minDurationMS > 0
+		// Only minDurationMS causes already-existing active flows to newly match as time passes.
+		// Rolling window aging does not require periodic full flow_snapshot floods.
+		timeAffectsFilter := sub.flowFilter.minDurationMS > 0
 		includeFlowSnapshot = sub.wantFlows && (includeFlowSnapshot || refresh || retryDue || (timeChanged && timeAffectsFilter))
-		needFlowSnapshot := includeFlowSnapshot || (changed && sub.wantStats)
+		if timeChanged {
+			lastBuild = now
+		}
 		var (
 			sharedSnapshot observeFlowSnapshot
 			haveSnapshot   bool
@@ -731,7 +895,7 @@ func (h *ObserveHub) runSubscriberLoop(ctx context.Context, sub *observeSubscrib
 		}
 		if stream := sub.topology; stream != nil {
 			var snapFn func() ([]*api.FlowRecord, []*api.FlowRecord)
-			if needFlowSnapshot {
+			if includeFlowSnapshot {
 				snapFn = func() ([]*api.FlowRecord, []*api.FlowRecord) {
 					s := getSnapshot()
 					return s.active, s.recent
@@ -749,15 +913,9 @@ func (h *ObserveHub) runSubscriberLoop(ctx context.Context, sub *observeSubscrib
 				}
 			}
 		}
-		if !needFlowSnapshot {
-			return
-		}
-		if changed {
-			lastBuild, lastRevision, lastGen = now, revision, gen
-		}
-		snapshot := getSnapshot()
-		now = snapshot.observedAt
 		if includeFlowSnapshot && sub.wantFlows {
+			snapshot := getSnapshot()
+			now = snapshot.observedAt
 			matched := make([]api.FlowRecord, 0, min(len(snapshot.active)+len(snapshot.recent), maxObserveFlowQueryLimit))
 			activeTruncated := false
 			needKeylog := sub.flowFilter.HasKeylogPredicates()
@@ -837,22 +995,21 @@ func (h *ObserveHub) runSubscriberLoop(ctx context.Context, sub *observeSubscrib
 			}
 			sub.flowMu.Unlock()
 		}
-		if sub.wantStats && changed {
-			var nodeLocs []api.NodeGeo
-			if h.Geo != nil {
-				nodeLocs = h.Geo.NodeLocations()
+		if stream := sub.stats; stream != nil {
+			var snapFn func() observeFlowSnapshot
+			if haveSnapshot {
+				snapFn = getSnapshot
 			}
-			if st, err := h.Aggregator.buildStatsWithFilter(api.ObserveStatsRequest{Window: sub.window, TopK: sub.topK}, sub.flowFilter, h.L7Store, h.DNSStore, h.Keylog, snapshot.active, snapshot.recent, snapshot.discarded, nodeLocs, gen, now); err == nil {
-				st.CompletedThrough = snapshot.completedThrough
-				st.KernelFlowEventsSince = h.kernelCoverageStart()
-				st.InboundProbes = h.readInboundProbes()
-				sub.trySend(api.ObserveStreamEvent{
+			if next := h.statsForStream(stream, snapFn); next != nil && next != lastStats {
+				if sub.trySend(api.ObserveStreamEvent{
 					Seq:        h.nextEventSeq.Add(1),
 					Type:       "stats",
-					Timestamp:  now,
-					Generation: gen,
-					Stats:      &st,
-				})
+					Timestamp:  next.ObservedAt,
+					Generation: next.Generation,
+					Stats:      next,
+				}) {
+					lastStats = next
+				}
 			}
 		}
 	}
@@ -977,15 +1134,53 @@ func (h *ObserveHub) topologyForStream(stream *observeTopologyStream, snapFn fun
 	return stream.snapshot
 }
 
+func (h *ObserveHub) statsForStream(stream *observeStatsStream, snapFn func() observeFlowSnapshot) *api.ObserveStatsResponse {
+	stream.mu.Lock()
+	defer stream.mu.Unlock()
+	now := time.Now()
+	generation := h.generation.Load()
+	flowRev := h.flowRevision.Load()
+	dnsRev := h.dnsRevision.Load()
+	kernelSince := h.kernelCoverageStart()
+	inboundProbes := h.readInboundProbes()
+	previous := stream.snapshot
+	sameGeneration := previous != nil && previous.Generation == generation
+	if sameGeneration && flowRev == stream.flowRevision && dnsRev == stream.dnsRevision &&
+		stream.kernelSince.Equal(kernelSince) &&
+		inboundProbesEqual(stream.inboundProbes, inboundProbes) &&
+		now.Sub(previous.ObservedAt) < api.TrafficHistoryInterval {
+		return previous
+	}
+	var snapshot observeFlowSnapshot
+	if snapFn != nil {
+		snapshot = snapFn()
+	} else {
+		snapshot = h.snapshotFlowsWithCoverage()
+	}
+	var nodeLocs []api.NodeGeo
+	if h.Geo != nil {
+		nodeLocs = h.Geo.NodeLocations()
+	}
+	st, err := h.Aggregator.buildStatsWithFilter(stream.request, stream.filter, h.L7Store, h.DNSStore, h.Keylog, snapshot.active, snapshot.recent, snapshot.discarded, nodeLocs, generation, snapshot.observedAt)
+	if err == nil {
+		st.CompletedThrough = snapshot.completedThrough
+		st.KernelFlowEventsSince = kernelSince
+		st.InboundProbes = inboundProbes
+		stream.snapshot = &st
+		stream.flowRevision = flowRev
+		stream.dnsRevision = dnsRev
+		stream.kernelSince = kernelSince
+		stream.inboundProbes = inboundProbes
+	}
+	return stream.snapshot
+}
+
 // SubscribeKeylog opens a live NSS TLS keylog subscription isolated from the
 // general observability event bus. Read-only by default unless req.AutoEnable
 // requests a daemon-managed stream-scoped capture lease.
 func (h *ObserveHub) SubscribeKeylog(ctx context.Context, req api.KeylogStreamRequest, lastEventID string) (<-chan api.KeylogStreamRecord, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
-	}
-	if h.Keylog == nil {
-		return nil, fmt.Errorf("%w: keylog manager unavailable", ErrObserveUnavailable)
 	}
 	filter := keylog.StreamFilter{
 		FlowID:       req.FlowID,

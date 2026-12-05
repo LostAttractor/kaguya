@@ -20,6 +20,7 @@ import (
 
 	"github.com/LostAttractor/kaguya/api"
 	"github.com/LostAttractor/kaguya/common/keylog"
+	"github.com/LostAttractor/kaguya/config"
 	log "github.com/sirupsen/logrus"
 )
 
@@ -41,7 +42,7 @@ func (h *ObserveHub) flowByID(id uint64) (api.FlowRecord, bool) {
 	if entry := h.activeByID[id]; entry != nil {
 		cp = entry.flow
 		found = true
-	} else if slot, ok := h.historySlotByID[id]; ok && slot >= 0 && slot < len(h.history) && h.history[slot] != nil && h.history[slot].FlowID == id {
+	} else if slot, ok := h.historySlotLocked(id); ok {
 		cp = *h.history[slot]
 		found = true
 	}
@@ -78,7 +79,7 @@ func (h *ObserveHub) Capabilities(ctx context.Context) (api.ObserveCapabilities,
 		GeoIP:                      h.Geo.Capability(),
 		KernelFlowEventsConfigured: h.kernelEventsCfg.Load(),
 
-		KeylogEnabled: h.Keylog != nil && h.Keylog.Enabled(),
+		KeylogEnabled: h.Keylog.Enabled(),
 		Windows: []string{
 			api.TrafficWindow1m,
 			api.TrafficWindow15m,
@@ -116,6 +117,13 @@ func (h *ObserveHub) UpdateSettings(ctx context.Context, req api.ObserveSettings
 	}
 	h.settingsMu.Lock()
 	defer h.settingsMu.Unlock()
+	if req.FlowHistorySize != nil {
+		size := *req.FlowHistorySize
+		if size < 0 || size > config.MaxFlowHistorySize {
+			return api.ObserveCapabilities{}, fmt.Errorf("%w: flow_history_size must be between 0 and %d", ErrObserveInvalid, config.MaxFlowHistorySize)
+		}
+		h.ConfigureHistorySize(size)
+	}
 	if req.KernelFlowEvents != nil {
 		hooks := h.hooks.Load()
 		if *req.KernelFlowEvents && (hooks == nil || !hooks.KernelFlowEventsSupported) {
@@ -201,9 +209,6 @@ func (h *ObserveHub) queryFlowsPage(ctx context.Context, req api.FlowQueryReques
 		now = cursor.ObservedAt
 	}
 	active, recent := snapshot.active, snapshot.recent
-	for _, flow := range active {
-		flow.DurationMS = flowDurationAt(flow, now)
-	}
 	seen := make(map[uint64]struct{}, len(active)+len(recent))
 	matched := make([]*api.FlowRecord, 0, len(active)+len(recent))
 	activeMatched := 0
@@ -221,7 +226,7 @@ func (h *ObserveHub) queryFlowsPage(ctx context.Context, req api.FlowQueryReques
 				seen[f.FlowID] = struct{}{}
 			}
 			cand := f
-			if needKeylog || f.ClosedAt.After(now) {
+			if needKeylog || durationQuery || f.ClosedAt.After(now) {
 				cp := *f
 				cp.DurationMS = flowDurationAt(f, now)
 				if needKeylog {
@@ -280,6 +285,7 @@ func (h *ObserveHub) queryFlowsPage(ctx context.Context, req api.FlowQueryReques
 	page := make([]api.FlowRecord, endIdx-startIdx)
 	for i := range page {
 		page[i] = cloneFlowRecord(*matched[startIdx+i])
+		page[i].DurationMS = flowDurationAt(matched[startIdx+i], now)
 		if !needKeylog {
 			page[i].HasKeylog = h.Keylog.HasFlow(page[i].FlowID)
 		}
@@ -306,7 +312,7 @@ func (h *ObserveHub) queryFlowsPage(ctx context.Context, req api.FlowQueryReques
 }
 
 func (h *ObserveHub) findRelatedFlows(target api.FlowRecord, limit int) []api.FlowRecord {
-	if h == nil || limit <= 0 {
+	if limit <= 0 {
 		return nil
 	}
 	targetMAC := normalizeMACFilter(target.MAC)
@@ -393,27 +399,21 @@ func (h *ObserveHub) Flow(ctx context.Context, id string) (api.FlowDetailRespons
 	if !ok {
 		return api.FlowDetailResponse{}, fmt.Errorf("%w: flow %q", ErrObserveNotFound, id)
 	}
-	var l7 []api.L7Exchange
-	if h.L7Store != nil {
-		l7 = h.L7Store.ByFlow(flow.FlowID, 64)
-		for i := range l7 {
-			h.projectExchangeKeylog(&l7[i])
-		}
+	l7 := h.L7Store.ByFlow(flow.FlowID, 64)
+	for i := range l7 {
+		h.projectExchangeKeylog(&l7[i])
 	}
-	var dnsQueries []api.DNSQueryRecord
-	if h.DNSStore != nil {
-		dnsQueries = h.DNSStore.CorrelateFlow(flow, 8)
-		if len(dnsQueries) > 0 && flow.DNSCount == 0 {
-			flow.DNSCount = len(dnsQueries)
-			if flow.DNSUpstream == "" {
-				flow.DNSUpstream = dnsQueries[0].Upstream
-			}
-			if flow.DNSRCode == "" {
-				flow.DNSRCode = dnsQueries[0].RCode
-			}
-			if flow.DNSMS == 0 && dnsQueries[0].DurationMS > 0 {
-				flow.DNSMS = dnsQueries[0].DurationMS
-			}
+	dnsQueries := h.DNSStore.CorrelateFlow(flow, 8)
+	if len(dnsQueries) > 0 && flow.DNSCount == 0 {
+		flow.DNSCount = len(dnsQueries)
+		if flow.DNSUpstream == "" {
+			flow.DNSUpstream = dnsQueries[0].Upstream
+		}
+		if flow.DNSRCode == "" {
+			flow.DNSRCode = dnsQueries[0].RCode
+		}
+		if flow.DNSMS == 0 && dnsQueries[0].DurationMS > 0 {
+			flow.DNSMS = dnsQueries[0].DurationMS
 		}
 	}
 	var domainEvidence []api.DomainEvidenceRecord
@@ -423,9 +423,12 @@ func (h *ObserveHub) Flow(ctx context.Context, id string) (api.FlowDetailRespons
 		}
 	}
 
-	h.flowsMu.RLock()
-	dialTarget := h.dialTargets[flow.FlowID]
-	h.flowsMu.RUnlock()
+	dialTarget := flow.DialTarget
+	if dialTarget == "" {
+		h.flowsMu.RLock()
+		dialTarget = h.dialTargets[flow.FlowID]
+		h.flowsMu.RUnlock()
+	}
 	if dialTarget == "" && len(l7) > 0 && l7[0].Upstream != nil {
 		dialTarget = l7[0].Upstream.Target
 	}
@@ -471,17 +474,14 @@ func (h *ObserveHub) Flow(ctx context.Context, id string) (api.FlowDetailRespons
 		Failover:          flow.OriginalOutbound != "" && flow.Outbound != "" && !strings.EqualFold(flow.OriginalOutbound, flow.Outbound),
 	}
 
-	var keylogSummary *api.FlowKeylogSummary
-	if h.Keylog != nil {
-		ks := h.Keylog.FlowSummary(flow.FlowID)
-		keylogSummary = &api.FlowKeylogSummary{
-			Available:      ks.Available,
-			HandshakeCount: ks.HandshakeCount,
-			Legs:           ks.Legs,
-			ClientRandoms:  ks.ClientRandoms,
-		}
-		flow.HasKeylog = ks.Available
+	ks := h.Keylog.FlowSummary(flow.FlowID)
+	keylogSummary := &api.FlowKeylogSummary{
+		Available:      ks.Available,
+		HandshakeCount: ks.HandshakeCount,
+		Legs:           ks.Legs,
+		ClientRandoms:  ks.ClientRandoms,
 	}
+	flow.HasKeylog = ks.Available
 
 	relatedFlows := h.findRelatedFlows(flow, 8)
 	observedAt := time.Now()
@@ -506,13 +506,6 @@ func (h *ObserveHub) Flow(ctx context.Context, id string) (api.FlowDetailRespons
 func (h *ObserveHub) QueryDNS(ctx context.Context, req api.DNSQueryRequest) (api.DNSQueryResponse, error) {
 	if err := ctx.Err(); err != nil {
 		return api.DNSQueryResponse{}, err
-	}
-	if h.DNSStore == nil {
-		return api.DNSQueryResponse{
-			Schema:     api.ObserveSchemaVersion,
-			ObservedAt: time.Now(),
-			Queries:    []api.DNSQueryRecord{},
-		}, nil
 	}
 	resp, err := h.DNSStore.Query(req, time.Now())
 	if err != nil {
@@ -555,12 +548,10 @@ func (h *ObserveHub) ExplainFlow(ctx context.Context, id string, req api.FlowExp
 
 	var latestL7 *api.L7Exchange
 	var pluginSteps []api.L7PluginStep
-	if h.L7Store != nil {
-		if exs := h.L7Store.ByFlow(flow.FlowID, 1); len(exs) > 0 {
-			latestL7 = &exs[0]
-			if detail, ok := h.L7Store.Get(exs[0].ID); ok {
-				pluginSteps = detail.PluginSteps
-			}
+	if exs := h.L7Store.ByFlow(flow.FlowID, 1); len(exs) > 0 {
+		latestL7 = &exs[0]
+		if detail, ok := h.L7Store.Get(exs[0].ID); ok {
+			pluginSteps = detail.PluginSteps
 		}
 	}
 
@@ -715,9 +706,6 @@ func (h *ObserveHub) QueryL7(ctx context.Context, req api.L7QueryRequest) (api.L
 	if err := ctx.Err(); err != nil {
 		return api.L7QueryResponse{}, err
 	}
-	if h.L7Store == nil {
-		return api.L7QueryResponse{Schema: api.ObserveSchemaVersion, ObservedAt: time.Now(), Exchanges: []api.L7Exchange{}}, nil
-	}
 	resp, err := h.L7Store.Query(req, time.Now())
 	if err != nil {
 		return api.L7QueryResponse{}, fmt.Errorf("%w: %v", ErrObserveInvalid, err)
@@ -741,9 +729,6 @@ func (h *ObserveHub) L7Exchange(ctx context.Context, id string) (api.L7ExchangeD
 	if strings.TrimSpace(id) == "" {
 		return api.L7ExchangeDetail{}, fmt.Errorf("%w: empty exchange id", ErrObserveInvalid)
 	}
-	if h.L7Store == nil {
-		return api.L7ExchangeDetail{}, fmt.Errorf("%w: exchange %q", ErrObserveNotFound, id)
-	}
 	detail, ok := h.L7Store.Get(id)
 	if !ok {
 		return api.L7ExchangeDetail{}, fmt.Errorf("%w: exchange %q", ErrObserveNotFound, id)
@@ -758,9 +743,6 @@ func (h *ObserveHub) L7Body(ctx context.Context, id string) (api.L7BodyResponse,
 	}
 	if strings.TrimSpace(id) == "" {
 		return api.L7BodyResponse{}, fmt.Errorf("%w: empty exchange id", ErrObserveInvalid)
-	}
-	if h.L7Store == nil {
-		return api.L7BodyResponse{}, fmt.Errorf("%w: exchange %q", ErrObserveNotFound, id)
 	}
 	resp, ok, err := h.L7Store.GetBody(ctx, id)
 	if err != nil {
@@ -789,13 +771,11 @@ func (h *ObserveHub) InspectStatus(ctx context.Context) (api.InspectStatus, erro
 			st.Schema = api.ObserveSchemaVersion
 		}
 	}
-	if h.L7Store != nil {
-		captured, dropped, used, limit := h.L7Store.Stats()
-		st.CapturedCount = captured
-		st.DroppedCount = dropped
-		st.BudgetUsed = used
-		st.BudgetLimit = limit
-	}
+	captured, dropped, used, limit := h.L7Store.Stats()
+	st.CapturedCount = captured
+	st.DroppedCount = dropped
+	st.BudgetUsed = used
+	st.BudgetLimit = limit
 	return st, nil
 }
 
@@ -820,13 +800,11 @@ func (h *ObserveHub) UpdateInspect(ctx context.Context, cfg api.InspectUpdateReq
 	}
 	// The control-plane hook publishes the capture gate inside its policy transaction.
 	st.Schema = api.ObserveSchemaVersion
-	if h.L7Store != nil {
-		captured, dropped, used, limit := h.L7Store.Stats()
-		st.CapturedCount = captured
-		st.DroppedCount = dropped
-		st.BudgetUsed = used
-		st.BudgetLimit = limit
-	}
+	captured, dropped, used, limit := h.L7Store.Stats()
+	st.CapturedCount = captured
+	st.DroppedCount = dropped
+	st.BudgetUsed = used
+	st.BudgetLimit = limit
 	return st, nil
 }
 
@@ -834,18 +812,12 @@ func (h *ObserveHub) KeylogStatus(ctx context.Context) (api.KeylogStatus, error)
 	if err := ctx.Err(); err != nil {
 		return api.KeylogStatus{}, err
 	}
-	if h.Keylog == nil {
-		return api.KeylogStatus{Schema: api.ObserveSchemaVersion, Legs: []string{}}, nil
-	}
 	return keylogStatusToAPI(h.Keylog.Status()), nil
 }
 
 func (h *ObserveHub) UpdateKeylog(ctx context.Context, req api.KeylogUpdateRequest) (api.KeylogStatus, error) {
 	if err := ctx.Err(); err != nil {
 		return api.KeylogStatus{}, err
-	}
-	if h.Keylog == nil {
-		return api.KeylogStatus{}, fmt.Errorf("%w: keylog manager unavailable", ErrObserveUnavailable)
 	}
 	h.settingsMu.Lock()
 	defer h.settingsMu.Unlock()
@@ -892,9 +864,6 @@ func (h *ObserveHub) ClearKeylog(ctx context.Context) (api.KeylogStatus, error) 
 	if err := ctx.Err(); err != nil {
 		return api.KeylogStatus{}, err
 	}
-	if h.Keylog == nil {
-		return api.KeylogStatus{}, fmt.Errorf("%w: keylog manager unavailable", ErrObserveUnavailable)
-	}
 	h.Keylog.Clear()
 	return keylogStatusToAPI(h.Keylog.Status()), nil
 }
@@ -902,9 +871,6 @@ func (h *ObserveHub) ClearKeylog(ctx context.Context) (api.KeylogStatus, error) 
 func (h *ObserveHub) ExportKeylog(ctx context.Context, req api.KeylogExportRequest) ([]byte, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
-	}
-	if h.Keylog == nil {
-		return nil, fmt.Errorf("%w: keylog manager unavailable", ErrObserveUnavailable)
 	}
 	filter := keylog.ExportFilter{
 		FlowID:       req.FlowID,
