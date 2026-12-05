@@ -1036,7 +1036,7 @@ export function Explanation({ response, kind = "flow", target, onEdit, onUseIP }
   const beforeTargets = (response.current.decision.targets || []).join(", ") || "—";
   const afterTargets = (response.compared?.decision.targets || []).join(", ") || "—";
 
-  return <div className="explanation mt-5 border-t border-kumo-hairline pt-5">
+  return <div className="explanation ui-panel-enter mt-5 border-t border-kumo-hairline pt-5">
     {/* The scope qualifies every result below, so it sits under the heading rather than after them. */}
     <div className="mb-3.5 grid gap-1.5">
       <div className="trace-heading flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">

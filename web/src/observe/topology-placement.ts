@@ -96,6 +96,8 @@ export interface TopologyPlacementCache {
   expandedSitesKey?: string;
   /** Last committed card positions used for anchor locking. */
   cards?: Map<string, Point2D & { block: string; region?: string }>;
+  /** Active column layout signature for `cards` so inserting/removing a tier (e.g. `mitm`/`policy`) does not pin cards into a stale column X. */
+  columnKey?: string;
   frameOrder?: Map<string, number>;
   /** Remember promoted standalone geo shelf codes per parent cluster frame to prevent threshold oscillation. */
   standaloneGeo?: Map<string, Set<string>>;
@@ -590,14 +592,16 @@ export function stabilizeTopologyPlacement(
       else frames.set(id, group);
     }
   }
+  const columnKey = Array.from(new Set(nodes.map(card => `${card.colIndex}:${card.node.column}`))).sort().join("|");
   const rememberPositions = () => {
     if (!commit) return;
     cache.cards = new Map(nodes.map(card => [card.node.id, {
       x: card.x, y: card.y, block: frames.get(card.node.id)?.id ?? card.node.id, region: regions.get(card.node.id),
     }]));
+    cache.columnKey = columnKey;
     cache.frameOrder = new Map(groups.map((frame, i) => [frame.id, i]));
   };
-  if (!anchors?.size || !cache.cards) {
+  if (!anchors?.size || !cache.cards || (cache.columnKey !== undefined && cache.columnKey !== columnKey)) {
     rememberPositions();
     return false;
   }

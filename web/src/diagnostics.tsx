@@ -654,7 +654,7 @@ function Diagnostics({ allowed, comparisonRequest, deviceKey, ref }: { allowed: 
     <div id="diagnostic-result" className="min-w-0" aria-live="polite" aria-busy={explanation.pending}>
       {explanation.pending && <p className="diagnostic-progress mt-5 border-t border-kumo-hairline pt-4 text-sm text-kumo-subtle">Checking the current rules…</p>}
       {explanation.error && <div className="mt-5 border-t border-kumo-hairline pt-4"><StatusBanner tone="error" title="Could not complete the check" description={explanation.error} /></div>}
-      {explanation.value && <Explanation {...explanation.value} onEdit={editField} onUseIP={useIP} />}
+      {explanation.value && <Explanation key={`${explanation.value.response.observed_at}:${explanation.value.target}`} {...explanation.value} onEdit={editField} onUseIP={useIP} />}
     </div>
   </div>;
 }

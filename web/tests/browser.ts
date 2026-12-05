@@ -739,10 +739,13 @@ let socket: WebSocket | undefined;
 let failures = 0;
 try {
   const browserURL = await new Promise<string>((resolve, reject) => {
-    const timeout = setTimeout(() => reject(new Error("Chromium did not start")), 15000);
+    let stderrTail = "";
+    const timeout = setTimeout(() => reject(new Error(`Chromium did not start${stderrTail ? `:\n${stderrTail.trim()}` : ""}`)), 45000);
     chromium.once("error", (error) => { clearTimeout(timeout); reject(error); });
     chromium.stderr.on("data", (chunk) => {
-      const match = chunk.toString().match(/DevTools listening on (ws:\/\/\S+)/);
+      const text = chunk.toString();
+      stderrTail = (stderrTail + text).slice(-2000);
+      const match = text.match(/DevTools listening on (ws:\/\/\S+)/);
       if (match) { clearTimeout(timeout); resolve(match[1]); }
     });
   });

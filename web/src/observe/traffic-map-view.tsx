@@ -340,7 +340,6 @@ export default function TrafficMapView({
     [nodeGeoByNameOrId],
   );
 
-  const isGlobeMode = mapMode === "globe";
 
   const contextControls = (
     <>
@@ -470,9 +469,9 @@ export default function TrafficMapView({
       render={<section aria-labelledby="traffic-map-title" />}
       className="ui-card-fade flex min-w-0 flex-col"
     >
-      <LayerCard.Secondary className="flex-wrap justify-between gap-2">
+      <LayerCard.Secondary className="flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
-          <h2 id="traffic-map-title" className={`${cardTitle} truncate`}>
+          <h2 id="traffic-map-title" className={`${cardTitle} shrink-0`}>
             {scoped ? "Filtered Traffic Map" : "Global Traffic Map"}
           </h2>
           <Badge variant="secondary" className="shrink-0 tabular-nums">
@@ -480,7 +479,7 @@ export default function TrafficMapView({
             {arcs.length === 1 ? "route" : "routes"}
           </Badge>
         </div>
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="ml-auto flex shrink-0 flex-wrap items-center justify-end gap-1.5">
           <SegmentedControl
             ariaLabel="Visible route limit"
             value={arcBudget}
@@ -661,21 +660,15 @@ export default function TrafficMapView({
       {/* Row 1: Crisp 6-column KPI ribbon (balanced density across 1280px–2560px with zero stretched empty boxes!) */}
       {kpiStrip}
 
-      {/* Row 2: Hero Dashboard — Balanced 3D Globe + Transfer Rate side-by-side, OR wide 2D Map + Transfer Rate */}
-      {isGlobeMode ? (
-        <div
-          data-map-layout="globe-split"
-          className="grid grid-cols-1 items-stretch gap-3 lg:grid-cols-[minmax(420px,45%)_minmax(0,1fr)] xl:grid-cols-[minmax(480px,44%)_minmax(0,1fr)] 2xl:grid-cols-[minmax(540px,44%)_minmax(0,1fr)]"
-        >
-          {mapCard}
-          {seriesCard}
-        </div>
-      ) : (
-        <div data-map-layout="2d-stacked" className="grid gap-3">
-          {mapCard}
-          {seriesCard}
-        </div>
-      )}
+      {/* Row 2: Hero Dashboard — Stable side-by-side layout across both 3D Globe and 2D Map (zero layout shift) */}
+      <div
+        data-map-layout="globe-split"
+        data-map-mode={mapMode}
+        className="grid grid-cols-1 items-stretch gap-3 lg:grid-cols-[minmax(480px,54%)_minmax(0,1fr)] xl:grid-cols-[minmax(560px,54%)_minmax(0,1fr)] 2xl:grid-cols-[minmax(640px,52%)_minmax(0,1fr)]"
+      >
+        {mapCard}
+        {seriesCard}
+      </div>
 
       <section aria-label="Traffic rankings" className="ui-card-cascade ui-card-cascade-3 min-w-0 gap-3 md:columns-2 xl:columns-3">
         <TopBreakdownCard

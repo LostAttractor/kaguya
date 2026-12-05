@@ -3963,7 +3963,7 @@ function InteractiveGlobeCanvas({
       className={`world-map-globe-stage relative w-full overflow-hidden rounded-lg bg-kumo-recessed/50 ring-1 ring-inset ring-kumo-hairline select-none ${
         isFullscreen ? "min-h-0 flex-1 touch-none overscroll-contain"
           : compact ? "mx-auto aspect-square max-w-[390px] touch-pan-y"
-          : "aspect-square max-h-[540px] min-h-[360px] touch-pan-y lg:min-h-[420px]"
+          : "h-[380px] touch-pan-y lg:h-[420px] xl:h-[450px]"
       }`}
       onMouseDown={e => {
         if (e.button === 1) e.preventDefault();
@@ -5440,9 +5440,10 @@ export function WorldMap({
   if (mode === "globe") {
     return (
       <div
+        key="map-mode-globe"
         ref={containerRef}
         data-map-fullscreen={isFullscreen ? "true" : "false"}
-        className={`world-map-globe select-none ${fullscreenShellClass}`}
+        className={`world-map-globe${compact ? "" : " ui-map-mode-enter"} select-none ${fullscreenShellClass}`}
       >
         <InteractiveGlobeCanvas
           countries={countries}
@@ -5493,9 +5494,10 @@ export function WorldMap({
 
   return (
     <div
+      key="map-mode-2d"
       ref={containerRef}
       data-map-fullscreen={isFullscreen ? "true" : "false"}
-      className={`world-map-2d select-none ${fullscreenShellClass}`}
+      className={`world-map-2d${compact ? "" : " ui-map-mode-enter"} select-none ${fullscreenShellClass}`}
     >
       <div
         ref={map2DWrapRef}
@@ -5509,7 +5511,7 @@ export function WorldMap({
           if (e.button === 1) e.preventDefault();
         }}
         className={`relative w-full overflow-hidden rounded-lg bg-kumo-recessed/40 ring ring-kumo-hairline ${
-          isFullscreen ? "min-h-0 flex-1 touch-none overscroll-contain" : "aspect-[100/42] max-h-[380px] min-h-[280px] touch-pan-y"
+          isFullscreen ? "min-h-0 flex-1 touch-none overscroll-contain" : "h-[380px] touch-pan-y lg:h-[420px] xl:h-[450px]"
         }`}
       >
         {/* Single offscreen-cached Canvas 2D layer: static base map blitted from offscreen canvas + live arcs/pins on top */}

@@ -5485,3 +5485,50 @@ it("rearms canvas density changes at the new monitor resolution and releases the
   assert.deepEqual(queries, ["(resolution: 1dppx)", "(resolution: 2dppx)", "(resolution: 1.5dppx)"]);
   assert.equal(redraws, 2);
 });
+
+it("does not pin anchored outbound cards back into a newly inserted MITM column", () => {
+  const cache: TopologyPlacementCache = {};
+  const src = makeNode("src:dev:mac", "source", "device", "macbook-pro", { origin: "lan" });
+  const hub = makeNode("out:proxy_jp", "outbound", "node", "proxy_jp");
+  const dst = makeNode("dst:domain:api.github.com", "destination", "domain", "api.github.com");
+
+  // 1. Initial 3-column layout (source -> outbound -> destination) populates cache.cards.
+  computeTopologyLayout(
+    {
+      nodes: [src, hub, dst],
+      edges: [
+        makeEdge(src.id, hub.id, { verdict: "proxy" }),
+        makeEdge(hub.id, dst.id, { verdict: "proxy" }),
+      ],
+    },
+    { availableWidth: 1280, availableHeight: 720, placementCache: cache },
+  );
+
+  // 2. Selecting a MITM flow inserts the `mitm` column while anchoring the full flow path.
+  const mitm = makeNode("mitm:gateway", "mitm", "mitm", "MITM · L7 & Plugins", { mitm_flows: 1 });
+  const expanded = computeTopologyLayout(
+    {
+      nodes: [src, mitm, hub, dst],
+      edges: [
+        makeEdge(src.id, mitm.id, { verdict: "mitm", datapath: "mitm", mitm_flows: 1 }),
+        makeEdge(mitm.id, hub.id, { verdict: "mitm", datapath: "mitm", mitm_flows: 1 }),
+        makeEdge(hub.id, dst.id, { verdict: "mitm", datapath: "mitm", mitm_flows: 1 }),
+      ],
+    },
+    {
+      availableWidth: 1280,
+      availableHeight: 720,
+      placementCache: cache,
+      anchorNodeIds: new Set([src.id, mitm.id, hub.id, dst.id]),
+    },
+  );
+
+  const srcCard = expanded.nodeById.get(src.id)!;
+  const mitmCard = expanded.nodeById.get(mitm.id)!;
+  const hubCard = expanded.nodeById.get(hub.id)!;
+  const dstCard = expanded.nodeById.get(dst.id)!;
+  assert.ok(srcCard.x + srcCard.width < mitmCard.x, "source sits strictly left of MITM");
+  assert.ok(mitmCard.x + mitmCard.width < hubCard.x, "MITM sits strictly left of outbound hub (no backwards edge loop)");
+  assert.ok(hubCard.x + hubCard.width < dstCard.x, "outbound hub sits strictly left of destination");
+  assert.equal(countEdgeCardIntersections(expanded), 0, "zero edge-card intersections after MITM tier insertion");
+});
