@@ -12,13 +12,13 @@ import {
   TerminalIcon,
 } from "@phosphor-icons/react";
 import { memo, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from "react";
-import { bytes, rate } from "../traffic-data.ts";
-import { countryCodeToFlag } from "../ui.ts";
+import { bytes, rate } from "../../traffic-data.ts";
+import { countryCodeToFlag } from "../../ui.ts";
 import { routeNames, type CardRoutes } from "./topology-card-routes.ts";
 import { groupToFilterPatch, type EdgeVisualStyle, type LayoutGroupFrame, type LayoutNode, type TopologyLayout } from "./topology-layout.ts";
 import type { ContextMenuState } from "./topology-overlays.tsx";
 import { visualStyleColor, type ThemePalette } from "./topology-palette.ts";
-import type { TopologyNode } from "./types.ts";
+import type { TopologyNode } from "../types.ts";
 
 function FrameHeading({
   group,

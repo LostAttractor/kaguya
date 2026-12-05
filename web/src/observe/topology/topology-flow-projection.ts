@@ -11,8 +11,8 @@ import {
   type TopologyNode,
   type TopologyPort,
   type TopologyResponse,
-} from "./types.ts";
-import { isMITMFlow } from "./filter.ts";
+} from "../types.ts";
+import { isMITMFlow } from "../filter.ts";
 import { mergeTag, mergeStringLists } from "./topology-layout-metrics.ts";
 
 function sameFlowRoute(a: FlowRecord, b: FlowRecord, showPolicy: boolean) {

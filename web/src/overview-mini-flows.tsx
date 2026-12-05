@@ -1,5 +1,5 @@
 import { compareObserveTimes } from "./observe/observe-time.ts";
-import { flowDomainLabel } from "./observe/topology-flow-identity.ts";
+import { flowDomainLabel } from "./observe/topology/topology-flow-identity.ts";
 import { exactDomainFilter, normalizeDeviceIdentity } from "./observe/filter.ts";
 import { isActiveFlow, type FlowRecord } from "./observe/types.ts";
 import { Badge, type BadgeVariant } from "@cloudflare/kumo/components/badge";

@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { endpointKey, endpointPalette, selectEndpointColors } from "../src/observe/destination-color.ts";
 import { matchesFlow } from "../src/observe/filter.ts";
-import { watchTopologyPixelRatio } from "../src/observe/topology-canvas-state.ts";
-import { collectCardRoutes } from "../src/observe/topology-card-routes.ts";
+import { watchTopologyPixelRatio } from "../src/observe/topology/topology-canvas-state.ts";
+import { collectCardRoutes } from "../src/observe/topology/topology-card-routes.ts";
 import {
   buildActiveFilamentDescriptors,
   sameFilaments,
@@ -16,7 +16,7 @@ import {
   stepHubTransitState,
   triggerHubTransitEntry,
   triggerHubTransitExit,
-} from "../src/observe/topology-pulse-geometry.ts";
+} from "../src/observe/topology/topology-pulse-geometry.ts";
 import {
   collectDatapathPulses,
   collectTopologyPulses,
@@ -24,7 +24,7 @@ import {
   pulseRouteIdentityKeys,
   transferPulsePhases,
   resolveCardThemeColors,
-} from "../src/observe/topology-pulses.ts";
+} from "../src/observe/topology/topology-pulses.ts";
 import {
   SHRINK_COOLDOWN_TICKS,
   allocateStableSlots,
@@ -39,7 +39,7 @@ import {
   shouldSpawnExitingCards,
   CANVAS_CARD_LOD_THRESHOLD,
   type TopologyPlacementCache,
-} from "../src/observe/topology-placement.ts";
+} from "../src/observe/topology/topology-placement.ts";
 import {
   buildBundledStreamPath,
   buildHubbleEdgePath,
@@ -93,7 +93,7 @@ import {
   type FlowProjectionCache,
   type TopologyGeometryCache,
   type TopologyColumn,
-} from "../src/observe/topology-layout.ts";
+} from "../src/observe/topology/topology-layout.ts";
 import type { FlowRecord, TopologyEdge, TopologyNode, TopologyResponse } from "../src/observe/types.ts";
 
 function makeNode(

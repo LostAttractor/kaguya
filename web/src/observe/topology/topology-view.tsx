@@ -1,6 +1,6 @@
-import { InboundProbes } from "./inbound-probes.tsx";
-import { isActiveFlow } from "./types.ts";
-import type { OpenExplain } from "../types.ts";
+import { InboundProbes } from "../inbound-probes.tsx";
+import { isActiveFlow } from "../types.ts";
+import type { OpenExplain } from "../../types.ts";
 import { Button } from "@cloudflare/kumo/components/button";
 import { Select } from "@cloudflare/kumo/components/select";
 import {
@@ -19,17 +19,17 @@ import type {
   PointerEvent as ReactPointerEvent,
   TransitionEvent as ReactTransitionEvent,
 } from "react";
-import { StatusBanner } from "../notice.tsx";
-import { request } from "../api.ts";
-import { useKnownDevices } from "../known-devices.ts";
-import { SegmentedControl } from "../primitives.tsx";
-import { ALL_TIME_WINDOWS, TimeWindowPicker } from "../time-window.tsx";
-import { foldQuietLanSources, selectedDeviceKeysFromFilter, type FoldedLanDevice } from "./device-helpers.ts";
-import { FilterBar } from "./filter-bar.tsx";
-import { createDeviceAddressMatcher, deviceIdentityKey, filterKey, mergeFilterPatch } from "./filter.ts";
-import { FlowsView, type TrafficLogMode, type TrafficLogSelectionScope } from "./flows-view.tsx";
-import { matchesL7Exchange } from "./inspect-helpers.ts";
-import { useObserveSelector } from "./store.ts";
+import { StatusBanner } from "../../notice.tsx";
+import { request } from "../../api.ts";
+import { useKnownDevices } from "../../known-devices.ts";
+import { SegmentedControl } from "../../primitives.tsx";
+import { ALL_TIME_WINDOWS, TimeWindowPicker } from "../../time-window.tsx";
+import { foldQuietLanSources, selectedDeviceKeysFromFilter, type FoldedLanDevice } from "../device-helpers.ts";
+import { FilterBar } from "../filter-bar.tsx";
+import { createDeviceAddressMatcher, deviceIdentityKey, filterKey, mergeFilterPatch } from "../filter.ts";
+import { FlowsView, type TrafficLogMode, type TrafficLogSelectionScope } from "../flows-view.tsx";
+import { matchesL7Exchange } from "../inspect-helpers.ts";
+import { useObserveSelector } from "../store.ts";
 import { forkTopologyPlacement, type TopologyPlacementCache } from "./topology-placement.ts";
 import { hasActiveBlockedFlows } from "./topology-pulses.ts";
 import { TopologyCanvas } from "./topology-canvas.tsx";
@@ -74,15 +74,15 @@ import type {
   TopologyEdge,
   TopologyNode,
   TopologyResponse,
-} from "./types.ts";
-import type { ObserveLiveSettings } from "../url-state.ts";
-import type { InspectorTab } from "./unified-inspector.tsx";
+} from "../types.ts";
+import type { ObserveLiveSettings } from "../../url-state.ts";
+import type { InspectorTab } from "../unified-inspector.tsx";
 
 const UnifiedInspectorDrawer = lazy(() =>
-  import("./unified-inspector.tsx").then(m => ({ default: m.UnifiedInspectorDrawer })),
+  import("../unified-inspector.tsx").then(m => ({ default: m.UnifiedInspectorDrawer })),
 );
 const UnifiedInspectorContent = lazy(() =>
-  import("./unified-inspector.tsx").then(m => ({ default: m.UnifiedInspectorContent })),
+  import("../unified-inspector.tsx").then(m => ({ default: m.UnifiedInspectorContent })),
 );
 
 export type LiveWorkspacePreset = "topology" | "flows" | "inspect";

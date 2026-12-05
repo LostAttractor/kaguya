@@ -1,6 +1,6 @@
-import { normalizeDeviceIdentity, normalizeIPAddress } from "./filter.ts";
-import { flowIngressInterface, hasInboundDnat, isForwardedInbound, isInboundFlow } from "./types.ts";
-import type { FlowRecord } from "./types.ts";
+import { normalizeDeviceIdentity, normalizeIPAddress } from "../filter.ts";
+import { flowIngressInterface, hasInboundDnat, isForwardedInbound, isInboundFlow } from "../types.ts";
+import type { FlowRecord } from "../types.ts";
 
 export function flowDomainLabel(flow: FlowRecord): string {
   return (flow.domain?.trim() || flow.sni?.trim() || "").toLowerCase().replace(/\.$/, "");

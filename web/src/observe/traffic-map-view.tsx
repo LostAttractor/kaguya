@@ -47,8 +47,8 @@ import type {
   NodeGeo,
   TrafficMapViewProps,
 } from "./types.ts";
-import { WorldMap, preloadGlobeWebGL, type MapFocusTarget, type MapMode } from "./world-map.tsx";
-import { isValidGeoCoord, type ArcBudgetMode } from "./world-map-data.ts";
+import { WorldMap, preloadGlobeWebGL, type MapFocusTarget, type MapMode } from "./map/world-map.tsx";
+import { isValidGeoCoord, type ArcBudgetMode } from "./map/world-map-data.ts";
 
 const TrafficSeriesChart = lazy(() => import("../traffic-chart.tsx"));
 const BYTE_SAMPLE_TIME = new Intl.DateTimeFormat(undefined, { dateStyle: "short", timeStyle: "medium" });
@@ -58,6 +58,12 @@ const ARC_BUDGET_OPTIONS: readonly { value: ArcBudgetMode; label: string }[] = [
   { value: "top60", label: "Top 60" },
   { value: "all", label: "All" },
 ];
+
+function topCountEntries(counts: Record<string, number> | undefined, limit = 6): [string, number][] {
+  return Object.entries(counts ?? {})
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, limit);
+}
 
 class ChartBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
@@ -223,20 +229,8 @@ export default function TrafficMapView({
     () => buildTopProcessRows(stats?.top_processes ?? [], { limit: 10 }),
     [stats?.top_processes],
   );
-  const dnsRCodeEntries = useMemo(
-    () =>
-      Object.entries(stats?.dns?.by_rcode ?? {})
-        .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-        .slice(0, 6),
-    [stats?.dns?.by_rcode],
-  );
-  const dnsUpstreamEntries = useMemo(
-    () =>
-      Object.entries(stats?.dns?.by_upstream ?? {})
-        .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-        .slice(0, 6),
-    [stats?.dns?.by_upstream],
-  );
+  const dnsRCodeEntries = useMemo(() => topCountEntries(stats?.dns?.by_rcode), [stats?.dns?.by_rcode]);
+  const dnsUpstreamEntries = useMemo(() => topCountEntries(stats?.dns?.by_upstream), [stats?.dns?.by_upstream]);
   const inboundFlows = summary?.inbound_flows ?? 0;
   const inboundUploadBytes = summary?.inbound_upload_bytes ?? 0;
   const inboundDownloadBytes = summary?.inbound_download_bytes ?? 0;

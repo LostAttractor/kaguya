@@ -1,5 +1,5 @@
 import type { TopologyPlacementCache } from "./topology-placement.ts";
-import type { TopologyEdge, TopologyNode, TopologyPort, TopologyResponse } from "./types.ts";
+import type { TopologyEdge, TopologyNode, TopologyPort, TopologyResponse } from "../types.ts";
 
 export const TOPOLOGY_COLUMNS = ["source", "policy", "mitm", "outbound", "destination"] as const;
 export const DEFAULT_TOPOLOGY_COLUMNS = ["source", "outbound", "destination"] as const;

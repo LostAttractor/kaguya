@@ -318,10 +318,32 @@ export function createObserveStoreCore(options: CreateObserveStoreCoreOptions): 
   let statsReqSeq = 0;
   let topoReqSeq = 0;
   let capReqSeq = 0;
-  let kernelWrite: {
-    request: Promise<ObserveCapabilities>;
-    confirmed: Partial<ObserveCapabilities>;
-  } | undefined;
+  let settingsWriteTail: Promise<unknown> = Promise.resolve();
+  let settingsWritesInFlight = 0;
+  let pendingConfirmed: Partial<ObserveCapabilities> = {};
+
+  function updateObserveSettings(body: ObserveSettingsRequest) {
+    capReqSeq++;
+    const generation = state.generation;
+    const prevTail = settingsWritesInFlight > 0 ? settingsWriteTail : null;
+    settingsWritesInFlight++;
+    const req = prevTail
+      ? prevTail.catch(() => {}).then(() => requestFn<ObserveCapabilities>("/api/moon/settings", "PUT", body))
+      : requestFn<ObserveCapabilities>("/api/moon/settings", "PUT", body);
+    const run = req
+      .then(cap => {
+        const latest =
+          state.capabilities?.generation === cap.generation ? { ...cap, ...pendingConfirmed } : cap;
+        publishCapabilities(latest, generation);
+        return cap;
+      })
+      .finally(() => {
+        settingsWritesInFlight--;
+        if (settingsWritesInFlight === 0) pendingConfirmed = {};
+      });
+    settingsWriteTail = run;
+    return run;
+  }
 
   function publishCapabilities(cap: ObserveCapabilities, generation: number) {
     if (state.generation === generation || state.generation === cap.generation) {
@@ -1570,14 +1592,14 @@ export function createObserveStoreCore(options: CreateObserveStoreCoreOptions): 
     stopStream,
     refreshCapabilities: async confirmed => {
       if (confirmed) {
-        if (kernelWrite) Object.assign(kernelWrite.confirmed, confirmed);
+        if (settingsWritesInFlight > 0) Object.assign(pendingConfirmed, confirmed);
         if (state.capabilities) commit({ capabilities: { ...state.capabilities, ...confirmed } });
       }
       const seq = ++capReqSeq;
       const generation = state.generation;
       try {
-        // A reconnect can activate kernel capture while its settings response is in flight.
-        if (kernelWrite) await kernelWrite.request.catch(() => {});
+        // A reconnect can activate kernel capture while settings responses are in flight.
+        if (settingsWritesInFlight > 0) await settingsWriteTail.catch(() => {});
         if (seq !== capReqSeq) return null;
         const cap = await requestFn<ObserveCapabilities>("/api/moon/capabilities");
         if (seq === capReqSeq) publishCapabilities(cap, generation);
@@ -1586,46 +1608,8 @@ export function createObserveStoreCore(options: CreateObserveStoreCoreOptions): 
         return null;
       }
     },
-    setKernelFlowEvents: async enabled => {
-      capReqSeq++;
-      const generation = state.generation;
-      const body: ObserveSettingsRequest = { kernel_flow_events: enabled };
-      const write = {
-        request: requestFn<ObserveCapabilities>("/api/moon/settings", "PUT", body),
-        confirmed: {},
-      };
-      kernelWrite = write;
-      try {
-        const cap = await write.request;
-        if (kernelWrite === write) {
-          const latest = state.capabilities?.generation === cap.generation ? { ...cap, ...write.confirmed } : cap;
-          publishCapabilities(latest, generation);
-        }
-        return cap;
-      } finally {
-        if (kernelWrite === write) kernelWrite = undefined;
-      }
-    },
-    setFlowHistorySize: async size => {
-      capReqSeq++;
-      const generation = state.generation;
-      const body: ObserveSettingsRequest = { flow_history_size: size };
-      const write = {
-        request: requestFn<ObserveCapabilities>("/api/moon/settings", "PUT", body),
-        confirmed: {},
-      };
-      kernelWrite = write;
-      try {
-        const cap = await write.request;
-        if (kernelWrite === write) {
-          const latest = state.capabilities?.generation === cap.generation ? { ...cap, ...write.confirmed } : cap;
-          publishCapabilities(latest, generation);
-        }
-        return cap;
-      } finally {
-        if (kernelWrite === write) kernelWrite = undefined;
-      }
-    },
+    setKernelFlowEvents: enabled => updateObserveSettings({ kernel_flow_events: enabled }),
+    setFlowHistorySize: size => updateObserveSettings({ flow_history_size: size }),
     queryFlows: async (req = {}) => {
       const requestedWhilePaused = state.paused;
       const seq = ++flowsReqSeq;
@@ -1809,7 +1793,8 @@ export function createObserveStoreCore(options: CreateObserveStoreCoreOptions): 
       statsReqSeq++;
       topoReqSeq++;
       capReqSeq++;
-      kernelWrite = undefined;
+      settingsWritesInFlight = 0;
+      pendingConfirmed = {};
       listeners.clear();
     },
   };

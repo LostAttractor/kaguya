@@ -1,5 +1,5 @@
-import { endpointKey, identityAccentColor, selectEndpointColors } from "./destination-color.ts";
-import type { TopologyNode } from "./types.ts";
+import { endpointKey, identityAccentColor, selectEndpointColors } from "../destination-color.ts";
+import type { TopologyNode } from "../types.ts";
 import {
   highWeightNodeIds,
   classifyEdgeVisualStyle,

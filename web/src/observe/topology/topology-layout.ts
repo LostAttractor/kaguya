@@ -1,7 +1,7 @@
-import { isIpLiteral } from "./local-suffix.ts";
+import { isIpLiteral } from "../local-suffix.ts";
 import { flowDestinationId, flowSourceId, topologyIdentityKey } from "./topology-flow-identity.ts";
-import { isInboundFlow, type FlowFilter, type FlowRecord, type TopologyEdge, type TopologyNode } from "./types.ts";
-import { formatRuleReadable, isMITMFlow, normalizeExclude, normalizeFilter } from "./filter.ts";
+import { isInboundFlow, type FlowFilter, type FlowRecord, type TopologyEdge, type TopologyNode } from "../types.ts";
+import { formatRuleReadable, isMITMFlow, normalizeExclude, normalizeFilter } from "../filter.ts";
 import type {
   Point2D,
   TopologyLayoutOptions,
@@ -35,8 +35,8 @@ import { planTopologyGrid } from "./topology-grid.ts";
 import { positionTopologyGrid } from "./topology-route-layout.ts";
 import { hasTopologyMITMUpstreamOutbound, topologyPolicyIdentity, topologyOutboundIdentity } from "./topology-flow-projection.ts";
 
-export { detectCommonLocalSuffix, isIpLiteral, stripLocalDnsSuffix } from "./local-suffix.ts";
-export { formatRuleCompact, formatRuleReadable } from "./filter.ts";
+export { detectCommonLocalSuffix, isIpLiteral, stripLocalDnsSuffix } from "../local-suffix.ts";
+export { formatRuleCompact, formatRuleReadable } from "../filter.ts";
 export {
   TOPOLOGY_COLUMNS,
   DEFAULT_TOPOLOGY_COLUMNS,

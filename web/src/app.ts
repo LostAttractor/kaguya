@@ -138,7 +138,7 @@ function ensureObserveMounted() {
   if (loadedView) return;
   const view = traffic
     ? import("./observe/traffic-map-view.tsx").then(({ default: TrafficMapView }) => ({ TrafficMapView }))
-    : import("./observe/topology-view.tsx").then(({ default: TopologyView }) => ({ TopologyView }));
+    : import("./observe/topology/topology-view.tsx").then(({ default: TopologyView }) => ({ TopologyView }));
   void view.then(loaded => {
     if (observeLoading !== loading) return;
     observeViews = { ...observeViews, ...loaded };

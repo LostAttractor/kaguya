@@ -1,4 +1,4 @@
-import { flowDomainLabel } from "./topology-flow-identity.ts";
+import { flowDomainLabel } from "./topology/topology-flow-identity.ts";
 import { bindTouchHold } from "./touch-hold.ts";
 import { flowEgressInterface, flowIngressInterface, isActiveFlow, isInboundFlow } from "./types.ts";
 import {
@@ -44,7 +44,7 @@ import {
 import { SegmentedControl } from "../primitives.tsx";
 import { bytes, rate } from "../traffic-data.ts";
 import { formatCountryBadge } from "../ui.ts";
-import { toggleExcludeFilterPatch, toggleFilterPatch } from "./topology-layout.ts";
+import { toggleExcludeFilterPatch, toggleFilterPatch } from "./topology/topology-layout.ts";
 import {
   createDeviceAddressMatcher,
   exactDomainFilter,

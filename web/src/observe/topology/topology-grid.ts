@@ -1,6 +1,6 @@
 import { groupTopologyRows } from "./topology-grouping.ts";
-import { stripLocalDnsSuffix } from "./local-suffix.ts";
-import { formatRuleReadable } from "./filter.ts";
+import { stripLocalDnsSuffix } from "../local-suffix.ts";
+import { formatRuleReadable } from "../filter.ts";
 import {
   SHRINK_COOLDOWN_TICKS,
   packTopologyGridCells,
@@ -10,7 +10,7 @@ import {
   type GeoShelfPlanState,
   type GeoShelfSlotState,
 } from "./topology-placement.ts";
-import type { TopologyNode, TopologyPort, TopologyResponse } from "./types.ts";
+import type { TopologyNode, TopologyPort, TopologyResponse } from "../types.ts";
 import type { EdgeSemantic, TopologyLayoutOptions, LayoutGroupFrame, LayoutNode, TopologyLayoutInput } from "./topology-layout-model.ts";
 import {
   CARD_HEIGHT_BASE,

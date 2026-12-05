@@ -1,4 +1,4 @@
-import { isIpLiteral } from "./local-suffix.ts";
+import { isIpLiteral } from "../local-suffix.ts";
 import { flowDestinationId, flowSourceId, topologyInboundGatewayId } from "./topology-flow-identity.ts";
 import {
   isInboundFlow,
@@ -7,8 +7,8 @@ import {
   type TopologyNode,
   type TopologyPort,
   type TopologyResponse,
-} from "./types.ts";
-import { formatDnatTranslation, formatRuleCompact, formatRuleReadable } from "./filter.ts";
+} from "../types.ts";
+import { formatDnatTranslation, formatRuleCompact, formatRuleReadable } from "../filter.ts";
 import { SHRINK_COOLDOWN_TICKS, type TopologyPlacementCache } from "./topology-placement.ts";
 import {
   type TopologyColumn,

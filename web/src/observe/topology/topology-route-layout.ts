@@ -1,5 +1,5 @@
 import { prunePlacementCache, stabilizeTopologyPlacement } from "./topology-placement.ts";
-import type { TopologyEdge, TopologyPort } from "./types.ts";
+import type { TopologyEdge, TopologyPort } from "../types.ts";
 import {
   type EdgeVisualStyle,
   MIN_CARD_CLEARANCE,

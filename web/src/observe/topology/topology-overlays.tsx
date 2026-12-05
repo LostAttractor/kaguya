@@ -1,7 +1,7 @@
 import { Badge } from "@cloudflare/kumo/components/badge";
 import { CopyIcon, EyeIcon, FunnelIcon, ProhibitIcon } from "@phosphor-icons/react";
-import { bytes, rate } from "../traffic-data.ts";
-import { floating } from "../ui.ts";
+import { bytes, rate } from "../../traffic-data.ts";
+import { floating } from "../../ui.ts";
 import { routeNames, type CardRoutes } from "./topology-card-routes.ts";
 import type { LayoutEdge, LayoutNode, LayoutTrunk, TopologyLayout } from "./topology-layout.ts";
 import type { ThemePalette } from "./topology-palette.ts";

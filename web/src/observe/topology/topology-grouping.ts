@@ -1,5 +1,5 @@
-import { detectCommonLocalSuffix, isIpLiteral } from "./local-suffix.ts";
-import type { TopologyEdge, TopologyNode } from "./types.ts";
+import { detectCommonLocalSuffix, isIpLiteral } from "../local-suffix.ts";
+import type { TopologyEdge, TopologyNode } from "../types.ts";
 import {
   DEFAULT_TOPOLOGY_COLUMNS,
   type TopologyColumn,

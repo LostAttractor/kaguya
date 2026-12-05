@@ -18,11 +18,11 @@ import type {
 } from "react";
 import countriesAtlas from "world-atlas/countries-110m.json";
 import { paintFlatBase, paintGlobeBase } from "./world-map-basemap.ts";
-import { bytes } from "../traffic-data.ts";
-import { floating } from "../ui.ts";
-import { trafficArcKey, trafficArcPeerCity, trafficArcPeerCountry } from "./types.ts";
-import type { GeoLocation, NodeGeo, ObserveGeoStat, ObserveGeoTarget, ObserveTopEntry, ObserveTrafficArc } from "./types.ts";
-import { useObserveThemeAndMotion } from "./ui-shared.ts";
+import { bytes } from "../../traffic-data.ts";
+import { floating } from "../../ui.ts";
+import { trafficArcKey, trafficArcPeerCity, trafficArcPeerCountry } from "../types.ts";
+import type { GeoLocation, NodeGeo, ObserveGeoStat, ObserveGeoTarget, ObserveTopEntry, ObserveTrafficArc } from "../types.ts";
+import { useObserveThemeAndMotion } from "../ui-shared.ts";
 import {
   GLOBE_MAX_ZOOM,
   GLOBE_MIN_ZOOM,

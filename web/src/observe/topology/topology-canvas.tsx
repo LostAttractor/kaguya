@@ -14,8 +14,8 @@ import {
 import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent, ReactNode } from "react";
 import { flushSync } from "react-dom";
-import { floating } from "../ui.ts";
-import { normalizeFilter } from "./filter.ts";
+import { floating } from "../../ui.ts";
+import { normalizeFilter } from "../filter.ts";
 import { collectCardRoutes } from "./topology-card-routes.ts";
 import { HubbleServiceCard, ZoneGroupFrameSvg } from "./topology-cards.tsx";
 import {
@@ -77,9 +77,9 @@ import {
 import { TopologyEdgeCanvas, type CardProxyInput } from "./topology-edge-canvas.tsx";
 import { TopologyPulseCanvas, type PulseRenderState } from "./topology-pulse-canvas.tsx";
 import { collectDatapathPulses, collectTopologyPulses, colorTopologyPulses } from "./topology-pulses.ts";
-import { bindTouchHold } from "./touch-hold.ts";
-import type { FlowFilter, FlowRecord, TopologyEdge, TopologyNode, TopologyStreamStatus } from "./types.ts";
-import { useObserveThemeAndMotion } from "./ui-shared.ts";
+import { bindTouchHold } from "../touch-hold.ts";
+import type { FlowFilter, FlowRecord, TopologyEdge, TopologyNode, TopologyStreamStatus } from "../types.ts";
+import { useObserveThemeAndMotion } from "../ui-shared.ts";
 
 function visibleFocusCenter(center: number, extent: number, start: number, end: number) {
   const half = Math.min(extent, Math.max(0, end - start)) / 2;

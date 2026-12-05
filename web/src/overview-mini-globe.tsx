@@ -13,7 +13,7 @@ import {
   type ReactNode,
 } from "react";
 import type { components } from "./api.generated.ts";
-import type { MapMode, WorldMapProps } from "./observe/world-map.tsx";
+import type { MapMode, WorldMapProps } from "./observe/map/world-map.tsx";
 import type { ObserveDrilldown, TrafficWindow } from "./types.ts";
 import { overviewObserveHref } from "./url-state.ts";
 import { cardTitle } from "./ui.ts";
@@ -21,7 +21,7 @@ import { cardTitle } from "./ui.ts";
 type ObserveStatsResponse = components["schemas"]["ObserveStatsResponse"];
 
 const LazyWorldMap = lazy<ComponentType<WorldMapProps>>(() =>
-  import("./observe/world-map.tsx").then(mod => ({ default: mod.WorldMap })),
+  import("./observe/map/world-map.tsx").then(mod => ({ default: mod.WorldMap })),
 );
 
 function mapPlaceholder(label?: string) {

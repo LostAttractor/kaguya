@@ -58,7 +58,7 @@ import {
   selectVisibleArcs,
   stableHashPhase,
   stepDampedAlpha,
-} from "../src/observe/world-map-data.ts";
+} from "../src/observe/map/world-map-data.ts";
 
 const require = createRequire(import.meta.url);
 const countriesAtlas: unknown = JSON.parse(
@@ -105,7 +105,7 @@ describe("observe-map: 3D Globe projection, elevated arcs, horizon occlusion & c
 
   it("aligns GPU markers with HUD positions and depth for tilted, rolled and polar views", async () => {
     const { Euler, Vector3 } = await import("three");
-    const { geoToVec3, setGlobeRotation } = await import("../src/observe/world-map-globe-coordinates.ts");
+    const { geoToVec3, setGlobeRotation } = await import("../src/observe/map/world-map-globe-coordinates.ts");
     for (const rotation of [[0, 0, 0], [-122, 25, 18], [179, -80, -32]] as const) {
       const euler = new Euler();
       setGlobeRotation(euler, rotation);

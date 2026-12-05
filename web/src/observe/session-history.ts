@@ -235,9 +235,9 @@ export class ObserveHistory {
   }
 
   putL7Detail(detail: L7ExchangeDetail) {
-    const id = detail.exchange?.id;
+    const id = detail.exchange.id;
     if (this.closed || !id) return;
-    if (this.l7Details.has(id)) this.l7Details.delete(id);
+    this.l7Details.delete(id);
     this.l7Details.set(id, detail);
     while (this.l7Details.size > MAX_IN_MEMORY_L7_DETAILS) {
       this.l7Details.delete(this.l7Details.keys().next().value!);

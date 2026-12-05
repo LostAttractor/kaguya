@@ -45,7 +45,7 @@ import {
   buildSeriesChartPoints,
   peakSeriesRate,
 } from "../src/traffic-data.ts";
-import { toggleExcludeFilterPatch } from "../src/observe/topology-layout.ts";
+import { toggleExcludeFilterPatch } from "../src/observe/topology/topology-layout.ts";
 import { flowWindowBytes } from "../src/observe/flow-samples.ts";
 import { withTabClosedFlows } from "../src/observe/session-stats.ts";
 import { ObserveHistory } from "../src/observe/session-history.ts";

@@ -24,7 +24,7 @@ import type {
 } from "./types.ts";
 
 export interface ObserveViews {
-  TopologyView?: typeof import("./topology-view.tsx").default;
+  TopologyView?: typeof import("./topology/topology-view.tsx").default;
   TrafficMapView?: typeof import("./traffic-map-view.tsx").default;
 }
 

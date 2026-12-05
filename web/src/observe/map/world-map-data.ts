@@ -1,7 +1,7 @@
 import { geoBounds, geoContains, geoDistance, geoInterpolate, geoNaturalEarth1, geoStream, type GeoPermissibleObjects } from "d3-geo";
 import { feature } from "topojson-client";
-import { geoCityKey, trafficArcKey, trafficArcPeerCity, trafficArcPeerCountry } from "./types.ts";
-import type { GeoLocation, NodeGeo, ObserveGeoStat, ObserveTopEntry, ObserveTrafficArc } from "./types.ts";
+import { geoCityKey, trafficArcKey, trafficArcPeerCity, trafficArcPeerCountry } from "../types.ts";
+import type { GeoLocation, NodeGeo, ObserveGeoStat, ObserveTopEntry, ObserveTrafficArc } from "../types.ts";
 
 /** Complete ISO 3166-1 numeric -> alpha-2 table covering Natural Earth 110m countries. */
 export const ISO_NUMERIC_TO_ALPHA2: Readonly<Record<string, string>> = {

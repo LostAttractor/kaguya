@@ -2,7 +2,7 @@ import { canMatchFlowLocally, createFlowMatcher, isErrorFlow, normalizeDeviceIde
 import { flowWindowBytes } from "./flow-samples.ts";
 import type { ObserveHistory } from "./session-history.ts";
 import { compareObserveTimes } from "./observe-time.ts";
-import { flowDomainLabel } from "./topology-flow-identity.ts";
+import { flowDomainLabel } from "./topology/topology-flow-identity.ts";
 import { flowDeviceIP, flowDeviceMAC, geoCityKey, isInboundFlow, trafficArcKey } from "./types.ts";
 import type { DNSQueryRecord, FlowFilter, FlowRecord, ObserveDNSSummary, ObserveGeoCityStat, ObserveGeoStat, ObserveStatsResponse, ObserveTopEntry, ObserveTrafficArc } from "./types.ts";
 
