@@ -541,7 +541,7 @@ func (d *pathRuntime) applyHealthCheckLocked(result checkResult, before pathView
 		answering = d.representativeLocked()
 	}
 	canonical := resultProbe(result, answering)
-	if previousHealthy && canonical == nil {
+	if previousHealthy && answering.Valid() && canonical == nil {
 		if answering != previous {
 			// The new representative has not answered yet: prove it at once.
 			d.checks.pending |= checkRequestVerification

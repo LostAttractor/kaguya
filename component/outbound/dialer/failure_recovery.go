@@ -36,7 +36,7 @@ func (d *pathRuntime) recoveryCheckInterval() time.Duration {
 func (d *pathRuntime) recoveryCheckPlan() (at time.Time, timeout time.Duration) {
 	d.mu.RLock()
 	defer d.mu.RUnlock()
-	if !d.checksConnectivity || !d.failures.failedBefore || d.health.phase != healthHealthy || !d.healthyLocked(d.sessionSnapshot()) {
+	if !d.checksConnectivity || !d.failures.failedBefore || d.health.phase != healthHealthy || !d.representativeLocked().Valid() || !d.healthyLocked(d.sessionSnapshot()) {
 		return
 	}
 	for member := range d.members {
@@ -68,6 +68,10 @@ func (d *pathRuntime) recoveryCheckPlan() (at time.Time, timeout time.Duration) 
 func (c *connectivityChecker) startRecoveryCheck(timeout time.Duration) {
 	c.d.mu.Lock()
 	network := c.d.representativeLocked()
+	if !network.Valid() {
+		c.d.mu.Unlock()
+		return
+	}
 	c.d.queueSelectionCheckLocked(network, time.Now().Add(timeout)).waiters++
 	c.d.mu.Unlock()
 	c.startSelectionChecks()

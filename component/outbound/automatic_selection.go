@@ -226,10 +226,10 @@ func (s *automaticSelection) scheduleLocked(cause *dialer.Dialer) (changed commi
 	if s.ctx.Err() != nil {
 		return changed, next
 	}
-	defer s.refreshDemandLocked()
 	if !s.ready {
 		return changed, next
 	}
+	defer s.refreshDemandLocked()
 	now := time.Now()
 	for index := range common.NetworkIndex(common.NetworkTypeCount) {
 		state := &s.networks[index]

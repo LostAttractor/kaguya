@@ -272,6 +272,8 @@ func (g *DialerGroup) selectLocked(networkType *common.NetworkType) (*dialer.Dia
 	if selected == nil || !selected.Usable(networkType) {
 		return nil, ErrNoAliveDialer
 	}
-	g.updateConnectionSelection(networkType, selected)
+	if !g.SelectsPerConnection() {
+		g.updateConnectionSelection(networkType, selected)
+	}
 	return selected, nil
 }
