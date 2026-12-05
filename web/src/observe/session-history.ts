@@ -1,8 +1,9 @@
+import { createDNSCorrelation } from "./dns-correlation.ts";
 import { activeHistoryScope, PREFIX, SCOPE_KEY, storageKeys } from "./history-scope.ts";
 import { readSamples, rememberCounters, type CounterSample } from "./flow-samples.ts";
-import { normalizeDeviceIdentity } from "./filter.ts";
+import { normalizeDeviceIdentity, normalizeIPAddress } from "./filter.ts";
 import { compareObserveTimes } from "./observe-time.ts";
-import { isActiveFlow, lastSeenFlow } from "./types.ts";
+import { flowEgressInterface, flowIngressInterface, isActiveFlow, isLocalOrigin, lastSeenFlow } from "./types.ts";
 import type { DNSQueryRecord, FlowDetailResponse, FlowRecord, L7Exchange, L7ExchangeDetail, ObserveStatsResponse, ObserveStreamEvent, StreamStatus, TopologyResponse } from "./types.ts";
 
 const CLEAR_KEY = PREFIX + "cleared-through";
@@ -253,35 +254,30 @@ export class ObserveHistory {
     const l7Exchanges = l7All.slice(-64).reverse();
 
     const targetDomain = (flow.domain || flow.sni || "").replace(/\.$/, "").toLowerCase();
-    const flowStartMs = Date.parse(flow.started_at);
-    const dnsAll: DNSQueryRecord[] = [];
-    for (const q of this.rows("dns")) {
-      const qTs = Date.parse(q.timestamp);
-      if (Number.isFinite(flowStartMs) && Number.isFinite(qTs) && qTs > flowStartMs + 5000) continue;
-      if (flow.mac && q.client_mac && flow.mac.toLowerCase() !== q.client_mac.toLowerCase()) continue;
-      if (flow.source_ip && q.client_ip && flow.source_ip !== q.client_ip) continue;
-      const matchesIP = Boolean(flow.dest_ip && q.answer_ips?.includes(flow.dest_ip));
-      const matchesDomain = Boolean(targetDomain && q.qname.replace(/\.$/, "").toLowerCase() === targetDomain);
-      if (!matchesIP && !matchesDomain) continue;
-      dnsAll.push(q);
-    }
-    const dnsQueries = dnsAll.slice(-8).reverse();
+    const dnsQueries = createDNSCorrelation(flow).merge([], this.rows("dns"));
 
+    const flowMAC = flow.mac ? normalizeDeviceIdentity(flow.mac) : "";
+    const flowSrcIP = flow.source_ip ? normalizeIPAddress(flow.source_ip) : "";
+    const flowDestIP = flow.dest_ip ? normalizeIPAddress(flow.dest_ip) : "";
     const relatedAll: FlowRecord[] = [];
     for (const cand of this.rows("flow")) {
       if (cand.id === flow.id) continue;
-      const sameClient = Boolean(
-        (flow.mac && cand.mac && flow.mac.toLowerCase() === cand.mac.toLowerCase()) ||
-        (flow.source_ip && cand.source_ip === flow.source_ip),
-      );
+      const candMAC = cand.mac ? normalizeDeviceIdentity(cand.mac) : "";
+      const sameClient = flowMAC && candMAC
+        ? flowMAC === candMAC
+        : Boolean(flowSrcIP && cand.source_ip && normalizeIPAddress(cand.source_ip) === flowSrcIP);
       if (!sameClient) continue;
       const candDomain = (cand.domain || cand.sni || "").replace(/\.$/, "").toLowerCase();
-      const sameDest = Boolean((targetDomain && candDomain === targetDomain) || (flow.dest_ip && cand.dest_ip === flow.dest_ip));
+      const sameDest = Boolean(
+        (targetDomain && candDomain === targetDomain) ||
+        (flowDestIP && cand.dest_ip && normalizeIPAddress(cand.dest_ip) === flowDestIP),
+      );
       if (!sameDest) continue;
       relatedAll.push(cand);
     }
     const relatedFlows = relatedAll.slice(-8).reverse();
     const dialTarget = flow.dial_target || l7Exchanges[0]?.upstream?.target;
+    const localOrigin = isLocalOrigin(flow);
     return {
       schema: 1,
       generation: flow.rule?.generation ?? 0,
@@ -292,14 +288,14 @@ export class ObserveHistory {
       related_flows: relatedFlows,
       network: {
         direction: flow.direction ?? "outbound",
-        in_interface: flow.ingress_interface || flow.interface,
-        ifindex: flow.ingress_ifindex || flow.ifindex,
+        in_interface: flowIngressInterface(flow) || undefined,
+        ifindex: flow.ingress_ifindex || (!localOrigin ? flow.ifindex : undefined),
         physinif: flow.physical_ifindex,
         bridge_port: flow.bridge_port,
         bridge_port_ifindex: flow.bridge_port_ifindex || flow.physical_ifindex,
         bridge_vlan: flow.bridge_vlan,
-        egress_interface: flow.egress_interface,
-        egress_ifindex: flow.egress_ifindex,
+        egress_interface: flowEgressInterface(flow) || undefined,
+        egress_ifindex: flow.egress_ifindex || (localOrigin ? flow.ifindex : undefined),
         nat_dest_ip: flow.nat_dest_ip,
         nat_dest_port: flow.nat_dest_port,
         mark: flow.mark,

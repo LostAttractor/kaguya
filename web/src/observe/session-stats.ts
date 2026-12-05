@@ -1,4 +1,4 @@
-import { canMatchFlowLocally, createFlowMatcher, isErrorFlow, normalizeDeviceIdentity, windowDurationMs } from "./filter.ts";
+import { canMatchFlowLocally, createDNSFlowScopeMatcher, createFlowMatcher, isErrorFlow, normalizeDeviceIdentity, windowDurationMs } from "./filter.ts";
 import { flowWindowBytes } from "./flow-samples.ts";
 import type { ObserveHistory } from "./session-history.ts";
 import { compareObserveTimes } from "./observe-time.ts";
@@ -29,8 +29,8 @@ function flowRuleSelector(flow: FlowRecord): FlowFilter["rule"] {
 
 function summarizeTabDNS(rows: readonly DNSQueryRecord[]): ObserveDNSSummary | undefined {
   if (!rows.length) return undefined;
-  const byRcode: Record<string, number> = {};
-  const byUpstream: Record<string, number> = {};
+  const byRcode: Record<string, number> = Object.create(null);
+  const byUpstream: Record<string, number> = Object.create(null);
   const latencies: number[] = [];
   let errors = 0;
   let cacheHits = 0;
@@ -48,14 +48,16 @@ function summarizeTabDNS(rows: readonly DNSQueryRecord[]): ObserveDNSSummary | u
   }
   latencies.sort((a, b) => a - b);
   const p95 = latencies.length ? latencies[Math.floor((latencies.length - 1) * 0.95)]! : 0;
+  const rcodeOut = Object.keys(byRcode).length ? { ...byRcode } : undefined;
+  const upstreamOut = Object.keys(byUpstream).length ? { ...byUpstream } : undefined;
   return {
     queries: rows.length,
     errors,
     cache_hits: cacheHits,
     avg_ms: latencies.length ? totalMs / latencies.length : 0,
     p95_ms: p95,
-    by_rcode: Object.keys(byRcode).length ? byRcode : undefined,
-    by_upstream: Object.keys(byUpstream).length ? byUpstream : undefined,
+    by_rcode: rcodeOut,
+    by_upstream: upstreamOut,
   };
 }
 
@@ -80,8 +82,9 @@ export function withTabClosedFlows(
   }
   const tabDNS: DNSQueryRecord[] = [];
   if (!server.dns || server.dns.queries === 0) {
+    const matchesDNS = createDNSFlowScopeMatcher(scope);
     for (const q of history.rows("dns")) {
-      if (compareObserveTimes(q.timestamp, to) <= 0 && (!from || compareObserveTimes(q.timestamp, from) >= 0)) {
+      if (compareObserveTimes(q.timestamp, to) <= 0 && (!from || compareObserveTimes(q.timestamp, from) >= 0) && matchesDNS(q)) {
         tabDNS.push(q);
       }
     }
@@ -96,6 +99,7 @@ export function withTabClosedFlows(
       result.summary.dns_queries = dnsSummary.queries;
       result.summary.dns_errors = dnsSummary.errors;
       result.summary.dns_cache_hits = dnsSummary.cache_hits;
+      result.summary.avg_dns_ms = dnsSummary.avg_ms;
     }
   }
   if (!closed.length) return result;

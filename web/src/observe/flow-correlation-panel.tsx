@@ -69,7 +69,7 @@ export function FlowCorrelationPanel({
   const egressIndex = network?.egress_ifindex || effectiveFlow?.egress_ifindex || (effectiveFlow && isLocalOrigin(effectiveFlow) && effectiveFlow.ifindex);
   const translation = effectiveFlow && formatDnatTranslation(effectiveFlow);
   const keylog = detail?.keylog;
-  const canExport = detail ? keylog?.available : effectiveFlow?.has_keylog;
+  const canExport = detail?.keylog ? detail.keylog.available : effectiveFlow?.has_keylog;
   const relatedFlows = detail?.related_flows ?? [];
   const destIP = effectiveFlow?.dest_ip ?? "";
 

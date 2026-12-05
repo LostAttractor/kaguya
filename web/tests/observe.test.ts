@@ -2806,3 +2806,45 @@ test("clearL7 clears buffered and persisted L7 history, selected L7/DNS rows sur
   store.destroy();
   history.close();
 });
+
+test("local filter aligns min_bytes, min_duration_ms, close_reasons, empty rule, asn 0, and DNS protocol case", () => {
+  const norm = normalizeFilter({
+    min_bytes: 1024.9,
+    min_duration_ms: 500.4,
+    close_reasons: ["UDP_Timeout"],
+    exclude: { close_reasons: ["RST"] },
+    rule: { generation: 0, policy: "" },
+  });
+  assert.equal(norm.min_bytes, 1024);
+  assert.equal(norm.min_duration_ms, 500);
+  assert.deepEqual(norm.close_reasons, ["udp_timeout"]);
+  assert.deepEqual(norm.exclude?.close_reasons, ["rst"]);
+  assert.equal(norm.rule, undefined, "empty rule selector must normalize away");
+
+  const baseFlow = makeFlow({
+    state: "closed",
+    closed_at: "2026-11-21T05:00:02Z",
+    duration_ms: 2000,
+    upload_bytes: 600,
+    download_bytes: 500,
+    close_reason: "udp_timeout",
+    dest_geo: { asn: 0 },
+  });
+  assert.equal(createFlowMatcher({ min_bytes: 1000, min_duration_ms: 1500, close_reasons: ["udp_timeout"] })(baseFlow), true);
+  assert.equal(createFlowMatcher({ min_bytes: 1200 })(baseFlow), false);
+  assert.equal(createFlowMatcher({ min_duration_ms: 2500 })(baseFlow), false);
+  assert.equal(createFlowMatcher({ exclude: { close_reasons: ["UDP_TIMEOUT"] } })(baseFlow), false);
+  assert.equal(createFlowMatcher({ asns: [0] })(baseFlow), true);
+  assert.equal(createFlowMatcher({ exclude: { asns: [0] } })(baseFlow), false);
+
+  const dns: DNSQueryRecord = {
+    id: "d1",
+    timestamp: "2026-11-21T05:00:00Z",
+    duration_ms: 2,
+    protocol: "UDP" as DNSQueryRecord["protocol"],
+    qname: "example.com",
+    qtype: "A",
+    rcode: "NOERROR",
+  };
+  assert.equal(matchesDNSQuery(dns, normalizeDNSFilter({ protocol: "udp" })), true);
+});

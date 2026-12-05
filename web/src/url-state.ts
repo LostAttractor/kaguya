@@ -209,6 +209,8 @@ function normalizeExcludeDims(raw?: FlowFilterExclude): FlowFilterExclude | unde
   if (asns) out.asns = asns;
   const l7Protocols = parseEnumList<FlowL7Protocol>(raw.l7_protocols ?? [], VALID_L7_PROTOCOLS);
   if (l7Protocols) out.l7_protocols = l7Protocols;
+  const closeReasons = dedupeStrings(raw.close_reasons?.map(v => v.toLowerCase()));
+  if (closeReasons) out.close_reasons = closeReasons;
   const directions = parseEnumList<"outbound" | "inbound">(raw.directions ?? [], VALID_DIRECTIONS);
   if (directions) out.directions = directions;
   const ingressIfaces = dedupeStrings(raw.ingress_interfaces);
@@ -233,6 +235,12 @@ function normalizeExcludeDims(raw?: FlowFilterExclude): FlowFilterExclude | unde
 function normalizeObserveFilter(filter: FlowFilter): FlowFilter {
   const out: FlowFilter = normalizeExcludeDims(filter) ?? {};
   if (filter.active_only) out.active_only = true;
+  if (typeof filter.min_bytes === "number" && Number.isFinite(filter.min_bytes) && filter.min_bytes > 0) {
+    out.min_bytes = Math.trunc(filter.min_bytes);
+  }
+  if (typeof filter.min_duration_ms === "number" && Number.isFinite(filter.min_duration_ms) && filter.min_duration_ms > 0) {
+    out.min_duration_ms = Math.trunc(filter.min_duration_ms);
+  }
   const [expr, ...extraExpressions] = predicateRules(filter);
   if (expr) out.expr = expr;
   if (extraExpressions.length) out.expressions = extraExpressions;
@@ -278,10 +286,13 @@ export function encodeObserveParams(
   appendAll(params, "cc", filter.countries);
   appendAll(params, "asn", filter.asns);
   appendAll(params, "l7", filter.l7_protocols);
+  appendAll(params, "close", filter.close_reasons);
   appendAll(params, "dir", filter.directions);
   appendAll(params, "in", filter.ingress_interfaces);
   appendAll(params, "bport", filter.bridge_ports);
   appendAll(params, "egress", filter.egress_interfaces);
+  if (filter.min_bytes !== undefined && filter.min_bytes > 0) params.set("min_bytes", String(filter.min_bytes));
+  if (filter.min_duration_ms !== undefined && filter.min_duration_ms > 0) params.set("min_dur", String(filter.min_duration_ms));
   if (filter.active_only) params.set("active", "1");
   if (filter.mitm_only) params.set("mitm", "1");
   if (typeof filter.has_domain === "boolean") params.set("has_dom", filter.has_domain ? "1" : "0");
@@ -315,6 +326,7 @@ export function encodeObserveParams(
     appendAll(params, "x_cc", ex.countries);
     appendAll(params, "x_asn", ex.asns);
     appendAll(params, "x_l7", ex.l7_protocols);
+    appendAll(params, "x_close", ex.close_reasons);
     appendAll(params, "x_dir", ex.directions);
     appendAll(params, "x_in", ex.ingress_interfaces);
     appendAll(params, "x_bport", ex.bridge_ports);
@@ -408,6 +420,8 @@ export function decodeObserveParams(
   if (asns) rawFilter.asns = asns;
   const l7Protocols = parseEnumList<FlowL7Protocol>(params.getAll("l7"), VALID_L7_PROTOCOLS);
   if (l7Protocols) rawFilter.l7_protocols = l7Protocols;
+  const closeReasons = dedupeStrings(params.getAll("close").map(v => v.toLowerCase()));
+  if (closeReasons) rawFilter.close_reasons = closeReasons;
   const directions = parseEnumList<"outbound" | "inbound">(params.getAll("dir"), VALID_DIRECTIONS);
   if (directions) rawFilter.directions = directions;
   const ingressIfaces = dedupeStrings(params.getAll("in"));
@@ -416,6 +430,10 @@ export function decodeObserveParams(
   if (bridgePorts) rawFilter.bridge_ports = bridgePorts;
   const egressIfaces = dedupeStrings(params.getAll("egress"));
   if (egressIfaces) rawFilter.egress_interfaces = egressIfaces;
+  const minBytes = parseStrictInts(params.getAll("min_bytes"), 1, Number.MAX_SAFE_INTEGER)?.[0];
+  if (minBytes !== undefined) rawFilter.min_bytes = minBytes;
+  const minDurationMs = parseStrictInts(params.getAll("min_dur"), 1, Number.MAX_SAFE_INTEGER)?.[0];
+  if (minDurationMs !== undefined) rawFilter.min_duration_ms = minDurationMs;
   if (parseOptionalBool(params.get("active")) === true) rawFilter.active_only = true;
   if (parseOptionalBool(params.get("mitm")) === true) rawFilter.mitm_only = true;
   const hasDomain = parseOptionalBool(params.get("has_dom"));
@@ -474,6 +492,8 @@ export function decodeObserveParams(
   if (xAsns) rawExclude.asns = xAsns;
   const xL7Protocols = parseEnumList<FlowL7Protocol>(params.getAll("x_l7"), VALID_L7_PROTOCOLS);
   if (xL7Protocols) rawExclude.l7_protocols = xL7Protocols;
+  const xCloseReasons = dedupeStrings(params.getAll("x_close").map(v => v.toLowerCase()));
+  if (xCloseReasons) rawExclude.close_reasons = xCloseReasons;
   const xDirections = parseEnumList<"outbound" | "inbound">(params.getAll("x_dir"), VALID_DIRECTIONS);
   if (xDirections) rawExclude.directions = xDirections;
   const xIngressIfaces = dedupeStrings(params.getAll("x_in"));

@@ -56,6 +56,7 @@ export type ArrayFilterField =
   | "countries"
   | "asns"
   | "l7_protocols"
+  | "close_reasons"
   | "directions"
   | "ingress_interfaces"
   | "bridge_ports"
@@ -90,6 +91,7 @@ const EXCLUDE_COMPATIBLE_FIELDS = new Set<string>([
   "countries",
   "asns",
   "l7_protocols",
+  "close_reasons",
   "directions",
   "ingress_interfaces",
   "bridge_ports",
@@ -118,10 +120,13 @@ const fieldLabels: Record<string, string> = {
   countries: "country",
   asns: "asn",
   l7_protocols: "l7",
+  close_reasons: "close",
   directions: "direction",
   ingress_interfaces: "in",
   bridge_ports: "bridge_port",
   egress_interfaces: "egress",
+  min_bytes: "min_bytes",
+  min_duration_ms: "min_duration_ms",
   active_only: "active",
   mitm_only: "mitm",
   has_domain: "domain",
@@ -258,6 +263,8 @@ export function normalizeExclude(raw?: FlowFilterExclude): FlowFilterExclude | u
   if (asns) out.asns = asns;
   const l7Protocols = dedupeStrings(raw.l7_protocols) as FlowFilterExclude["l7_protocols"];
   if (l7Protocols) out.l7_protocols = l7Protocols;
+  const closeReasons = dedupeStrings(raw.close_reasons?.map(v => v.toLowerCase()));
+  if (closeReasons) out.close_reasons = closeReasons;
   const directions = dedupeStrings(raw.directions?.map(v => v.toLowerCase())) as FlowFilterExclude["directions"];
   if (directions) out.directions = directions;
   const ingressIfaces = dedupeStrings(raw.ingress_interfaces);
@@ -284,17 +291,26 @@ export function normalizeRuleSelector(raw: unknown): FlowFilter["rule"] {
   const { generation, policy, id, expression } = raw as Partial<NonNullable<FlowFilter["rule"]>>;
   if (typeof generation !== "number" || !Number.isInteger(generation) ||
       generation < 0 || generation > 0xffffffff || typeof policy !== "string") return undefined;
+  const normId = typeof id === "string" && id ? id : undefined;
+  const normExpr = typeof expression === "string" && expression ? expression : undefined;
+  if (generation === 0 && !policy && !normId && !normExpr) return undefined;
   return {
     generation,
     policy,
-    ...(typeof id === "string" && id ? { id } : {}),
-    ...(typeof expression === "string" && expression ? { expression } : {}),
+    ...(normId ? { id: normId } : {}),
+    ...(normExpr ? { expression: normExpr } : {}),
   };
 }
 
 export function normalizeFilter(filter: FlowFilter): FlowFilter {
   const out: FlowFilter = normalizeExclude(filter) ?? {};
   if (filter.active_only) out.active_only = true;
+  if (typeof filter.min_bytes === "number" && Number.isFinite(filter.min_bytes) && filter.min_bytes > 0) {
+    out.min_bytes = Math.floor(filter.min_bytes);
+  }
+  if (typeof filter.min_duration_ms === "number" && Number.isFinite(filter.min_duration_ms) && filter.min_duration_ms > 0) {
+    out.min_duration_ms = Math.floor(filter.min_duration_ms);
+  }
   const [expr, ...expressions] = predicateRules(filter);
   if (expr) out.expr = expr;
   if (expressions.length) out.expressions = expressions;
@@ -426,7 +442,7 @@ export function matchesDNSQuery(query: DNSQueryRecord, rawFilter: DNSFilter, ser
   if (filter.mac && normalizeDeviceIdentity(query.client_mac ?? "") !== filter.mac) return false;
   if (filter.rcode && query.rcode.toUpperCase() !== filter.rcode) return false;
   if (filter.qtype && query.qtype.toUpperCase() !== filter.qtype) return false;
-  if (filter.protocol && query.protocol !== filter.protocol) return false;
+  if (filter.protocol && query.protocol.toLowerCase() !== filter.protocol.toLowerCase()) return false;
   if (filter.upstream && !(query.upstream ?? "").toLowerCase().includes(filter.upstream.toLowerCase())) {
     return false;
   }
@@ -628,6 +644,7 @@ interface CompiledFlowDims {
   countries: ReadonlySet<string> | null;
   asns: ReadonlySet<number> | null;
   l7Protocols: ReadonlySet<string> | null;
+  closeReasons: ReadonlySet<string> | null;
   directions: ReadonlySet<string> | null;
   ingressInterfaces: ReadonlySet<string> | null;
   bridgePorts: ReadonlySet<string> | null;
@@ -659,6 +676,7 @@ function compileFlowDims(raw: FlowFilterExclude): CompiledFlowDims {
   const countries = toLowerSet(raw.countries);
   const asns = raw.asns?.length ? new Set(raw.asns) : null;
   const l7Protocols = toLowerSet(raw.l7_protocols);
+  const closeReasons = toLowerSet(raw.close_reasons);
   const directions = toLowerSet(raw.directions);
   const ingressInterfaces = toLowerSet(raw.ingress_interfaces);
   const bridgePorts = toLowerSet(raw.bridge_ports);
@@ -687,6 +705,7 @@ function compileFlowDims(raw: FlowFilterExclude): CompiledFlowDims {
     !countries &&
     !asns &&
     !l7Protocols &&
+    !closeReasons &&
     !directions &&
     !ingressInterfaces &&
     !bridgePorts &&
@@ -717,6 +736,7 @@ function compileFlowDims(raw: FlowFilterExclude): CompiledFlowDims {
     countries,
     asns,
     l7Protocols,
+    closeReasons,
     directions,
     ingressInterfaces,
     bridgePorts,
@@ -811,8 +831,9 @@ function matchAllDims(flow: FlowRecord, d: CompiledFlowDims): boolean {
   }
   if (!matchesSetCI(d.processes, flow.process_name)) return false;
   if (!matchesSetCI(d.countries, flow.dest_geo?.country_code)) return false;
-  if (d.asns && (!flow.dest_geo?.asn || !d.asns.has(flow.dest_geo.asn))) return false;
+  if (d.asns && (flow.dest_geo?.asn === undefined || !d.asns.has(flow.dest_geo.asn))) return false;
   if (!matchesSetCI(d.l7Protocols, flow.l7_protocol)) return false;
+  if (!matchesSetCI(d.closeReasons, flow.close_reason)) return false;
   if (d.directions && !d.directions.has(isInboundFlow(flow) ? "inbound" : "outbound")) return false;
   if (d.ingressInterfaces && !matchesSetCI(d.ingressInterfaces, flowIngressInterface(flow))) return false;
   if (d.bridgePorts && !matchesSetCI(d.bridgePorts, flow.bridge_port)) return false;
@@ -862,8 +883,9 @@ function matchAnyDim(flow: FlowRecord, d: CompiledFlowDims): boolean {
   }
   if (d.processes && matchesSetCI(d.processes, flow.process_name)) return true;
   if (d.countries && matchesSetCI(d.countries, flow.dest_geo?.country_code)) return true;
-  if (d.asns && flow.dest_geo?.asn && d.asns.has(flow.dest_geo.asn)) return true;
+  if (d.asns && flow.dest_geo?.asn !== undefined && d.asns.has(flow.dest_geo.asn)) return true;
   if (d.l7Protocols && matchesSetCI(d.l7Protocols, flow.l7_protocol)) return true;
+  if (d.closeReasons && matchesSetCI(d.closeReasons, flow.close_reason)) return true;
   if (d.directions?.has(isInboundFlow(flow) ? "inbound" : "outbound")) return true;
   if (d.ingressInterfaces && matchesSetCI(d.ingressInterfaces, flowIngressInterface(flow))) return true;
   if (d.bridgePorts && matchesSetCI(d.bridgePorts, flow.bridge_port)) return true;
@@ -888,6 +910,8 @@ function matchesRule(flow: FlowRecord, selector: NonNullable<FlowFilter["rule"]>
 export function createFlowMatcher(rawFilter: FlowFilter, now = Date.now): (flow: FlowRecord) => boolean {
   const filter = normalizeFilter(rawFilter);
   const activeOnly = Boolean(filter.active_only);
+  const minBytes = filter.min_bytes ?? 0;
+  const minDurationMs = filter.min_duration_ms ?? 0;
   const includeDims = compileFlowDims(filter);
   const excludeDims = filter.exclude ? compileFlowDims(filter.exclude) : null;
   const excludedPaths = filter.exclude_paths?.map(compileFlowDims);
@@ -898,6 +922,8 @@ export function createFlowMatcher(rawFilter: FlowFilter, now = Date.now): (flow:
 
   if (
     !activeOnly &&
+    minBytes <= 0 &&
+    minDurationMs <= 0 &&
     includeDims.empty &&
     (!excludeDims || excludeDims.empty) &&
     !excludedPaths?.length &&
@@ -911,6 +937,15 @@ export function createFlowMatcher(rawFilter: FlowFilter, now = Date.now): (flow:
 
   return (flow: FlowRecord): boolean => {
     if (activeOnly && !isActiveFlow(flow)) return false;
+    if (minBytes > 0 && (flow.upload_bytes ?? 0) + (flow.download_bytes ?? 0) < minBytes) return false;
+    if (minDurationMs > 0) {
+      let dur = flow.duration_ms ?? 0;
+      if (isActiveFlow(flow) && flow.started_at) {
+        const start = Date.parse(flow.started_at);
+        if (Number.isFinite(start)) dur = Math.max(dur, now() - start);
+      }
+      if (dur < minDurationMs) return false;
+    }
     if (!includeDims.empty && !matchAllDims(flow, includeDims)) return false;
     if (excludeDims && !excludeDims.empty && matchAnyDim(flow, excludeDims)) return false;
     if (excludedPaths?.some(path => matchAllDims(flow, path))) return false;
@@ -928,6 +963,66 @@ export function createFlowMatcher(rawFilter: FlowFilter, now = Date.now): (flow:
 
 export function matchesFlow(flow: FlowRecord, rawFilter: FlowFilter): boolean {
   return createFlowMatcher(rawFilter)(flow);
+}
+
+function dnsMatchesDomainMatchers(q: DNSQueryRecord, matchers: readonly DomainMatcherFn[]): boolean {
+  for (const m of matchers) {
+    if (m(q.qname)) return true;
+    if (q.cnames?.some(cname => m(cname))) return true;
+  }
+  return false;
+}
+
+function hasNonDNSPathDims(d: CompiledFlowDims): boolean {
+  return Boolean(
+    d.verdicts || d.datapaths || d.protocols || d.outbounds || d.effectiveOutbounds || d.nodes ||
+    d.destIPs || d.ports || d.destPorts || d.processes || d.countries || d.asns ||
+    d.l7Protocols || d.closeReasons || d.searches.length || d.directions ||
+    d.ingressInterfaces || d.bridgePorts || d.egressInterfaces ||
+    d.hasDomain !== undefined || d.hasError !== undefined || d.hasKeylog !== undefined ||
+    d.mitmOnly || d.rule,
+  );
+}
+
+/** Match DNS records against the DNS-expressible dimensions of a FlowFilter (parity with backend dnsMatchesFlowFilterScope). */
+export function createDNSFlowScopeMatcher(rawFilter: FlowFilter): (q: DNSQueryRecord) => boolean {
+  const filter = normalizeFilter(rawFilter);
+  const inc = compileFlowDims(filter);
+  const exc = filter.exclude ? compileFlowDims(filter.exclude) : null;
+  const excPaths = filter.exclude_paths?.map(compileFlowDims).filter(d => !d.empty && !hasNonDNSPathDims(d));
+  const hasInc = Boolean(inc.macs || inc.devices || inc.sourceIPs || inc.hasMAC !== undefined || inc.domainMatchers);
+  const hasExc = Boolean(exc && (exc.macs || exc.devices || exc.sourceIPs || exc.hasMAC !== undefined || exc.domainMatchers));
+  if (!hasInc && !hasExc && !excPaths?.length) return () => true;
+
+  const matchAllDNS = (q: DNSQueryRecord, d: CompiledFlowDims): boolean => {
+    if (d.macs) {
+      const normMac = q.client_mac ? normalizeDeviceIdentity(q.client_mac) : "";
+      if (!normMac || !d.macs.has(normMac)) return false;
+    }
+    if (d.devices && !d.devices(q.client_mac, q.client_ip)) return false;
+    if (d.sourceIPs && !d.sourceIPs(q.client_ip)) return false;
+    if (d.hasMAC !== undefined && Boolean(q.client_mac) !== d.hasMAC) return false;
+    if (d.domainMatchers && !dnsMatchesDomainMatchers(q, d.domainMatchers)) return false;
+    return true;
+  };
+  const matchAnyDNS = (q: DNSQueryRecord, d: CompiledFlowDims): boolean => {
+    if (d.macs) {
+      const normMac = q.client_mac ? normalizeDeviceIdentity(q.client_mac) : "";
+      if (normMac && d.macs.has(normMac)) return true;
+    }
+    if (d.devices?.(q.client_mac, q.client_ip)) return true;
+    if (d.sourceIPs?.(q.client_ip)) return true;
+    if (d.hasMAC !== undefined && Boolean(q.client_mac) === d.hasMAC) return true;
+    if (d.domainMatchers && dnsMatchesDomainMatchers(q, d.domainMatchers)) return true;
+    return false;
+  };
+
+  return (q: DNSQueryRecord): boolean => {
+    if (hasInc && !matchAllDNS(q, inc)) return false;
+    if (hasExc && exc && matchAnyDNS(q, exc)) return false;
+    if (excPaths?.some(path => matchAllDNS(q, path))) return false;
+    return true;
+  };
 }
 
 export function filterToChips(rawFilter: FlowFilter): FilterChip[] {
@@ -951,6 +1046,7 @@ export function filterToChips(rawFilter: FlowFilter): FilterChip[] {
     "countries",
     "asns",
     "l7_protocols",
+    "close_reasons",
     "directions",
     "ingress_interfaces",
     "bridge_ports",
@@ -1043,6 +1139,26 @@ export function filterToChips(rawFilter: FlowFilter): FilterChip[] {
       label: filter.has_keylog ? "keylog:present" : "keylog:missing",
       negated: false,
       invertible: true,
+    });
+  }
+  if (filter.min_bytes !== undefined && filter.min_bytes > 0) {
+    chips.push({
+      id: `min_bytes:${filter.min_bytes}`,
+      field: "min_bytes",
+      value: filter.min_bytes,
+      label: `min_bytes:${filter.min_bytes}`,
+      negated: false,
+      invertible: false,
+    });
+  }
+  if (filter.min_duration_ms !== undefined && filter.min_duration_ms > 0) {
+    chips.push({
+      id: `min_duration_ms:${filter.min_duration_ms}`,
+      field: "min_duration_ms",
+      value: filter.min_duration_ms,
+      label: `min_duration:${filter.min_duration_ms}ms`,
+      negated: false,
+      invertible: false,
     });
   }
   for (const search of searchRules(filter)) {
