@@ -337,9 +337,10 @@ func (c *ControlPlane) initializeUDP(ctx context.Context, slot *udpWriteSlot, ue
 
 	// A failed setup discards the packets buffered for sniffing and the
 	// current one; execute does not see them.
+	buffered := false
 	discard := func(drop *netproxy.Drop) {
 		n := len(pending.packets)
-		if dst != ue.firstDst {
+		if !buffered {
 			n++
 		}
 		drop.Add(uint64(n))
@@ -350,13 +351,15 @@ func (c *ControlPlane) initializeUDP(ctx context.Context, slot *udpWriteSlot, ue
 	}
 
 	// Only the first destination participates in sniffing. A different
-	// destination completes initialization with the information already known.
-	var domain string
-	if dst == ue.firstDst {
+	// destination or a full setup buffer completes initialization with the
+	// information already known.
+	domain := ue.domain
+	if dst == ue.firstDst && len(pending.packets) < maxUDPSetupPackets {
 		if !pending.appendPacket(packet) {
 			dropUploadMemory.Add(1)
 			return nil
 		}
+		buffered = true
 		domain, ue.isQUIC, err = pending.sniffer.SniffUdp()
 		if err != nil && !sniffing.IsSniffingError(err) {
 			pending.observedAt = time.Time{}
@@ -364,7 +367,8 @@ func (c *ControlPlane) initializeUDP(ctx context.Context, slot *udpWriteSlot, ue
 			p.removeInBackgroundLocked(src, ue)
 			return failed(err)
 		}
-		if pending.sniffer.NeedMore() {
+		ue.domain = domain
+		if pending.sniffer.NeedMore() && len(pending.packets) < maxUDPSetupPackets {
 			// Wait for the sniffed name, which selects the evidence the
 			// activity renews.
 			pending.observedAt = observedAt
@@ -373,7 +377,7 @@ func (c *ControlPlane) initializeUDP(ctx context.Context, slot *udpWriteSlot, ue
 	}
 	// Buffering for sniffing is cheap; routing and dialing may wait.
 	if !slot.beginSlow() {
-		if dst != ue.firstDst {
+		if !buffered {
 			dropSetupCapacity.Add(1)
 		} else {
 			// The packet stays buffered; the source's next one retries.
@@ -556,7 +560,7 @@ func (c *ControlPlane) initializeUDP(ctx context.Context, slot *udpWriteSlot, ue
 	if err := c.replayUDP(ctx, slot, ue, src, pending); err != nil || ue.IsClosed() {
 		return err
 	}
-	if dst != ue.firstDst {
+	if !buffered {
 		if err := c.writeUDPPacket(ctx, slot, ue, src, dst, packet); err != nil || ue.IsClosed() {
 			return err
 		}

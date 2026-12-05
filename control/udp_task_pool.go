@@ -185,6 +185,7 @@ func (p *udpTaskPool) emitPacket(packet *udpPacket, work udpPacketWork) bool {
 		q.key = key
 		p.queues[key] = q
 		p.enqueue(q)
+		p.ready.Signal()
 	}
 	if q.tail == nil {
 		q.head = task
@@ -202,7 +203,6 @@ func (p *udpTaskPool) emitPacket(packet *udpPacket, work udpPacketWork) bool {
 		p.slots = append(p.slots, slot)
 		p.workersDone.Go(func() { p.run(slot) })
 	}
-	p.ready.Signal()
 	p.mu.Unlock()
 	return true
 }

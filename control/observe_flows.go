@@ -23,11 +23,7 @@ func redactObserveError(err error) string {
 	if err == nil {
 		return ""
 	}
-	msg := strings.TrimSpace(resource.RedactError(err).Error())
-	if len(msg) > maxObserveErrorLen {
-		msg = msg[:maxObserveErrorLen] + "..."
-	}
-	return msg
+	return trimStreamString(strings.TrimSpace(resource.RedactError(err).Error()), maxObserveErrorLen)
 }
 
 func (h *ObserveHub) ensureFlowIdentity(flow *api.FlowRecord) {
@@ -159,13 +155,11 @@ func (h *ObserveHub) SetFlowDialTarget(flowID uint64, target string) {
 	}
 	h.flowsMu.Lock()
 	if entry, ok := h.activeByID[flowID]; ok {
-		h.dialTargets[flowID] = target
 		if entry.flow.DialTarget != target {
 			entry.flow.DialTarget = target
 			h.flowRevision.Add(1)
 		}
 	} else if slot, ok := h.historySlotLocked(flowID); ok {
-		h.dialTargets[flowID] = target
 		if h.history[slot].DialTarget != target {
 			cp := *h.history[slot]
 			cp.DialTarget = target
@@ -213,6 +207,9 @@ func (h *ObserveHub) openTrackedUserspaceFlow(in api.FlowRecord, session *time.T
 		h.flowRevision.Add(1)
 		h.flowsMu.Unlock()
 		h.Aggregator.RecordFlowOpen(&flow)
+		if flow.UploadBytes > 0 || flow.DownloadBytes > 0 {
+			h.Aggregator.RecordFlowDelta(&flow, flow.UploadBytes, flow.DownloadBytes)
+		}
 		h.publishFlowEvent("flow_open", &flow)
 		return flow.FlowID
 	}
@@ -535,6 +532,9 @@ func (h *ObserveHub) RecordKernelFlowEvent(in ObserveKernelFlowInput) {
 		h.flowRevision.Add(1)
 		h.flowsMu.Unlock()
 		h.Aggregator.RecordFlowOpen(&flow)
+		if flow.UploadBytes > 0 || flow.DownloadBytes > 0 {
+			h.Aggregator.RecordFlowDelta(&flow, flow.UploadBytes, flow.DownloadBytes)
+		}
 		h.publishFlowEvent("flow_open", &flow)
 
 	case ObserveKernelFlowOpen:
@@ -556,6 +556,9 @@ func (h *ObserveHub) RecordKernelFlowEvent(in ObserveKernelFlowInput) {
 			h.publishFlowEvent("flow_close", evicted)
 		}
 		h.Aggregator.RecordFlowOpen(&flow)
+		if flow.UploadBytes > 0 || flow.DownloadBytes > 0 {
+			h.Aggregator.RecordFlowDelta(&flow, flow.UploadBytes, flow.DownloadBytes)
+		}
 		h.publishFlowEvent("flow_open", &flow)
 		h.requestActiveFlowMAC(&flow)
 
@@ -749,13 +752,8 @@ func (h *ObserveHub) recordL7Exchange(in ObserveL7RecordInput) {
 				if f.NodeName == "" && ex.Upstream.Dialer != "" {
 					f.NodeName = ex.Upstream.Dialer
 				}
-				if ex.Upstream.Target != "" {
-					if f.DialTarget == "" {
-						f.DialTarget = ex.Upstream.Target
-					}
-					if h.dialTargets[ex.FlowID] == "" {
-						h.dialTargets[ex.FlowID] = ex.Upstream.Target
-					}
+				if ex.Upstream.Target != "" && f.DialTarget == "" {
+					f.DialTarget = ex.Upstream.Target
 				}
 			}
 		}
@@ -831,11 +829,6 @@ func (h *ObserveHub) ClearFlows(ctx context.Context) (api.FlowClearResponse, err
 	h.flowsMu.Lock()
 	clearedFlows = h.histCount
 	if h.histCap > 0 {
-		for flowID := range h.historySlotByID {
-			if _, active := h.activeByID[flowID]; !active {
-				delete(h.dialTargets, flowID)
-			}
-		}
 		clear(h.history)
 		clear(h.historySlotByID)
 		h.histHead = 0
@@ -957,9 +950,6 @@ func (h *ObserveHub) pushHistoryLocked(rec *api.FlowRecord) {
 	rec.CompletionSeq = flowCompletionSeq.Add(1)
 	if h.histCap <= 0 {
 		h.noteDiscardedHistoryLocked(rec)
-		if rec.FlowID != 0 {
-			delete(h.dialTargets, rec.FlowID)
-		}
 		return
 	}
 	if h.histCount == h.histCap {
@@ -967,7 +957,6 @@ func (h *ObserveHub) pushHistoryLocked(rec *api.FlowRecord) {
 		h.noteDiscardedHistoryLocked(oldest)
 		if oldest != nil && h.historySlotByID[oldest.FlowID] == h.histHead {
 			delete(h.historySlotByID, oldest.FlowID)
-			delete(h.dialTargets, oldest.FlowID)
 		}
 		h.history[h.histHead] = nil
 		h.histHead = (h.histHead + 1) % h.histCap
@@ -1032,6 +1021,7 @@ func (h *ObserveHub) snapshotFlows() (active []*api.FlowRecord, recent []*api.Fl
 }
 
 type observeFlowSnapshot struct {
+	revision         uint64
 	active, recent   []*api.FlowRecord
 	discarded        discardedFlowHistory
 	observedAt       time.Time
@@ -1070,7 +1060,7 @@ func (h *ObserveHub) snapshotFlowsWithCoverage() observeFlowSnapshot {
 	h.flowsMu.RLock()
 	rev = h.flowRevision.Load()
 	snapHistCap := int64(h.histCap)
-	snapshot := observeFlowSnapshot{discarded: h.discardedHistory, observedAt: time.Now()}
+	snapshot := observeFlowSnapshot{revision: rev, discarded: h.discardedHistory, observedAt: time.Now()}
 	if h.histCap == 0 {
 		snapshot.completedThrough = new(flowCompletionSeq.Load())
 	}
@@ -1090,13 +1080,12 @@ func (h *ObserveHub) snapshotFlowsWithCoverage() observeFlowSnapshot {
 			}
 		}
 	}
-	h.flowsMu.RUnlock()
-
 	h.flowSnapCache.Store(&cachedFlowSnapshot{
 		revision: rev,
 		histCap:  snapHistCap,
 		snapshot: snapshot,
 	})
+	h.flowsMu.RUnlock()
 	return snapshot
 }
 

@@ -80,9 +80,15 @@ type observeStatsStream struct {
 }
 
 func statsRequestKey(req api.ObserveStatsRequest, normalizedWindow string) (string, error) {
+	topK := req.TopK
+	if topK <= 0 {
+		topK = defaultObserveTopK
+	} else if topK > maxObserveTopK {
+		topK = maxObserveTopK
+	}
 	canonical := api.ObserveStatsRequest{
 		Window: normalizedWindow,
-		TopK:   req.TopK,
+		TopK:   topK,
 		Filter: req.Filter,
 	}
 	raw, err := json.Marshal(canonical, json.Deterministic(true))
@@ -458,7 +464,8 @@ func trimStreamString(s string, maxBytes int) string {
 	if len(s) <= maxBytes {
 		return s
 	}
-	for maxBytes > 0 && !utf8.RuneStart(s[maxBytes]) {
+	limit := max(0, maxBytes-(utf8.UTFMax-1))
+	for maxBytes > limit && !utf8.RuneStart(s[maxBytes]) {
 		maxBytes--
 	}
 	return s[:maxBytes]
@@ -894,12 +901,9 @@ func (h *ObserveHub) runSubscriberLoop(ctx context.Context, sub *observeSubscrib
 			return sharedSnapshot
 		}
 		if stream := sub.topology; stream != nil {
-			var snapFn func() ([]*api.FlowRecord, []*api.FlowRecord)
+			var snapFn func() observeFlowSnapshot
 			if includeFlowSnapshot {
-				snapFn = func() ([]*api.FlowRecord, []*api.FlowRecord) {
-					s := getSnapshot()
-					return s.active, s.recent
-				}
+				snapFn = getSnapshot
 			}
 			if next := h.topologyForStream(stream, snapFn); next != nil && next != lastTopology {
 				if sub.trySend(api.ObserveStreamEvent{
@@ -1090,7 +1094,7 @@ func topologyStreamHealthChanged(previous *api.TopologyResponse, prevHealth, nex
 	return false
 }
 
-func (h *ObserveHub) topologyForStream(stream *observeTopologyStream, snapFn func() ([]*api.FlowRecord, []*api.FlowRecord)) *api.TopologyResponse {
+func (h *ObserveHub) topologyForStream(stream *observeTopologyStream, snapFn func() observeFlowSnapshot) *api.TopologyResponse {
 	stream.mu.Lock()
 	defer stream.mu.Unlock()
 	now := time.Now()
@@ -1116,18 +1120,18 @@ func (h *ObserveHub) topologyForStream(stream *observeTopologyStream, snapFn fun
 			return previous
 		}
 	}
-	var active, recent []*api.FlowRecord
+	var snapshot observeFlowSnapshot
 	if snapFn != nil {
-		active, recent = snapFn()
+		snapshot = snapFn()
 	} else {
-		active, recent = h.snapshotFlows()
+		snapshot = h.snapshotFlowsWithCoverage()
 	}
 	sticky := h.topologySticky.Get(stream.key, now)
-	topology, ranksCanChange, err := buildObserveTopologyWithFilter(stream.request, stream.filter, h.L7Store, h.Keylog, sticky, nodeHealth, baseInterfaces, inboundProbes, active, recent, generation, now)
+	topology, ranksCanChange, err := buildObserveTopologyWithFilter(stream.request, stream.filter, h.L7Store, h.Keylog, sticky, nodeHealth, baseInterfaces, inboundProbes, snapshot.active, snapshot.recent, generation, now)
 	if err == nil {
 		stream.snapshot = &topology
-		stream.revision = revision
-		stream.timeSensitive = len(active) > 0 || ranksCanChange
+		stream.revision = snapshot.revision
+		stream.timeSensitive = len(snapshot.active) > 0 || ranksCanChange
 		stream.nodeHealth = nodeHealth
 		stream.interfaces = baseInterfaces
 	}
@@ -1167,7 +1171,7 @@ func (h *ObserveHub) statsForStream(stream *observeStatsStream, snapFn func() ob
 		st.KernelFlowEventsSince = kernelSince
 		st.InboundProbes = inboundProbes
 		stream.snapshot = &st
-		stream.flowRevision = flowRev
+		stream.flowRevision = snapshot.revision
 		stream.dnsRevision = dnsRev
 		stream.kernelSince = kernelSince
 		stream.inboundProbes = inboundProbes

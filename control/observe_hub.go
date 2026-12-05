@@ -197,7 +197,6 @@ type ObserveHub struct {
 	histCap                int
 	historySlotByID        map[uint64]int
 	discardedHistory       discardedFlowHistory
-	dialTargets            map[uint64]string
 	pendingKernelCloses    map[uint64]pendingKernelClose
 	pendingKernelCloseIDs  []uint64
 	pendingKernelCloseNext int
@@ -534,7 +533,6 @@ func setSessionDemand(session *atomic.Pointer[time.Time], active bool) {
 func (h *ObserveHub) startFlowSession() {
 	h.flowsMu.Lock()
 	h.activeByID = make(map[uint64]*hubFlowEntry)
-	h.dialTargets = make(map[uint64]string)
 	h.markFlowSessionStart()
 	h.flowsMu.Unlock()
 }
@@ -558,7 +556,12 @@ func (h *ObserveHub) syncCollectionLocked() {
 		dns = dns || sub.wantDNS || sub.wantStats
 		l7 = l7 || sub.wantL7 || (wantsFlow && sub.flowFilter.HasL7Predicates())
 	}
-	setSessionDemand(&h.dnsSession, dns)
+	if dns {
+		setSessionDemand(&h.dnsSession, true)
+	} else if h.dnsSession.Swap(nil) != nil {
+		h.Aggregator.clearDNSSamples()
+		h.dnsRevision.Add(1)
+	}
 	setSessionDemand(&h.l7Session, l7)
 	if flows && h.flowSession.Load() == nil {
 		h.startFlowSession()
@@ -568,7 +571,7 @@ func (h *ObserveHub) syncCollectionLocked() {
 			endpoint.observe.Store(nil)
 		}
 		h.udpEndpoints = nil
-		h.activeByID, h.dialTargets = nil, nil
+		h.activeByID = nil
 		h.activeHead, h.activeTail = nil, nil
 		h.activeCount.Store(0)
 		h.pendingKernelCloses, h.pendingKernelCloseIDs, h.pendingKernelCloseNext = nil, nil, 0
@@ -648,9 +651,6 @@ func (h *ObserveHub) resizeHistory(size int) {
 	if size == 0 {
 		for flowID := range h.historySlotByID {
 			h.noteDiscardedHistoryLocked(h.history[h.historySlotByID[flowID]])
-			if _, active := h.activeByID[flowID]; !active {
-				delete(h.dialTargets, flowID)
-			}
 		}
 		h.history = nil
 		h.histHead = 0
@@ -675,13 +675,6 @@ func (h *ObserveHub) resizeHistory(size int) {
 			nextRing[i] = rec
 			if rec != nil && rec.FlowID != 0 {
 				nextSlot[rec.FlowID] = i
-			}
-		}
-	}
-	for flowID := range h.historySlotByID {
-		if _, kept := nextSlot[flowID]; !kept {
-			if _, active := h.activeByID[flowID]; !active {
-				delete(h.dialTargets, flowID)
 			}
 		}
 	}
@@ -751,7 +744,7 @@ func (h *ObserveHub) Close() error {
 	h.activeByID, h.activeHead, h.activeTail = nil, nil, nil
 	h.activeCount.Store(0)
 	h.history, h.historySlotByID, h.histHead, h.histCount, h.histCap = nil, nil, 0, 0, 0
-	h.dialTargets, h.pendingKernelCloses, h.pendingKernelCloseIDs = nil, nil, nil
+	h.pendingKernelCloses, h.pendingKernelCloseIDs = nil, nil
 	h.histCapAtomic.Store(0)
 	h.flowRevision.Add(1)
 	h.flowSnapCache.Store(nil)
@@ -959,6 +952,19 @@ func (h *ObserveHub) clientMAC(rawIP string, at time.Time, enqueue bool, flowID 
 	if at.IsZero() {
 		at = now
 	}
+	h.ipToMACMu.RLock()
+	if entry, ok := h.ipToMAC[ip]; ok && now.Before(entry.expiresAt) {
+		h.ipToMACMu.RUnlock()
+		if !at.Before(entry.since) {
+			return entry.mac
+		}
+		return ""
+	}
+	h.ipToMACMu.RUnlock()
+	hooks := h.hooks.Load()
+	if !enqueue || hooks == nil || hooks.ResolveClientMAC == nil || now.Sub(at) >= observeIPToMACPosTTL {
+		return ""
+	}
 	h.ipToMACMu.Lock()
 	defer h.ipToMACMu.Unlock()
 	if entry, ok := h.ipToMAC[ip]; ok && now.Before(entry.expiresAt) {
@@ -967,28 +973,26 @@ func (h *ObserveHub) clientMAC(rawIP string, at time.Time, enqueue bool, flowID 
 		}
 		return ""
 	}
-	if hooks := h.hooks.Load(); enqueue && hooks != nil && hooks.ResolveClientMAC != nil && now.Sub(at) < observeIPToMACPosTTL {
-		request := h.ipToMACPending[ip]
-		if request == nil {
-			if !h.ipToMACWorker {
-				// The ingest read lock prevents Close from waiting before this Add.
-				h.ipToMACWorker = true
-				h.bgWG.Go(h.resolveObservedClientMACs)
-			}
-			select {
-			case h.ipToMACQueue <- ip:
-				request = &ipMACLookup{since: at}
-				h.ipToMACPending[ip] = request
-			default:
-				return ""
-			}
+	request := h.ipToMACPending[ip]
+	if request == nil {
+		if !h.ipToMACWorker {
+			// The ingest read lock prevents Close from waiting before this Add.
+			h.ipToMACWorker = true
+			h.bgWG.Go(h.resolveObservedClientMACs)
 		}
-		if at.Before(request.since) {
-			request.since = at
+		select {
+		case h.ipToMACQueue <- ip:
+			request = &ipMACLookup{since: at}
+			h.ipToMACPending[ip] = request
+		default:
+			return ""
 		}
-		if flowID != 0 && len(request.flows) < h.maxActiveFlows {
-			request.flows = append(request.flows, flowID)
-		}
+	}
+	if at.Before(request.since) {
+		request.since = at
+	}
+	if flowID != 0 && len(request.flows) < h.maxActiveFlows {
+		request.flows = append(request.flows, flowID)
 	}
 	return ""
 }

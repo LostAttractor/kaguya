@@ -4015,7 +4015,7 @@ static int __noinline get_real_comm_step(__u32 index,
 }
 
 /// Parse command line arguments to get the real command name and tgid.
-static __always_inline int get_pid_pname(struct pid_pname *pid_pname)
+static __always_inline void get_pid_pname(struct pid_pname *pid_pname)
 {
 	int ret;
 
@@ -4025,6 +4025,9 @@ static __always_inline int get_pid_pname(struct pid_pname *pid_pname)
 	// Get pointer to args string.
 	struct task_struct *task = (void *)bpf_get_current_task();
 	char *args = (void *)BPF_CORE_READ(task, mm, arg_start);
+
+	if (!args)
+		goto current_comm;
 
 	// Read args to buffer.
 	char arg_buf[MAX_ARG_LEN]; // Allocate it out of ctx to pass CO-RE
@@ -4036,7 +4039,7 @@ static __always_inline int get_pid_pname(struct pid_pname *pid_pname)
 		bpf_printk(
 			"failed to read process name: bpf_core_read_user_str: %d",
 			ret);
-		return ret;
+		goto current_comm;
 	}
 	/* A full buffer may end before the basename in argv[0]. */
 	if (unlikely(ret == sizeof(arg_buf)))
@@ -4070,29 +4073,19 @@ static __always_inline int get_pid_pname(struct pid_pname *pid_pname)
 			break;
 	}
 
-	// Pupulate tgid
-	ret = bpf_core_read(&pid_pname->pid, sizeof(pid_pname->pid),
-			    &task->tgid);
-	if (unlikely(ret < 0)) {
-		bpf_printk("failed to read pid: %d", ret);
-		return ret;
-	}
-	return 0;
+	// Populate tgid.
+	pid_pname->pid = bpf_get_current_pid_tgid() >> 32;
+	return;
 
 current_comm:
 	pid_pname->pid = bpf_get_current_pid_tgid() >> 32;
 	if (bpf_get_current_comm(&pid_pname->pname, sizeof(pid_pname->pname)))
 		pid_pname->pname[0] = '\0';
-	return 0;
 }
 
 static __always_inline void current_owner(struct pid_pname *owner)
 {
-	if (get_pid_pname(owner)) {
-		/* Keep the pid: kaguya's own packets must never loop back to kaguya. */
-		__builtin_memset(owner, 0, sizeof(*owner));
-		owner->pid = bpf_get_current_pid_tgid() >> 32;
-	}
+	get_pid_pname(owner);
 }
 
 SEC("cgroup/sock_create")

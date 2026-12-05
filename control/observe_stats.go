@@ -489,12 +489,20 @@ func (a *ObserveStatsAggregator) RecordFlowDelta(flow *api.FlowRecord, deltaUp, 
 	isMITM := isObservedMITMFlow(flow)
 	if flow.FlowID != 0 {
 		atNS := at.UnixNano()
-		delta := observedByteDelta{flow.FlowID, atNS, deltaUp, deltaDown}
 		const maxDeltas = 65536
 		a.deltaMu.Lock()
+		// Concurrent callers capture UpdatedAt before taking deltaMu; clamp
+		// only small scheduling skews so binary search stays enabled without
+		// freezing stats across a backward wall-clock step.
+		const maxClockSkewNS = int64(5 * time.Second)
 		if len(a.deltas) > 0 && atNS < a.lastDeltaAt {
-			a.deltasUnordered = true
+			if a.lastDeltaAt-atNS <= maxClockSkewNS && a.lastDeltaAt <= time.Now().UnixNano()+maxClockSkewNS {
+				atNS = a.lastDeltaAt
+			} else {
+				a.deltasUnordered = true
+			}
 		}
+		delta := observedByteDelta{flow.FlowID, atNS, deltaUp, deltaDown}
 		a.lastDeltaAt = atNS
 		if len(a.deltas) < maxDeltas {
 			a.deltas = append(a.deltas, delta)
@@ -561,7 +569,7 @@ func (a *ObserveStatsAggregator) windowBytes(flows []*api.FlowRecord, start, end
 	discarded := a.evictedThrough
 	incomplete := !start.IsZero() && (discarded >= startNS && discarded != 0 || start.Before(coverageStart))
 	var inWindow []observedByteDelta
-	if len(selected) > 0 && len(a.deltas) > 0 {
+	if len(selected) > 0 && len(a.deltas) > 0 && startNS <= endNS {
 		if !a.deltasUnordered {
 			// Binary search each sorted ring segment in O(log N) instead of scanning all 65,536 entries.
 			appendRange := func(seg []observedByteDelta) {
@@ -570,8 +578,13 @@ func (a *ObserveStatsAggregator) windowBytes(flows []*api.FlowRecord, start, end
 				}
 				lo := sort.Search(len(seg), func(i int) bool { return seg[i].at >= startNS })
 				hi := sort.Search(len(seg), func(i int) bool { return seg[i].at > endNS })
-				if lo < hi {
-					inWindow = append(inWindow, seg[lo:hi]...)
+				if lo >= hi {
+					return
+				}
+				for _, d := range seg[lo:hi] {
+					if _, ok := selected[d.id]; ok {
+						inWindow = append(inWindow, d)
+					}
 				}
 			}
 			if a.nextDelta == 0 {
@@ -584,7 +597,9 @@ func (a *ObserveStatsAggregator) windowBytes(flows []*api.FlowRecord, start, end
 			inWindow = make([]observedByteDelta, 0, min(len(a.deltas), 256))
 			for _, d := range a.deltas {
 				if d.at >= startNS && d.at <= endNS {
-					inWindow = append(inWindow, d)
+					if _, ok := selected[d.id]; ok {
+						inWindow = append(inWindow, d)
+					}
 				}
 			}
 		}
@@ -958,7 +973,9 @@ func (a *ObserveStatsAggregator) buildStatsWithFilter(
 				gs.ActiveFlows++
 			}
 			arcVerdict := verdict
-			if arcVerdict == "mitm" {
+			if arcVerdict == "" {
+				arcVerdict = "direct"
+			} else if arcVerdict == "mitm" {
 				if isMITMProxy {
 					arcVerdict = "proxy"
 				} else {
@@ -977,9 +994,6 @@ func (a *ObserveStatsAggregator) buildStatsWithFilter(
 			gs.DownloadBytes += f.DownloadBytes
 
 			// Coordinates follow connection direction. Byte totals stay router-relative.
-			if arcVerdict == "" {
-				arcVerdict = "direct"
-			}
 			targetLabel := flowGeoTargetLabel(f, direction)
 			flowBytes := f.UploadBytes + f.DownloadBytes
 			addGeoTarget(gAcc.targets, targetLabel, arcVerdict, active, flowBytes)

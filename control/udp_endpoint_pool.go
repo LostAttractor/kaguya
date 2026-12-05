@@ -169,6 +169,14 @@ func (ue *UdpEndpoint) joinObserveSession(hub *ObserveHub, session *time.Time, f
 	state := &udpObserveState{endpoint: ue, hub: hub, session: session, template: first, direct: direct, flows: make(map[netip.AddrPort]*udpObservedFlow)}
 	hub.udpEndpoints[ue] = struct{}{}
 	ue.observe.Store(state)
+	// Re-check closed after publishing state so a concurrent retire + closeTrafficAccounting
+	// cannot miss state and leave a closed endpoint leaked in hub.udpEndpoints.
+	if ue.closed.Load() {
+		if ue.observe.CompareAndSwap(state, nil) {
+			delete(hub.udpEndpoints, ue)
+		}
+		return nil
+	}
 	return state
 }
 
@@ -297,7 +305,12 @@ type udpSetup struct {
 	observedAt    time.Time // incomplete sniff activity, applied on setup or retirement
 }
 
+const maxUDPSetupPackets = 64
+
 func (s *udpSetup) appendPacket(packet *udpPacket) bool {
+	if len(s.packets) >= maxUDPSetupPackets {
+		return false
+	}
 	owned, ok := packet.take(udpPacketMemory)
 	if !ok {
 		return false

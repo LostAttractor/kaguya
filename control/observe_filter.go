@@ -11,7 +11,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode"
 
 	"github.com/LostAttractor/kaguya/api"
 	"github.com/LostAttractor/kaguya/common/macaddr"
@@ -1203,11 +1202,15 @@ type exprToken struct {
 	pos  int
 }
 
+func isASCIIFlowSpace(ch byte) bool {
+	return ch == ' ' || ch == '\t' || ch == '\n' || ch == '\r'
+}
+
 func tokenizeFlowExpr(input string) ([]exprToken, error) {
 	var tokens []exprToken
 	for i := 0; i < len(input); {
 		ch := input[i]
-		if unicode.IsSpace(rune(ch)) {
+		if isASCIIFlowSpace(ch) {
 			i++
 			continue
 		}
@@ -1268,7 +1271,7 @@ func tokenizeFlowExpr(input string) ([]exprToken, error) {
 			start := i
 			for i < len(input) {
 				c := input[i]
-				if unicode.IsSpace(rune(c)) || c == '(' || c == ')' || c == ',' || c == '!' || c == '&' || c == '|' || c == '"' || c == '\'' {
+				if isASCIIFlowSpace(c) || c == '(' || c == ')' || c == ',' || c == '!' || c == '&' || c == '|' || c == '"' || c == '\'' {
 					break
 				}
 				i++

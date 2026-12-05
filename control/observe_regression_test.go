@@ -201,7 +201,7 @@ func TestObserveTopologyStreamReranksClosedFlows(t *testing.T) {
 					t.Fatal(err)
 				}
 				stream := &observeTopologyStream{request: request, filter: filter, key: request.Window + "/ranking"}
-				snapshot := func() ([]*api.FlowRecord, []*api.FlowRecord) { return nil, closed }
+				snapshot := func() observeFlowSnapshot { return observeFlowSnapshot{recent: closed} }
 				check := func(topology *api.TopologyResponse, domain string) {
 					t.Helper()
 					if !slices.ContainsFunc(topology.Nodes, func(n api.TopologyNode) bool { return n.ID == "dst:domain:"+domain+".example" }) {
@@ -1112,4 +1112,145 @@ func TestObserveKeylogLappedRingRefreshesSubscribers(t *testing.T) {
 			t.Fatal("expected snapshot refresh after lapped keylog ring")
 		}
 	})
+}
+
+func TestObserveL7TruncatedBinaryPayloadPreservesTrailingBytes(t *testing.T) {
+	store := NewObserveL7Store(ObserveL7StoreConfig{})
+	raw := []byte{0x00, 0x01, 0x02, 0xe4, 0xb8} // ends with incomplete UTF-8 lead bytes
+	ex := store.Record(ObserveL7RecordInput{
+		Detail: api.L7ExchangeDetail{
+			Exchange: api.L7Exchange{
+				FlowID:          1,
+				Protocol:        "http/2",
+				Method:          "POST",
+				Host:            "bin.example",
+				Path:            "/upload",
+				URL:             "https://bin.example/upload",
+				HasResponseBody: true,
+			},
+		},
+		ResponseBody: &ObserveL7BodyInput{
+			ContentType: "application/octet-stream",
+			Data:        raw,
+			RawBytes:    int64(len(raw) + 10),
+			Truncated:   true,
+		},
+	})
+	bodyResp, ok, err := store.GetBody(t.Context(), ex.ID)
+	if err != nil || !ok || bodyResp.Response == nil {
+		t.Fatalf("GetBody: ok=%v err=%v resp=%+v", ok, err, bodyResp)
+	}
+	payload := bodyResp.Response
+	if payload.Encoding != "base64" {
+		t.Fatalf("encoding = %q, want base64", payload.Encoding)
+	}
+	decoded, err := base64.StdEncoding.DecodeString(payload.Data)
+	if err != nil {
+		t.Fatalf("base64 decode: %v", err)
+	}
+	if !bytes.Equal(decoded, raw) {
+		t.Fatalf("decoded binary payload = %x, want %x", decoded, raw)
+	}
+}
+
+func TestObserveWindowBytesInvertedRangeAndClockRollback(t *testing.T) {
+	h := NewObserveHub(ObserveHubOptions{FlowHistorySize: 8})
+	defer h.Close()
+
+	now := time.Now()
+	futureFlow := &api.FlowRecord{
+		FlowID:        1,
+		State:         "active",
+		Verdict:       "direct",
+		StartedAt:     now.Add(2 * time.Minute),
+		UpdatedAt:     now.Add(2 * time.Minute),
+		DownloadBytes: 100,
+	}
+	h.Aggregator.RecordFlowDelta(futureFlow, 0, 100)
+
+	// Querying with startNS > endNS (window=all + earlier until) must not panic.
+	totals, _ := h.Aggregator.windowBytes([]*api.FlowRecord{futureFlow}, time.Time{}, now, nil, 60)
+	if len(totals) != 0 {
+		t.Fatalf("expected empty totals for inverted window, got %+v", totals)
+	}
+
+	// A backward wall-clock step (>5s) must record real timestamps instead of freezing stats.
+	backFlow := &api.FlowRecord{
+		FlowID:        2,
+		State:         "active",
+		Verdict:       "direct",
+		StartedAt:     now.Add(-10 * time.Second),
+		UpdatedAt:     now.Add(-5 * time.Second),
+		DownloadBytes: 250,
+	}
+	h.Aggregator.RecordFlowDelta(backFlow, 0, 250)
+	totals, _ = h.Aggregator.windowBytes([]*api.FlowRecord{backFlow}, now.Add(-time.Minute), now, nil, 60)
+	if got := totals[2].DownloadBytes; got != 250 {
+		t.Fatalf("after clock rollback download_bytes = %d, want 250", got)
+	}
+}
+
+func TestObserveZeroRetentionDNSOnlyDisconnectClearsRollingDNS(t *testing.T) {
+	h := NewObserveHub(ObserveHubOptions{FlowHistorySize: 0})
+	defer h.Close()
+
+	ctx, cancel := context.WithCancel(t.Context())
+	ch, err := h.Subscribe(ctx, api.ObserveStreamRequest{Channels: []string{"dns"}}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.RecordDNSQuery(api.DNSQueryRecord{
+		Timestamp: time.Now(),
+		QName:     "dns-only.example",
+		RCode:     "NOERROR",
+		Upstream:  "1.1.1.1",
+	}, nil)
+	st, err := h.Stats(t.Context(), api.ObserveStatsRequest{Window: api.TrafficWindow1m})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.DNS == nil || st.DNS.Queries != 1 {
+		t.Fatalf("expected 1 DNS query while subscribed, got %+v", st.DNS)
+	}
+
+	cancel()
+	for range ch {
+	}
+	st, err = h.Stats(t.Context(), api.ObserveStatsRequest{Window: api.TrafficWindow1m})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.DNS != nil && st.DNS.Queries != 0 {
+		t.Fatalf("expected rolling DNS samples cleared after DNS-only disconnect, got %+v", st.DNS)
+	}
+}
+
+func TestObserveUpdateSettingsConflictPreservesHistory(t *testing.T) {
+	h := NewObserveHub(ObserveHubOptions{FlowHistorySize: 8})
+	defer h.Close()
+
+	id := h.OpenUserspaceFlow(api.FlowRecord{Protocol: "tcp", Domain: "keep.example"})
+	h.CloseUserspaceFlow(id, 10, 20, "eof")
+
+	_, err := h.UpdateSettings(t.Context(), api.ObserveSettingsRequest{
+		FlowHistorySize:  new(0),
+		KernelFlowEvents: new(true),
+	})
+	if !errors.Is(err, ErrObserveConflict) {
+		t.Fatalf("err = %v, want ErrObserveConflict", err)
+	}
+	caps, err := h.Capabilities(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if caps.FlowHistorySize != 8 {
+		t.Fatalf("FlowHistorySize = %d after failed UpdateSettings, want 8", caps.FlowHistorySize)
+	}
+	flows, err := h.QueryFlows(t.Context(), api.FlowQueryRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(flows.Flows) != 1 || flows.Flows[0].Domain != "keep.example" {
+		t.Fatalf("history was wiped on failed UpdateSettings: %+v", flows.Flows)
+	}
 }

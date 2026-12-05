@@ -32,7 +32,9 @@ func copyUDPPacket(data []byte, budget *membuffer.Budget) (udpPacket, bool) {
 		// buffer's capacity, not merely the datagram length.
 		size = 1 << bits.Len(uint(len(data)-1))
 	}
-	memory, err := budget.Reserve(int64(size))
+	// Charge at least 1 byte for zero-length datagrams so floods cannot grow
+	// packet queues without consuming the shared budget.
+	memory, err := budget.Reserve(int64(max(size, 1)))
 	if err != nil {
 		return udpPacket{}, false
 	}

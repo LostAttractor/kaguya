@@ -1439,13 +1439,6 @@ func TestObserveHubDefaultHistorySizeAndZeroHistoryLiveStreamMode(t *testing.T) 
 	if d3, err := hub.Flow(t.Context(), fmt.Sprintf("%d", id3)); err != nil || d3.Flow.FlowID != id3 {
 		t.Fatalf("active flow lookup failed: detail=%+v err=%v", d3, err)
 	}
-	hub.flowsMu.RLock()
-	_, hasDial1 := hub.dialTargets[id1]
-	_, hasDial2 := hub.dialTargets[id2]
-	hub.flowsMu.RUnlock()
-	if hasDial1 || hasDial2 {
-		t.Fatalf("expected evicted/closed dialTargets cleaned up when histCap=0 (id1=%v id2=%v)", hasDial1, hasDial2)
-	}
 
 	// Topology & Stats work cleanly with histCap=0.
 	if _, err := hub.Topology(t.Context(), api.TopologyRequest{Window: "1m"}); err != nil {
@@ -1614,4 +1607,26 @@ func TestDelayedKernelCloseSurvivesSlotReuse(t *testing.T) {
 	if got := h.pendingKernelCloses[1].UploadBytes; got != 9 {
 		t.Fatalf("lost pending close: %d", got)
 	}
+}
+
+func TestObserveFilterUTF8ContinuationSpaceByte(t *testing.T) {
+	// '加' encodes as 0xE5 0x8A 0xA0; raw-byte unicode.IsSpace would split on 0xA0.
+	compiled, err := CompileFlowFilter(api.FlowFilter{Expr: "node(新加坡)"})
+	if err != nil {
+		t.Fatalf("CompileFlowFilter(node(新加坡)) failed: %v", err)
+	}
+	if !compiled.Match(&api.FlowRecord{NodeName: "新加坡-01"}) {
+		t.Fatal("expected UTF-8 node filter to match 新加坡-01")
+	}
+	if compiled.Match(&api.FlowRecord{NodeName: "东京-01"}) {
+		t.Fatal("unexpected match for 东京-01")
+	}
+}
+
+func TestSetFlowDialTargetAfterCloseDoesNotPanic(t *testing.T) {
+	h := NewObserveHub(ObserveHubOptions{MaxActiveFlows: 4, FlowHistorySize: 4})
+	id := h.OpenUserspaceFlow(api.FlowRecord{Verdict: "proxy", Outbound: "proxy"})
+	h.CloseUserspaceFlow(id, 10, 20, "fin")
+	_ = h.Close()
+	h.SetFlowDialTarget(id, "198.51.100.1:443")
 }

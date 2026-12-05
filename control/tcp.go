@@ -34,7 +34,7 @@ func (c *ControlPlane) prepareTCPRelay(setupCtx context.Context, lConn net.Conn,
 		observe := c.domainActivity().connection(dst.Addr(), "")
 		lConn = &activityConn{lConn, observe}
 		return &tcpRelay{
-			lConn: sniffing.NewConnSniffer(lConn, 0), dst: dst,
+			lConn: lConn, dst: dst,
 			custom: func() error { return c.serveDNSTCP(lConn, src, dst, *routingResult) },
 		}, nil
 	}

@@ -68,10 +68,12 @@ func (g *DomainRegistry) restoreCapacity(l *domainLog) error {
 	if err != nil {
 		l.disabled = unreadable
 		// A damaged guard has unknown buckets and unknown deadlines. Do not
-		// reconstruct a partial IP from the remaining ordinary evidence.
+		// reconstruct a partial IP from the remaining ordinary evidence, and do
+		// not rewrite the corrupt file into a valid-checksum year-2262 sentinel.
 		for i := range g.incomplete {
 			g.incomplete[i] = domainCapacityMaxTime
 		}
+		l.capacityDurable = g.incomplete
 		return fmt.Errorf("restore %s: %w; suppressing all domain projections", l.capacityPath, err)
 	}
 	l.capacityDurable = durable

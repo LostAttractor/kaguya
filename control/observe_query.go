@@ -122,7 +122,6 @@ func (h *ObserveHub) UpdateSettings(ctx context.Context, req api.ObserveSettings
 		if size < 0 || size > config.MaxFlowHistorySize {
 			return api.ObserveCapabilities{}, fmt.Errorf("%w: flow_history_size must be between 0 and %d", ErrObserveInvalid, config.MaxFlowHistorySize)
 		}
-		h.ConfigureHistorySize(size)
 	}
 	if req.KernelFlowEvents != nil {
 		hooks := h.hooks.Load()
@@ -134,6 +133,9 @@ func (h *ObserveHub) UpdateSettings(ctx context.Context, req api.ObserveSettings
 			h.kernelEventsCfg.Store(prev)
 			return api.ObserveCapabilities{}, err
 		}
+	}
+	if req.FlowHistorySize != nil {
+		h.ConfigureHistorySize(*req.FlowHistorySize)
 	}
 	return h.Capabilities(ctx)
 }
@@ -424,11 +426,6 @@ func (h *ObserveHub) Flow(ctx context.Context, id string) (api.FlowDetailRespons
 	}
 
 	dialTarget := flow.DialTarget
-	if dialTarget == "" {
-		h.flowsMu.RLock()
-		dialTarget = h.dialTargets[flow.FlowID]
-		h.flowsMu.RUnlock()
-	}
 	if dialTarget == "" && len(l7) > 0 && l7[0].Upstream != nil {
 		dialTarget = l7[0].Upstream.Target
 	}

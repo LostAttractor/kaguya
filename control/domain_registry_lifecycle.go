@@ -168,7 +168,7 @@ func (g *DomainRegistry) ForkFrom(old *DomainRegistry, matchBitmap func(string) 
 	for name, r := range old.byName {
 		addresses := make(map[netip.Addr]*domainPair, len(r.addresses))
 		for ip, pair := range r.addresses {
-			copied := &domainPair{retainUntil: pair.retainUntil, ordinal: pair.ordinal, listed: pair.listed}
+			copied := &domainPair{retainUntil: pair.retainUntil, lastSeen: pair.lastSeen, ordinal: pair.ordinal, listed: pair.listed}
 			addresses[ip] = copied
 			if l != nil && !l.rebuild && pair.listed == l.window {
 				listed = append(listed, copied)
