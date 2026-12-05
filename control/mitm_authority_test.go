@@ -5,9 +5,15 @@ package control
 
 import (
 	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
 	"crypto/tls"
+	"crypto/x509"
+	"crypto/x509/pkix"
 	"fmt"
 	"io"
+	"math/big"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -32,11 +38,50 @@ func TestHTTP2CoalescedAuthorityRoutes(t *testing.T) {
 		fmt.Fprint(w, r.Host)
 	}))
 	backend.EnableHTTP2 = true
-	upstreamCert, err := authority.ServerCertificate("original.example")
+	caKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		t.Fatal(err)
 	}
-	backend.TLS = &tls.Config{Certificates: []tls.Certificate{*upstreamCert}}
+	now := time.Now()
+	caTmpl := &x509.Certificate{
+		SerialNumber:          big.NewInt(1),
+		Subject:               pkix.Name{CommonName: "Test CDN CA"},
+		NotBefore:             now.Add(-time.Hour),
+		NotAfter:              now.Add(24 * time.Hour),
+		KeyUsage:              x509.KeyUsageCertSign | x509.KeyUsageCRLSign,
+		BasicConstraintsValid: true,
+		IsCA:                  true,
+	}
+	caDER, err := x509.CreateCertificate(rand.Reader, caTmpl, caTmpl, &caKey.PublicKey, caKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	caCert, err := x509.ParseCertificate(caDER)
+	if err != nil {
+		t.Fatal(err)
+	}
+	leafKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	leafTmpl := &x509.Certificate{
+		SerialNumber:          big.NewInt(2),
+		Subject:               pkix.Name{CommonName: "original.example"},
+		DNSNames:              []string{"original.example", "app.example", "passport.example", "blocked.example", "outside.example"},
+		NotBefore:             now.Add(-time.Hour),
+		NotAfter:              now.Add(24 * time.Hour),
+		KeyUsage:              x509.KeyUsageDigitalSignature,
+		ExtKeyUsage:           []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
+		BasicConstraintsValid: true,
+	}
+	leafDER, err := x509.CreateCertificate(rand.Reader, leafTmpl, caCert, &leafKey.PublicKey, caKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	upstreamCert := tls.Certificate{Certificate: [][]byte{leafDER}, PrivateKey: leafKey}
+	upstreamRoots := x509.NewCertPool()
+	upstreamRoots.AddCert(caCert)
+	backend.TLS = &tls.Config{Certificates: []tls.Certificate{upstreamCert}}
 	backend.StartTLS()
 	t.Cleanup(backend.Close)
 	extension := mitmRoutingPlugin("original.example", "app.example")
@@ -46,7 +91,7 @@ func TestHTTP2CoalescedAuthorityRoutes(t *testing.T) {
 			t.Error("unexpected fallback dial")
 			return nil, net.ErrClosed
 		})
-	host, err := mitm.New(mitm.Options{Authority: authority, UpstreamTLSConfig: &tls.Config{RootCAs: roots}}, mitm.Instance{Plugin: extension, Plan: extension.Plan()})
+	host, err := mitm.New(mitm.Options{Authority: authority, UpstreamTLSConfig: &tls.Config{RootCAs: upstreamRoots}}, mitm.Instance{Plugin: extension, Plan: extension.Plan()})
 	if err != nil {
 		t.Fatal(err)
 	}

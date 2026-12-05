@@ -28,6 +28,7 @@ func TestDomainFrontingRejectsInvalidUpstreamTLS(t *testing.T) {
 				t.Run(fmt.Sprintf("%s/rewrite=%t/%s", protocol, rewrite, failure), func(t *testing.T) {
 					authority, roots := http3TestAuthority(t)
 					upstreamCA, upstreamRoots := http3TestAuthority(t)
+					cdnCert, cdnCA := testMultiSANCert(t, "example.com", "business.example")
 					target := "example.com"
 					if rewrite {
 						target = "rewrite.example"
@@ -40,15 +41,29 @@ func TestDomainFrontingRejectsInvalidUpstreamTLS(t *testing.T) {
 					if err != nil {
 						t.Fatal(err)
 					}
-					trust := &tls.Config{RootCAs: upstreamRoots}
+					trust := &tls.Config{RootCAs: upstreamRoots.Clone()}
 					if failure == "untrusted" {
 						trust.RootCAs = x509.NewCertPool()
 					} else if failure == "expired" {
 						trust.Time = func() time.Time { return cert.Leaf.NotAfter.Add(time.Minute) }
 					}
+					if rewrite {
+						trust.RootCAs.AddCert(cdnCA)
+					}
 					var calls atomic.Int32
-					handler := http.HandlerFunc(func(http.ResponseWriter, *http.Request) { calls.Add(1) })
-					cfg := &tls.Config{Certificates: []tls.Certificate{*cert}}
+					handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+						if rewrite && r.TLS.ServerName == "example.com" && r.URL.Path == "/prime" {
+							w.WriteHeader(http.StatusOK)
+							return
+						}
+						calls.Add(1)
+					})
+					cfg := &tls.Config{GetCertificate: func(hello *tls.ClientHelloInfo) (*tls.Certificate, error) {
+						if rewrite && hello.ServerName == "example.com" {
+							return &cdnCert, nil
+						}
+						return cert, nil
+					}}
 					var tcp string
 					var udp net.Addr
 					if protocol == "h2" {
@@ -60,7 +75,11 @@ func TestDomainFrontingRejectsInvalidUpstreamTLS(t *testing.T) {
 					} else {
 						udp = http3TestUpstream(t, cfg, handler)
 					}
-					p := &testPlugin{plan: plugin.Plan{HTTP: []plugin.HTTPScope{{Scope: testScope("business.example")}}}}
+					scopeHost := "example.com"
+					if rewrite {
+						scopeHost = "business.example"
+					}
+					p := &testPlugin{plan: plugin.Plan{HTTP: []plugin.HTTPScope{{Scope: testScope(scopeHost)}}}}
 					p.wrap = func(_ plugin.Flow, next plugin.Handler) plugin.Handler {
 						return func(e *plugin.Exchange) (*plugin.Response, error) {
 							if rewrite {
@@ -71,10 +90,10 @@ func TestDomainFrontingRejectsInvalidUpstreamTLS(t *testing.T) {
 					}
 					host := testHost(t, Options{Authority: authority, UpstreamTLSConfig: trust}, Instance{Plugin: p})
 					planner := func(r *http.Request) (UpstreamPlan, error) {
-						if r.URL.Hostname() != target || r.Host != "business.example" {
+						if r.URL.Path != "/prime" && (r.URL.Hostname() != target || (rewrite && r.Host != "business.example")) {
 							t.Errorf("network target / authority: %s / %s", r.URL.Host, r.Host)
 						}
-						return UpstreamPlan{Key: target, Dial: func(ctx context.Context, _, _ string) (net.Conn, error) {
+						return UpstreamPlan{Key: r.URL.Hostname(), Dial: func(ctx context.Context, _, _ string) (net.Conn, error) {
 							return (&net.Dialer{}).DialContext(ctx, "tcp", tcp)
 						}, DialPacket: func(context.Context, string) (net.PacketConn, net.Addr, error) {
 							conn, err := net.ListenPacket("udp4", "127.0.0.1:0")
@@ -82,8 +101,18 @@ func TestDomainFrontingRejectsInvalidUpstreamTLS(t *testing.T) {
 						}}, nil
 					}
 					client := authorityTestClient(t, host, roots, protocol, planner)
+					if rewrite {
+						prime, _ := http.NewRequestWithContext(t.Context(), http.MethodGet, "https://example.com/prime", nil)
+						resp, err := client.Do(prime)
+						if err != nil {
+							t.Fatalf("prime original CDN TLS: %v", err)
+						}
+						resp.Body.Close()
+					}
 					r, _ := http.NewRequestWithContext(t.Context(), http.MethodGet, "https://example.com/", nil)
-					r.Host = "business.example"
+					if rewrite {
+						r.Host = "business.example"
+					}
 					resp, err := client.Do(r)
 					if protocol == "h3" {
 						if resp != nil {

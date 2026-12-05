@@ -6,6 +6,7 @@ package mitm
 import (
 	"context"
 	"crypto/tls"
+	"crypto/x509"
 	"io"
 	"net"
 	"net/http"
@@ -16,10 +17,10 @@ import (
 	"github.com/LostAttractor/quic-go/http3"
 )
 
-func (h *Host) upstreamTLSConfig(insecure bool, keyWriter io.Writer) *tls.Config {
+func (h *Host) upstreamTLSConfig(insecure bool, keyWriter io.Writer, onPeerCert func(string, *x509.Certificate)) *tls.Config {
 	cfg := h.options.UpstreamTLSConfig.Clone()
 	if cfg == nil {
-		if !insecure && keyWriter == nil {
+		if !insecure && keyWriter == nil && onPeerCert == nil {
 			return nil
 		}
 		cfg = &tls.Config{}
@@ -30,14 +31,28 @@ func (h *Host) upstreamTLSConfig(insecure bool, keyWriter io.Writer) *tls.Config
 	if keyWriter != nil {
 		cfg.KeyLogWriter = keyWriter
 	}
+	if !insecure && onPeerCert != nil {
+		prevVerify := cfg.VerifyConnection
+		cfg.VerifyConnection = func(cs tls.ConnectionState) error {
+			if prevVerify != nil {
+				if err := prevVerify(cs); err != nil {
+					return err
+				}
+			}
+			if len(cs.VerifiedChains) > 0 && len(cs.PeerCertificates) > 0 {
+				onPeerCert(cs.ServerName, cs.PeerCertificates[0])
+			}
+			return nil
+		}
+	}
 	return cfg
 }
 
 func (h *Host) httpTransport(dial DialContext, insecure bool) *http.Transport {
-	return h.httpTransportWithKeyLog(dial, insecure, nil)
+	return h.httpTransportWithKeyLog(dial, insecure, nil, nil)
 }
 
-func (h *Host) httpTransportWithKeyLog(dial DialContext, insecure bool, keyWriter io.Writer) *http.Transport {
+func (h *Host) httpTransportWithKeyLog(dial DialContext, insecure bool, keyWriter io.Writer, onPeerCert func(string, *x509.Certificate)) *http.Transport {
 	if dial != nil {
 		connect := dial
 		dial = func(ctx context.Context, network, address string) (net.Conn, error) {
@@ -57,21 +72,21 @@ func (h *Host) httpTransportWithKeyLog(dial DialContext, insecure bool, keyWrite
 		IdleConnTimeout:        90 * time.Second,
 		MaxIdleConnsPerHost:    8,
 		MaxResponseHeaderBytes: 1 << 20,
-		TLSClientConfig:        h.upstreamTLSConfig(insecure, keyWriter),
+		TLSClientConfig:        h.upstreamTLSConfig(insecure, keyWriter, onPeerCert),
 	}
 	return transport
 }
 
 func (h *Host) http3Transport(dial DialPacketContext, insecure bool) *http3Upstream {
-	return h.http3TransportWithKeyLog(dial, insecure, nil)
+	return h.http3TransportWithKeyLog(dial, insecure, nil, nil)
 }
 
-func (h *Host) http3TransportWithKeyLog(dial DialPacketContext, insecure bool, keyWriter io.Writer) *http3Upstream {
+func (h *Host) http3TransportWithKeyLog(dial DialPacketContext, insecure bool, keyWriter io.Writer, onPeerCert func(string, *x509.Certificate)) *http3Upstream {
 	transport := &http3.Transport{
 		DisableCompression:     true,
 		MaxResponseHeaderBytes: 1 << 20,
 		IdleConnTimeout:        90 * time.Second,
-		TLSClientConfig:        h.upstreamTLSConfig(insecure, keyWriter),
+		TLSClientConfig:        h.upstreamTLSConfig(insecure, keyWriter, onPeerCert),
 		QUICConfig: &quic.Config{
 			HandshakeIdleTimeout: 10 * time.Second,
 			MaxIdleTimeout:       90 * time.Second,

@@ -24,6 +24,18 @@ type httpAuthority struct {
 
 func (a httpAuthority) String() string { return net.JoinHostPort(a.host, strconv.Itoa(int(a.port))) }
 
+func normalizeAuthorityHost(host string) string {
+	host = strings.ToLower(strings.TrimSuffix(host, "."))
+	// Accepted IPv4 literals are already canonical. Only IPv6 can need
+	// compression or conversion from a mapped address.
+	if strings.Contains(host, ":") {
+		if ip, err := netip.ParseAddr(host); err == nil {
+			host = ip.Unmap().String()
+		}
+	}
+	return host
+}
+
 func parseAuthority(authority, scheme string) (httpAuthority, bool) {
 	u, err := url.Parse(scheme + "://" + authority)
 	if err != nil || u.User != nil || u.Path != "" || u.RawQuery != "" || u.Fragment != "" || u.Hostname() == "" {
@@ -40,14 +52,7 @@ func parseAuthority(authority, scheme string) (httpAuthority, bool) {
 	if err != nil || port == 0 {
 		return httpAuthority{}, false
 	}
-	host := strings.ToLower(strings.TrimSuffix(u.Hostname(), "."))
-	// Accepted IPv4 literals are already canonical. Only IPv6 can need
-	// compression or conversion from a mapped address.
-	if strings.Contains(host, ":") {
-		if ip, err := netip.ParseAddr(host); err == nil {
-			host = ip.Unmap().String()
-		}
-	}
+	host := normalizeAuthorityHost(u.Hostname())
 	return httpAuthority{host: host, port: uint16(port)}, host != ""
 }
 
@@ -71,9 +76,11 @@ func (a httpAuthority) matches(host string, port uint16) bool {
 	return strings.EqualFold(a.host, strings.TrimSuffix(host, "."))
 }
 
-// HTTPS/H2/H3 authorities select middleware and upstream HTTP routing, not a
-// new network destination. The connection's authenticated ingress stays fixed
-// unless middleware explicitly rewrites the URL target.
+// HTTPS/H2/H3 authorities select middleware and upstream HTTP routing. The
+// connection's authenticated ingress stays fixed for out-of-scope traffic and
+// for plugin-scoped authorities covered by the original upstream certificate's
+// SANs; uncovered or unobserved plugin-scoped authorities and explicit URL
+// rewrites route and verify TLS independently for their target authority.
 func admitRequestAuthority(r *http.Request, scheme string, flow plugin.Flow) (plugin.Flow, string) {
 	if requestScheme(r, scheme) != scheme {
 		return flow, "scheme_mismatch"

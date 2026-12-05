@@ -5,13 +5,20 @@ package surge
 
 import (
 	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
 	"crypto/tls"
+	"crypto/x509"
+	"crypto/x509/pkix"
 	"io"
+	"math/big"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
 
 // Response-only modules such as Bilibili Helper / AD, and request scripts alike,
@@ -24,11 +31,50 @@ func TestProxyCertificateIndependentOfScriptPhase(t *testing.T) {
 				source = `$done({body: $request.body + "-script"});`
 			}
 			engine, roots := integrationEngine(t, map[string]string{phase: source}, nil)
-			engine.hostOptions.UpstreamTLSConfig = &tls.Config{RootCAs: roots}
-			cert, err := engine.hostOptions.Authority.ServerCertificate("example.com")
+			caKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 			if err != nil {
 				t.Fatal(err)
 			}
+			now := time.Now()
+			caTmpl := &x509.Certificate{
+				SerialNumber:          big.NewInt(1),
+				Subject:               pkix.Name{CommonName: "Test CDN CA"},
+				NotBefore:             now.Add(-time.Hour),
+				NotAfter:              now.Add(24 * time.Hour),
+				KeyUsage:              x509.KeyUsageCertSign | x509.KeyUsageCRLSign,
+				BasicConstraintsValid: true,
+				IsCA:                  true,
+			}
+			caDER, err := x509.CreateCertificate(rand.Reader, caTmpl, caTmpl, &caKey.PublicKey, caKey)
+			if err != nil {
+				t.Fatal(err)
+			}
+			caCert, err := x509.ParseCertificate(caDER)
+			if err != nil {
+				t.Fatal(err)
+			}
+			leafKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+			if err != nil {
+				t.Fatal(err)
+			}
+			leafTmpl := &x509.Certificate{
+				SerialNumber:          big.NewInt(2),
+				Subject:               pkix.Name{CommonName: "example.com"},
+				DNSNames:              []string{"example.com", "outside.example"},
+				NotBefore:             now.Add(-time.Hour),
+				NotAfter:              now.Add(24 * time.Hour),
+				KeyUsage:              x509.KeyUsageDigitalSignature,
+				ExtKeyUsage:           []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
+				BasicConstraintsValid: true,
+			}
+			leafDER, err := x509.CreateCertificate(rand.Reader, leafTmpl, caCert, &leafKey.PublicKey, caKey)
+			if err != nil {
+				t.Fatal(err)
+			}
+			upstreamRoots := x509.NewCertPool()
+			upstreamRoots.AddCert(caCert)
+			engine.hostOptions.UpstreamTLSConfig = &tls.Config{RootCAs: upstreamRoots}
+			cert := tls.Certificate{Certificate: [][]byte{leafDER}, PrivateKey: leafKey}
 			upstream := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				if r.TLS.ServerName != "example.com" {
 					t.Errorf("upstream identity: SNI=%s Host=%s", r.TLS.ServerName, r.Host)
@@ -36,7 +82,7 @@ func TestProxyCertificateIndependentOfScriptPhase(t *testing.T) {
 				io.Copy(w, r.Body)
 			}))
 			upstream.EnableHTTP2 = true
-			upstream.TLS = &tls.Config{Certificates: []tls.Certificate{*cert}}
+			upstream.TLS = &tls.Config{Certificates: []tls.Certificate{cert}}
 			upstream.StartTLS()
 			t.Cleanup(upstream.Close)
 			client := integrationClient(t, engine, roots, func(ctx context.Context, network, _ string) (net.Conn, error) {

@@ -6,12 +6,15 @@ package mitm
 import (
 	"context"
 	"crypto/tls"
+	"crypto/x509"
 	"errors"
 	"fmt"
 	"io"
 	"net"
 	"net/http"
 	"net/http/httptrace"
+	"net/netip"
+	"strings"
 	"sync"
 	"sync/atomic"
 
@@ -69,16 +72,103 @@ type routePoolKey struct {
 }
 
 type plannedTransport struct {
-	host           *Host
-	packet         bool
-	plan           UpstreamPlanner // Returns structurally valid plans; may cache selection.
-	keylogMeta     keylog.ConnMeta
-	keylogFlowPort uint16
-	mu             sync.Mutex
-	closed         bool
-	serial         uint64
-	pools          map[routePoolKey]*routePool
-	owned          map[*routePool]func()
+	host             *Host
+	packet           bool
+	plan             UpstreamPlanner // Returns structurally valid plans; may cache selection.
+	keylogMeta       keylog.ConnMeta
+	keylogFlowPort   uint16
+	originalHost     string
+	originalPeerCert atomic.Pointer[x509.Certificate]
+	mu               sync.Mutex
+	originalInFlight int
+	originalWait     chan struct{}
+	closed           bool
+	serial           uint64
+	pools            map[routePoolKey]*routePool
+	owned            map[*routePool]func()
+}
+
+func (p *plannedTransport) beginOriginalRequest() func() {
+	if p.originalPeerCert.Load() != nil {
+		return nil
+	}
+	p.mu.Lock()
+	if p.closed || p.originalPeerCert.Load() != nil {
+		p.mu.Unlock()
+		return nil
+	}
+	p.originalInFlight++
+	p.mu.Unlock()
+	var once sync.Once
+	return func() {
+		once.Do(func() {
+			p.mu.Lock()
+			p.originalInFlight--
+			if p.originalInFlight == 0 && p.originalWait != nil {
+				close(p.originalWait)
+				p.originalWait = nil
+			}
+			p.mu.Unlock()
+		})
+	}
+}
+
+func (p *plannedTransport) recordOriginalPeerCert(serverName string, leaf *x509.Certificate) {
+	if leaf == nil || p.originalHost == "" {
+		return
+	}
+	// Accept only TLS handshakes targeting originalHost itself so an isolated
+	// or rewritten target presenting a broader wildcard certificate cannot
+	// populate originalPeerCert for the original connection.
+	if _, err := netip.ParseAddr(p.originalHost); err == nil {
+		if serverName != "" {
+			return
+		}
+	} else if !strings.EqualFold(strings.TrimSuffix(serverName, "."), p.originalHost) {
+		return
+	}
+	if leaf.VerifyHostname(p.originalHost) != nil {
+		return
+	}
+	p.originalPeerCert.Store(leaf)
+	p.mu.Lock()
+	if p.originalWait != nil {
+		close(p.originalWait)
+		p.originalWait = nil
+	}
+	p.mu.Unlock()
+}
+
+// coalescedAuthorityAllowed reports whether the CA-verified upstream leaf
+// certificate for originalHost also authorizes host (RFC 9113 §9.1.1 /
+// RFC 9114 §3.3). When an initial original-host request is already in flight,
+// it waits for that upstream TLS handshake to finish before deciding.
+func (p *plannedTransport) coalescedAuthorityAllowed(ctx context.Context, host string) (allowed, certObserved bool) {
+	if cert := p.originalPeerCert.Load(); cert != nil {
+		return cert.VerifyHostname(host) == nil, true
+	}
+	for {
+		p.mu.Lock()
+		if cert := p.originalPeerCert.Load(); cert != nil {
+			p.mu.Unlock()
+			return cert.VerifyHostname(host) == nil, true
+		}
+		if p.closed || p.originalInFlight == 0 {
+			p.mu.Unlock()
+			return false, false
+		}
+		wait := p.originalWait
+		if wait == nil {
+			wait = make(chan struct{})
+			p.originalWait = wait
+		}
+		p.mu.Unlock()
+		select {
+		case <-wait:
+		case <-ctx.Done():
+			return false, false
+		}
+	}
 }
 
 var (
@@ -362,6 +452,10 @@ func (p *plannedTransport) acquire(plan UpstreamPlan, insecure bool, keylogTarge
 			meta.Host = keylogTarget.host
 			keyWriter = p.host.options.KeyLog.ConnWriter(keylog.LegMITMUpstream, meta)
 		}
+		var onPeerCert func(string, *x509.Certificate)
+		if p.originalHost != "" && !insecure {
+			onPeerCert = p.recordOriginalPeerCert
+		}
 		var closePool func()
 		if p.packet {
 			dial := plan.DialPacket
@@ -371,7 +465,7 @@ func (p *plannedTransport) acquire(plan UpstreamPlan, insecure bool, keylogTarge
 					err = &upstreamDialError{err}
 				}
 				return conn, peer, err
-			}, insecure, keyWriter)
+			}, insecure, keyWriter, onPeerCert)
 			pool.connectQUIC = transport.Dial
 			transport.Dial = func(ctx context.Context, address string, tlsConfig *tls.Config, config *quic.Config) (*quic.Conn, error) {
 				conn, err := p.dialQUIC(ctx, pool, address, tlsConfig, config)
@@ -388,7 +482,7 @@ func (p *plannedTransport) acquire(plan UpstreamPlan, insecure bool, keylogTarge
 					err = &upstreamDialError{err}
 				}
 				return conn, err
-			}, insecure, keyWriter)
+			}, insecure, keyWriter, onPeerCert)
 			pool.transport, closePool = transport, transport.CloseIdleConnections
 		}
 		p.pools[poolKey] = pool
@@ -439,6 +533,10 @@ func (p *plannedTransport) release(pool *routePool) {
 func (p *plannedTransport) close() {
 	p.mu.Lock()
 	p.closed = true
+	if p.originalWait != nil {
+		close(p.originalWait)
+		p.originalWait = nil
+	}
 	for _, pool := range p.pools {
 		pool.refs-- // Drop the cache reference; active exchanges finish later.
 	}

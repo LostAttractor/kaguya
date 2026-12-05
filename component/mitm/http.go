@@ -67,18 +67,59 @@ func (h *Host) handlerForFlow(scheme string, flow plugin.Flow, transport http.Ro
 		out.URL.Scheme, out.URL.Host = scheme, out.Host
 		out.RequestURI = ""
 	}
-	var forwards sync.Map // *plugin.Request -> func() (*http.Request, error)
+	type forwardTransfer struct {
+		seal     func() (*http.Request, error)
+		isolated *bool
+	}
+	var forwards sync.Map // *plugin.Request -> forwardTransfer
 	chainFor := h.chainsForFlow(flow, func(incoming plugin.Flow) plugin.Handler {
+		scoped := h.matchHTTPPlugins(incoming.Host, incoming.Port) != HTTPBypass
 		return func(e *plugin.Exchange) (*plugin.Response, error) {
-			fn, ok := forwards.LoadAndDelete(e.Request)
+			raw, ok := forwards.LoadAndDelete(e.Request)
 			if !ok {
 				return nil, errors.New("mitm: request ownership already transferred")
 			}
-			wire, err := fn.(func() (*http.Request, error))()
+			transfer := raw.(forwardTransfer)
+			wire, err := transfer.seal()
 			if err != nil {
 				return nil, err
 			}
-			bindUpstreamRequest(wire, scheme, incoming, originalAuthority)
+			if wire.URL.Scheme == scheme && sameAuthority(wire.URL.Host, incoming.Host, incoming.Port, scheme) {
+				rebind := incoming.Host == flow.Host || !scoped
+				if !rebind {
+					if verifier, ok := transport.(interface {
+						coalescedAuthorityAllowed(context.Context, string) (bool, bool)
+					}); ok {
+						allowed, certObserved := verifier.coalescedAuthorityAllowed(wire.Context(), incoming.Host)
+						rebind = allowed
+						if !rebind {
+							*transfer.isolated = true
+							if h.options.Logger != nil {
+								rejectReason := "authority_not_authoritative"
+								if !certObserved {
+									rejectReason = "authority_cert_unobserved"
+								}
+								fields := logrus.Fields{
+									"event":           "mitm_authority_isolated",
+									"reason":          rejectReason,
+									"connection_host": flow.Host,
+									"request_host":    incoming.Host,
+									"port":            incoming.Port,
+								}
+								if flow.Source.IsValid() {
+									fields["source"] = flow.Source.String()
+								}
+								h.requestLogger(wire).WithFields(fields).Info("MITM routed coalesced authority independently")
+							}
+						}
+					} else {
+						rebind = true
+					}
+				}
+				if rebind {
+					bindUpstreamRequest(wire, scheme, incoming, originalAuthority)
+				}
+			}
 			response, err := h.roundTrip(transport, wire)
 			if err != nil {
 				if response != nil && response.Body != nil {
@@ -159,6 +200,15 @@ func (h *Host) handlerForFlow(scheme string, flow plugin.Flow, transport http.Ro
 			http.Error(w, "Request target differs from intercepted connection", 421)
 			return
 		}
+		var originalDone func()
+		if requestFlow.Host == flow.Host {
+			if tracker, ok := transport.(interface{ beginOriginalRequest() func() }); ok {
+				if done := tracker.beginOriginalRequest(); done != nil {
+					originalDone = done
+					defer originalDone()
+				}
+			}
+		}
 		chain := chainFor(requestFlow)
 		if observation != nil && requestFlow.Host != flow.Host {
 			observation.markCoalesced(requestFlow.Host)
@@ -173,6 +223,7 @@ func (h *Host) handlerForFlow(scheme string, flow plugin.Flow, transport http.Ro
 			}
 		}()
 		delivery := plugin.DeliveryDefault
+		var isolatedAuthority bool
 		proxy := &httputil.ReverseProxy{}
 		*proxy = httputil.ReverseProxy{
 			Director:   director,
@@ -190,9 +241,15 @@ func (h *Host) handlerForFlow(scheme string, flow plugin.Flow, transport http.Ro
 				managedReq = request
 				head := request.Head
 				exchange := &plugin.Exchange{Request: request, Client: client}
-				forwards.Store(request, forward)
+				forwards.Store(request, forwardTransfer{seal: forward, isolated: &isolatedAuthority})
 				defer forwards.Delete(request)
 				response, err := chain.handle(exchange)
+				// Release coalesced-authority waiters as soon as response headers
+				// arrive so long-lived streaming, local, rewritten, or insecure
+				// original-host responses do not stall sibling H2/H3 streams.
+				if originalDone != nil {
+					originalDone()
+				}
 				response, err = bindPluginResponse(response, head, err)
 				h.httpStages.responseReady.Observe(time.Since(started).Seconds())
 				if observation != nil {
@@ -259,7 +316,7 @@ func (h *Host) handlerForFlow(scheme string, flow plugin.Flow, transport http.Ro
 					resetUnprocessedRequest(w)
 					panic(http.ErrAbortHandler)
 				}
-				if closeFailedHTTP3Connection(r, err) {
+				if !isolatedAuthority && closeFailedHTTP3Connection(r, err) {
 					panic(http.ErrAbortHandler)
 				}
 				if r.Context().Err() == nil && !errors.Is(err, context.Canceled) && !errors.Is(err, io.EOF) && !errors.Is(err, net.ErrClosed) {

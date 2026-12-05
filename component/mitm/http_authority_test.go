@@ -5,10 +5,15 @@ package mitm
 
 import (
 	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
 	"crypto/tls"
 	"crypto/x509"
+	"crypto/x509/pkix"
 	"fmt"
 	"io"
+	"math/big"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -24,9 +29,61 @@ import (
 	"github.com/LostAttractor/quic-go/http3"
 )
 
-// Keep the client TLS connection fixed to example.com while sending a second
-// :authority, as observed in the iOS trace. Each request must get the right
-// middleware while retaining the original upstream TLS identity and connection.
+func testMultiSANCert(t *testing.T, dnsNames ...string) (tls.Certificate, *x509.Certificate) {
+	t.Helper()
+	caKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	caTmpl := &x509.Certificate{
+		SerialNumber:          big.NewInt(1),
+		Subject:               pkix.Name{CommonName: "Test CDN CA"},
+		NotBefore:             now.Add(-time.Hour),
+		NotAfter:              now.Add(24 * time.Hour),
+		KeyUsage:              x509.KeyUsageCertSign | x509.KeyUsageCRLSign,
+		BasicConstraintsValid: true,
+		IsCA:                  true,
+	}
+	caDER, err := x509.CreateCertificate(rand.Reader, caTmpl, caTmpl, &caKey.PublicKey, caKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	caCert, err := x509.ParseCertificate(caDER)
+	if err != nil {
+		t.Fatal(err)
+	}
+	leafKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	leafTmpl := &x509.Certificate{
+		SerialNumber:          big.NewInt(2),
+		Subject:               pkix.Name{CommonName: dnsNames[0]},
+		DNSNames:              dnsNames,
+		NotBefore:             now.Add(-time.Hour),
+		NotAfter:              now.Add(24 * time.Hour),
+		KeyUsage:              x509.KeyUsageDigitalSignature,
+		ExtKeyUsage:           []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
+		BasicConstraintsValid: true,
+	}
+	leafDER, err := x509.CreateCertificate(rand.Reader, leafTmpl, caCert, &leafKey.PublicKey, caKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	leafCert, err := x509.ParseCertificate(leafDER)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return tls.Certificate{Certificate: [][]byte{leafDER}, PrivateKey: leafKey, Leaf: leafCert}, caCert
+}
+
+// Keep the client TLS connection fixed to example.com while sending alternate
+// :authority streams. Authorities covered by the upstream CDN certificate's
+// SANs reuse the original upstream TLS identity and connection; uncovered
+// scoped authorities route over their own CA-verified upstream TLS connection
+// (never leaking plugin-mutated requests onto the original connection and
+// never returning 421).
 func TestDomainFrontingAuthorities(t *testing.T) {
 	for _, protocol := range []string{"h2", "h3"} {
 		for _, preserve := range []bool{true, false} {
@@ -39,15 +96,28 @@ func TestDomainFrontingAuthorities(t *testing.T) {
 
 func testDomainFrontingAuthorities(t *testing.T, protocol string, preserve bool) {
 	authority, roots := http3TestAuthority(t)
-	upstreamAuthority, upstreamRoots := http3TestAuthority(t)
+	cdnCert, cdnCA := testMultiSANCert(t, "example.com", "app.example", "passport.example")
+	rewriteCert, rewriteCA := testMultiSANCert(t, "rewrite.example")
+	victimCert, victimCA := testMultiSANCert(t, "victim.example")
+	upstreamRoots := x509.NewCertPool()
+	upstreamRoots.AddCert(cdnCA)
+	upstreamRoots.AddCert(rewriteCA)
+	upstreamRoots.AddCert(victimCA)
 	upstreamTLS := &tls.Config{GetCertificate: func(hello *tls.ClientHelloInfo) (*tls.Certificate, error) {
-		return upstreamAuthority.ServerCertificate(hello.ServerName)
+		switch hello.ServerName {
+		case "rewrite.example":
+			return &rewriteCert, nil
+		case "victim.example":
+			return &victimCert, nil
+		default:
+			return &cdnCert, nil
+		}
 	}}
 	logger, _, ended := observationLogger()
 	var mu sync.Mutex
 	wraps, dials, plans := make(map[string]int), make(map[string]int), make(map[string]int)
 	var instances []Instance
-	for _, host := range []string{"example.com", "app.example"} {
+	for _, host := range []string{"example.com", "app.example", "victim.example", "spoof.example"} {
 		p := &testPlugin{plan: plugin.Plan{HTTP: []plugin.HTTPScope{{Scope: testScope(host), PreserveRoute: host == "example.com" && preserve}}}}
 		p.wrap = func(flow plugin.Flow, next plugin.Handler) plugin.Handler {
 			if flow.Host != host || !flow.Source.IsValid() || !flow.Destination.IsValid() {
@@ -80,6 +150,10 @@ func testDomainFrontingAuthorities(t *testing.T, protocol string, preserve bool)
 		wantName := "example.com"
 		if r.URL.Path == "/rewrite" {
 			wantName = "rewrite.example"
+		} else if r.Host == "victim.example" {
+			wantName = "victim.example"
+		} else if r.Host == "spoof.example" {
+			t.Errorf("spoof.example request reached upstream without valid TLS: %s", r.TLS.ServerName)
 		}
 		if r.TLS.ServerName != wantName || r.ProtoMajor != wantProtocol {
 			t.Errorf("incorrect upstream identity/protocol: %s %s %s", r.Host, r.TLS.ServerName, r.Proto)
@@ -167,6 +241,29 @@ func testDomainFrontingAuthorities(t *testing.T, protocol string, preserve bool)
 	request("app.example", "/pathrewrite", "example.com/app.example/app.example")
 	request("passport.example", "/", "example.com/passport.example/")
 	request("app.example", "/rewrite", "rewrite.example/rewrite.example/app.example")
+	// An authority not covered by the upstream CDN certificate's SANs must not
+	// reuse the example.com upstream connection; instead it routes and verifies
+	// TLS independently for its own authority without returning 421.
+	request("victim.example", "/", "victim.example/victim.example/victim.example")
+	// If the target authority has no valid certificate of its own, TLS
+	// verification fails with 502 on both H2 and H3 without closing the healthy
+	// example.com downstream connection or leaking headers to example.com.
+	{
+		r, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "https://example.com/", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.Host = "spoof.example"
+		resp, err := client.Do(r)
+		if err != nil {
+			t.Fatalf("spoof.example request error: %v", err)
+		}
+		_ = resp.Body.Close()
+		if resp.StatusCode != http.StatusBadGateway {
+			t.Fatalf("unverifiable isolated authority status = %d, want 502", resp.StatusCode)
+		}
+		_ = ended.next(t)
+	}
 	var requests sync.WaitGroup
 	for i := range 8 {
 		requests.Go(func() {
@@ -180,12 +277,12 @@ func testDomainFrontingAuthorities(t *testing.T, protocol string, preserve bool)
 	requests.Wait()
 	mu.Lock()
 	defer mu.Unlock()
-	for _, name := range []string{"example.com", "app.example", "passport.example", "rewrite.example"} {
+	for _, name := range []string{"example.com", "app.example", "passport.example", "rewrite.example", "victim.example"} {
 		wantWraps, wantDials := 0, 0
-		if name == "example.com" || name == "app.example" {
+		if name == "example.com" || name == "app.example" || name == "victim.example" {
 			wantWraps = 1
 		}
-		if name == "example.com" || name == "rewrite.example" {
+		if name == "example.com" || name == "rewrite.example" || name == "victim.example" {
 			wantDials = 1
 		}
 		if wraps[name] != wantWraps || dials[name] != wantDials {
@@ -312,4 +409,304 @@ func TestHTTPAuthorityAdmissionBoundaries(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestCoalescedAuthorityInitialStreamRaceAndUnobserved(t *testing.T) {
+	t.Run("concurrent initial streams wait for original TLS handshake", func(t *testing.T) {
+		authority, roots := http3TestAuthority(t)
+		cdnCert, cdnCA := testMultiSANCert(t, "example.com", "app.example")
+		upstreamRoots := x509.NewCertPool()
+		upstreamRoots.AddCert(cdnCA)
+		upstream := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			fmt.Fprintf(w, "%s/%s", r.TLS.ServerName, r.Host)
+		}))
+		upstream.EnableHTTP2 = true
+		upstream.TLS = &tls.Config{Certificates: []tls.Certificate{cdnCert}}
+		upstream.StartTLS()
+		t.Cleanup(upstream.Close)
+
+		coalEntered := make(chan struct{})
+		var coalOnce sync.Once
+		p := &testPlugin{
+			plan: plugin.Plan{HTTP: []plugin.HTTPScope{{Scope: testScope("example.com", "app.example")}}},
+			wrap: func(flow plugin.Flow, next plugin.Handler) plugin.Handler {
+				return func(ex *plugin.Exchange) (*plugin.Response, error) {
+					if flow.Host == "app.example" {
+						coalOnce.Do(func() { close(coalEntered) })
+					}
+					return next(ex)
+				}
+			},
+		}
+		host := testHost(t, Options{Authority: authority, UpstreamTLSConfig: &tls.Config{RootCAs: upstreamRoots}}, Instance{ID: "p", Plugin: p})
+
+		dialStarted := make(chan struct{})
+		releaseDial := make(chan struct{})
+		var dialOnce sync.Once
+		planner := func(r *http.Request) (UpstreamPlan, error) {
+			return UpstreamPlan{Key: r.URL.Hostname(), Dial: func(ctx context.Context, network, _ string) (net.Conn, error) {
+				dialOnce.Do(func() {
+					close(dialStarted)
+					<-releaseDial
+				})
+				return (&net.Dialer{}).DialContext(ctx, network, upstream.Listener.Addr().String())
+			}}, nil
+		}
+		client := authorityTestClient(t, host, roots, "h2", planner)
+
+		type result struct {
+			status int
+			body   string
+			err    error
+		}
+		origCh := make(chan result, 1)
+		go func() {
+			r, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "https://example.com/", nil)
+			if err != nil {
+				origCh <- result{err: err}
+				return
+			}
+			resp, err := client.Do(r)
+			if err != nil {
+				origCh <- result{err: err}
+				return
+			}
+			body, err := io.ReadAll(resp.Body)
+			_ = resp.Body.Close()
+			origCh <- result{status: resp.StatusCode, body: string(body), err: err}
+		}()
+
+		<-dialStarted
+
+		coalCh := make(chan result, 1)
+		go func() {
+			r, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "https://example.com/", nil)
+			if err != nil {
+				coalCh <- result{err: err}
+				return
+			}
+			r.Host = "app.example"
+			resp, err := client.Do(r)
+			if err != nil {
+				coalCh <- result{err: err}
+				return
+			}
+			body, err := io.ReadAll(resp.Body)
+			_ = resp.Body.Close()
+			coalCh <- result{status: resp.StatusCode, body: string(body), err: err}
+		}()
+
+		// Wait until the coalesced stream enters the plugin chain on its way
+		// to the SAN check, then release the blocked original dial.
+		<-coalEntered
+		close(releaseDial)
+
+		orig := <-origCh
+		coal := <-coalCh
+		if orig.err != nil || orig.status != 200 || orig.body != "example.com/example.com" {
+			t.Fatalf("original stream failed: %+v", orig)
+		}
+		if coal.err != nil || coal.status != 200 || coal.body != "example.com/app.example" {
+			t.Fatalf("concurrent coalesced stream failed: %+v", coal)
+		}
+	})
+
+	t.Run("first-stream-only coalesced authority routes independently", func(t *testing.T) {
+		authority, roots := http3TestAuthority(t)
+		cdnCert, cdnCA := testMultiSANCert(t, "example.com", "app.example")
+		upstreamRoots := x509.NewCertPool()
+		upstreamRoots.AddCert(cdnCA)
+		upstream := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			fmt.Fprintf(w, "%s/%s", r.TLS.ServerName, r.Host)
+		}))
+		upstream.EnableHTTP2 = true
+		upstream.TLS = &tls.Config{Certificates: []tls.Certificate{cdnCert}}
+		upstream.StartTLS()
+		t.Cleanup(upstream.Close)
+
+		logger, hook, ended := observationLogger()
+		var wraps int
+		p := &testPlugin{
+			plan: plugin.Plan{HTTP: []plugin.HTTPScope{{Scope: testScope("example.com", "app.example")}}},
+			wrap: func(_ plugin.Flow, next plugin.Handler) plugin.Handler {
+				wraps++
+				return next
+			},
+		}
+		host := testHost(t, Options{Authority: authority, UpstreamTLSConfig: &tls.Config{RootCAs: upstreamRoots}, Logger: logger}, Instance{ID: "p", Plugin: p})
+		var dialed string
+		planner := func(r *http.Request) (UpstreamPlan, error) {
+			dialed = r.URL.Hostname()
+			return UpstreamPlan{Key: dialed, Dial: func(ctx context.Context, network, _ string) (net.Conn, error) {
+				return (&net.Dialer{}).DialContext(ctx, network, upstream.Listener.Addr().String())
+			}}, nil
+		}
+		client := authorityTestClient(t, host, roots, "h2", planner)
+
+		r, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "https://example.com/", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.Host = "app.example"
+		resp, err := client.Do(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, err := io.ReadAll(resp.Body)
+		_ = resp.Body.Close()
+		if err != nil || resp.StatusCode != http.StatusOK || string(body) != "app.example/app.example" {
+			t.Fatalf("status=%d body=%q err=%v, want 200 app.example/app.example", resp.StatusCode, body, err)
+		}
+		if dialed != "app.example" || wraps != 2 {
+			t.Fatalf("dialed=%q wraps=%d, want app.example / 2", dialed, wraps)
+		}
+		_ = ended.next(t)
+		foundLog := false
+		for _, e := range hook.AllEntries() {
+			if e.Data["event"] == "mitm_authority_isolated" && e.Data["reason"] == "authority_cert_unobserved" && e.Data["request_host"] == "app.example" {
+				foundLog = true
+				break
+			}
+		}
+		if !foundLog {
+			t.Fatal("expected structured isolation log for authority_cert_unobserved")
+		}
+	})
+
+	t.Run("isolated wildcard certificate does not poison original peer cert", func(t *testing.T) {
+		authority, roots := http3TestAuthority(t)
+		subCert, subCA := testMultiSANCert(t, "example.com")
+		wildCert, wildCA := testMultiSANCert(t, "*.example.com", "example.com")
+		victimCert, victimCA := testMultiSANCert(t, "victim.example.com")
+		upstreamRoots := x509.NewCertPool()
+		upstreamRoots.AddCert(subCA)
+		upstreamRoots.AddCert(wildCA)
+		upstreamRoots.AddCert(victimCA)
+		upstream := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			fmt.Fprintf(w, "%s/%s", r.TLS.ServerName, r.Host)
+		}))
+		upstream.EnableHTTP2 = true
+		upstream.TLS = &tls.Config{GetCertificate: func(hello *tls.ClientHelloInfo) (*tls.Certificate, error) {
+			switch hello.ServerName {
+			case "wild.example.com":
+				return &wildCert, nil
+			case "victim.example.com":
+				return &victimCert, nil
+			default:
+				return &subCert, nil
+			}
+		}}
+		upstream.StartTLS()
+		t.Cleanup(upstream.Close)
+
+		p := &testPlugin{
+			plan: plugin.Plan{HTTP: []plugin.HTTPScope{{Scope: testScope("example.com", "wild.example.com", "victim.example.com")}}},
+			wrap: func(_ plugin.Flow, next plugin.Handler) plugin.Handler { return next },
+		}
+		host := testHost(t, Options{Authority: authority, UpstreamTLSConfig: &tls.Config{RootCAs: upstreamRoots}}, Instance{ID: "p", Plugin: p})
+		planner := func(r *http.Request) (UpstreamPlan, error) {
+			name := r.URL.Hostname()
+			return UpstreamPlan{Key: name, Dial: func(ctx context.Context, network, _ string) (net.Conn, error) {
+				return (&net.Dialer{}).DialContext(ctx, network, upstream.Listener.Addr().String())
+			}}, nil
+		}
+		client := authorityTestClient(t, host, roots, "h2", planner)
+
+		// Stream 1: isolated dial to wild.example.com receives a wildcard cert
+		// covering *.example.com and example.com, which must NOT populate
+		// originalPeerCert for the untouched example.com connection.
+		for _, tc := range []struct {
+			authority string
+			want      string
+		}{
+			{"wild.example.com", "wild.example.com/wild.example.com"},
+			{"victim.example.com", "victim.example.com/victim.example.com"},
+		} {
+			r, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "https://example.com/", nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			r.Host = tc.authority
+			resp, err := client.Do(r)
+			if err != nil {
+				t.Fatalf("%s error: %v", tc.authority, err)
+			}
+			body, err := io.ReadAll(resp.Body)
+			_ = resp.Body.Close()
+			if err != nil || resp.StatusCode != http.StatusOK || string(body) != tc.want {
+				t.Fatalf("%s: status=%d body=%q err=%v, want 200 %q", tc.authority, resp.StatusCode, body, err, tc.want)
+			}
+		}
+	})
+
+	t.Run("streaming local original-host response does not stall coalesced stream", func(t *testing.T) {
+		authority, roots := http3TestAuthority(t)
+		appCert, appCA := testMultiSANCert(t, "app.example")
+		upstreamRoots := x509.NewCertPool()
+		upstreamRoots.AddCert(appCA)
+		upstream := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			fmt.Fprintf(w, "%s/%s", r.TLS.ServerName, r.Host)
+		}))
+		upstream.EnableHTTP2 = true
+		upstream.TLS = &tls.Config{Certificates: []tls.Certificate{appCert}}
+		upstream.StartTLS()
+		t.Cleanup(upstream.Close)
+
+		pr, pw := io.Pipe()
+		defer pw.Close()
+		go func() { _, _ = pw.Write([]byte("data: ping\n\n")) }()
+		p := &testPlugin{
+			plan: plugin.Plan{HTTP: []plugin.HTTPScope{{Scope: testScope("example.com", "app.example")}}},
+			wrap: func(flow plugin.Flow, next plugin.Handler) plugin.Handler {
+				return func(ex *plugin.Exchange) (*plugin.Response, error) {
+					if flow.Host == "example.com" {
+						return plugin.NewResponse(&http.Response{
+							StatusCode: http.StatusOK,
+							Header:     http.Header{"Content-Type": []string{"text/event-stream"}},
+							Body:       pr,
+						}, nil), nil
+					}
+					return next(ex)
+				}
+			},
+		}
+		host := testHost(t, Options{Authority: authority, UpstreamTLSConfig: &tls.Config{RootCAs: upstreamRoots}}, Instance{ID: "p", Plugin: p})
+		planner := func(r *http.Request) (UpstreamPlan, error) {
+			return UpstreamPlan{Key: r.URL.Hostname(), Dial: func(ctx context.Context, network, _ string) (net.Conn, error) {
+				return (&net.Dialer{}).DialContext(ctx, network, upstream.Listener.Addr().String())
+			}}, nil
+		}
+		client := authorityTestClient(t, host, roots, "h2", planner)
+
+		// Start a long-lived local streaming response on original host example.com.
+		origReq, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "https://example.com/stream", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		origResp, err := client.Do(origReq)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer origResp.Body.Close()
+
+		// While the local stream body is still open, a coalesced app.example
+		// request must not stall waiting on originalPeerCert.
+		coalCtx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
+		defer cancel()
+		coalReq, err := http.NewRequestWithContext(coalCtx, http.MethodGet, "https://example.com/", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		coalReq.Host = "app.example"
+		coalResp, err := client.Do(coalReq)
+		if err != nil {
+			t.Fatalf("coalesced stream stalled or failed: %v", err)
+		}
+		body, err := io.ReadAll(coalResp.Body)
+		_ = coalResp.Body.Close()
+		if err != nil || coalResp.StatusCode != http.StatusOK || string(body) != "app.example/app.example" {
+			t.Fatalf("status=%d body=%q err=%v, want 200 app.example/app.example", coalResp.StatusCode, body, err)
+		}
+		_ = pw.Close()
+	})
 }

@@ -40,6 +40,7 @@ func (h *Host) connectionTransportWithKeyLog(scheme string, flow plugin.Flow, pl
 	var original UpstreamPlan
 	transport := h.plannedTransportWithKeyLog(planner, packet, meta)
 	transport.keylogFlowPort = flow.Port
+	transport.originalHost = normalizeAuthorityHost(flow.Host)
 	// Cache only validated selections. Pool lookup checks their lifetime on
 	// every use, but need not revalidate an immutable plan's structure.
 	selectPlan := transport.plan
