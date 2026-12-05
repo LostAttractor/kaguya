@@ -319,12 +319,15 @@ export function CaptureControls({ store }: CaptureControlsProps) {
 
   async function handleClearL7Buffer() {
     if (inspectSaving) return;
+    inspectRead.current = null;
+    setInspectLoading(false);
     setInspectSaving(true);
     setInspectActionError(null);
     setInspectFeedback(null);
     try {
       const updated = await clearServerL7();
       if (!mountedRef.current) return;
+      store.clearL7();
       receiveInspect(updated);
       setInspectFeedback("Cleared router L7 exchange buffer.");
     } catch (err) {

@@ -469,6 +469,28 @@ export function createObserveStoreCore(options: CreateObserveStoreCoreOptions): 
     return orderedFlows.slice();
   }
 
+  function trimOrderedEntries<T>(
+    entries: T[],
+    map: Map<string, T>,
+    limit: number,
+    idOf: (entry: T) => string,
+    protectedId: string | null,
+  ): T[] {
+    if (entries.length <= limit) return entries;
+    let protectedEntry: T | undefined;
+    for (let i = limit; i < entries.length; i++) {
+      const entry = entries[i]!;
+      if (protectedId && idOf(entry) === protectedId) protectedEntry = entry;
+      else map.delete(idOf(entry));
+    }
+    const kept = entries.slice(0, limit);
+    if (protectedEntry) {
+      map.delete(idOf(kept[limit - 1]!));
+      kept[limit - 1] = protectedEntry;
+    }
+    return kept;
+  }
+
   function materializeL7(): L7Exchange[] {
     if (pendingNewL7Ids.size > 0) {
       const incoming: L7Entry[] = [];
@@ -482,12 +504,7 @@ export function createObserveStoreCore(options: CreateObserveStoreCoreOptions): 
         orderedL7Entries = mergeSortedDesc(incoming, orderedL7Entries, compareL7EntryDesc);
       }
     }
-    if (orderedL7Entries.length > maxL7) {
-      for (let i = maxL7; i < orderedL7Entries.length; i++) {
-        l7Map.delete(orderedL7Entries[i]!.exchange.id);
-      }
-      orderedL7Entries = orderedL7Entries.slice(0, maxL7);
-    }
+    orderedL7Entries = trimOrderedEntries(orderedL7Entries, l7Map, maxL7, e => e.exchange.id, state.selectedL7Id);
     return orderedL7Entries.map(entry => entry.exchange);
   }
 
@@ -504,12 +521,7 @@ export function createObserveStoreCore(options: CreateObserveStoreCoreOptions): 
         orderedDNSEntries = mergeSortedDesc(incoming, orderedDNSEntries, compareDNSEntryDesc);
       }
     }
-    if (orderedDNSEntries.length > maxDNS) {
-      for (let i = maxDNS; i < orderedDNSEntries.length; i++) {
-        dnsMap.delete(orderedDNSEntries[i]!.query.id);
-      }
-      orderedDNSEntries = orderedDNSEntries.slice(0, maxDNS);
-    }
+    orderedDNSEntries = trimOrderedEntries(orderedDNSEntries, dnsMap, maxDNS, e => e.query.id, state.selectedDNSId);
     return orderedDNSEntries.map(entry => entry.query);
   }
 
@@ -874,6 +886,10 @@ export function createObserveStoreCore(options: CreateObserveStoreCoreOptions): 
     for (const row of history.rows("dns")) if ((!fillMissing || !dnsMap.has(row.id)) && matchesDNSQuery(row, match, false, nowMs)) upsertDNSEntry(row);
   }
 
+  function usesMetadataStream(channels = activeChannels): boolean {
+    return Boolean(history && channels.includes("flows"));
+  }
+
   function startStream(channels: ObserveChannel[], restart = false) {
     const requested = [...new Set(channels)];
     if (!requested.length) {
@@ -902,7 +918,7 @@ export function createObserveStoreCore(options: CreateObserveStoreCoreOptions): 
     const streamDNSFilter = applyRollingWindow(dnsFilter, state.liveWindow);
     // The panel's continuous metadata subscription spans Live, Traffic & Map, and Overview.
     // Only server-dependent predicates need a second, filtered copy of these events.
-    const usesMetadata = Boolean(history && requested.includes("flows"));
+    const usesMetadata = usesMetadataStream(requested);
     const normalizedChannels = usesMetadata ? requested.filter(channel => {
       if (channel === "flows") return !activeFlowMatcher;
       if (channel === "l7") return !canMatchL7Locally(l7Filter);
@@ -1280,29 +1296,75 @@ export function createObserveStoreCore(options: CreateObserveStoreCoreOptions): 
   }
 
   function setL7Filter(next: L7Filter) {
+    const prev = state.l7Filter;
     const filter = normalizeL7Filter(next);
-    if (l7FilterKey(state.l7Filter) === l7FilterKey(filter)) return;
+    if (l7FilterKey(prev) === l7FilterKey(filter)) return;
     l7ReqSeq++;
-    if (!canMatchL7Locally(filter)) {
+    const localPrev = canMatchL7Locally(prev);
+    const localNext = canMatchL7Locally(filter);
+    if (!localNext) {
       l7Map.clear();
       orderedL7Entries = [];
       pendingNewL7Ids.clear();
+    } else {
+      const match = applyRollingWindow(filter, state.liveWindow);
+      const nowMs = now();
+      let removed = false;
+      for (const [id, entry] of l7Map) {
+        if (
+          !matchesL7Exchange(entry.exchange, match, false, nowMs) &&
+          !(id === state.selectedL7Id && matchesL7Exchange(entry.exchange, filter, false, nowMs))
+        ) {
+          l7Map.delete(id);
+          removed = true;
+        }
+      }
+      if (removed) {
+        orderedL7Entries = [...l7Map.values()].sort(compareL7EntryDesc);
+        pendingNewL7Ids.clear();
+      }
+      restoreL7(filter, state.liveWindow, false, nowMs);
     }
     commit({ l7Filter: filter, l7Exchanges: materializeL7() });
-    restartStreamIfActive();
+    if (activeChannels.includes("l7") && (!usesMetadataStream() || !localPrev || !localNext)) {
+      restartStreamIfActive();
+    }
   }
 
   function setDNSFilter(next: DNSFilter) {
+    const prev = state.dnsFilter;
     const filter = normalizeDNSFilter(next);
-    if (dnsFilterKey(state.dnsFilter) === dnsFilterKey(filter)) return;
+    if (dnsFilterKey(prev) === dnsFilterKey(filter)) return;
     dnsReqSeq++;
-    if (!canMatchDNSLocally(filter)) {
+    const localPrev = canMatchDNSLocally(prev);
+    const localNext = canMatchDNSLocally(filter);
+    if (!localNext) {
       dnsMap.clear();
       orderedDNSEntries = [];
       pendingNewDNSIds.clear();
+    } else {
+      const match = applyRollingWindow(filter, state.liveWindow);
+      const nowMs = now();
+      let removed = false;
+      for (const [id, entry] of dnsMap) {
+        if (
+          !matchesDNSQuery(entry.query, match, false, nowMs) &&
+          !(id === state.selectedDNSId && matchesDNSQuery(entry.query, filter, false, nowMs))
+        ) {
+          dnsMap.delete(id);
+          removed = true;
+        }
+      }
+      if (removed) {
+        orderedDNSEntries = [...dnsMap.values()].sort(compareDNSEntryDesc);
+        pendingNewDNSIds.clear();
+      }
+      restoreDNS(filter, state.liveWindow, false, nowMs);
     }
     commit({ dnsFilter: filter, dnsQueries: materializeDNS() });
-    restartStreamIfActive();
+    if (activeChannels.includes("dns") && (!usesMetadataStream() || !localPrev || !localNext)) {
+      restartStreamIfActive();
+    }
   }
 
   return {
@@ -1443,6 +1505,16 @@ export function createObserveStoreCore(options: CreateObserveStoreCoreOptions): 
         selectedL7Id: null,
         selectedDNSId: null,
       });
+    },
+    clearL7: () => {
+      heldViews.delete("l7");
+      history?.clearGroup("l7");
+      l7ReqSeq++;
+      l7Map.clear();
+      orderedL7Entries = [];
+      pendingNewL7Ids.clear();
+      dirtyL7 = false;
+      commit({ l7Exchanges: [], selectedL7Id: null });
     },
     selectFlow: id => {
       if (id === null) {

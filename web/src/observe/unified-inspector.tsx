@@ -50,7 +50,7 @@ import {
   pluginActionVariant,
 } from "./inspect-helpers.ts";
 import { FlowCorrelationPanel } from "./flow-correlation-panel.tsx";
-import { PayloadViewer } from "./payload-viewer.tsx";
+import { decodePayloadBytes, PayloadViewer } from "./payload-viewer.tsx";
 import { isInboundFlow } from "./types.ts";
 import type {
   FlowDetailResponse,
@@ -122,6 +122,9 @@ function HeaderTable({
                           </Badge>
                           {sec.lengthHint && (
                             <span className="text-xs text-kumo-subtle tabular-nums">({sec.lengthHint})</span>
+                          )}
+                          {header.value && header.value !== "[REDACTED]" && (
+                            <span className="break-all">{header.value}</span>
                           )}
                         </span>
                       ) : (
@@ -242,6 +245,18 @@ function WebSocketGrpcPanel({ detail }: { detail: L7ExchangeDetail }) {
     setSelectedFrame(null);
   }, [detail.exchange.id]);
 
+  const selectedFramePayload = useMemo(() => {
+    if (!selectedFrame?.preview) return null;
+    const encoding = selectedFrame.encoding ?? "utf8";
+    return {
+      encoding,
+      data: selectedFrame.preview,
+      raw_bytes: selectedFrame.payload_len,
+      captured_bytes: decodePayloadBytes({ encoding, data: selectedFrame.preview }).byteLength,
+      truncated: selectedFrame.truncated,
+    };
+  }, [selectedFrame]);
+
   return (
     <div className="grid gap-4">
       {grpc && (
@@ -354,16 +369,10 @@ function WebSocketGrpcPanel({ detail }: { detail: L7ExchangeDetail }) {
             </div>
           )}
 
-          {selectedFrame && selectedFrame.preview && (
+          {selectedFrame && selectedFramePayload && (
             <PayloadViewer
               title={`Frame #${selectedFrame.seq} (${selectedFrame.direction.toUpperCase()} · ${selectedFrame.opcode})`}
-              payload={{
-                encoding: selectedFrame.encoding ?? "utf8",
-                data: selectedFrame.preview,
-                raw_bytes: selectedFrame.payload_len,
-                captured_bytes: selectedFrame.preview.length,
-                truncated: selectedFrame.truncated,
-              }}
+              payload={selectedFramePayload}
             />
           )}
         </section>

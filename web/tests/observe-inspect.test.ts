@@ -591,3 +591,74 @@ test("request replay preserves escaped targets and binary body bytes", async () 
     ]));
   }
 });
+
+test("export download propagates invalidSession and dispatches access-denied on 401", async () => {
+  const entry = fileURLToPath(new URL("../src/observe/export-helpers.ts", import.meta.url));
+  const { outputFiles } = await build({
+    entryPoints: [entry],
+    bundle: true,
+    format: "cjs",
+    target: "es2022",
+    jsx: "automatic",
+    write: false,
+    plugins: [{
+      name: "stub-api-origin-only",
+      setup(buildApi) {
+        buildApi.onResolve({ filter: /^\.\/api-origin\.ts$/ }, args => ({ path: args.path, namespace: "origin" }));
+        buildApi.onLoad({ filter: /.*/, namespace: "origin" }, () => ({
+          contents: 'export const origin = "https://router.example";',
+          loader: "js",
+        }));
+        buildApi.onResolve({ filter: /^(?:react(?:\/.*)?|@cloudflare\/kumo(?:\/.*)?|@phosphor-icons\/react|\.\.\/(?:notice|trace|use-request)\.(?:ts|tsx)|\.\/store\.(?:ts|tsx))$/ }, args => ({
+          path: args.path,
+          namespace: "stub",
+        }));
+        buildApi.onLoad({ filter: /.*/, namespace: "stub" }, () => ({
+          contents: "module.exports = new Proxy({}, { get: () => () => null });",
+          loader: "js",
+        }));
+      },
+    }],
+  });
+
+  const origFetch = globalThis.fetch;
+  const origWindow = (globalThis as Record<string, unknown>).window;
+  const origLocation = (globalThis as Record<string, unknown>).location;
+  let deniedEvents = 0;
+  (globalThis as Record<string, unknown>).location = { protocol: "https:" };
+  (globalThis as Record<string, unknown>).window = {
+    dispatchEvent(ev: Event) {
+      if (ev.type === "kaguya-observe-access-denied") deniedEvents++;
+      return true;
+    },
+  };
+  globalThis.fetch = (async () =>
+    new Response(JSON.stringify({ error: "session expired" }), {
+      status: 401,
+      headers: {
+        "Content-Type": "application/json",
+        "X-Kaguya-Session-Invalid": "1",
+      },
+    })) as typeof fetch;
+
+  try {
+    const mod = { exports: {} as { downloadServerL7Export(ids: readonly string[], fmt: "har" | "jsonl", bodies: boolean): Promise<void> } };
+    (new Function("module", "exports", outputFiles[0]!.text) as (m: typeof mod, e: typeof mod.exports) => void)(mod, mod.exports);
+    let caught: unknown;
+    try {
+      await mod.exports.downloadServerL7Export(["ex-1"], "har", false);
+    } catch (err) {
+      caught = err;
+    }
+    assert.ok(caught instanceof Error, "expected HTTPError");
+    assert.equal((caught as { status?: number }).status, 401);
+    assert.equal((caught as { invalidSession?: boolean }).invalidSession, true);
+    assert.equal(deniedEvents, 1, "expected kaguya-observe-access-denied event");
+  } finally {
+    globalThis.fetch = origFetch;
+    if (origWindow === undefined) delete (globalThis as Record<string, unknown>).window;
+    else (globalThis as Record<string, unknown>).window = origWindow;
+    if (origLocation === undefined) delete (globalThis as Record<string, unknown>).location;
+    else (globalThis as Record<string, unknown>).location = origLocation;
+  }
+});

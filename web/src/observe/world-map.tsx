@@ -932,6 +932,12 @@ function drawVisibleGlobeArcPath(
   }
 }
 
+function pruneMapKeys(map: Map<string, unknown>, keep: ReadonlySet<string>) {
+  for (const k of map.keys()) {
+    if (!keep.has(k)) map.delete(k);
+  }
+}
+
 function MapHoverTooltip({
   hover,
   routerOrigin,
@@ -2469,6 +2475,7 @@ function InteractiveGlobeCanvas({
     const labelFontPxKey = labelFontPx.toFixed(1);
     const textWidthCache = textWidthCacheRef.current;
     const markerFocusMap = markerFocusAlphaRef.current;
+    const seenMarkerKeys = new Set<string>();
 
     for (let i = 0; i < state.destPins.length; i++) {
       const pin = state.destPins[i]!;
@@ -2476,6 +2483,7 @@ function InteractiveGlobeCanvas({
       const isFocused = !activeFocusCC || activeFocusCC === pin.cc;
       const isExplicitCountryFocus = pin.cc === state.hoveredCountryCode || pin.cc === state.selectedCountry;
       const mkKey = `cc:${pin.cc}`;
+      seenMarkerKeys.add(mkKey);
       const pinFocusAlpha = stepDampedAlpha(
         markerFocusMap.get(mkKey) ?? (isFocused ? 1 : 0.2),
         isFocused ? 1 : 0.2,
@@ -2558,6 +2566,7 @@ function InteractiveGlobeCanvas({
       const cp = state.cityPins[i]!;
       const isFocused = !activeFocusCC || activeFocusCC === cp.city.countryCode;
       const mkKey = `city:${cp.city.key}`;
+      seenMarkerKeys.add(mkKey);
       const pinFocusAlpha = stepDampedAlpha(
         markerFocusMap.get(mkKey) ?? (isFocused ? 1 : 0.0),
         isFocused ? 1 : 0.0,
@@ -2588,6 +2597,7 @@ function InteractiveGlobeCanvas({
         index: i,
       });
     }
+    pruneMapKeys(markerFocusMap, seenMarkerKeys);
     for (const { cp, alpha: exAlpha } of exitingCities.values()) {
       if (exAlpha <= 0.015) continue;
       const p3 = projectGlobePoint3D(cp.city.lon, cp.city.lat, anchorR, rot, cx, cy, radius);
@@ -3269,12 +3279,8 @@ function InteractiveGlobeCanvas({
       ctx.restore();
     }
 
-    for (const [k, v] of activityMap) {
-      if (!seenJourneyKeys.has(k) && v <= 0.001) {
-        activityMap.delete(k);
-        arcFocusMap.delete(k);
-      }
-    }
+    pruneMapKeys(activityMap, seenJourneyKeys);
+    pruneMapKeys(arcFocusMap, seenJourneyKeys);
 
     if (useWebGL && gl) {
       // Always prune expired one-shot shockwaves (even below 16 entries) so dead quads never linger in GPU buffers.
@@ -4959,11 +4965,8 @@ export function WorldMap({
       ctx.restore();
     }
 
-    for (const [k, v] of activityMap2D) {
-      if (!seenKeys2D.has(k) && v <= 0.001) {
-        activityMap2D.delete(k);
-      }
-    }
+    pruneMapKeys(activityMap2D, seenKeys2D);
+    pruneMapKeys(arcFocusAlpha2DRef.current, seenKeys2D);
 
     ctx.restore(); // Exit map zoom/pan so markers & pill labels stay crisp at 1:1 pixel scale.
 
@@ -4973,11 +4976,13 @@ export function WorldMap({
       countriesWithMultiCities2D.add(st.cityPins2D[i]!.city.countryCode);
     }
     const markerFocus2D = markerFocusAlpha2DRef.current;
+    const seenMarker2DKeys = new Set<string>();
     const focusDt2D = staticMode ? 0 : frameDt;
 
     for (let i = 0; i < st.destPins2D.length; i++) {
       const pin = st.destPins2D[i]!;
       if (countriesWithMultiCities2D.has(pin.cc)) continue;
+      seenMarker2DKeys.add(`cc2d:${pin.cc}`);
       const sx = pin.x * zoom + panX;
       const sy = pin.y * zoom + panY;
       if (sx < -20 || sx > st.size.width + 20 || sy < -20 || sy > st.size.height + 20) continue;
@@ -5021,6 +5026,7 @@ export function WorldMap({
     }> = [];
     for (let i = 0; i < st.cityPins2D.length; i++) {
       const cp = st.cityPins2D[i]!;
+      seenMarker2DKeys.add(`city2d:${cp.city.key}`);
       const sx = cp.x * zoom + panX;
       const sy = cp.y * zoom + panY;
       if (sx < -20 || sx > st.size.width + 20 || sy < -20 || sy > st.size.height + 20) continue;
@@ -5040,6 +5046,7 @@ export function WorldMap({
         Math.log1p(metric) * 10;
       projectedCities2D.push({ cp, x: sx, y: sy, focusAlpha, isExplicit, priority });
     }
+    pruneMapKeys(markerFocus2D, seenMarker2DKeys);
 
     const keptCities2D = declutterScreenPoints(projectedCities2D, 9);
     const labelCandidates2D: LabelCandidate[] = [];

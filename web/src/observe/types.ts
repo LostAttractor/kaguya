@@ -208,6 +208,7 @@ export interface ObserveStore {
   setTopologyLimits(columnLimits: Record<string, number>, maxNodes?: number): void;
   setPaused(paused: boolean): void;
   clear(): void;
+  clearL7(): void;
   selectFlow(id: string | null): void;
   setSelectedFlowIds(ids: ReadonlySet<string> | readonly string[]): void;
   toggleSelectFlow(id: string, opts?: { multi?: boolean; rangeIds?: readonly string[] }): void;

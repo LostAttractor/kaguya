@@ -2737,3 +2737,72 @@ test("Device picker keeps separate MAC predicates when editing the IP selection"
     { macs: pin.exclude.macs, device_ids: ["02:00:00:00:00:bb"] },
   );
 });
+
+test("clearL7 clears buffered and persisted L7 history, selected L7/DNS rows survive ring cap, and local L7/DNS filters avoid SSE restarts", () => {
+  const storageMap = new Map<string, string>();
+  const storage = {
+    get length() { return storageMap.size; },
+    key: (i: number) => [...storageMap.keys()][i] ?? null,
+    getItem: (k: string) => storageMap.get(k) ?? null,
+    setItem: (k: string, v: string) => { storageMap.set(k, v); },
+    removeItem: (k: string) => { storageMap.delete(k); },
+    clear: () => { storageMap.clear(); },
+  } as Storage;
+  const history = new ObserveHistory(storage);
+  let streamStarts = 0;
+  history.observeServerTime("2026-11-21T05:00:10Z");
+  const store = createObserveStoreCore({
+    requestFn: async <T = unknown>() => ({}) as T,
+    batchIntervalMs: 0,
+    maxL7: 2,
+    maxDNS: 2,
+    history,
+    createStream: () => ({
+      start: () => { streamStarts++; },
+      stop: () => {},
+      setPaused: () => {},
+    }),
+  });
+
+  store.startStream(["flows", "l7", "dns", "topology"]);
+  assert.equal(streamStarts, 1);
+
+  const mkL7 = (id: string, ts: string, method = "GET"): L7Exchange => ({
+    id, flow_id: "1", started_at: ts, duration_ms: 5, scheme: "https", protocol: "h2", kind: "http",
+    method, host: "api.example", path: `/${id}`, url: `https://api.example/${id}`, status: 200,
+    outcome: "ok", request_bytes: 10, response_bytes: 20, plugin_mutated: false, local_response: false,
+  });
+  const mkDNS = (id: string, ts: string, qtype = "A"): DNSQueryRecord => ({
+    id, timestamp: ts, duration_ms: 2, protocol: "udp", qname: `${id}.example`, qtype, rcode: "NOERROR",
+  });
+
+  history.receive({ seq: 1, type: "l7", timestamp: "2026-11-21T05:00:01Z", l7: mkL7("l1", "2026-11-21T05:00:01Z", "POST") });
+  store.selectL7("l1");
+  history.receive({ seq: 2, type: "l7", timestamp: "2026-11-21T05:00:02Z", l7: mkL7("l2", "2026-11-21T05:00:02Z", "GET") });
+  history.receive({ seq: 3, type: "l7", timestamp: "2026-11-21T05:00:03Z", l7: mkL7("l3", "2026-11-21T05:00:03Z", "GET") });
+  assert.deepEqual(store.getState().l7Exchanges.map(e => e.id), ["l3", "l1"], "selected L7 exchange survives ring cap");
+
+  history.receive({ seq: 4, type: "dns", timestamp: "2026-11-21T05:00:01Z", dns: mkDNS("d1", "2026-11-21T05:00:01Z", "AAAA") });
+  store.selectDNS("d1");
+  history.receive({ seq: 5, type: "dns", timestamp: "2026-11-21T05:00:02Z", dns: mkDNS("d2", "2026-11-21T05:00:02Z", "A") });
+  history.receive({ seq: 6, type: "dns", timestamp: "2026-11-21T05:00:03Z", dns: mkDNS("d3", "2026-11-21T05:00:03Z", "A") });
+  assert.deepEqual(store.getState().dnsQueries.map(q => q.id), ["d3", "d1"], "selected DNS query survives ring cap");
+
+  // Local L7 and DNS filter changes filter buffered rows immediately without restarting the shared SSE stream.
+  store.setL7Filter({ methods: ["POST"] });
+  assert.deepEqual(store.getState().l7Exchanges.map(e => e.id), ["l1"]);
+  store.setDNSFilter({ qtype: "AAAA" });
+  assert.deepEqual(store.getState().dnsQueries.map(q => q.id), ["d1"]);
+  assert.equal(streamStarts, 1, "local L7/DNS filter changes must not restart topology/flows SSE stream");
+
+  // clearL7 removes buffered rows, clears selection, and purges ObserveHistory l7 group without clearing DNS.
+  history.flush();
+  store.clearL7();
+  assert.deepEqual(store.getState().l7Exchanges, []);
+  assert.equal(store.getState().selectedL7Id, null);
+  assert.deepEqual([...history.rows("l7")], []);
+  assert.ok([...history.rows("dns")].length > 0);
+
+  store.destroy();
+  history.close();
+});

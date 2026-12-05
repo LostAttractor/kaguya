@@ -46,7 +46,11 @@ async function postExportDownload(path: string, body: unknown, filename: string)
       const detail = response.headers.get("Content-Type")?.startsWith("application/json")
         ? (await response.json()).error
         : await response.text();
-      throw new HTTPError(detail || `Export failed (${response.status}).`, response.status);
+      const invalidSession = response.status === 401 && response.headers.get("X-Kaguya-Session-Invalid") === "1";
+      if (response.status === 401 || response.status === 403) {
+        globalThis.window?.dispatchEvent(new Event("kaguya-observe-access-denied"));
+      }
+      throw new HTTPError(detail || `Export failed (${response.status}).`, response.status, invalidSession);
     }
     refreshDeadline();
     const bodyStream = response.body?.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({

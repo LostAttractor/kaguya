@@ -383,6 +383,18 @@ export class ObserveHistory {
     this.flush();
   }
 
+  clearGroup(group: Group) {
+    const unreadKeys = this.unread.get(group);
+    if (unreadKeys) {
+      for (const key of unreadKeys) this.storage?.removeItem(key);
+      this.unread.delete(group);
+    }
+    for (const id of this.groups[group].keys()) {
+      this.drop(group, id);
+    }
+    this.flush();
+  }
+
   clear() {
     this.clearedThrough = undefined;
     this.storage?.removeItem(CLEAR_KEY);
