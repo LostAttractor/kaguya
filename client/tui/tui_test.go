@@ -1096,3 +1096,121 @@ func TestExportOffersOnlySupportedFormats(t *testing.T) {
 		}
 	}
 }
+
+func TestTUISplitRightClippingAndInspectorTabs(t *testing.T) {
+	now := time.Date(2026, 11, 27, 2, 0, 0, 0, time.UTC)
+	app := NewApp(Config{InitialView: ViewL7})
+	app.ApplyL7Query(&api.L7QueryResponse{
+		ObservedAt: now,
+		Exchanges: []api.L7Exchange{{
+			ID: "ex-1", FlowID: 9, StartedAt: now, Method: "POST",
+			Host: "very-long-subdomain.example.com", Path: "/api/v1/really/long/endpoint/path/that/must/clip",
+			Status: 502, Protocol: "HTTP/2.0", DurationMS: 42.5,
+			Error: "upstream connection reset by peer",
+		}},
+	})
+	app.HandleKey(KeyEvent{Key: KeyEnter})           // Open L7 inspector (SplitBottom).
+	app.HandleKey(KeyEvent{Key: KeyRune, Rune: 'v'}) // Toggle to SplitRight.
+	app.ApplyL7Detail("ex-1", &api.L7ExchangeDetail{
+		Exchange: api.L7Exchange{
+			ID: "ex-1", FlowID: 9, StartedAt: now, Method: "POST",
+			Host: "very-long-subdomain.example.com", Path: "/api/v1/long",
+			Status: 502, Protocol: "HTTP/2.0", DurationMS: 42.5,
+			Error: "upstream connection reset by peer",
+		},
+		RequestHeadIncomplete: true,
+	}, nil)
+
+	scr := NewScreen(96, 22, false)
+	app.Render(scr)
+	lines := scr.PlainLines()
+	joined := strings.Join(lines, "\n")
+	for _, want := range []string{"Request", "Response", "Note: full request"} {
+		if !strings.Contains(joined, want) {
+			t.Fatalf("SplitRight L7 render missing %q:\n%s", want, joined)
+		}
+	}
+	// Verify left list never bleeds past the vertical split divider '│'.
+	if !strings.Contains(lines[3], "│ POST") {
+		t.Fatalf("SplitRight L7 row bled past divider: %q", lines[3])
+	}
+	// Switch to Response tab (']') and verify ex.Error is rendered inside the SplitRight inspector.
+	app.HandleKey(KeyEvent{Key: KeyRune, Rune: ']'})
+	app.Render(scr)
+	respJoined := strings.Join(scr.PlainLines(), "\n")
+	if !strings.Contains(respJoined, "upstream connection reset by peer") {
+		t.Fatalf("SplitRight L7 Response tab missing Error:\n%s", respJoined)
+	}
+	// Inspector-focused 'W' exports only the inspected L7 exchange ID.
+	job := app.snapshotExport("/tmp/single.har")
+	if job.L7Req == nil || len(job.L7Req.ExchangeIDs) != 1 || job.L7Req.ExchangeIDs[0] != "ex-1" {
+		t.Fatalf("inspector-focused L7 export req = %+v, want ExchangeIDs=[ex-1]", job.L7Req)
+	}
+	// Soft-wrapped long single-line JSON body and empty-body toast.
+	app.HandleKey(KeyEvent{Key: KeyRune, Rune: 'b'})
+	longBody := `{"payload":"` + strings.Repeat("abcdefghij", 20) + `"}`
+	app.ApplyL7Body("ex-1", &api.L7BodyResponse{
+		ID: "ex-1",
+		Response: &api.L7BodyPayload{
+			Encoding: "utf8", Data: longBody, RawBytes: 512, CapturedBytes: int64(len(longBody)),
+			Truncated: true, OmittedReason: "exceeds_max_body_bytes",
+		},
+	}, nil)
+	app.Render(scr)
+	bodyText := strings.Join(scr.PlainLines(), "\n")
+	if !strings.Contains(bodyText, "Body truncated & omitted: exceeds_max") || !strings.Contains(bodyText, `abcdefghij"}`) {
+		t.Fatalf("L7 Body tab missing truncation notice or soft-wrapped tail:\n%s", bodyText)
+	}
+	// Empty body response surfaces clear toast.
+	app.ApplyL7Body("ex-1", &api.L7BodyResponse{ID: "ex-1"}, nil)
+	if !strings.Contains(app.toast, "No captured body") {
+		t.Fatalf("expected empty-body toast, got %q", app.toast)
+	}
+}
+
+func TestParseQuickFilterDoesNotMutateBaseSlices(t *testing.T) {
+	baseDomains := make([]string, 1, 4)
+	baseDomains[0] = "base.example"
+	baseExDomains := make([]string, 1, 4)
+	baseExDomains[0] = "blocked.example"
+	base := api.FlowFilter{
+		Domains: baseDomains,
+		Exclude: &api.FlowFilterExclude{Domains: baseExDomains},
+	}
+
+	got := ParseQuickFilter("domain:added.example !domain:other.example asn:AS13335", base)
+	if len(got.Domains) != 2 || got.Domains[1] != "added.example" {
+		t.Fatalf("unexpected Domains: %v", got.Domains)
+	}
+	if len(got.ASNs) != 1 || got.ASNs[0] != 13335 {
+		t.Fatalf("asn:AS13335 parsed as %v, want [13335]", got.ASNs)
+	}
+	if baseDomains[:2][1] != "" {
+		t.Fatalf("ParseQuickFilter mutated base.Domains backing array: %q", baseDomains[:2][1])
+	}
+	if baseExDomains[:2][1] != "" {
+		t.Fatalf("ParseQuickFilter mutated base.Exclude.Domains backing array: %q", baseExDomains[:2][1])
+	}
+}
+
+func TestTUIPauseReplaySortsFlowBatchOnce(t *testing.T) {
+	t0 := time.Date(2026, 11, 27, 3, 0, 0, 0, time.UTC)
+	app := NewApp(Config{})
+	app.HandleKey(KeyEvent{Key: KeyRune, Rune: ' '}) // pause
+	for i := range 10 {
+		app.ApplyStreamEvent(api.ObserveStreamEvent{
+			Type:      "flow_open",
+			Timestamp: t0.Add(time.Duration(i) * time.Second),
+			Flow: &api.FlowRecord{
+				ID:        fmt.Sprintf("f-%d", i),
+				FlowID:    uint64(i + 1),
+				State:     "active",
+				UpdatedAt: t0.Add(time.Duration(i) * time.Second),
+			},
+		})
+	}
+	app.HandleKey(KeyEvent{Key: KeyRune, Rune: ' '}) // resume
+	if len(app.flows) != 10 || app.flows[0].ID != "f-9" || app.flows[9].ID != "f-0" {
+		t.Fatalf("replayed flows not sorted newest-first: first=%+v last=%+v len=%d", app.flows[0].ID, app.flows[len(app.flows)-1].ID, len(app.flows))
+	}
+}

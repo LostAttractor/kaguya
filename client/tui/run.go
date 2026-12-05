@@ -243,9 +243,12 @@ func Run(ctx context.Context, in io.Reader, out io.Writer, backend Backend, cfg 
 						return
 					}
 					a.ApplyInspectStatus(st)
-					if st.Active {
+					switch {
+					case st.Active:
 						a.SetToast("MITM L7 inspect enabled", false)
-					} else {
+					case st.Config.Enabled:
+						a.SetToast("MITM L7 inspect enabled (MITM disabled)", true)
+					default:
 						a.SetToast("MITM L7 inspect disabled", false)
 					}
 				}
@@ -263,7 +266,11 @@ func Run(ctx context.Context, in io.Reader, out io.Writer, backend Backend, cfg 
 						return
 					}
 					a.ApplyInspectStatus(st)
-					a.SetToast("Enabled MITM L7 inspect for "+host, false)
+					if st.Active {
+						a.SetToast("Enabled MITM L7 inspect for "+host, false)
+					} else {
+						a.SetToast("Added "+host+" to L7 inspect (MITM disabled)", true)
+					}
 				}
 			})
 		case ActionExport:
@@ -423,13 +430,13 @@ func runStreamLoop(ctx context.Context, gen uint64, backend Backend, req api.Obs
 			backoff = min(backoff*2, 5*time.Second)
 			continue
 		}
-		backoff = 250 * time.Millisecond
 		select {
 		case stateCh <- stateMsg{gen: gen, st: StreamLive}:
 		case <-ctx.Done():
 			_ = stream.Close()
 			return
 		}
+		receivedEvent := false
 		for {
 			ev, err := stream.Next()
 			if err != nil {
@@ -440,13 +447,15 @@ func runStreamLoop(ctx context.Context, gen uint64, backend Backend, req api.Obs
 				if ctx.Err() != nil {
 					return
 				}
-				if errors.Is(err, io.EOF) {
-					select {
-					case stateCh <- stateMsg{gen: gen, st: StreamReconnecting}:
-					default:
-					}
+				select {
+				case stateCh <- stateMsg{gen: gen, st: StreamReconnecting}:
+				default:
 				}
 				break
+			}
+			if !receivedEvent {
+				receivedEvent = true
+				backoff = 250 * time.Millisecond
 			}
 			if id := stream.LastEventID(); id != "" {
 				lastID = id
@@ -463,6 +472,7 @@ func runStreamLoop(ctx context.Context, gen uint64, backend Backend, req api.Obs
 			return
 		case <-time.After(backoff):
 		}
+		backoff = min(backoff*2, 5*time.Second)
 	}
 }
 

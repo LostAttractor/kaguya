@@ -728,3 +728,61 @@ func TestObserveCLITimeWindowAndL7Flags(t *testing.T) {
 		t.Fatalf("invalid CLI flags still made %d server requests", hits-hitsBefore)
 	}
 }
+
+func TestObserveCLIL7DetailPrintsRichFields(t *testing.T) {
+	now := time.Date(2026, 11, 23, 12, 0, 0, 0, time.UTC)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method + " " + r.URL.Path {
+		case "GET /api/moon/l7/ex-42":
+			_ = json.MarshalWrite(w, api.L7ExchangeDetail{
+				Schema: api.ObserveSchemaVersion,
+				Exchange: api.L7Exchange{
+					ID: "ex-42", FlowID: 7, StartedAt: now, DurationMS: 25.5,
+					Method: "POST", Host: "grpc.example", Path: "/pkg.Svc/Call",
+					URL: "https://grpc.example/pkg.Svc/Call", Protocol: "HTTP/2.0", Kind: "grpc",
+					Status: 200, Outcome: "error", Error: "upstream reset",
+				},
+				Timings: api.L7Timings{TLSMS: 3.2, DialMS: 4.1, TTFBMS: 12.0, TransferMS: 6.2},
+				PluginSteps: []api.L7PluginStep{{
+					InstanceID: "rewrite-1", Type: "surge", Action: "rewrite", DurationMS: 0.4,
+					HeaderChanges: []api.L7HeaderDiff{{Side: "request", Action: "add", Name: "X-Test"}},
+				}},
+				ResponseTrailers: []api.L7Header{{Name: "grpc-status", Value: "13"}},
+				GRPC:             &api.L7GRPCInfo{Service: "pkg.Svc", Method: "Call", Status: "13", Message: "boom", RequestFrames: 1, ResponseFrames: 0},
+				WSFrames:         []api.L7WSFrame{{Seq: 1, Direction: "tx", Opcode: "text", PayloadLen: 5, Preview: "hello"}},
+			})
+		case "GET /api/moon/l7/ex-42/body":
+			_ = json.MarshalWrite(w, api.L7BodyResponse{
+				Schema: api.ObserveSchemaVersion,
+				ID:     "ex-42",
+				Response: &api.L7BodyPayload{
+					Encoding: "utf8", Data: `{"partial":true}`, ContentEncoding: "gzip",
+					Decoded: true, RawBytes: 1024, CapturedBytes: 16,
+					Truncated: true, OmittedReason: "exceeds_max_body_bytes",
+				},
+			})
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer server.Close()
+
+	cmd := NewObserveCommand()
+	var out bytes.Buffer
+	cmd.SetOut(&out)
+	cmd.SetErr(&bytes.Buffer{})
+	cmd.SetArgs([]string{"inspect", "show", "ex-42", "--body", "--api", server.URL, "--color", "never"})
+	if err := cmd.Execute(); err != nil {
+		t.Fatalf("observe l7 detail failed: %v", err)
+	}
+	got := out.String()
+	for _, want := range []string{
+		"upstream reset", "Timings", "Plugin Mutations", "rewrite-1", "X-Test",
+		"Response Trailers", "grpc-status", "gRPC", "pkg.Svc", "WebSocket Frames",
+		"gzip decoded", "truncated", "omitted=exceeds_max_body_bytes",
+	} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("observe l7 detail missing %q:\n%s", want, got)
+		}
+	}
+}

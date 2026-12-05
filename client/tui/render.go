@@ -286,27 +286,28 @@ func (a *App) renderFlowsList(s *Screen, x, y, w, h int) {
 		colSrc = 26
 	}
 
+	right := x + w
 	cx := x
-	s.PutString(cx, y, colTime, "TIME", hdrStyle)
+	s.PutString(cx, y, min(colTime, right-cx), "TIME", hdrStyle)
 	cx += colTime + 1
-	s.PutString(cx, y, colVerdict, "VERDICT", hdrStyle)
+	s.PutString(cx, y, min(colVerdict, right-cx), "VERDICT", hdrStyle)
 	cx += colVerdict + 1
-	s.PutString(cx, y, colSrc, "SOURCE", hdrStyle)
+	s.PutString(cx, y, min(colSrc, right-cx), "SOURCE", hdrStyle)
 	cx += colSrc + 2
-	s.PutString(cx, y, colDst, "DESTINATION", hdrStyle)
+	s.PutString(cx, y, min(colDst, right-cx), "DESTINATION", hdrStyle)
 	cx += colDst + 1
 	if wide {
-		s.PutString(cx, y, colIface, "IFACE", hdrStyle)
+		s.PutString(cx, y, min(colIface, right-cx), "IFACE", hdrStyle)
 		cx += colIface + 1
 	}
-	s.PutString(cx, y, colProto, "PROTO", hdrStyle)
+	s.PutString(cx, y, min(colProto, right-cx), "PROTO", hdrStyle)
 	cx += colProto + 1
-	s.PutString(cx, y, colTraffic, "TRAFFIC", hdrStyle)
+	s.PutString(cx, y, min(colTraffic, right-cx), "TRAFFIC", hdrStyle)
 	if medium {
 		cx += colTraffic + 1
-		s.PutString(cx, y, colDur, "DUR", hdrStyle)
+		s.PutString(cx, y, min(colDur, right-cx), "DUR", hdrStyle)
 		cx += colDur + 1
-		s.PutString(cx, y, colFlags, "FLG", hdrStyle)
+		s.PutString(cx, y, min(colFlags, right-cx), "FLG", hdrStyle)
 	}
 
 	if len(a.flows) == 0 {
@@ -353,29 +354,28 @@ func (a *App) renderFlowsList(s *Screen, x, y, w, h int) {
 		flags := flowFlags(f)
 
 		cx = x
-		s.PutString(cx, rowY, colTime, ts.Format("15:04:05"), base.WithDim())
+		s.PutString(cx, rowY, min(colTime, right-cx), ts.Format("15:04:05"), base.WithDim())
 		cx += colTime + 1
-		s.PutTruncated(cx, rowY, colVerdict, verdictText, vStyle)
+		s.PutTruncated(cx, rowY, min(colVerdict, right-cx), verdictText, vStyle)
 		cx += colVerdict + 1
-		s.PutTruncated(cx, rowY, colSrc, src, base)
+		s.PutTruncated(cx, rowY, min(colSrc, right-cx), src, base)
 		cx += colSrc
-		s.PutString(cx, rowY, 2, "→ ", base.WithFG(ColorGray))
+		s.PutString(cx, rowY, min(2, right-cx), "→ ", base.WithFG(ColorGray))
 		cx += 2
-		s.PutTruncated(cx, rowY, colDst, dst, base.WithFG(ColorHiWhite))
+		s.PutTruncated(cx, rowY, min(colDst, right-cx), dst, base.WithFG(ColorHiWhite))
 		cx += colDst + 1
 		if wide {
-			s.PutTruncated(cx, rowY, colIface, cmp.Or(formatFlowIfacePath(f), "-"), base.WithFG(ColorGray))
+			s.PutTruncated(cx, rowY, min(colIface, right-cx), cmp.Or(formatFlowIfacePath(f), "-"), base.WithFG(ColorGray))
 			cx += colIface + 1
 		}
-		s.PutTruncated(cx, rowY, colProto, proto, base.WithFG(ColorCyan))
+		s.PutTruncated(cx, rowY, min(colProto, right-cx), proto, base.WithFG(ColorCyan))
 		cx += colProto + 1
-		s.PutTruncated(cx, rowY, colTraffic, traffic, base)
+		s.PutTruncated(cx, rowY, min(colTraffic, right-cx), traffic, base)
 		if medium {
 			cx += colTraffic + 1
-			s.PutRight(cx, rowY, colDur, dur, base.WithDim())
+			s.PutRight(cx, rowY, min(colDur, right-cx), dur, base.WithDim())
 			cx += colDur + 1
-			flagSt := base.WithFG(ColorYellow).WithBold()
-			s.PutString(cx, rowY, colFlags, flags, flagSt)
+			s.PutString(cx, rowY, min(colFlags, right-cx), flags, base.WithFG(ColorYellow).WithBold())
 		}
 	}
 }
@@ -388,20 +388,21 @@ func (a *App) renderL7List(s *Screen, x, y, w, h int) {
 	fixed := colTime + 1 + colMethod + 1 + colStatus + 1 + colProto + 1 + colSize + 1 + colDur + 2
 	colTarget := max(14, w-fixed)
 
+	right := x + w
 	cx := x
-	s.PutString(cx, y, colTime, "TIME", hdrStyle)
+	s.PutString(cx, y, min(colTime, right-cx), "TIME", hdrStyle)
 	cx += colTime + 1
-	s.PutString(cx, y, colMethod, "METHOD", hdrStyle)
+	s.PutString(cx, y, min(colMethod, right-cx), "METHOD", hdrStyle)
 	cx += colMethod + 1
-	s.PutString(cx, y, colStatus, "STATUS", hdrStyle)
+	s.PutString(cx, y, min(colStatus, right-cx), "STATUS", hdrStyle)
 	cx += colStatus + 1
-	s.PutString(cx, y, colProto, "PROTO", hdrStyle)
+	s.PutString(cx, y, min(colProto, right-cx), "PROTO", hdrStyle)
 	cx += colProto + 1
-	s.PutString(cx, y, colTarget, "HOST + PATH", hdrStyle)
+	s.PutString(cx, y, min(colTarget, right-cx), "HOST + PATH", hdrStyle)
 	cx += colTarget + 1
-	s.PutString(cx, y, colSize, "SIZE", hdrStyle)
+	s.PutString(cx, y, min(colSize, right-cx), "SIZE", hdrStyle)
 	cx += colSize + 1
-	s.PutString(cx, y, colDur, "DUR", hdrStyle)
+	s.PutString(cx, y, min(colDur, right-cx), "DUR", hdrStyle)
 
 	if len(a.l7.rows) == 0 {
 		msg := "No L7 HTTP/WS/gRPC exchanges captured yet. Press 'I' to enable MITM inspect."
@@ -449,19 +450,19 @@ func (a *App) renderL7List(s *Screen, x, y, w, h int) {
 		}
 
 		cx = x
-		s.PutString(cx, rowY, colTime, ex.StartedAt.Format("15:04:05"), base.WithDim())
+		s.PutString(cx, rowY, min(colTime, right-cx), ex.StartedAt.Format("15:04:05"), base.WithDim())
 		cx += colTime + 1
-		s.PutTruncated(cx, rowY, colMethod, ex.Method, base.WithFG(ColorHiBlue).WithBold())
+		s.PutTruncated(cx, rowY, min(colMethod, right-cx), ex.Method, base.WithFG(ColorHiBlue).WithBold())
 		cx += colMethod + 1
-		s.PutTruncated(cx, rowY, colStatus, statusStr, stStyle)
+		s.PutTruncated(cx, rowY, min(colStatus, right-cx), statusStr, stStyle)
 		cx += colStatus + 1
-		s.PutTruncated(cx, rowY, colProto, shortL7Proto(ex.Protocol, ex.Kind), base.WithFG(ColorMagenta))
+		s.PutTruncated(cx, rowY, min(colProto, right-cx), shortL7Proto(ex.Protocol, ex.Kind), base.WithFG(ColorMagenta))
 		cx += colProto + 1
-		s.PutTruncated(cx, rowY, colTarget, target, base)
+		s.PutTruncated(cx, rowY, min(colTarget, right-cx), target, base)
 		cx += colTarget + 1
-		s.PutRight(cx, rowY, colSize, fmtBytesCompact(uint64(max(0, ex.ResponseBytes))), base)
+		s.PutRight(cx, rowY, min(colSize, right-cx), fmtBytesCompact(uint64(max(0, ex.ResponseBytes))), base)
 		cx += colSize + 1
-		s.PutRight(cx, rowY, colDur, fmt.Sprintf("%.0fms", ex.DurationMS), base.WithDim())
+		s.PutRight(cx, rowY, min(colDur, right-cx), fmt.Sprintf("%.0fms", ex.DurationMS), base.WithDim())
 	}
 }
 
@@ -475,20 +476,21 @@ func (a *App) renderDNSList(s *Screen, x, y, w, h int) {
 	colQName := max(12, (rem*48)/100)
 	colAns := max(8, rem-colQName)
 
+	right := x + w
 	cx := x
-	s.PutString(cx, y, colTime, "TIME", hdrStyle)
+	s.PutString(cx, y, min(colTime, right-cx), "TIME", hdrStyle)
 	cx += colTime + 1
-	s.PutString(cx, y, colClient, "CLIENT", hdrStyle)
+	s.PutString(cx, y, min(colClient, right-cx), "CLIENT", hdrStyle)
 	cx += colClient + 1
-	s.PutString(cx, y, colQName, "QNAME", hdrStyle)
+	s.PutString(cx, y, min(colQName, right-cx), "QNAME", hdrStyle)
 	cx += colQName + 1
-	s.PutString(cx, y, colType, "TYPE", hdrStyle)
+	s.PutString(cx, y, min(colType, right-cx), "TYPE", hdrStyle)
 	cx += colType + 1
-	s.PutString(cx, y, colRCode, "RCODE", hdrStyle)
+	s.PutString(cx, y, min(colRCode, right-cx), "RCODE", hdrStyle)
 	cx += colRCode + 1
-	s.PutString(cx, y, colAns, "ANSWERS", hdrStyle)
+	s.PutString(cx, y, min(colAns, right-cx), "ANSWERS", hdrStyle)
 	cx += colAns + 1
-	s.PutString(cx, y, colDur, "DUR", hdrStyle)
+	s.PutString(cx, y, min(colDur, right-cx), "DUR", hdrStyle)
 
 	if len(a.dns.rows) == 0 {
 		msg := "No DNS queries observed yet."
@@ -531,19 +533,19 @@ func (a *App) renderDNSList(s *Screen, x, y, w, h int) {
 		}
 
 		cx = x
-		s.PutString(cx, rowY, colTime, q.Timestamp.Format("15:04:05"), base.WithDim())
+		s.PutString(cx, rowY, min(colTime, right-cx), q.Timestamp.Format("15:04:05"), base.WithDim())
 		cx += colTime + 1
-		s.PutTruncated(cx, rowY, colClient, client, base)
+		s.PutTruncated(cx, rowY, min(colClient, right-cx), client, base)
 		cx += colClient + 1
-		s.PutTruncated(cx, rowY, colQName, q.QName, base.WithFG(ColorHiWhite))
+		s.PutTruncated(cx, rowY, min(colQName, right-cx), q.QName, base.WithFG(ColorHiWhite))
 		cx += colQName + 1
-		s.PutTruncated(cx, rowY, colType, q.QType, base.WithFG(ColorCyan))
+		s.PutTruncated(cx, rowY, min(colType, right-cx), q.QType, base.WithFG(ColorCyan))
 		cx += colType + 1
-		s.PutTruncated(cx, rowY, colRCode, cmp.Or(q.RCode, "-"), rcStyle)
+		s.PutTruncated(cx, rowY, min(colRCode, right-cx), cmp.Or(q.RCode, "-"), rcStyle)
 		cx += colRCode + 1
-		s.PutTruncated(cx, rowY, colAns, ans, base)
+		s.PutTruncated(cx, rowY, min(colAns, right-cx), ans, base)
 		cx += colAns + 1
-		s.PutRight(cx, rowY, colDur, fmt.Sprintf("%.1fms", q.DurationMS), base.WithDim())
+		s.PutRight(cx, rowY, min(colDur, right-cx), fmt.Sprintf("%.1fms", q.DurationMS), base.WithDim())
 	}
 }
 
@@ -555,6 +557,7 @@ func (a *App) renderInspectorPane(s *Screen, x, y, w, h int) {
 	if a.focus == FocusInspector {
 		borderStyle = DefaultStyle().WithFG(ColorHiCyan)
 	}
+	s.FillRect(x, y+1, w, h-1, ' ', DefaultStyle())
 	s.DrawHLine(x, y, w, '─', borderStyle)
 
 	var tabs []string
@@ -571,6 +574,7 @@ func (a *App) renderInspectorPane(s *Screen, x, y, w, h int) {
 		title = "DNS Inspector"
 	}
 
+	right := x + w
 	cx := x + 1
 	cx += s.PutString(cx, y, min(22, w/3), " "+title+" ", DefaultStyle().WithFG(ColorHiWhite).WithBold())
 	for i, t := range tabs {
@@ -578,10 +582,10 @@ func (a *App) renderInspectorPane(s *Screen, x, y, w, h int) {
 		if i == a.inspTab%len(tabs) {
 			st = DefaultStyle().WithBG(ColorCyan).WithFG(ColorBlack).WithBold()
 		}
-		if cx+len(t)+3 >= w {
+		if cx+len(t)+3 > right {
 			break
 		}
-		cx += s.PutString(cx, y, w-cx, " "+t+" ", st)
+		cx += s.PutString(cx, y, right-cx, " "+t+" ", st)
 		cx++
 	}
 
@@ -825,8 +829,14 @@ func (a *App) buildL7InspectorLines(width int) []styledLine {
 		out := []styledLine{
 			{text: fmt.Sprintf("%s %s %s", ex.Method, ex.URL, ex.Protocol), style: DefaultStyle().WithFG(ColorHiWhite).WithBold()},
 		}
+		if ex.Error != "" && ex.Status == 0 {
+			out = append(out, styledLine{text: "Error: " + ex.Error, style: DefaultStyle().WithFG(ColorHiRed).WithBold()})
+		}
 		if ex.TLSClientRandom != "" {
 			out = append(out, styledLine{text: "TLS ClientRandom: " + ex.TLSClientRandom, style: dim})
+		}
+		if d.RequestHeadIncomplete {
+			out = append(out, styledLine{text: "Note: full request target/headers were not retained.", style: DefaultStyle().WithFG(ColorYellow)})
 		}
 		out = append(out, sec(fmt.Sprintf("Request Headers (%d)", len(d.RequestHeaders))))
 		for _, h := range d.RequestHeaders {
@@ -838,18 +848,29 @@ func (a *App) buildL7InspectorLines(width int) []styledLine {
 			out = append(out, styledLine{text: fmt.Sprintf("  %s: %s", h.Name, val), style: st})
 		}
 		if a.inspBody != nil && a.inspBody.Request != nil {
-			out = append(out, sec(fmt.Sprintf("Request Body (%s, %d/%d B)", a.inspBody.Request.Encoding, a.inspBody.Request.CapturedBytes, a.inspBody.Request.RawBytes)))
-			for line := range strings.SplitSeq(terminaltext.Plain(a.inspBody.Request.Data), "\n") {
-				out = append(out, styledLine{text: "  " + line, style: plain})
+			out = append(out, formatBodySectionHeader("Request Body", a.inspBody.Request, sec))
+			if note := bodyNoticeText(a.inspBody.Request.Truncated, cmp.Or(a.inspBody.Request.OmittedReason, d.RequestBodyOmitted)); note != "" {
+				out = append(out, styledLine{text: "  " + note, style: DefaultStyle().WithFG(ColorYellow)})
 			}
-		} else if ex.HasRequestBody {
-			out = append(out, styledLine{text: "Press 'b' to load captured request/response bodies.", style: dim})
+			for _, line := range a.cachedL7BodyLines(width, true) {
+				out = append(out, styledLine{text: line, style: plain})
+			}
+		} else {
+			if note := bodyNoticeText(d.RequestBodyTruncated, d.RequestBodyOmitted); note != "" {
+				out = append(out, styledLine{text: "  " + note, style: DefaultStyle().WithFG(ColorYellow)})
+			}
+			if ex.HasRequestBody {
+				out = append(out, styledLine{text: "Press 'b' to load captured request/response bodies.", style: dim})
+			}
 		}
 		return out
 
 	case 1: // Response
 		out := []styledLine{
 			{text: fmt.Sprintf("%s %d (%s) · %s · %s", ex.Protocol, ex.Status, ex.Outcome, cmp.Or(ex.ContentType, "-"), fmtBytes(uint64(max(0, ex.ResponseBytes)))), style: DefaultStyle().WithFG(ColorHiWhite).WithBold()},
+		}
+		if ex.Error != "" {
+			out = append(out, styledLine{text: "Error: " + ex.Error, style: DefaultStyle().WithFG(ColorHiRed).WithBold()})
 		}
 		out = append(out, sec(fmt.Sprintf("Response Headers (%d)", len(d.ResponseHeaders))))
 		for _, h := range d.ResponseHeaders {
@@ -866,12 +887,20 @@ func (a *App) buildL7InspectorLines(width int) []styledLine {
 			}
 		}
 		if a.inspBody != nil && a.inspBody.Response != nil {
-			out = append(out, sec(fmt.Sprintf("Response Body (%s, %d/%d B)", a.inspBody.Response.Encoding, a.inspBody.Response.CapturedBytes, a.inspBody.Response.RawBytes)))
-			for line := range strings.SplitSeq(terminaltext.Plain(a.inspBody.Response.Data), "\n") {
-				out = append(out, styledLine{text: "  " + line, style: plain})
+			out = append(out, formatBodySectionHeader("Response Body", a.inspBody.Response, sec))
+			if note := bodyNoticeText(a.inspBody.Response.Truncated, cmp.Or(a.inspBody.Response.OmittedReason, d.ResponseBodyOmitted)); note != "" {
+				out = append(out, styledLine{text: "  " + note, style: DefaultStyle().WithFG(ColorYellow)})
 			}
-		} else if ex.HasResponseBody {
-			out = append(out, styledLine{text: "Press 'b' to load captured request/response bodies.", style: dim})
+			for _, line := range a.cachedL7BodyLines(width, false) {
+				out = append(out, styledLine{text: line, style: plain})
+			}
+		} else {
+			if note := bodyNoticeText(d.ResponseBodyTruncated, d.ResponseBodyOmitted); note != "" {
+				out = append(out, styledLine{text: "  " + note, style: DefaultStyle().WithFG(ColorYellow)})
+			}
+			if ex.HasResponseBody {
+				out = append(out, styledLine{text: "Press 'b' to load captured request/response bodies.", style: dim})
+			}
 		}
 		return out
 
@@ -1089,7 +1118,6 @@ func (a *App) renderFooter(s *Screen, w, y int) {
 	if a.inputMode == InputQuickFilter || a.inputMode == InputExprFilter || a.inputMode == InputExportPrompt {
 		prompt := fmt.Sprintf(" %s: ", a.promptLabel)
 		px := s.PutString(0, y, min(24, w/2), prompt, DefaultStyle().WithBG(ColorCyan).WithFG(ColorBlack).WithBold())
-		text := string(a.inputBuf)
 		before := string(a.inputBuf[:a.inputCursor])
 		px += s.PutString(px, y, w-px, before, bg.WithFG(ColorHiWhite))
 		curCh := " "
@@ -1102,7 +1130,6 @@ func (a *App) renderFooter(s *Screen, w, y int) {
 		if after != "" && px < w {
 			s.PutTruncated(px, y, w-px, after, bg.WithFG(ColorHiWhite))
 		}
-		_ = text
 		return
 	}
 
@@ -1331,4 +1358,111 @@ func fmtDurMS(ms int64) string {
 		return fmt.Sprintf("%dms", ms)
 	}
 	return (time.Duration(ms) * time.Millisecond).Round(100 * time.Millisecond).String()
+}
+
+const maxTUIBodyPreviewBytes = 256 << 10
+
+type l7BodyRenderCache struct {
+	id        string
+	body      *api.L7BodyResponse
+	width     int
+	reqLines  []string
+	respLines []string
+}
+
+func formatBodySectionHeader(title string, p *api.L7BodyPayload, sec func(string) styledLine) styledLine {
+	meta := fmt.Sprintf("%s, %d/%d B", p.Encoding, p.CapturedBytes, p.RawBytes)
+	if p.ContentEncoding != "" {
+		if p.Decoded {
+			meta += ", " + p.ContentEncoding + " decoded"
+		} else {
+			meta += ", " + p.ContentEncoding
+		}
+	}
+	return sec(fmt.Sprintf("%s (%s)", title, meta))
+}
+
+func bodyNoticeText(truncated bool, omitted string) string {
+	switch {
+	case omitted != "" && truncated:
+		return fmt.Sprintf("Body truncated & omitted: %s", omitted)
+	case omitted != "":
+		return fmt.Sprintf("Body omitted: %s", omitted)
+	case truncated:
+		return "Captured body was truncated to fit max_body_bytes or memory budget."
+	default:
+		return ""
+	}
+}
+
+func (a *App) cachedL7BodyLines(width int, isRequest bool) []string {
+	wrapW := max(12, width-2)
+	c := &a.l7BodyCache
+	if c.id != a.inspL7ID || c.body != a.inspBody || c.width != wrapW {
+		c.id = a.inspL7ID
+		c.body = a.inspBody
+		c.width = wrapW
+		c.reqLines = nil
+		c.respLines = nil
+		if a.inspBody != nil {
+			if a.inspBody.Request != nil {
+				c.reqLines = wrapBodyPreview(a.inspBody.Request.Data, wrapW)
+			}
+			if a.inspBody.Response != nil {
+				c.respLines = wrapBodyPreview(a.inspBody.Response.Data, wrapW)
+			}
+		}
+	}
+	if isRequest {
+		return c.reqLines
+	}
+	return c.respLines
+}
+
+func wrapBodyPreview(raw string, wrapW int) []string {
+	if raw == "" {
+		return nil
+	}
+	capped := false
+	preview := raw
+	if len(preview) > maxTUIBodyPreviewBytes {
+		cut := maxTUIBodyPreviewBytes
+		// Avoid splitting a multi-byte UTF-8 rune at the preview cap.
+		for cut > 0 && (preview[cut]&0xc0) == 0x80 {
+			cut--
+		}
+		preview = preview[:cut]
+		capped = true
+	}
+	clean := terminaltext.Plain(preview)
+	var out []string
+	var cur strings.Builder
+	for rawLine := range strings.SplitSeq(clean, "\n") {
+		if rawLine == "" {
+			out = append(out, "  ")
+			continue
+		}
+		cur.Reset()
+		cur.WriteString("  ")
+		col := 0
+		for _, r := range rawLine {
+			rw := runeDisplayWidth(r)
+			if rw == 0 {
+				continue
+			}
+			if col > 0 && col+rw > wrapW {
+				out = append(out, cur.String())
+				cur.Reset()
+				cur.WriteString("  ")
+				col = 0
+			}
+			cur.WriteRune(r)
+			col += rw
+		}
+		out = append(out, cur.String())
+	}
+	if capped {
+		out = append(out, fmt.Sprintf("  … preview capped at %s of %s (press 'W' to export full body)", fmtBytes(maxTUIBodyPreviewBytes), fmtBytes(uint64(len(raw)))))
+	}
+	return out
 }

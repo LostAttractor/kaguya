@@ -425,7 +425,33 @@ func printL7Detail(w io.Writer, detail *api.L7ExchangeDetail, body *api.L7BodyRe
 	if ex.TLSClientRandom != "" {
 		pairs = append(pairs, [2]string{"TLS ClientRandom", terminaltext.Compact(ex.TLSClientRandom)})
 	}
+	if ex.Error != "" {
+		pairs = append(pairs, [2]string{"Error", terminaltext.Compact(ex.Error)})
+	}
 	fmt.Fprintln(&out, theme.KV(pairs))
+	t := detail.Timings
+	if t.TLSMS > 0 || t.PluginReqMS > 0 || t.DialMS > 0 || t.TTFBMS > 0 || t.PluginRespMS > 0 || t.TransferMS > 0 {
+		fmt.Fprintf(&out, "\n%s\n", theme.Section("Timings"))
+		fmt.Fprintf(&out, "  tls=%.1fms  plugin_req=%.1fms  dial=%.1fms  ttfb=%.1fms  plugin_resp=%.1fms  transfer=%.1fms\n",
+			t.TLSMS, t.PluginReqMS, t.DialMS, t.TTFBMS, t.PluginRespMS, t.TransferMS)
+	}
+	if len(detail.PluginSteps) > 0 {
+		fmt.Fprintf(&out, "\n%s\n", theme.Section("Plugin Mutations"))
+		for _, step := range detail.PluginSteps {
+			extra := cmp.Or(step.RewrittenURL, step.Error)
+			if step.BodyAction != "" && step.BodyAction != "none" {
+				extra = strings.TrimSpace(extra + " body=" + step.BodyAction)
+			}
+			fmt.Fprintf(&out, "  %s [%s] %s (%.1fms)", terminaltext.Compact(step.InstanceID), terminaltext.Compact(step.Type), terminaltext.Compact(step.Action), step.DurationMS)
+			if extra != "" {
+				fmt.Fprintf(&out, " %s", terminaltext.Compact(extra))
+			}
+			out.WriteByte('\n')
+			for _, diff := range step.HeaderChanges {
+				fmt.Fprintf(&out, "    %s %s header: %s\n", terminaltext.Compact(diff.Side), terminaltext.Compact(diff.Action), terminaltext.Compact(diff.Name))
+			}
+		}
+	}
 	if len(detail.RequestHeaders) > 0 {
 		fmt.Fprintf(&out, "\n%s\n", theme.Section("Request Headers"))
 		for _, h := range detail.RequestHeaders {
@@ -438,13 +464,51 @@ func printL7Detail(w io.Writer, detail *api.L7ExchangeDetail, body *api.L7BodyRe
 			fmt.Fprintf(&out, "  %s: %s\n", terminaltext.Compact(h.Name), terminaltext.Compact(h.Value))
 		}
 	}
+	if len(detail.ResponseTrailers) > 0 {
+		fmt.Fprintf(&out, "\n%s\n", theme.Section("Response Trailers"))
+		for _, h := range detail.ResponseTrailers {
+			fmt.Fprintf(&out, "  %s: %s\n", terminaltext.Compact(h.Name), terminaltext.Compact(h.Value))
+		}
+	}
+	if detail.GRPC != nil {
+		g := detail.GRPC
+		fmt.Fprintf(&out, "\n%s\n", theme.Section("gRPC"))
+		fmt.Fprintf(&out, "  %s/%s  status=%s  req_frames=%d  resp_frames=%d\n",
+			terminaltext.Compact(g.Service), terminaltext.Compact(g.Method), terminaltext.Compact(g.Status), g.RequestFrames, g.ResponseFrames)
+		if g.Message != "" {
+			fmt.Fprintf(&out, "  message: %s\n", terminaltext.Compact(g.Message))
+		}
+	}
+	if len(detail.WSFrames) > 0 || detail.WSRxFrames > 0 || detail.WSTxFrames > 0 {
+		fmt.Fprintf(&out, "\n%s (tx=%d/%s rx=%d/%s)\n", theme.Section("WebSocket Frames"),
+			detail.WSTxFrames, formatBytes(detail.WSTxBytes), detail.WSRxFrames, formatBytes(detail.WSRxBytes))
+		for _, fr := range detail.WSFrames {
+			fmt.Fprintf(&out, "  #%d %s %-6s %dB  %s\n", fr.Seq, terminaltext.Compact(strings.ToUpper(fr.Direction)), terminaltext.Compact(fr.Opcode), fr.PayloadLen, terminaltext.Compact(fr.Preview))
+		}
+	}
 	if body != nil {
-		if body.Request != nil {
-			fmt.Fprintf(&out, "\n%s (%s, %d/%d B)\n%s\n", theme.Section("Request Body"), terminaltext.Compact(body.Request.Encoding), body.Request.CapturedBytes, body.Request.RawBytes, terminaltext.Plain(body.Request.Data))
+		writeBody := func(title string, payload *api.L7BodyPayload, detailTruncated bool, detailOmitted string) {
+			if payload == nil {
+				return
+			}
+			meta := fmt.Sprintf("%s, %d/%d B", terminaltext.Compact(payload.Encoding), payload.CapturedBytes, payload.RawBytes)
+			if payload.ContentEncoding != "" {
+				enc := terminaltext.Compact(payload.ContentEncoding)
+				if payload.Decoded {
+					enc += " decoded"
+				}
+				meta += ", " + enc
+			}
+			if payload.Truncated || detailTruncated {
+				meta += ", truncated"
+			}
+			if reason := cmp.Or(payload.OmittedReason, detailOmitted); reason != "" {
+				meta += ", omitted=" + terminaltext.Compact(reason)
+			}
+			fmt.Fprintf(&out, "\n%s (%s)\n%s\n", theme.Section(title), meta, terminaltext.Plain(payload.Data))
 		}
-		if body.Response != nil {
-			fmt.Fprintf(&out, "\n%s (%s, %d/%d B)\n%s\n", theme.Section("Response Body"), terminaltext.Compact(body.Response.Encoding), body.Response.CapturedBytes, body.Response.RawBytes, terminaltext.Plain(body.Response.Data))
-		}
+		writeBody("Request Body", body.Request, detail.RequestBodyTruncated, detail.RequestBodyOmitted)
+		writeBody("Response Body", body.Response, detail.ResponseBodyTruncated, detail.ResponseBodyOmitted)
 	}
 	_, err := io.WriteString(w, out.String())
 	return err

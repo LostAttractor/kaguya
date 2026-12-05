@@ -183,6 +183,20 @@ type FlowFilterExclude struct {
 	EgressInterfaces   []string          `json:"egress_interfaces,omitempty"`
 }
 
+// IsZero reports whether ex has no exclusion criteria set.
+func (ex FlowFilterExclude) IsZero() bool {
+	return len(ex.Verdicts) == 0 && len(ex.Datapaths) == 0 && len(ex.Protocols) == 0 &&
+		len(ex.Outbounds) == 0 && len(ex.Nodes) == 0 && len(ex.MACs) == 0 &&
+		len(ex.DeviceIDs) == 0 && len(ex.SourceIPs) == 0 && len(ex.DestIPs) == 0 &&
+		len(ex.Ports) == 0 && len(ex.DestPorts) == 0 && len(ex.Domains) == 0 &&
+		len(ex.Processes) == 0 && len(ex.Countries) == 0 && len(ex.ASNs) == 0 &&
+		len(ex.L7Protocols) == 0 && len(ex.CloseReasons) == 0 && len(ex.Directions) == 0 &&
+		len(ex.IngressInterfaces) == 0 && len(ex.BridgePorts) == 0 &&
+		len(ex.EgressInterfaces) == 0 && ex.HasDomain == nil && ex.HasMAC == nil &&
+		ex.Search == "" && len(ex.SearchTerms) == 0 && len(ex.EffectiveOutbounds) == 0 &&
+		!ex.MITMOnly && ex.Rule == nil && ex.HasError == nil && ex.HasKeylog == nil
+}
+
 // FlowFilter combines structured filter fields, optional structured exclusions,
 // and server-compiled predicate expressions. All positive search terms and
 // expressions must match. Additional values follow Search and Expr.

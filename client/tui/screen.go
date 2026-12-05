@@ -179,7 +179,13 @@ func (s *Screen) PutString(x, y, maxW int, value string, style Style) int {
 	if y < 0 || y >= s.height || maxW <= 0 || x >= s.width {
 		return 0
 	}
-	clean := terminaltext.Line(value)
+	return s.putCleanString(x, y, maxW, terminaltext.Line(value), style)
+}
+
+func (s *Screen) putCleanString(x, y, maxW int, clean string, style Style) int {
+	if y < 0 || y >= s.height || maxW <= 0 || x >= s.width {
+		return 0
+	}
 	col := x
 	limit := min(s.width, x+maxW)
 	base := y * s.width
@@ -207,12 +213,15 @@ func (s *Screen) PutTruncated(x, y, maxW int, value string, style Style) int {
 	if maxW <= 0 {
 		return 0
 	}
-	clean := terminaltext.Line(value)
-	if DisplayWidth(clean) <= maxW {
-		return s.PutString(x, y, maxW, clean, style)
+	return s.putCleanTruncated(x, y, maxW, terminaltext.Line(value), style)
+}
+
+func (s *Screen) putCleanTruncated(x, y, maxW int, clean string, style Style) int {
+	if cleanDisplayWidth(clean) <= maxW {
+		return s.putCleanString(x, y, maxW, clean, style)
 	}
 	if maxW == 1 {
-		return s.PutString(x, y, 1, "…", style)
+		return s.putCleanString(x, y, 1, "…", style)
 	}
 	var b strings.Builder
 	w := 0
@@ -228,7 +237,7 @@ func (s *Screen) PutTruncated(x, y, maxW int, value string, style Style) int {
 		w += rw
 	}
 	b.WriteRune('…')
-	return s.PutString(x, y, maxW, b.String(), style)
+	return s.putCleanString(x, y, maxW, b.String(), style)
 }
 
 // PutRight writes value right-aligned inside [x, x+maxW).
@@ -237,17 +246,20 @@ func (s *Screen) PutRight(x, y, maxW int, value string, style Style) {
 		return
 	}
 	clean := terminaltext.Line(value)
-	w := DisplayWidth(clean)
+	w := cleanDisplayWidth(clean)
 	if w >= maxW {
-		s.PutTruncated(x, y, maxW, clean, style)
+		s.putCleanTruncated(x, y, maxW, clean, style)
 		return
 	}
-	s.PutString(x+maxW-w, y, w, clean, style)
+	s.putCleanString(x+maxW-w, y, w, clean, style)
 }
 
 // DisplayWidth returns the sanitized terminal column width of value.
 func DisplayWidth(value string) int {
-	clean := terminaltext.Line(value)
+	return cleanDisplayWidth(terminaltext.Line(value))
+}
+
+func cleanDisplayWidth(clean string) int {
 	w := 0
 	for _, r := range clean {
 		w += runeDisplayWidth(r)

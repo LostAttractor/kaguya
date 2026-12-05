@@ -12,6 +12,14 @@ import (
 	"github.com/LostAttractor/kaguya/api"
 )
 
+func appendFilterSlice[T any](inc, exc *[]T, neg bool, v T) {
+	dst := inc
+	if neg {
+		dst = exc
+	}
+	*dst = append(slices.Clip(*dst), v)
+}
+
 // ParseQuickFilter parses a Hubble/mitmproxy-inspired interactive filter bar
 // string into an api.FlowFilter (preserving base window/expr/toggles).
 //
@@ -41,14 +49,14 @@ func ParseQuickFilter(raw string, base api.FlowFilter) api.FlowFilter {
 			if ex.Search == "" {
 				ex.Search = term
 			} else {
-				ex.SearchTerms = append(ex.SearchTerms, term)
+				ex.SearchTerms = append(slices.Clip(ex.SearchTerms), term)
 			}
 			return
 		}
 		if f.Search == "" {
 			f.Search = term
 		} else {
-			f.SearchTerms = append(f.SearchTerms, term)
+			f.SearchTerms = append(slices.Clip(f.SearchTerms), term)
 		}
 	}
 
@@ -61,139 +69,58 @@ func ParseQuickFilter(raw string, base api.FlowFilter) api.FlowFilter {
 		if key, val, hasColon := strings.Cut(token, ":"); hasColon && val != "" {
 			switch strings.ToLower(key) {
 			case "dir", "direction":
-				val = strings.ToLower(val)
-				if neg {
-					ex.Directions = append(ex.Directions, val)
-				} else {
-					f.Directions = append(f.Directions, val)
-				}
+				appendFilterSlice(&f.Directions, &ex.Directions, neg, strings.ToLower(val))
 			case "in", "in-if", "in_if", "ingress", "ingress-interface", "ingress_interface":
-				if neg {
-					ex.IngressInterfaces = append(ex.IngressInterfaces, val)
-				} else {
-					f.IngressInterfaces = append(f.IngressInterfaces, val)
-				}
+				appendFilterSlice(&f.IngressInterfaces, &ex.IngressInterfaces, neg, val)
 			case "bport", "port-if", "port_if", "bridge-port", "bridge_port":
-				if neg {
-					ex.BridgePorts = append(ex.BridgePorts, val)
-				} else {
-					f.BridgePorts = append(f.BridgePorts, val)
-				}
+				appendFilterSlice(&f.BridgePorts, &ex.BridgePorts, neg, val)
 			case "egress", "out-if", "out_if", "outif", "egress-interface", "egress_interface":
-				if neg {
-					ex.EgressInterfaces = append(ex.EgressInterfaces, val)
-				} else {
-					f.EgressInterfaces = append(f.EgressInterfaces, val)
-				}
+				appendFilterSlice(&f.EgressInterfaces, &ex.EgressInterfaces, neg, val)
 			case "v", "verdict":
-				if neg {
-					ex.Verdicts = append(ex.Verdicts, val)
-				} else {
-					f.Verdicts = append(f.Verdicts, val)
-				}
+				appendFilterSlice(&f.Verdicts, &ex.Verdicts, neg, val)
 			case "path", "datapath":
-				if neg {
-					ex.Datapaths = append(ex.Datapaths, val)
-				} else {
-					f.Datapaths = append(f.Datapaths, val)
-				}
+				appendFilterSlice(&f.Datapaths, &ex.Datapaths, neg, val)
 			case "p", "proto", "protocol":
-				if neg {
-					ex.Protocols = append(ex.Protocols, val)
-				} else {
-					f.Protocols = append(f.Protocols, val)
-				}
+				appendFilterSlice(&f.Protocols, &ex.Protocols, neg, val)
 			case "l7":
-				if neg {
-					ex.L7Protocols = append(ex.L7Protocols, val)
-				} else {
-					f.L7Protocols = append(f.L7Protocols, val)
-				}
+				appendFilterSlice(&f.L7Protocols, &ex.L7Protocols, neg, val)
 			case "out", "outbound":
-				if neg {
-					ex.Outbounds = append(ex.Outbounds, val)
-				} else {
-					f.Outbounds = append(f.Outbounds, val)
-				}
+				appendFilterSlice(&f.Outbounds, &ex.Outbounds, neg, val)
 			case "n", "node":
-				if neg {
-					ex.Nodes = append(ex.Nodes, val)
-				} else {
-					f.Nodes = append(f.Nodes, val)
-				}
+				appendFilterSlice(&f.Nodes, &ex.Nodes, neg, val)
 			case "cc", "country":
-				val = strings.ToUpper(val)
-				if neg {
-					ex.Countries = append(ex.Countries, val)
-				} else {
-					f.Countries = append(f.Countries, val)
-				}
+				appendFilterSlice(&f.Countries, &ex.Countries, neg, strings.ToUpper(val))
 			case "asn":
-				if n, err := strconv.ParseUint(val, 10, 32); err == nil {
-					if neg {
-						ex.ASNs = append(ex.ASNs, uint32(n))
-					} else {
-						f.ASNs = append(f.ASNs, uint32(n))
-					}
+				numStr := strings.TrimPrefix(strings.ToUpper(val), "AS")
+				if n, err := strconv.ParseUint(numStr, 10, 32); err == nil {
+					appendFilterSlice(&f.ASNs, &ex.ASNs, neg, uint32(n))
 				} else {
 					addSearch(token, neg)
 				}
 			case "d", "domain", "host", "sni":
-				if neg {
-					ex.Domains = append(ex.Domains, val)
-				} else {
-					f.Domains = append(f.Domains, val)
-				}
+				appendFilterSlice(&f.Domains, &ex.Domains, neg, val)
 			case "src", "sip", "from":
-				if neg {
-					ex.SourceIPs = append(ex.SourceIPs, val)
-				} else {
-					f.SourceIPs = append(f.SourceIPs, val)
-				}
+				appendFilterSlice(&f.SourceIPs, &ex.SourceIPs, neg, val)
 			case "dst", "dip", "to":
-				if neg {
-					ex.DestIPs = append(ex.DestIPs, val)
-				} else {
-					f.DestIPs = append(f.DestIPs, val)
-				}
+				appendFilterSlice(&f.DestIPs, &ex.DestIPs, neg, val)
 			case "port":
 				if n, err := strconv.Atoi(val); err == nil && n > 0 && n <= 65535 {
-					if neg {
-						ex.Ports = append(ex.Ports, n)
-					} else {
-						f.Ports = append(f.Ports, n)
-					}
+					appendFilterSlice(&f.Ports, &ex.Ports, neg, n)
 				} else {
 					addSearch(token, neg)
 				}
 			case "dport", "to-port":
 				if n, err := strconv.Atoi(val); err == nil && n > 0 && n <= 65535 {
-					if neg {
-						ex.DestPorts = append(ex.DestPorts, n)
-					} else {
-						f.DestPorts = append(f.DestPorts, n)
-					}
+					appendFilterSlice(&f.DestPorts, &ex.DestPorts, neg, n)
 				} else {
 					addSearch(token, neg)
 				}
 			case "mac":
-				if neg {
-					ex.MACs = append(ex.MACs, val)
-				} else {
-					f.MACs = append(f.MACs, val)
-				}
+				appendFilterSlice(&f.MACs, &ex.MACs, neg, val)
 			case "proc", "pname", "process":
-				if neg {
-					ex.Processes = append(ex.Processes, val)
-				} else {
-					f.Processes = append(f.Processes, val)
-				}
+				appendFilterSlice(&f.Processes, &ex.Processes, neg, val)
 			case "close", "close_reason":
-				if neg {
-					ex.CloseReasons = append(ex.CloseReasons, val)
-				} else {
-					f.CloseReasons = append(f.CloseReasons, val)
-				}
+				appendFilterSlice(&f.CloseReasons, &ex.CloseReasons, neg, val)
 			default:
 				addSearch(token, neg)
 			}
@@ -202,12 +129,7 @@ func ParseQuickFilter(raw string, base api.FlowFilter) api.FlowFilter {
 
 		switch strings.ToLower(token) {
 		case "inbound", "outbound":
-			val := strings.ToLower(token)
-			if neg {
-				ex.Directions = append(ex.Directions, val)
-			} else {
-				f.Directions = append(f.Directions, val)
-			}
+			appendFilterSlice(&f.Directions, &ex.Directions, neg, strings.ToLower(token))
 		case "active":
 			if !neg {
 				f.ActiveOnly = true
@@ -235,7 +157,7 @@ func ParseQuickFilter(raw string, base api.FlowFilter) api.FlowFilter {
 		}
 	}
 
-	if hasExclude(ex) {
+	if !ex.IsZero() {
 		f.Exclude = &ex
 	} else {
 		f.Exclude = nil
@@ -404,18 +326,4 @@ func ParseStatusExpr(raw string) (minCode, maxCode, exact int) {
 		return 0, 0, n
 	}
 	return 0, 0, 0
-}
-
-func hasExclude(ex api.FlowFilterExclude) bool {
-	return len(ex.Verdicts) > 0 || len(ex.Datapaths) > 0 || len(ex.Protocols) > 0 ||
-		len(ex.Outbounds) > 0 || len(ex.Nodes) > 0 || len(ex.MACs) > 0 ||
-		len(ex.DeviceIDs) > 0 || len(ex.SourceIPs) > 0 || len(ex.DestIPs) > 0 ||
-		len(ex.Ports) > 0 || len(ex.DestPorts) > 0 || len(ex.Domains) > 0 ||
-		len(ex.Processes) > 0 || len(ex.Countries) > 0 || len(ex.ASNs) > 0 ||
-		len(ex.L7Protocols) > 0 || len(ex.Directions) > 0 ||
-		len(ex.IngressInterfaces) > 0 || len(ex.BridgePorts) > 0 ||
-		len(ex.EgressInterfaces) > 0 || ex.HasDomain != nil || ex.HasMAC != nil ||
-		ex.Search != "" || len(ex.SearchTerms) > 0 || len(ex.EffectiveOutbounds) > 0 ||
-		ex.MITMOnly || ex.Rule != nil || len(ex.CloseReasons) > 0 ||
-		ex.HasError != nil || ex.HasKeylog != nil
 }

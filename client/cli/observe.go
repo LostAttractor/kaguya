@@ -288,15 +288,7 @@ func parseOptionalBoolFlag(flagName, raw string) (*bool, error) {
 }
 
 func nonEmptyFlowFilterExclude(ex api.FlowFilterExclude) *api.FlowFilterExclude {
-	if len(ex.Verdicts) == 0 && len(ex.Datapaths) == 0 && len(ex.Protocols) == 0 &&
-		len(ex.Outbounds) == 0 && len(ex.Nodes) == 0 && len(ex.MACs) == 0 &&
-		len(ex.SourceIPs) == 0 && len(ex.DestIPs) == 0 && len(ex.Ports) == 0 &&
-		len(ex.DestPorts) == 0 && len(ex.Domains) == 0 && len(ex.Processes) == 0 &&
-		len(ex.Countries) == 0 && len(ex.ASNs) == 0 && len(ex.L7Protocols) == 0 &&
-		len(ex.CloseReasons) == 0 && len(ex.Directions) == 0 &&
-		len(ex.IngressInterfaces) == 0 && len(ex.BridgePorts) == 0 &&
-		len(ex.EgressInterfaces) == 0 && ex.HasDomain == nil && ex.HasMAC == nil &&
-		ex.HasError == nil && ex.HasKeylog == nil && ex.Search == "" {
+	if ex.IsZero() {
 		return nil
 	}
 	return &ex

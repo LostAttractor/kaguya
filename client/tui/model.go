@@ -297,6 +297,7 @@ type App struct {
 	inspL7ID    string
 	inspL7      *api.L7ExchangeDetail
 	inspBody    *api.L7BodyResponse
+	l7BodyCache l7BodyRenderCache
 	inspTab     int
 	inspScroll  int
 	inspLoading bool
@@ -648,6 +649,11 @@ func (a *App) ApplyL7Body(id string, body *api.L7BodyResponse, err error) {
 		return
 	}
 	a.inspBody = body
+	a.l7BodyCache = l7BodyRenderCache{}
+	if body == nil || (body.Request == nil && body.Response == nil) {
+		a.SetToast("No captured body stored for "+id, false)
+		return
+	}
 	a.SetToast("Loaded captured bodies for "+id, false)
 }
 
@@ -717,6 +723,11 @@ func (a *App) ApplyStreamEvent(ev api.ObserveStreamEvent) {
 }
 
 func (a *App) applyEventNow(ev api.ObserveStreamEvent) {
+	a.applyEvent(ev, false)
+	a.clampSelection()
+}
+
+func (a *App) applyEvent(ev api.ObserveStreamEvent, deferSort bool) (flowsDirty bool) {
 	if ev.Generation != 0 {
 		a.generation = ev.Generation
 	}
@@ -725,11 +736,15 @@ func (a *App) applyEventNow(ev api.ObserveStreamEvent) {
 		if ev.Flow != nil {
 			a.markFlowLive(ev.Flow.ID, liveEventTime(ev.Timestamp, ev.Flow.UpdatedAt))
 			a.upsertFlow(*ev.Flow)
-			a.sortFlows(a.selectedFlowID())
+			if deferSort {
+				flowsDirty = true
+			} else {
+				a.sortFlows(a.selectedFlowID())
+			}
 		}
 	case "flow_snapshot":
 		if !a.activeSnapshotAt.IsZero() && ev.Timestamp.Before(a.activeSnapshotAt) {
-			return
+			return false
 		}
 		a.advanceWindow(ev.Timestamp)
 		selected := a.selectedFlowID()
@@ -748,6 +763,7 @@ func (a *App) applyEventNow(ev api.ObserveStreamEvent) {
 				a.flows[idx] = f
 				continue
 			}
+			a.flowIndex[f.ID] = len(a.flows)
 			a.flows = append(a.flows, f)
 		}
 		if ev.ActiveComplete {
@@ -771,7 +787,14 @@ func (a *App) applyEventNow(ev api.ObserveStreamEvent) {
 				return true
 			})
 		}
-		a.sortFlows(selected)
+		if deferSort {
+			if ev.ActiveComplete {
+				a.rebuildFlowIndex(selected)
+			}
+			flowsDirty = true
+		} else {
+			a.sortFlows(selected)
+		}
 	case "flow_batch":
 		selected := a.selectedFlowID()
 		for _, f := range ev.Flows {
@@ -788,7 +811,14 @@ func (a *App) applyEventNow(ev api.ObserveStreamEvent) {
 				return !keep
 			})
 		}
-		a.sortFlows(selected)
+		if deferSort {
+			if len(ev.RemovedFlowIDs) > 0 {
+				a.rebuildFlowIndex(selected)
+			}
+			flowsDirty = true
+		} else {
+			a.sortFlows(selected)
+		}
 	case "flow_remove":
 		if ev.FlowID != "" {
 			a.markFlowRemoved(ev.FlowID, ev.Timestamp)
@@ -824,7 +854,7 @@ func (a *App) applyEventNow(ev api.ObserveStreamEvent) {
 		a.droppedTotal += ev.Dropped
 		a.SetToast(fmt.Sprintf("Stream dropped %d events under load", ev.Dropped), true)
 	}
-	a.clampSelection()
+	return flowsDirty
 }
 
 func (a *App) markFlowLive(id string, at time.Time) {
@@ -1310,9 +1340,17 @@ func (a *App) togglePause() Action {
 	if a.streamState == StreamPaused {
 		a.streamState = StreamLive
 	}
+	selected := a.selectedFlowID()
+	flowsDirty := false
 	for _, ev := range queued {
-		a.applyEventNow(ev)
+		if a.applyEvent(ev, true) {
+			flowsDirty = true
+		}
 	}
+	if flowsDirty {
+		a.sortFlows(selected)
+	}
+	a.clampSelection()
 	a.SetToast(fmt.Sprintf("Resumed (%d queued events applied)", len(queued)), false)
 	return Action{}
 }
@@ -1397,6 +1435,7 @@ func (a *App) resetInspector(flowID, l7ID string) {
 	a.inspFlowID, a.inspL7ID = flowID, l7ID
 	a.inspFlow, a.inspExplain = nil, nil
 	a.inspL7, a.inspBody = nil, nil
+	a.l7BodyCache = l7BodyRenderCache{}
 	a.inspErr, a.inspLoading = "", false
 	a.inspScroll = 0
 }
@@ -1576,9 +1615,14 @@ func (a *App) snapshotExport(path string) *ExportSnapshot {
 		if strings.HasSuffix(strings.ToLower(path), ".jsonl") {
 			format = "jsonl"
 		}
-		ids := make([]string, len(a.l7.rows))
-		for i := range ids {
-			ids[i] = a.l7.at(i).ID
+		var ids []string
+		if a.split != SplitNone && a.focus == FocusInspector && a.inspL7ID != "" {
+			ids = []string{a.inspL7ID}
+		} else {
+			ids = make([]string, len(a.l7.rows))
+			for i := range ids {
+				ids[i] = a.l7.at(i).ID
+			}
 		}
 		snap.L7Req = &api.L7ExportRequest{
 			ExchangeIDs:   ids,
