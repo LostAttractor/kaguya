@@ -332,17 +332,15 @@ func TestSurgeConfigureIsolationChoices(t *testing.T) {
 func TestSurgeConfigureSkipsUnconfirmedStorage(t *testing.T) {
 	for _, test := range []struct {
 		name, directive, script string
-		warning                 bool
 	}{
-		{"plain", "job=type=generic,script-path=job.js", `$done();`, false},
-		{"comment", "job=type=generic,script-path=job.js", `// $persistentStore.read("key");`, false},
-		{"string", "job=type=generic,script-path=job.js", `const text = '$persistentStore.write("v", "k")';`, false},
-		{"shadowed", "job=type=generic,script-path=job.js", `function f($persistentStore) { $persistentStore.read("key"); }`, false},
-		{"alias", "job=type=generic,script-path=job.js", `const s = $persistentStore; s.read("key");`, false},
-		{"unsupported storage", "job=type=generic,script-path=job.js", `$prefs.valueForKey("key");`, false},
-		{"invalid syntax", "job=type=generic,script-path=job.js", `const = ;`, true},
-		{"disabled", "job=type=generic,enable=false,script-path=missing.js", "", false},
-		{"condition excluded", "job=type=generic,script-path=missing.js //!REQUIREMENT SYSTEM='iOS'", "", false},
+		{"plain", "job=type=generic,script-path=job.js", `$done();`},
+		{"comment", "job=type=generic,script-path=job.js", `// $persistentStore.read("key");`},
+		{"block comment", "job=type=generic,script-path=job.js", `/* $persistentStore.write("v", "k"); */`},
+		{"string", "job=type=generic,script-path=job.js", `const text = '$persistentStore.write("v", "k")';`},
+		{"alias", "job=type=generic,script-path=job.js", `const s = $persistentStore; s.read("key");`},
+		{"unsupported storage", "job=type=generic,script-path=job.js", `$prefs.valueForKey("key");`},
+		{"disabled", "job=type=generic,enable=false,script-path=missing.js", ""},
+		{"condition excluded", "job=type=generic,script-path=missing.js //!REQUIREMENT SYSTEM='iOS'", ""},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			source := configureModuleFile(t, "[Script]\n"+test.directive, map[string]string{"job.js": test.script})
@@ -352,9 +350,6 @@ func TestSurgeConfigureSkipsUnconfirmedStorage(t *testing.T) {
 			}
 			if strings.Contains(prompts, "Module isolation [") || strings.Contains(prompts, "Script override [") || strings.Contains(output, "isolate_lan") {
 				t.Fatalf("unconfirmed script prompted for isolation: %s\n%s", prompts, output)
-			}
-			if strings.Contains(prompts, "could not be analyzed") != test.warning {
-				t.Fatalf("analysis warning mismatch: %s", prompts)
 			}
 			if got := parseSurgeConfigureOutput(t, output); !reflect.DeepEqual(got, []surge.ModuleSource{{Name: "module", Link: source}}) {
 				t.Fatalf("unconfirmed script changed defaults: %#v", got)

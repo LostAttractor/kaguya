@@ -141,6 +141,153 @@ func promptModuleArguments(scanner *bufio.Scanner, output io.Writer, metadata Me
 	return values, nil
 }
 
+var persistentStoreCallRe = regexp.MustCompile(`^\$persistentStore\s*(?:(?:\?\.\s*|\.\s*)(?:read|write)\b|\[\s*(?:'(?:read|write)'|"(?:read|write)")\s*\])\s*(?:\?\.\s*)?\(`)
+
+func isJSIdentByte(b byte) bool {
+	return b >= 'a' && b <= 'z' || b >= 'A' && b <= 'Z' || b >= '0' && b <= '9' || b == '_' || b == '$'
+}
+
+func isRegexPrefixKeyword(word string) bool {
+	switch word {
+	case "return", "throw", "case", "in", "of", "typeof", "void", "delete", "new", "await", "yield", "else", "do":
+		return true
+	}
+	return false
+}
+
+func hasMemberAccessPrefix(source string, pos int) bool {
+	if pos > 0 && isJSIdentByte(source[pos-1]) {
+		return true
+	}
+	j := pos - 1
+	for j >= 0 && (source[j] == ' ' || source[j] == '\t' || source[j] == '\n' || source[j] == '\r') {
+		j--
+	}
+	return j >= 0 && source[j] == '.'
+}
+
+// scriptUsesPersistentStore scans JavaScript source outside comments, strings,
+// and regex literals (while descending into template ${...} expressions) for
+// direct $persistentStore.read/write calls without an external JS AST parser.
+func scriptUsesPersistentStore(source string) bool {
+	var tmplBraces []int
+	canStartRegex := true
+
+	scanTemplateText := func(i int) int {
+		for i < len(source) {
+			if source[i] == '\\' && i+1 < len(source) {
+				i += 2
+				continue
+			}
+			if source[i] == '`' {
+				canStartRegex = false
+				return i + 1
+			}
+			if source[i] == '$' && i+1 < len(source) && source[i+1] == '{' {
+				tmplBraces = append(tmplBraces, 1)
+				canStartRegex = true
+				return i + 2
+			}
+			i++
+		}
+		return i
+	}
+
+	for i := 0; i < len(source); {
+		c := source[i]
+		switch {
+		case c == ' ' || c == '\t' || c == '\n' || c == '\r':
+			i++
+		case c == '/' && i+1 < len(source) && source[i+1] == '/':
+			i += 2
+			for i < len(source) && source[i] != '\n' {
+				i++
+			}
+		case c == '/' && i+1 < len(source) && source[i+1] == '*':
+			i += 2
+			for i+1 < len(source) && (source[i] != '*' || source[i+1] != '/') {
+				i++
+			}
+			if i+1 < len(source) {
+				i += 2
+			} else {
+				i = len(source)
+			}
+		case c == '/' && canStartRegex:
+			i++
+			inClass := false
+			for i < len(source) {
+				if source[i] == '\\' && i+1 < len(source) {
+					i += 2
+					continue
+				}
+				if source[i] == '\n' || source[i] == '\r' {
+					break
+				}
+				if source[i] == '[' {
+					inClass = true
+				} else if source[i] == ']' {
+					inClass = false
+				} else if source[i] == '/' && !inClass {
+					i++
+					break
+				}
+				i++
+			}
+			canStartRegex = false
+		case c == '\'' || c == '"':
+			quote := c
+			i++
+			for i < len(source) {
+				if source[i] == '\\' && i+1 < len(source) {
+					i += 2
+					continue
+				}
+				if source[i] == quote {
+					i++
+					break
+				}
+				i++
+			}
+			canStartRegex = false
+		case c == '`':
+			i = scanTemplateText(i + 1)
+		case c == '{':
+			if len(tmplBraces) > 0 {
+				tmplBraces[len(tmplBraces)-1]++
+			}
+			canStartRegex = true
+			i++
+		case c == '}':
+			if len(tmplBraces) > 0 {
+				tmplBraces[len(tmplBraces)-1]--
+				if tmplBraces[len(tmplBraces)-1] == 0 {
+					tmplBraces = tmplBraces[:len(tmplBraces)-1]
+					i = scanTemplateText(i + 1)
+					continue
+				}
+			}
+			canStartRegex = true
+			i++
+		case c == '$' && !hasMemberAccessPrefix(source, i) && persistentStoreCallRe.MatchString(source[i:]):
+			return true
+		case isJSIdentByte(c):
+			start := i
+			for i < len(source) && isJSIdentByte(source[i]) {
+				i++
+			}
+			canStartRegex = isRegexPrefixKeyword(source[start:i])
+		case c == ')' || c == ']':
+			canStartRegex = false
+			i++
+		default:
+			canStartRegex = true
+			i++
+		}
+	}
+	return false
+}
+
 func promptModuleIsolation(scanner *bufio.Scanner, output io.Writer, parsed *Module, source *ModuleSource) error {
 	type entry struct {
 		kind  string
@@ -153,12 +300,7 @@ func promptModuleIsolation(scanner *bufio.Scanner, output io.Writer, parsed *Mod
 		for _, script := range scripts {
 			uses, ok := checked[script.Path]
 			if !ok {
-				var err error
-				uses, err = scriptUsesPersistentStore(script.Source)
-				if err != nil {
-					uses = false
-					fmt.Fprintf(output, "Warning: storage use in script %q could not be analyzed: %v\n", script.Name, err)
-				}
+				uses = scriptUsesPersistentStore(script.Source)
 				checked[script.Path] = uses
 			}
 			item := byName[script.Name]
