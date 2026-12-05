@@ -173,8 +173,8 @@ func (g *DomainRegistry) EnablePersistence(dir string) {
 	}
 	g.persist.enabled = !g.persist.disabled
 	g.capacityWriting = g.persist.enabled
-	g.persistActiveCapacity()
 	g.mu.Unlock()
+	g.persistCapacityOffLock()
 	g.wakePersistence()
 }
 
@@ -228,14 +228,23 @@ func (g *DomainRegistry) appendNew(l *domainLog) {
 // mutation queuing later finds io free or held by a writer that sees its
 // pairs. It reports a rebuild left to the worker.
 func (g *DomainRegistry) drainNew(l *domainLog) (rebuild bool) {
+	triedCapacity := false
 	for {
 		g.mu.Lock()
 		owned := g.persist == l && l.enabled
-		if !owned || l.rebuild || len(l.fresh) == 0 {
+		capPending := !triedCapacity && owned && g.capacityPending
+		if !owned || (!capPending && (l.rebuild || len(l.fresh) == 0)) {
 			rebuild = owned && l.rebuild
 			l.io.Unlock()
 			g.mu.Unlock()
 			return rebuild
+		}
+		if capPending {
+			g.mu.Unlock()
+			if !g.persistCapacityWithLog(l) {
+				triedCapacity = true
+			}
+			continue
 		}
 		fresh := l.fresh
 		l.fresh = nil
@@ -254,6 +263,7 @@ func (g *DomainRegistry) writeNew(now time.Time) {
 	if l == nil {
 		return
 	}
+	g.persistCapacityWithLog(l)
 	g.mu.Lock()
 	rebuild := l.rebuild
 	g.mu.Unlock()
@@ -276,7 +286,9 @@ func (g *DomainRegistry) writeRenewals(now time.Time) {
 	if g.closed {
 		l.capacityRetry = time.Time{} // One final attempt before releasing the files.
 	}
-	g.persistActiveCapacity()
+	g.mu.Unlock()
+	g.persistCapacityWithLog(l)
+	g.mu.Lock()
 	if l.rebuild {
 		g.mu.Unlock()
 		g.compact(l, now)
@@ -325,14 +337,13 @@ func (g *DomainRegistry) persistFailed(l *domainLog, err error) {
 // lock. A failure sets the retry time for writeNew.
 func (g *DomainRegistry) compact(l *domainLog, now time.Time) {
 	d := &l.disk
-	g.mu.Lock()
-	if !g.persistActiveCapacity() {
+	if !g.persistCapacityWithLog(l) {
 		// Replacing the baseline would discard the only recovery source for
 		// pairs omitted while restoring a larger registry.
 		d.retry = now.Add(domainRenewInterval)
-		g.mu.Unlock()
 		return
 	}
+	g.mu.Lock()
 	// Reuse renewal marks from this or the just-closed window; reads stay cold.
 	hot := func(pair *domainPair) bool { return pair.listed != 0 && l.window-pair.listed <= 1 }
 	entries := make([]domainLogEntry, g.pairs)

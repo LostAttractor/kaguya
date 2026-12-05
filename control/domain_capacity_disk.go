@@ -92,19 +92,17 @@ func (g *DomainRegistry) persistCapacity(bucket int, until time.Time) {
 	}
 }
 
-// Return false if an active guard is not durable. An inactive registry does
-// not write, including while testing a reload candidate's projection.
-func (g *DomainRegistry) persistActiveCapacity() bool {
+// prepareCapacityWriteLocked snapshots pending capacity guard deadlines while
+// holding g.mu so disk I/O can run outside g.mu under l.io.
+func (g *DomainRegistry) prepareCapacityWriteLocked(now time.Time) (file [domainCapacityFileSize]byte, durable [domainCapacityBuckets]time.Time, needWrite, ok bool) {
 	l := g.persist
 	if !g.capacityWriting || l == nil || !l.enabled {
-		return true
+		return file, durable, false, true
 	}
-	now := time.Now()
 	if now.Before(l.capacityRetry) {
-		return false
+		return file, durable, false, false
 	}
-	durable := l.capacityDurable
-	needWrite := false
+	durable = l.capacityDurable
 	cutoff := g.evaluatedAt.Add(-g.activityLag)
 	for i, until := range g.incomplete {
 		if until.After(cutoff) && until.After(durable[i]) {
@@ -117,10 +115,9 @@ func (g *DomainRegistry) persistActiveCapacity() bool {
 	}
 	if !needWrite {
 		g.capacityPending = false
-		return true
+		return file, durable, false, true
 	}
 	g.capacityPending = true
-	var file [domainCapacityFileSize]byte
 	body := file[:len(file)-4]
 	copy(body, domainCapacityMagic)
 	for i, until := range durable {
@@ -131,15 +128,60 @@ func (g *DomainRegistry) persistActiveCapacity() bool {
 		}
 	}
 	binary.LittleEndian.PutUint32(file[len(body):], crc32.Checksum(body, domainCRC))
-	err := l.writeDomainCapacity(file[:], persist.MkdirAll)
+	return file, durable, true, true
+}
+
+func (g *DomainRegistry) finishCapacityWriteLocked(l *domainLog, durable [domainCapacityBuckets]time.Time, now time.Time, err error) bool {
 	if err != nil {
-		l.capacityRetry = now.Add(time.Minute)
+		if g.persist == l {
+			l.capacityRetry = now.Add(time.Minute)
+		}
 		log.WithError(err).WithField("path", l.capacityPath).Warn("Persist domain registry capacity guard; a crash may lose isolation")
 		return false
 	}
+	if g.persist != l {
+		return true
+	}
 	l.capacityDurable = durable
-	g.capacityPending = false
+	cutoff := g.evaluatedAt.Add(-g.activityLag)
+	pending := false
+	for i, until := range g.incomplete {
+		if until.After(cutoff) && until.After(l.capacityDurable[i]) {
+			pending = true
+			break
+		}
+	}
+	g.capacityPending = pending
 	return true
+}
+
+// persistCapacityWithLog writes pending capacity guards outside g.mu while the
+// caller holds l.io (preserving the lock order: l.io -> g.mu).
+func (g *DomainRegistry) persistCapacityWithLog(l *domainLog) bool {
+	now := time.Now()
+	g.mu.Lock()
+	if g.persist != l {
+		g.mu.Unlock()
+		return true
+	}
+	file, durable, needWrite, ok := g.prepareCapacityWriteLocked(now)
+	g.mu.Unlock()
+	if !needWrite {
+		return ok
+	}
+	err := l.writeDomainCapacity(file[:], persist.MkdirAll)
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.finishCapacityWriteLocked(l, durable, now, err)
+}
+
+func (g *DomainRegistry) persistCapacityOffLock() bool {
+	l := g.lockLog()
+	if l == nil {
+		return true
+	}
+	defer l.io.Unlock()
+	return g.persistCapacityWithLog(l)
 }
 
 func (l *domainLog) writeDomainCapacity(data []byte, syncDirTree func(string, os.FileMode) error) error {

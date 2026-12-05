@@ -26,10 +26,11 @@ func TestDomainCapacityGuardPersistence(t *testing.T) {
 	bucket := domainCapacityBucket(netip.MustParseAddr("192.0.2.7"))
 	set := func(until time.Time) {
 		g.mu.Lock()
-		defer g.mu.Unlock()
 		g.incomplete[bucket] = until
 		g.persistCapacity(bucket, until)
-		if g.capacityPending && !g.persistActiveCapacity() {
+		pending := g.capacityPending
+		g.mu.Unlock()
+		if pending && !g.persistCapacityOffLock() {
 			t.Fatal("capacity guard was not written")
 		}
 	}
@@ -214,8 +215,8 @@ func TestDomainCapacityRestoreKeepsCompleteBuckets(t *testing.T) {
 	seed.EnablePersistence(dir)
 	seed.mu.Lock()
 	seed.extendIncomplete(domainCapacityBucket(dirty), now.Add(time.Hour))
-	durable := seed.persistActiveCapacity()
 	seed.mu.Unlock()
+	durable := seed.persistCapacityOffLock()
 	if !durable {
 		t.Fatal("initial isolation was not written")
 	}
@@ -330,8 +331,8 @@ func TestDomainCapacityGuardCloseRetries(t *testing.T) {
 	g.mu.Lock()
 	g.incomplete[bucket] = now.Add(time.Hour)
 	g.persistCapacity(bucket, g.incomplete[bucket])
-	durable := g.persistActiveCapacity()
 	g.mu.Unlock()
+	durable := g.persistCapacityOffLock()
 	if durable || !g.capacityPending {
 		t.Fatal("a failed write must leave the active guard pending")
 	}

@@ -132,7 +132,7 @@ func (s *ipRecord) rebuild() {
 // Caller holds mu, including while writing the combined AND/OR map value.
 func (g *DomainRegistry) syncProjection(changed map[netip.Addr]struct{}, reconsider bool, now time.Time) {
 	if g.capacityPending {
-		g.persistActiveCapacity()
+		g.wakePersistence()
 	}
 	if g.reselect {
 		// An earlier failed bitmap update must not delay the first attempt

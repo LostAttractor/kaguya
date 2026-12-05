@@ -227,8 +227,10 @@ func (g *DomainRegistry) ForkFrom(old *DomainRegistry, matchBitmap func(string) 
 	a.registry = g
 	a.unlock()
 	g.capacityWriting = wasCapacityWriter
-	g.persistActiveCapacity()
 	g.mu.Unlock()
+	if l != nil {
+		g.persistCapacityWithLog(l)
+	}
 	g.wakePersistence()
 	return nil
 }
