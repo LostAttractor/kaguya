@@ -92,6 +92,18 @@ func (g *gzipResponseWriter) Close() {
 	g.gz = nil
 }
 
+// abortGzipResponse releases the pooled gzip writer without flushing a trailer
+// to a dead or timed-out client connection.
+func abortGzipResponse(w http.ResponseWriter) {
+	g, ok := w.(*gzipResponseWriter)
+	if !ok || g.gz == nil {
+		return
+	}
+	g.gz.Reset(io.Discard)
+	gzipWriterPool.Put(g.gz)
+	g.gz = nil
+}
+
 func acceptsGzip(r *http.Request) bool {
 	if r == nil || r.Method == http.MethodHead || r.Method == http.MethodOptions {
 		return false

@@ -52,10 +52,12 @@ type Handler struct {
 	observeKeepalive time.Duration
 	streamEndpoints  map[string]endpoint
 	options          Options
+	webOrigins       map[string]struct{}
 	routes           http.Handler
 	policies         map[string]accessPolicy
 	observeStreams   atomic.Int32
 	keylogStreams    atomic.Int32
+	observeExports   atomic.Int32
 }
 
 // LocalServices configures daemon-owned routes served on the local Unix socket
@@ -106,7 +108,11 @@ func (s *Handler) WithWeb(web http.Handler) http.Handler {
 // NewHandler serves one plane's management API. The owner drains requests before
 // closing that plane and publishing its replacement.
 func NewHandler(options Options) *Handler {
-	s := &Handler{options: options, observeKeepalive: defaultObserveKeepalive}
+	s := &Handler{
+		options:          options,
+		webOrigins:       normalizedWebOrigins(options.WebOrigins),
+		observeKeepalive: defaultObserveKeepalive,
+	}
 	mux := http.NewServeMux()
 	s.route(mux, "GET /api/session", accessUser, s.serveSession)
 	s.route(mux, "PUT /api/session", accessLogin, s.serveLogin)
@@ -137,7 +143,6 @@ func NewHandler(options Options) *Handler {
 		for _, path := range []string{"/api/certificate/ca.pem", "/api/certificate/ca.cer", "/api/certificate/ca.mobileconfig"} {
 			s.route(mux, "GET "+path, accessUser|accessBootstrap, func(w http.ResponseWriter, r *http.Request, _ caller) {
 				copy := r.Clone(r.Context())
-				copy.URL = r.URL.Clone()
 				copy.URL.Path = strings.TrimPrefix(r.URL.Path, "/api/certificate")
 				certificates.ServeHTTP(w, copy)
 			})

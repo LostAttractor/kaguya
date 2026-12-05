@@ -33,15 +33,18 @@ const (
 	MaxConcurrentObserveStreams = 32
 	// MaxConcurrentKeylogStreams caps simultaneous open live SSLKEYLOG streams per server.
 	MaxConcurrentKeylogStreams = 8
-	observeRequestBodyLimit    = 64 << 10
-	defaultObserveKeepalive    = 15 * time.Second
-	defaultObserveWriteTimeout = 30 * time.Second
+	// MaxConcurrentObserveExports caps simultaneous buffered Moon export requests per server.
+	MaxConcurrentObserveExports = 4
+	observeRequestBodyLimit     = 64 << 10
+	defaultObserveKeepalive     = 15 * time.Second
+	defaultObserveWriteTimeout  = 30 * time.Second
+	defaultObserveExportTimeout = 30 * time.Second
 )
 
 // observeWriteTimeout bounds each SSE/stream frame/keepalive write+flush so a stalled
 // or half-open client cannot leak a goroutine and stream slot indefinitely.
 // Overridable in tests.
-var observeWriteTimeout = defaultObserveWriteTimeout
+var observeWriteTimeout atomic.Int64
 
 // Sentinel errors mapped to HTTP status codes by observability endpoints.
 var (
@@ -82,6 +85,7 @@ type ObserveStore interface {
 type (
 	streamCounterKey       struct{}
 	keylogStreamCounterKey struct{}
+	exportCounterKey       struct{}
 )
 
 func (s *Handler) registerMoonRoutes(mux *http.ServeMux) {
@@ -116,7 +120,7 @@ func (s *Handler) registerMoonRoutes(mux *http.ServeMux) {
 	route("DELETE /api/moon/flows", serveObserveNoBody(func(r *http.Request) (api.FlowClearResponse, error) {
 		return obs.ClearFlows(r.Context())
 	}))
-	stream("/api/moon/flows/export", serveObserveExport(func(r *http.Request, req api.FlowExportRequest) ([]byte, string, string, error) {
+	stream("/api/moon/flows/export", serveObserveExport(s, func(r *http.Request, req api.FlowExportRequest) ([]byte, string, string, error) {
 		return obs.ExportFlows(r.Context(), req)
 	}))
 	route("GET /api/moon/flows/{id}", serveObserveNoBody(func(r *http.Request) (api.FlowDetailResponse, error) {
@@ -135,7 +139,7 @@ func (s *Handler) registerMoonRoutes(mux *http.ServeMux) {
 	route("DELETE /api/moon/l7", serveObserveNoBody(func(r *http.Request) (api.InspectStatus, error) {
 		return obs.ClearL7(r.Context())
 	}))
-	stream("/api/moon/l7/export", serveObserveExport(func(r *http.Request, req api.L7ExportRequest) ([]byte, string, string, error) {
+	stream("/api/moon/l7/export", serveObserveExport(s, func(r *http.Request, req api.L7ExportRequest) ([]byte, string, string, error) {
 		return obs.ExportL7(r.Context(), req)
 	}))
 	route("GET /api/moon/l7/{id}", serveObserveNoBody(func(r *http.Request) (api.L7ExchangeDetail, error) {
@@ -162,7 +166,7 @@ func (s *Handler) registerMoonRoutes(mux *http.ServeMux) {
 	route("DELETE /api/moon/keylog", serveObserveNoBody(func(r *http.Request) (api.KeylogStatus, error) {
 		return obs.ClearKeylog(r.Context())
 	}))
-	stream("/api/moon/keylog/export", serveObserveExport(func(r *http.Request, req api.KeylogExportRequest) ([]byte, string, string, error) {
+	stream("/api/moon/keylog/export", serveObserveExport(s, func(r *http.Request, req api.KeylogExportRequest) ([]byte, string, string, error) {
 		data, err := obs.ExportKeylog(r.Context(), req)
 		return data, "text/plain; charset=utf-8", "kaguya-sslkeylog.txt", err
 	}))
@@ -197,17 +201,27 @@ func serveObserveJSON[Req, Resp any](fn func(*http.Request, Req) (Resp, error)) 
 	}
 }
 
-func serveObserveExport[Req any](fn func(*http.Request, Req) (data []byte, contentType, filename string, err error)) endpoint {
+func serveObserveExport[Req any](s *Handler, fn func(*http.Request, Req) (data []byte, contentType, filename string, err error)) endpoint {
 	return func(w http.ResponseWriter, r *http.Request, _ caller) {
 		var req Req
 		if !apiOptionalBodyLimit(w, r, &req, observeRequestBodyLimit) {
 			return
 		}
+		releaseSlot, ok := s.acquireExportSlot(r)
+		if !ok {
+			apiError(w, http.StatusServiceUnavailable, "too many concurrent observability exports")
+			return
+		}
+		defer releaseSlot()
+
 		rc := http.NewResponseController(w)
 		_ = rc.SetWriteDeadline(time.Time{})
-		data, contentType, filename, err := fn(r, req)
+		exportCtx, cancel := context.WithTimeout(r.Context(), defaultObserveExportTimeout)
+		defer cancel()
+		data, contentType, filename, err := fn(r.WithContext(exportCtx), req)
 		defer clear(data)
-		_ = rc.SetWriteDeadline(time.Now().Add(defaultObserveWriteTimeout))
+		writeTimeout := currentObserveWriteTimeout()
+		_ = rc.SetWriteDeadline(time.Now().Add(writeTimeout))
 		if err != nil {
 			writeObserveError(w, err)
 			return
@@ -217,7 +231,6 @@ func serveObserveExport[Req any](fn func(*http.Request, Req) (data []byte, conte
 		if contentType != "" {
 			w.Header().Set("Content-Type", contentType)
 		}
-		w.Header().Set("Cache-Control", "no-store")
 		if filename != "" {
 			w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename=%q`, filename))
 		}
@@ -225,10 +238,12 @@ func serveObserveExport[Req any](fn func(*http.Request, Req) (data []byte, conte
 		w.WriteHeader(http.StatusOK)
 		for chunk := range slices.Chunk(data, 32<<10) {
 			if r.Context().Err() != nil {
+				abortGzipResponse(w)
 				panic(http.ErrAbortHandler)
 			}
-			_ = rc.SetWriteDeadline(time.Now().Add(defaultObserveWriteTimeout))
+			_ = rc.SetWriteDeadline(time.Now().Add(writeTimeout))
 			if n, err := w.Write(chunk); err != nil || n != len(chunk) {
+				abortGzipResponse(w)
 				panic(http.ErrAbortHandler)
 			}
 		}
@@ -326,9 +341,17 @@ func (s *Handler) acquireKeylogStreamSlot(r *http.Request) (release func(), ok b
 	return acquireStreamCounter(counter, MaxConcurrentKeylogStreams)
 }
 
+func (s *Handler) acquireExportSlot(r *http.Request) (release func(), ok bool) {
+	counter, _ := r.Context().Value(exportCounterKey{}).(*atomic.Int32)
+	if counter == nil {
+		counter = &s.observeExports
+	}
+	return acquireStreamCounter(counter, MaxConcurrentObserveExports)
+}
+
 func currentObserveWriteTimeout() time.Duration {
-	if observeWriteTimeout > 0 {
-		return observeWriteTimeout
+	if ns := observeWriteTimeout.Load(); ns > 0 {
+		return time.Duration(ns)
 	}
 	return defaultObserveWriteTimeout
 }
@@ -373,19 +396,25 @@ func (s *Handler) runObserveStream(w http.ResponseWriter, r *http.Request, store
 		return
 	}
 
+	var writeFailed bool
 	w, closeGzip := wrapGzipResponse(w, r)
 	defer closeGzip()
-	defer restoreDeadline()
+	defer func() {
+		if !writeFailed {
+			restoreDeadline()
+		}
+	}()
 
 	writeFrame := newStreamFrameWriter(w)
 	w.Header().Set(api.ObserveStreamStartHeader, startedAt.Format(time.RFC3339Nano))
 	w.Header().Set("Content-Type", "text/event-stream; charset=utf-8")
-	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Accel-Buffering", "no")
 	if err := writeFrame(func() error {
 		w.WriteHeader(http.StatusOK)
 		return nil
 	}); err != nil {
+		writeFailed = true
+		abortGzipResponse(w)
 		log.WithError(err).Debug("Moon observe stream header flush failed")
 		return
 	}
@@ -414,6 +443,8 @@ func (s *Handler) runObserveStream(w http.ResponseWriter, r *http.Request, store
 				_, err := w.Write(frame)
 				return err
 			}); err != nil {
+				writeFailed = true
+				abortGzipResponse(w)
 				log.WithError(err).Debug("Moon observe stream write failed")
 				return
 			}
@@ -426,6 +457,8 @@ func (s *Handler) runObserveStream(w http.ResponseWriter, r *http.Request, store
 				_, err := w.Write(frame)
 				return err
 			}); err != nil {
+				writeFailed = true
+				abortGzipResponse(w)
 				log.WithError(err).Debug("Moon observe stream keepalive failed")
 				return
 			}
@@ -454,11 +487,15 @@ func (s *Handler) runKeylogStream(w http.ResponseWriter, r *http.Request, store 
 		writeObserveError(w, err)
 		return
 	}
-	defer restoreDeadline()
+	var writeFailed bool
+	defer func() {
+		if !writeFailed {
+			restoreDeadline()
+		}
+	}()
 
 	plain := wantsPlainKeylogStream(r.Header.Get("Accept"))
 	writeFrame := newStreamFrameWriter(w)
-	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Accel-Buffering", "no")
 	if plain {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
@@ -467,6 +504,7 @@ func (s *Handler) runKeylogStream(w http.ResponseWriter, r *http.Request, store 
 			_, err := io.WriteString(w, "# kaguya keylog stream\n")
 			return err
 		}); err != nil {
+			writeFailed = true
 			return
 		}
 	} else {
@@ -475,6 +513,7 @@ func (s *Handler) runKeylogStream(w http.ResponseWriter, r *http.Request, store 
 			w.WriteHeader(http.StatusOK)
 			return nil
 		}); err != nil {
+			writeFailed = true
 			return
 		}
 	}
@@ -500,6 +539,7 @@ func (s *Handler) runKeylogStream(w http.ResponseWriter, r *http.Request, store 
 				}
 				return writeKeylogSSEEvent(w, ev)
 			}); err != nil {
+				writeFailed = true
 				return
 			}
 		case <-ticker.C:
@@ -511,6 +551,7 @@ func (s *Handler) runKeylogStream(w http.ResponseWriter, r *http.Request, store 
 				_, err := io.WriteString(w, ": keepalive\n\n")
 				return err
 			}); err != nil {
+				writeFailed = true
 				return
 			}
 		}
@@ -664,27 +705,6 @@ func writeObserveError(w http.ResponseWriter, err error) {
 		return
 	}
 	apiError(w, status, err.Error())
-}
-
-func apiOptionalBodyLimit(w http.ResponseWriter, r *http.Request, dst any, limit int64) bool {
-	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, limit))
-	if err != nil {
-		apiError(w, http.StatusRequestEntityTooLarge, "request body exceeds endpoint limit or cannot be read")
-		return false
-	}
-	if len(bytes.TrimSpace(body)) == 0 {
-		return true
-	}
-	mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
-	if err != nil || mediaType != "application/json" {
-		apiError(w, http.StatusUnsupportedMediaType, "request requires application/json")
-		return false
-	}
-	if err := json.Unmarshal(body, dst, json.RejectUnknownMembers(true)); err != nil {
-		apiError(w, http.StatusBadRequest, "invalid JSON request: "+err.Error())
-		return false
-	}
-	return true
 }
 
 func (s *Handler) serveObserveFlowExplain(w http.ResponseWriter, r *http.Request, _ caller) {

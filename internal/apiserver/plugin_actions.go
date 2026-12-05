@@ -8,8 +8,6 @@ import (
 	jsonv1 "encoding/json"
 	json "encoding/json/v2"
 	"errors"
-	"io"
-	"mime"
 	"net/http"
 	"strings"
 
@@ -37,16 +35,17 @@ func (s *Handler) servePluginAction(w http.ResponseWriter, r *http.Request, _ ca
 		apiError(w, http.StatusBadRequest, "invalid plugin action name")
 		return
 	}
-	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, pluginActionBodyLimit))
-	if err != nil {
-		apiError(w, http.StatusRequestEntityTooLarge, "request body exceeds endpoint limit or cannot be read")
+	if s.options.PluginActions == nil {
+		apiError(w, http.StatusServiceUnavailable, "plugin action runtime is unavailable")
+		return
+	}
+	body, ok := readAPIBody(w, r, pluginActionBodyLimit)
+	if !ok {
 		return
 	}
 	var rawBody jsonv1.RawMessage
 	if len(body) != 0 {
-		mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
-		if err != nil || mediaType != "application/json" {
-			apiError(w, http.StatusUnsupportedMediaType, "request requires application/json")
+		if !requireJSONContentType(w, r) {
 			return
 		}
 		var parsed any
@@ -55,10 +54,6 @@ func (s *Handler) servePluginAction(w http.ResponseWriter, r *http.Request, _ ca
 			return
 		}
 		rawBody = jsonv1.RawMessage(body)
-	}
-	if s.options.PluginActions == nil {
-		apiError(w, http.StatusServiceUnavailable, "plugin action runtime is unavailable")
-		return
 	}
 	result, err := s.options.PluginActions.InvokeAction(r.Context(), r.PathValue("instance"), action, rawBody)
 	if err != nil {

@@ -20,6 +20,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -827,9 +828,8 @@ func (w *blockingWriteDeadlineWriter) Write(p []byte) (int, error) {
 func (w *blockingWriteDeadlineWriter) Flush() {}
 
 func TestObserveStreamStalledClientHitsWriteDeadline(t *testing.T) {
-	prevTimeout := observeWriteTimeout
-	observeWriteTimeout = 30 * time.Millisecond
-	t.Cleanup(func() { observeWriteTimeout = prevTimeout })
+	prevTimeout := observeWriteTimeout.Swap(int64(30 * time.Millisecond))
+	t.Cleanup(func() { observeWriteTimeout.Store(prevTimeout) })
 
 	canceled := make(chan struct{})
 	store := &stubObserveStore{
@@ -1537,5 +1537,71 @@ func TestObserveGzipStreamArmsWriteDeadlineBeforeClose(t *testing.T) {
 	}
 	if slots := h.observeStreams.Load(); slots != 0 {
 		t.Fatalf("observeStreams = %d after gzip teardown, want 0", slots)
+	}
+}
+
+func TestServerSetHandlerDrainsPriorBeforePublishingNext(t *testing.T) {
+	s := new(Server)
+	entered := make(chan struct{})
+	release := make(chan struct{})
+	var h1Done atomic.Bool
+	var overlap atomic.Bool
+
+	h1 := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		close(entered)
+		<-release
+		h1Done.Store(true)
+		w.WriteHeader(http.StatusOK)
+	})
+	h2 := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if !h1Done.Load() {
+			overlap.Store(true)
+		}
+		w.WriteHeader(http.StatusAccepted)
+	})
+
+	s.SetHandler(h1)
+
+	req1Done := make(chan struct{})
+	go func() {
+		defer close(req1Done)
+		s.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/api/status", nil))
+	}()
+	<-entered
+
+	swapDone := make(chan struct{})
+	go func() {
+		defer close(swapDone)
+		s.SetHandler(h2)
+	}()
+
+	// Wait until SetHandler has withdrawn h1 (returning 503) before releasing h1.
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		rec := httptest.NewRecorder()
+		s.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/status", nil))
+		if rec.Code == http.StatusServiceUnavailable {
+			break
+		}
+		if rec.Code == http.StatusAccepted {
+			t.Fatal("h2 was published before h1 drained")
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("timed out waiting for SetHandler to withdraw h1")
+		}
+		time.Sleep(time.Millisecond)
+	}
+
+	close(release)
+	<-req1Done
+	<-swapDone
+
+	rec2 := httptest.NewRecorder()
+	s.ServeHTTP(rec2, httptest.NewRequest(http.MethodGet, "/api/status", nil))
+	if rec2.Code != http.StatusAccepted {
+		t.Fatalf("status after swap = %d, want 202", rec2.Code)
+	}
+	if overlap.Load() {
+		t.Fatal("h2 executed concurrently with h1")
 	}
 }

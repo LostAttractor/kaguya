@@ -36,18 +36,29 @@ func (s *Handler) originAllowed(r *http.Request) bool {
 	return s.webOriginAllowed(r.Header.Get("Origin"))
 }
 
+func normalizedWebOrigins(values []string) map[string]struct{} {
+	if len(values) == 0 {
+		return nil
+	}
+	allowed := make(map[string]struct{}, len(values))
+	for _, value := range values {
+		if origin, err := api.NormalizeOrigin(value); err == nil {
+			allowed[origin] = struct{}{}
+		}
+	}
+	return allowed
+}
+
 func (s *Handler) webOriginAllowed(raw string) bool {
+	if len(s.webOrigins) == 0 {
+		return false
+	}
 	origin, err := api.NormalizeOrigin(raw)
 	if err != nil {
 		return false
 	}
-	for _, value := range s.options.WebOrigins {
-		allowed, err := api.NormalizeOrigin(value)
-		if err == nil && origin == allowed {
-			return true
-		}
-	}
-	return false
+	_, ok := s.webOrigins[origin]
+	return ok
 }
 
 // Forwarding headers only remove direct-connection capabilities; none supply identity.
@@ -107,7 +118,7 @@ func (s *Handler) prepareRequest(w http.ResponseWriter, r *http.Request) bool {
 		apiError(w, 403, "Web API access must be same-site with an approved origin or reverse-proxied")
 		return false
 	}
-	if len(r.Header.Values("Authorization")) == 0 && len(r.CookiesNamed(sessionCookieName)) != 0 && len(r.Header.Values("Origin")) == 0 && r.Header.Get("Sec-Fetch-Site") != "same-origin" {
+	if len(r.Header.Values("Authorization")) == 0 && len(r.CookiesNamed(sessionCookieName)) != 0 && len(r.Header.Values("Origin")) == 0 && site != "same-origin" {
 		apiError(w, 403, "browser sessions require a verified Web origin")
 		return false
 	}
@@ -124,17 +135,19 @@ func (s *Handler) preflight(w http.ResponseWriter, r *http.Request) {
 		apiError(w, 403, "this Web origin is not allowed")
 		return
 	}
-	for header := range strings.SplitSeq(strings.ToLower(r.Header.Get("Access-Control-Request-Headers")), ",") {
-		switch strings.TrimSpace(header) {
-		case "authorization":
-			if r.TLS == nil {
-				apiError(w, 403, "API credentials require HTTPS")
+	for _, rawHeaders := range r.Header.Values("Access-Control-Request-Headers") {
+		for header := range strings.SplitSeq(strings.ToLower(rawHeaders), ",") {
+			switch strings.TrimSpace(header) {
+			case "authorization":
+				if r.TLS == nil {
+					apiError(w, 403, "API credentials require HTTPS")
+					return
+				}
+			case "", "content-type", "last-event-id", "x-kaguya-api", "x-kaguya-mitm":
+			default:
+				apiError(w, 403, "unsupported request header")
 				return
 			}
-		case "", "content-type", "last-event-id", "x-kaguya-api", "x-kaguya-mitm":
-		default:
-			apiError(w, 403, "unsupported request header")
-			return
 		}
 	}
 	switch r.Header.Get("Access-Control-Request-Method") {
@@ -145,7 +158,11 @@ func (s *Handler) preflight(w http.ResponseWriter, r *http.Request) {
 	}
 	// Preflight never authenticates; the actual request independently checks its key, cookie or LAN identity.
 	w.Header().Set("Access-Control-Allow-Methods", "GET, HEAD, POST, PUT, DELETE")
-	w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type, Last-Event-ID, X-Kaguya-API, X-Kaguya-MITM")
+	allowHeaders := "Content-Type, Last-Event-ID, X-Kaguya-API, X-Kaguya-MITM"
+	if r.TLS != nil {
+		allowHeaders = "Authorization, " + allowHeaders
+	}
+	w.Header().Set("Access-Control-Allow-Headers", allowHeaders)
 	w.Header().Add("Vary", "Access-Control-Request-Headers")
 	w.Header().Add("Vary", "Access-Control-Request-Method")
 	w.WriteHeader(http.StatusNoContent)

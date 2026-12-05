@@ -28,6 +28,11 @@ import (
 	"golang.org/x/sys/unix"
 )
 
+type activeHandler struct {
+	handler http.Handler
+	wg      sync.WaitGroup
+}
+
 type Server struct {
 	raw            net.Listener
 	held           *handoff.Listener
@@ -38,13 +43,16 @@ type Server struct {
 	cancel         context.CancelFunc
 	initGate       sync.Once
 	planeRequests  *semaphore.Weighted
+	configMu       sync.Mutex
 	mu             sync.RWMutex
 	handler        http.Handler
+	active         *activeHandler
 	tls            *apiTLSIdentity
 	daemonMu       sync.RWMutex
 	daemonHandler  *Handler
 	observeStreams atomic.Int32
 	keylogStreams  atomic.Int32
+	observeExports atomic.Int32
 	streamPolicy   context.Context
 	revokeStreams  context.CancelFunc
 	streamAdminKey string
@@ -243,11 +251,25 @@ func (s *Server) SetHandler(handler http.Handler) {
 	if s == nil {
 		return
 	}
+	s.configMu.Lock()
+	defer s.configMu.Unlock()
 	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.handler = handler
+	prev := s.active
+	if prev != nil {
+		s.handler = nil
+		s.active = nil
+	}
+	s.mu.Unlock()
+	if prev != nil {
+		prev.wg.Wait()
+	}
 	if handler != nil {
+		next := &activeHandler{handler: handler}
+		s.mu.Lock()
+		s.handler = handler
+		s.active = next
 		s.updateStreamPolicy(handler, false)
+		s.mu.Unlock()
 	}
 }
 
@@ -299,9 +321,25 @@ func (s *Server) Configure(handler http.Handler, authority *localca.Authority, d
 	if s == nil {
 		return
 	}
+	s.configMu.Lock()
+	defer s.configMu.Unlock()
 	s.mu.Lock()
-	defer s.mu.Unlock()
+	prev := s.active
+	if prev != nil {
+		s.handler = nil
+		s.active = nil
+	}
+	s.mu.Unlock()
+	if prev != nil {
+		prev.wg.Wait()
+	}
+	var next *activeHandler
+	if handler != nil {
+		next = &activeHandler{handler: handler}
+	}
+	s.mu.Lock()
 	s.handler = handler
+	s.active = next
 	oldTLS := s.tls
 	if authority == nil {
 		s.tls.retire()
@@ -311,6 +349,7 @@ func (s *Server) Configure(handler http.Handler, authority *localca.Authority, d
 		s.tls = newAPITLSIdentity(authority, directory)
 	}
 	s.updateStreamPolicy(handler, oldTLS != s.tls)
+	s.mu.Unlock()
 }
 
 func serveMonitoringLocked(unlock func(), handler any, w http.ResponseWriter, r *http.Request) bool {
@@ -353,6 +392,7 @@ func (s *Server) serveStreamLocked(unlock func(), handler any, w http.ResponseWr
 	if target != nil {
 		ctx := context.WithValue(r.Context(), streamCounterKey{}, &s.observeStreams)
 		ctx = context.WithValue(ctx, keylogStreamCounterKey{}, &s.keylogStreams)
+		ctx = context.WithValue(ctx, exportCounterKey{}, &s.observeExports)
 		target.ServeHTTP(w, r.WithContext(ctx))
 	}
 	return true
@@ -391,18 +431,36 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if serveMonitoringLocked(release, s.handler, w, r) {
+	active := s.active
+	currentHandler := s.handler
+	if active != nil {
+		currentHandler = active.handler
+	}
+	if serveMonitoringLocked(release, currentHandler, w, r) {
 		return
 	}
-	if s.serveStreamLocked(release, s.handler, w, r) {
+	if s.serveStreamLocked(release, currentHandler, w, r) {
 		return
 	}
-	defer release()
-	if s.handler == nil {
+	if currentHandler == nil {
+		release()
 		unavailable(w)
 		return
 	}
-	s.handler.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), tlsIdentityKey{}, s.tls)))
+	if active != nil {
+		active.wg.Add(1)
+	}
+	tlsIdentity := s.tls
+	// Release s.mu before running REST I/O so reloads waiting to swap handlers
+	// cannot head-of-line block TLS handshakes, monitoring, or stream auth.
+	s.mu.RUnlock()
+	defer func() {
+		if active != nil {
+			active.wg.Done()
+		}
+		gate.Release(1)
+	}()
+	currentHandler.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), tlsIdentityKey{}, tlsIdentity)))
 }
 
 func unavailable(w http.ResponseWriter) {

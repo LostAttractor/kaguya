@@ -4,9 +4,11 @@
 package apiserver
 
 import (
+	"bytes"
 	jsonv1 "encoding/json"
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
+	"errors"
 	"io"
 	"mime"
 	"net"
@@ -92,26 +94,63 @@ func apiBody(w http.ResponseWriter, r *http.Request, dst any) bool {
 	return apiBodyLimit(w, r, dst, 1024)
 }
 
-func apiBodyLimit(w http.ResponseWriter, r *http.Request, dst any, limit int64) bool {
+func readAPIBody(w http.ResponseWriter, r *http.Request, limit int64) ([]byte, bool) {
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, limit))
 	if err != nil {
-		apiError(w, 413, "request body exceeds endpoint limit or cannot be read")
+		if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
+			apiError(w, http.StatusRequestEntityTooLarge, "request body exceeds endpoint limit")
+		} else {
+			apiError(w, http.StatusBadRequest, "request body cannot be read")
+		}
+		return nil, false
+	}
+	return body, true
+}
+
+func requireJSONContentType(w http.ResponseWriter, r *http.Request) bool {
+	mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	if err != nil || mediaType != "application/json" {
+		apiError(w, http.StatusUnsupportedMediaType, "request requires application/json")
+		return false
+	}
+	return true
+}
+
+func apiBodyLimit(w http.ResponseWriter, r *http.Request, dst any, limit int64) bool {
+	body, ok := readAPIBody(w, r, limit)
+	if !ok {
 		return false
 	}
 	if dst == nil {
 		if len(body) != 0 {
-			apiError(w, 400, "this request does not accept a body")
+			apiError(w, http.StatusBadRequest, "this request does not accept a body")
 			return false
 		}
 		return true
 	}
-	mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
-	if err != nil || mediaType != "application/json" {
-		apiError(w, 415, "request requires application/json")
+	if !requireJSONContentType(w, r) {
 		return false
 	}
 	if err := json.Unmarshal(body, dst, json.RejectUnknownMembers(true)); err != nil {
-		apiError(w, 400, "invalid JSON request: "+err.Error())
+		apiError(w, http.StatusBadRequest, "invalid JSON request: "+err.Error())
+		return false
+	}
+	return true
+}
+
+func apiOptionalBodyLimit(w http.ResponseWriter, r *http.Request, dst any, limit int64) bool {
+	body, ok := readAPIBody(w, r, limit)
+	if !ok {
+		return false
+	}
+	if len(bytes.TrimSpace(body)) == 0 {
+		return true
+	}
+	if !requireJSONContentType(w, r) {
+		return false
+	}
+	if err := json.Unmarshal(body, dst, json.RejectUnknownMembers(true)); err != nil {
+		apiError(w, http.StatusBadRequest, "invalid JSON request: "+err.Error())
 		return false
 	}
 	return true
