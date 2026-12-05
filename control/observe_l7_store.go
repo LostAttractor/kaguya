@@ -235,6 +235,7 @@ func (s *ObserveL7Store) record(in ObserveL7RecordInput, retain bool) api.L7Exch
 	if ex.ID == "" {
 		ex.ID = fmt.Sprintf("l7-%d", s.nextSeq)
 	}
+	in.Detail.RequestHeadIncomplete = in.Detail.RequestHeadIncomplete || in.metadataOnly || url == "" || method != ex.Method || url != ex.URL
 	if !retain {
 		ex.HasRequestBody, ex.HasResponseBody = false, false
 		return cloneL7Exchange(*ex)
@@ -246,7 +247,6 @@ func (s *ObserveL7Store) record(in ObserveL7RecordInput, retain bool) api.L7Exch
 	}
 	detail := cloneL7Detail(in.Detail)
 	detail.Schema = api.ObserveSchemaVersion
-	detail.RequestHeadIncomplete = detail.RequestHeadIncomplete || in.metadataOnly || url == "" || method != ex.Method || url != ex.URL
 
 	reqBody := bodyFromInput(in.RequestBody)
 	respBody := bodyFromInput(in.ResponseBody)
@@ -654,13 +654,18 @@ func (s *ObserveL7Store) materializeBody(ctx context.Context, kind string, body 
 	}
 
 	payload.Decoded = decoded
-	if shouldEncodeUTF8(body.contentType, decodedBytes) {
-		payload.Encoding = "utf8"
-		payload.Data = string(decodedBytes)
-	} else {
-		payload.Encoding = "base64"
-		payload.Data = base64.StdEncoding.EncodeToString(decodedBytes)
+	utf8Bytes := decodedBytes
+	contentEnc := strings.TrimSpace(body.contentEncoding)
+	if body.truncated && (decoded || contentEnc == "" || strings.EqualFold(contentEnc, "identity")) {
+		utf8Bytes = trimIncompleteTrailingUTF8(decodedBytes)
 	}
+	if shouldEncodeUTF8(body.contentType, utf8Bytes) {
+		payload.Encoding = "utf8"
+		payload.Data = string(utf8Bytes)
+		return payload, int64(len(utf8Bytes)), nil
+	}
+	payload.Encoding = "base64"
+	payload.Data = base64.StdEncoding.EncodeToString(decodedBytes)
 	return payload, int64(len(decodedBytes)), nil
 }
 
@@ -676,7 +681,7 @@ func (s *ObserveL7Store) decodeBody(ctx context.Context, kind string, body *l7St
 			httpLimit = s.maxDecodedBodyBytes
 		}
 		var err error
-		data, err = s.decodeHTTPBodyWithLimit(ctx, data, httpEncoding, httpLimit)
+		data, err = s.decodeHTTPBodyWithLimit(ctx, data, httpEncoding, httpLimit, body.truncated)
 		if err != nil {
 			return nil, false, err
 		}
@@ -690,7 +695,7 @@ func (s *ObserveL7Store) decodeBody(ctx context.Context, kind string, body *l7St
 	return data, httpEncoded, nil
 }
 
-func (s *ObserveL7Store) decodeHTTPBodyWithLimit(ctx context.Context, raw []byte, encoding string, decodedLimit int64) ([]byte, error) {
+func (s *ObserveL7Store) decodeHTTPBodyWithLimit(ctx context.Context, raw []byte, encoding string, decodedLimit int64, truncated bool) ([]byte, error) {
 	wireLimit := max(int64(len(raw)), 1)
 	if decodedLimit <= 0 {
 		decodedLimit = s.maxDecodedBodyBytes
@@ -703,16 +708,54 @@ func (s *ObserveL7Store) decodeHTTPBodyWithLimit(ctx context.Context, raw []byte
 	if err != nil {
 		return nil, err
 	}
-	view, err := membuffer.Copy(raw, budget)
+	reader, err := c.HTTPReader(io.NopCloser(bytes.NewReader(raw)), encoding)
 	if err != nil {
 		return nil, err
 	}
-	outView, err := c.HTTPView(view, encoding)
-	if err != nil {
-		return nil, err
+	defer reader.Close()
+	buf := membuffer.Buffer{Budget: budget, Limit: decodedLimit, WipeOnRelease: true}
+	defer buf.Close()
+	chunk := make([]byte, 32<<10)
+	defer clear(chunk)
+	for {
+		n, readErr := reader.Read(chunk)
+		if n > 0 {
+			if _, writeErr := buf.Write(chunk[:n]); writeErr != nil {
+				return nil, writeErr
+			}
+		}
+		if readErr == nil {
+			continue
+		}
+		if errors.Is(readErr, io.EOF) {
+			break
+		}
+		// Truncated compressed prefixes (gzip/deflate/br) end with an unexpected-EOF
+		// decode error; keep the decoded prefix unless a hard limit/context error fired.
+		if !truncated || buf.Len() == 0 ||
+			errors.Is(readErr, membuffer.ErrTooLarge) || errors.Is(readErr, membuffer.ErrBudgetExhausted) ||
+			errors.Is(readErr, context.Canceled) || errors.Is(readErr, context.DeadlineExceeded) {
+			return nil, readErr
+		}
+		break
 	}
-	defer outView.Close()
-	return slices.Clone(outView.Bytes()), nil
+	view := buf.View()
+	defer view.Close()
+	return slices.Clone(view.Bytes()), nil
+}
+
+func trimIncompleteTrailingUTF8(b []byte) []byte {
+	// A truncated UTF-8 sequence can leave at most 3 trailing incomplete bytes.
+	start := max(0, len(b)-3)
+	for i := len(b) - 1; i >= start; i-- {
+		if utf8.RuneStart(b[i]) {
+			if !utf8.FullRune(b[i:]) {
+				return b[:i]
+			}
+			break
+		}
+	}
+	return b
 }
 
 func (s *ObserveL7Store) decodeGRPCBodyWithLimit(ctx context.Context, raw []byte, encoding string, decodedLimit int64, truncated bool) ([]byte, bool, error) {

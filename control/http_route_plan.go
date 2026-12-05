@@ -100,7 +100,7 @@ func (p *httpRoutePlanner) upstreamPlan(scheme string, target httpTarget, option
 	}
 	key := fmt.Sprintf("%q/%q/%q/%p/%d/%q/%s/%t/%p", scheme, target.String(), option.Outbound.Name, option.Dialer, option.Mark, option.DialTarget, option.NetworkType.String(), option.OriginalOutbound != nil, option.PolicyLease)
 	source := p.source
-	plan := mitm.UpstreamPlan{Key: key, Dial: func(ctx context.Context, _, _ string) (net.Conn, error) {
+	plan := mitm.UpstreamPlan{Key: key, Meta: mitmUpstreamMeta(option), Dial: func(ctx context.Context, _, _ string) (net.Conn, error) {
 		conn, err := dialHTTPUpstream(ctx, option)
 		logHTTPDial(ctx, source, target.host, option, err)
 		return conn, err

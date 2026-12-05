@@ -20,9 +20,9 @@ import (
 	log "github.com/sirupsen/logrus"
 )
 
-func recordMITMUpstreamDial(ctx context.Context, option *DialOption) {
+func mitmUpstreamMeta(option *DialOption) mitm.UpstreamMeta {
 	if option == nil {
-		return
+		return mitm.UpstreamMeta{}
 	}
 	meta := mitm.UpstreamMeta{
 		DialTarget: option.DialTarget,
@@ -39,7 +39,14 @@ func recordMITMUpstreamDial(ctx context.Context, option *DialOption) {
 	if option.Dialer != nil {
 		meta.Dialer = option.Dialer.Name
 	}
-	mitm.RecordUpstreamDial(ctx, meta)
+	return meta
+}
+
+func recordMITMUpstreamDial(ctx context.Context, option *DialOption) {
+	if option == nil {
+		return
+	}
+	mitm.RecordUpstreamDial(ctx, mitmUpstreamMeta(option))
 }
 
 func logHTTPDial(ctx context.Context, source netip.AddrPort, domain string, option *DialOption, err error) {

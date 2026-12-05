@@ -326,19 +326,25 @@ func (s *Handler) acquireKeylogStreamSlot(r *http.Request) (release func(), ok b
 	return acquireStreamCounter(counter, MaxConcurrentKeylogStreams)
 }
 
+func currentObserveWriteTimeout() time.Duration {
+	if observeWriteTimeout > 0 {
+		return observeWriteTimeout
+	}
+	return defaultObserveWriteTimeout
+}
+
 func newStreamFrameWriter(w http.ResponseWriter) func(func() error) error {
 	rc := http.NewResponseController(w)
-	writeTimeout := observeWriteTimeout
-	if writeTimeout <= 0 {
-		writeTimeout = defaultObserveWriteTimeout
-	}
+	writeTimeout := currentObserveWriteTimeout()
 	return func(fn func() error) error {
 		_ = rc.SetWriteDeadline(time.Now().Add(writeTimeout))
 		err := fn()
 		if err == nil {
 			err = rc.Flush()
 		}
-		_ = rc.SetWriteDeadline(time.Time{})
+		if err == nil {
+			_ = rc.SetWriteDeadline(time.Time{})
+		}
 		return err
 	}
 }
@@ -354,6 +360,7 @@ func (s *Handler) runObserveStream(w http.ResponseWriter, r *http.Request, store
 	// Clear http.Server.WriteTimeout before Subscribe so setup cannot trip the short REST deadline.
 	rc := http.NewResponseController(w)
 	_ = rc.SetWriteDeadline(time.Time{})
+	restoreDeadline := func() { _ = rc.SetWriteDeadline(time.Now().Add(currentObserveWriteTimeout())) }
 
 	streamCtx, cancel := context.WithCancel(r.Context())
 	defer cancel()
@@ -361,12 +368,14 @@ func (s *Handler) runObserveStream(w http.ResponseWriter, r *http.Request, store
 	startedAt := time.Now().UTC()
 	events, err := store.Subscribe(streamCtx, req, lastEventID)
 	if err != nil {
+		restoreDeadline()
 		writeObserveError(w, err)
 		return
 	}
 
 	w, closeGzip := wrapGzipResponse(w, r)
 	defer closeGzip()
+	defer restoreDeadline()
 
 	writeFrame := newStreamFrameWriter(w)
 	w.Header().Set(api.ObserveStreamStartHeader, startedAt.Format(time.RFC3339Nano))
@@ -434,15 +443,18 @@ func (s *Handler) runKeylogStream(w http.ResponseWriter, r *http.Request, store 
 
 	rc := http.NewResponseController(w)
 	_ = rc.SetWriteDeadline(time.Time{})
+	restoreDeadline := func() { _ = rc.SetWriteDeadline(time.Now().Add(currentObserveWriteTimeout())) }
 
 	streamCtx, cancel := context.WithCancel(r.Context())
 	defer cancel()
 
 	events, err := store.SubscribeKeylog(streamCtx, req, lastEventID)
 	if err != nil {
+		restoreDeadline()
 		writeObserveError(w, err)
 		return
 	}
+	defer restoreDeadline()
 
 	plain := wantsPlainKeylogStream(r.Header.Get("Accept"))
 	writeFrame := newStreamFrameWriter(w)

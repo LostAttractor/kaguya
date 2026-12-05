@@ -1487,3 +1487,55 @@ func TestObserveStreamSurvivesInvalidUTF8AndBadFrameAndHighRate(t *testing.T) {
 		t.Fatalf("received %d/%d flow_batch frames before stream ended", batchCount, burstCount)
 	}
 }
+
+type gzipTeardownDeadlineWriter struct {
+	*httptest.ResponseRecorder
+	mu          sync.Mutex
+	deadline    time.Time
+	zeroWrites  int
+	totalWrites int
+}
+
+func (w *gzipTeardownDeadlineWriter) SetWriteDeadline(d time.Time) error {
+	w.mu.Lock()
+	w.deadline = d
+	w.mu.Unlock()
+	return nil
+}
+
+func (w *gzipTeardownDeadlineWriter) Write(p []byte) (int, error) {
+	w.mu.Lock()
+	if w.deadline.IsZero() {
+		w.zeroWrites++
+	}
+	w.totalWrites++
+	w.mu.Unlock()
+	return w.ResponseRecorder.Write(p)
+}
+
+func TestObserveGzipStreamArmsWriteDeadlineBeforeClose(t *testing.T) {
+	ch := make(chan api.ObserveStreamEvent, 1)
+	ch <- api.ObserveStreamEvent{Seq: 1, Type: "reload", Generation: 1}
+	close(ch)
+	store := &stubObserveStore{
+		subscribeFn: func(context.Context, api.ObserveStreamRequest, string) (<-chan api.ObserveStreamEvent, error) {
+			return ch, nil
+		},
+	}
+	h := NewHandler(Options{MoonEnabled: true, Observe: store, AdminKey: "admin-secret"})
+	req := observeHTTPSRequest(http.MethodPost, "/api/moon/stream", `{"channels":["flows"]}`, "admin-secret")
+	req.Header.Set("Accept-Encoding", "gzip")
+	w := &gzipTeardownDeadlineWriter{ResponseRecorder: httptest.NewRecorder()}
+
+	h.ServeHTTP(w, req)
+
+	if w.totalWrites == 0 {
+		t.Fatal("expected gzip stream writes")
+	}
+	if w.zeroWrites != 0 {
+		t.Fatalf("gzip stream performed %d writes with zero (unbounded) write deadline", w.zeroWrites)
+	}
+	if slots := h.observeStreams.Load(); slots != 0 {
+		t.Fatalf("observeStreams = %d after gzip teardown, want 0", slots)
+	}
+}

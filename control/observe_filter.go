@@ -99,6 +99,7 @@ type CompiledFlowFilter struct {
 	until               time.Time
 	expressions         flowConjunction
 	hasL7Pred           bool
+	usesL7Evidence      bool
 	hasKeylogPred       bool
 }
 
@@ -910,7 +911,7 @@ func (c *filterCompiler) compileFlowFilter(filter api.FlowFilter) (*CompiledFlow
 		if exprText == "" {
 			continue
 		}
-		node, hasL7, hasKeylog, err := c.parseFlowExpr(exprText)
+		node, hasL7, usesL7, hasKeylog, err := c.parseFlowExpr(exprText)
 		if err != nil {
 			if i > 0 {
 				return nil, fmt.Errorf("filter.expressions[%d]: %w", i-1, err)
@@ -919,6 +920,7 @@ func (c *filterCompiler) compileFlowFilter(filter api.FlowFilter) (*CompiledFlow
 		}
 		cf.expressions = append(cf.expressions, node)
 		cf.hasL7Pred = cf.hasL7Pred || hasL7
+		cf.usesL7Evidence = cf.usesL7Evidence || usesL7
 		cf.hasKeylogPred = cf.hasKeylogPred || hasKeylog
 	}
 
@@ -1028,7 +1030,7 @@ func (f *CompiledFlowFilter) matchFlowWithEvidence(flow *api.FlowRecord, l7Store
 		return true
 	}
 	var exchanges []flowL7Evidence
-	if f.hasL7Pred && l7Store != nil && flow.FlowID != 0 {
+	if (f.hasL7Pred || f.usesL7Evidence) && l7Store != nil && flow.FlowID != 0 {
 		exchanges = l7Store.filterEvidence(flow.FlowID, closing)
 	}
 	return f.matchWithExchangesAt(flow, exchanges, now)
@@ -1279,27 +1281,28 @@ func tokenizeFlowExpr(input string) ([]exprToken, error) {
 }
 
 type flowExprParser struct {
-	compiler      *filterCompiler
-	tokens        []exprToken
-	pos           int
-	hasL7Pred     bool
-	hasKeylogPred bool
+	compiler       *filterCompiler
+	tokens         []exprToken
+	pos            int
+	hasL7Pred      bool
+	usesL7Evidence bool
+	hasKeylogPred  bool
 }
 
-func (c *filterCompiler) parseFlowExpr(input string) (flowExprNode, bool, bool, error) {
+func (c *filterCompiler) parseFlowExpr(input string) (flowExprNode, bool, bool, bool, error) {
 	tokens, err := tokenizeFlowExpr(input)
 	if err != nil {
-		return nil, false, false, err
+		return nil, false, false, false, err
 	}
 	p := &flowExprParser{tokens: tokens, compiler: c}
 	node, err := p.parseOr()
 	if err != nil {
-		return nil, false, false, err
+		return nil, false, false, false, err
 	}
 	if p.peek().kind != tokEOF {
-		return nil, false, false, fmt.Errorf("unexpected token %q at position %d", p.peek().text, p.peek().pos)
+		return nil, false, false, false, fmt.Errorf("unexpected token %q at position %d", p.peek().text, p.peek().pos)
 	}
-	return node, p.hasL7Pred, p.hasKeylogPred, nil
+	return node, p.hasL7Pred, p.usesL7Evidence, p.hasKeylogPred, nil
 }
 
 func (p *flowExprParser) peek() exprToken {
@@ -1409,6 +1412,8 @@ func (p *flowExprParser) parsePredicate() (flowExprNode, error) {
 	switch name {
 	case "status", "method", "l7":
 		p.hasL7Pred = true
+	case "domain", "sni":
+		p.usesL7Evidence = true
 	case "keylog":
 		p.hasKeylogPred = true
 	}

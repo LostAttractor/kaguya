@@ -31,6 +31,7 @@ type UpstreamPlanner func(*http.Request) (UpstreamPlan, error)
 
 type UpstreamPlan struct {
 	Key        string
+	Meta       UpstreamMeta
 	Dial       DialContext
 	DialPacket DialPacketContext
 	// Check validates a connection-bound plan's lifetime without selecting a
@@ -214,6 +215,9 @@ func (p *plannedTransport) roundTrip(request *http.Request, insecure bool, exclu
 			body.commit()
 		}
 		if err == nil {
+			if pool.plan.Meta != (UpstreamMeta{}) {
+				RecordUpstreamDial(request.Context(), pool.plan.Meta)
+			}
 			responsePool := pool
 			pool = nil // Transfer the lease to the response body.
 			wrapped := &plannedResponseBody{ReadCloser: response.Body, transport: p, pool: responsePool}
@@ -228,6 +232,9 @@ func (p *plannedTransport) roundTrip(request *http.Request, insecure bool, exclu
 			return nil, pool.poolKey(), nil
 		}
 		if !retry {
+			if pool.plan.Meta != (UpstreamMeta{}) {
+				RecordUpstreamDial(request.Context(), pool.plan.Meta)
+			}
 			if p.packet {
 				err = markHTTP3ConnectionFailure(err, err)
 			}

@@ -4,10 +4,13 @@
 package control
 
 import (
+	"bytes"
+	"compress/gzip"
 	"context"
 	"encoding/base64"
 	"encoding/json/v2"
 	"errors"
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -15,6 +18,7 @@ import (
 	"testing"
 	"testing/synctest"
 	"time"
+	"unicode/utf8"
 
 	"github.com/LostAttractor/kaguya/api"
 	"github.com/LostAttractor/kaguya/common/keylog"
@@ -941,4 +945,171 @@ func TestObserveFlowQueryContinuesAfterCursorEviction(t *testing.T) {
 	if err != nil || len(page.Flows) != 2 || page.Flows[0].FlowID != after || page.Flows[1].FlowID != last || page.NextCursor != "" {
 		t.Fatalf("second page after eviction = %+v, err=%v", page, err)
 	}
+}
+
+func TestObserveL7TruncatedCompressedBodyDecodesPrefix(t *testing.T) {
+	store := NewObserveL7Store(ObserveL7StoreConfig{
+		MaxExchanges:        16,
+		MaxBodyBudget:       2 << 20,
+		MaxDecodedBodyBytes: 64 << 10,
+	})
+
+	// Build a gzip body with varied UTF-8 content so taking a truncated prefix yields readable UTF-8 text.
+	var plainBuf strings.Builder
+	for i := range 256 {
+		fmt.Fprintf(&plainBuf, "{\"i\":%d,\"msg\":\"你好世界-%04x\"}\n", i, i*37)
+	}
+	plain := plainBuf.String()
+	var gzBuf bytes.Buffer
+	gzw := gzip.NewWriter(&gzBuf)
+	if _, err := gzw.Write([]byte(plain)); err != nil {
+		t.Fatal(err)
+	}
+	if err := gzw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	fullGZ := gzBuf.Bytes()
+	truncGZ := fullGZ[:len(fullGZ)/2]
+
+	input := ObserveL7RecordInput{
+		Detail: api.L7ExchangeDetail{
+			Exchange: api.L7Exchange{ID: "trunc-gz", Kind: "http", Method: "GET", Host: "api.example", Status: 200},
+		},
+		ResponseBody: &ObserveL7BodyInput{
+			ContentType:     "application/json",
+			ContentEncoding: "gzip",
+			Data:            truncGZ,
+			RawBytes:        int64(len(fullGZ)),
+			Truncated:       true,
+			OmittedReason:   "exceeds_max_body_bytes",
+		},
+	}
+	rec := store.Record(input)
+	resp, ok, err := store.GetBody(t.Context(), rec.ID)
+	if err != nil || !ok || resp.Response == nil {
+		t.Fatalf("GetBody(%q) missing response: ok=%v err=%v resp=%+v", rec.ID, ok, err, resp)
+	}
+	if !resp.Response.Decoded || resp.Response.Encoding != "utf8" {
+		t.Fatalf("expected truncated gzip body to decode UTF-8 prefix, got decoded=%v encoding=%q", resp.Response.Decoded, resp.Response.Encoding)
+	}
+	if !utf8.ValidString(resp.Response.Data) || !strings.HasPrefix(resp.Response.Data, "{\"i\":0,\"msg\":\"你好世界-0000\"}\n") {
+		t.Fatalf("unexpected decoded prefix: validUTF8=%v prefix=%q", utf8.ValidString(resp.Response.Data), resp.Response.Data[:min(40, len(resp.Response.Data))])
+	}
+
+	// Enforce MaxDecodedBodyBytes (zip-bomb protection) even for truncated streams.
+	smallStore := NewObserveL7Store(ObserveL7StoreConfig{
+		MaxExchanges:        16,
+		MaxBodyBudget:       2 << 20,
+		MaxDecodedBodyBytes: 32,
+	})
+	recSmall := smallStore.Record(input)
+	small, ok, err := smallStore.GetBody(t.Context(), recSmall.ID)
+	if err != nil || !ok || small.Response == nil {
+		t.Fatalf("GetBody with small limit failed: ok=%v err=%v", ok, err)
+	}
+	if small.Response.Decoded {
+		t.Fatalf("expected truncated gzip exceeding decodedLimit to stay undecoded, got decoded=%v len=%d", small.Response.Decoded, len(small.Response.Data))
+	}
+}
+
+func TestObserveCoalescedDomainFilterUsesL7Evidence(t *testing.T) {
+	h := NewObserveHub(ObserveHubOptions{FlowHistorySize: 16})
+	defer h.Close()
+
+	f, err := CompileFlowFilter(api.FlowFilter{Expr: "domain(coalesced.example)"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f.HasL7Predicates() {
+		t.Fatal("domain() alone must not force L7 session collection")
+	}
+
+	flowID := h.OpenUserspaceFlow(api.FlowRecord{
+		Domain:  "primary.example",
+		SNI:     "primary.example",
+		Verdict: "mitm",
+	})
+	h.RecordL7Exchange(ObserveL7RecordInput{
+		Detail: api.L7ExchangeDetail{
+			Exchange: api.L7Exchange{
+				FlowID: flowID,
+				Kind:   "http",
+				Host:   "coalesced.example",
+				Status: 200,
+			},
+		},
+	})
+
+	res, err := h.QueryFlows(t.Context(), api.FlowQueryRequest{
+		Filter: api.FlowFilter{Expr: "domain(coalesced.example)"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Flows) != 1 || res.Flows[0].FlowID != flowID {
+		t.Fatalf("domain(coalesced.example) returned %+v, want flow %d", res.Flows, flowID)
+	}
+}
+
+func TestObserveKeylogLappedRingRefreshesSubscribers(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		mgr, err := keylog.NewManager(keylog.Config{
+			Enabled:      true,
+			Legs:         keylog.LegProxyOutbound,
+			RingCapacity: 8,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer mgr.Close()
+
+		h := NewObserveHub(ObserveHubOptions{FlowHistorySize: 32, Keylog: mgr})
+		defer h.Close()
+
+		f1 := h.OpenUserspaceFlow(api.FlowRecord{Domain: "a.example", Verdict: "proxy"})
+		f2 := h.OpenUserspaceFlow(api.FlowRecord{Domain: "b.example", Verdict: "proxy"})
+
+		w1 := mgr.ConnWriter(keylog.LegProxyOutbound, keylog.ConnMeta{FlowID: f1, Host: "a.example"})
+		_, _ = w1.Write([]byte("CLIENT_RANDOM 0101010101010101010101010101010101010101010101010101010101010101 aaaa\n"))
+		h.syncKeylogFlows()
+
+		events, err := h.Subscribe(t.Context(), api.ObserveStreamRequest{
+			Channels:   []string{"flows"},
+			ThrottleMS: 250,
+			Snapshot:   true,
+			Filter:     api.FlowFilter{HasKeylog: new(true)},
+		}, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		initEv := <-events
+		if initEv.Type != "flow_snapshot" || len(initEv.Flows) != 1 || initEv.Flows[0].FlowID != f1 {
+			t.Fatalf("initial snapshot = %+v, want only f1", initEv)
+		}
+
+		// Overflow the 8-entry keylog ring and lap the flow-change buffer (DefaultRingCapacity entries)
+		// with distinct flow membership transitions, leaving only f2 in the retained keylog ring.
+		for i := range keylog.DefaultRingCapacity + 32 {
+			w := mgr.ConnWriter(keylog.LegProxyOutbound, keylog.ConnMeta{FlowID: uint64(10000 + i), Host: "churn.example"})
+			_, _ = fmt.Fprintf(w, "CLIENT_RANDOM %064x bbbb\n", i+2)
+		}
+		w2 := mgr.ConnWriter(keylog.LegProxyOutbound, keylog.ConnMeta{FlowID: f2, Host: "b.example"})
+		_, _ = fmt.Fprintf(w2, "CLIENT_RANDOM %064x cccc\n", keylog.DefaultRingCapacity+100)
+		h.syncKeylogFlows()
+
+		time.Sleep(300 * time.Millisecond)
+		synctest.Wait()
+
+		select {
+		case ev, ok := <-events:
+			if !ok {
+				t.Fatal("subscriber disconnected after lapped keylog ring")
+			}
+			if ev.Type != "flow_snapshot" || len(ev.Flows) != 1 || ev.Flows[0].FlowID != f2 {
+				t.Fatalf("expected refreshed snapshot with only f2, got %+v", ev)
+			}
+		default:
+			t.Fatal("expected snapshot refresh after lapped keylog ring")
+		}
+	})
 }

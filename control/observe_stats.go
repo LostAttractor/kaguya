@@ -352,14 +352,17 @@ func (a *ObserveStatsAggregator) windowBytes(flows []*api.FlowRecord, start, end
 	discarded := a.evictedThrough
 	coverageStart := a.coverageStart
 	incomplete := !start.IsZero() && (discarded >= startNS && discarded != 0 || start.Before(coverageStart))
-	deltas := a.deltas
-	if len(selected) == 0 {
-		deltas = nil
-	}
-	for _, d := range deltas {
-		if d.at < startNS || d.at > endNS {
-			continue
+	var inWindow []observedByteDelta
+	if len(selected) > 0 && len(a.deltas) > 0 {
+		inWindow = make([]observedByteDelta, 0, min(len(a.deltas), 256))
+		for _, d := range a.deltas {
+			if d.at >= startNS && d.at <= endNS {
+				inWindow = append(inWindow, d)
+			}
 		}
+	}
+	a.mu.RUnlock()
+	for _, d := range inWindow {
 		flags, ok := selected[d.id]
 		if !ok {
 			continue
@@ -389,7 +392,6 @@ func (a *ObserveStatsAggregator) windowBytes(flows []*api.FlowRecord, start, end
 			pt.MITMDownloadBPS += d.down
 		}
 	}
-	a.mu.RUnlock()
 	for i := range series {
 		pt := &series[i]
 		pt.DirectUploadBPS /= uint64(stepSec)

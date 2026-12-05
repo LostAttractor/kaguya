@@ -134,17 +134,22 @@ func (h *ObserveHub) syncKeylogFlows() {
 	h.keylogIndexMu.Lock()
 	defer h.keylogIndexMu.Unlock()
 	version, ids, complete := h.Keylog.ChangedFlows(h.keylogVersion)
+	subsPtr := h.subsSnapshot.Load()
+	if subsPtr == nil || len(*subsPtr) == 0 {
+		h.keylogVersion = version
+		return
+	}
 	if !complete {
-		// The writer lapped the change log. Snapshot just IDs under the hub lock.
-		h.flowsMu.RLock()
-		ids = make(map[uint64]struct{}, len(h.activeByID)+len(h.historySlotByID))
-		for id := range h.activeByID {
-			ids[id] = struct{}{}
+		// The writer lapped the change log. Ask active flow subscribers to refresh
+		// cleanly via flow_snapshot instead of flooding every retained flow.
+		h.flowRevision.Add(1)
+		for _, sub := range *subsPtr {
+			if sub.wantFlows {
+				sub.refreshFlows.Store(true)
+			}
 		}
-		for id := range h.historySlotByID {
-			ids[id] = struct{}{}
-		}
-		h.flowsMu.RUnlock()
+		h.keylogVersion = version
+		return
 	}
 	for id := range ids {
 		if flow, ok := h.flowByID(id); ok {

@@ -1250,3 +1250,52 @@ func TestDownstreamTLSDurationClaimedOnce(t *testing.T) {
 		t.Fatalf("second claim on reused connection = %v, want 0", got)
 	}
 }
+
+func TestPlannedTransportPreservesUpstreamMetaOnReusedConn(t *testing.T) {
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, "ok")
+	}))
+	defer upstream.Close()
+
+	var dials atomic.Int32
+	wantMeta := UpstreamMeta{
+		Outbound:   "proxy-jp",
+		Dialer:     "edge-1",
+		DialTarget: "api.example:443",
+		Direct:     false,
+	}
+	host := new(Host)
+	tr := host.plannedTransport(func(*http.Request) (UpstreamPlan, error) {
+		return UpstreamPlan{
+			Key:  "plan-1",
+			Meta: wantMeta,
+			Dial: func(ctx context.Context, network, _ string) (net.Conn, error) {
+				dials.Add(1)
+				return (&net.Dialer{}).DialContext(ctx, network, upstream.Listener.Addr().String())
+			},
+		}, nil
+	}, false)
+	defer tr.close()
+
+	for i := range 2 {
+		var rec upstreamMetaRecorder
+		ctx := withUpstreamMetaRecorder(t.Context(), &rec)
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://api.example/ping", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp, err := tr.RoundTrip(req)
+		if err != nil {
+			t.Fatalf("request %d failed: %v", i, err)
+		}
+		_, _ = io.Copy(io.Discard, resp.Body)
+		_ = resp.Body.Close()
+		got, ok := rec.snapshot()
+		if !ok || got != wantMeta {
+			t.Fatalf("request %d UpstreamMeta = (%+v, %v), want (%+v, true)", i, got, ok, wantMeta)
+		}
+	}
+	if got := dials.Load(); got != 1 {
+		t.Fatalf("expected pooled keep-alive reuse (1 dial), got %d dials", got)
+	}
+}
