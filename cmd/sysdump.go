@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -23,7 +24,6 @@ import (
 	"github.com/LostAttractor/kaguya/client/progress"
 	"github.com/LostAttractor/kaguya/pkg/clitable"
 	"github.com/LostAttractor/kaguya/pkg/terminaltext"
-	"github.com/shirou/gopsutil/v4/net"
 	"github.com/spf13/cobra"
 	"github.com/vishvananda/netlink"
 	"golang.org/x/sys/unix"
@@ -226,9 +226,14 @@ func dumpNetInterfaces(outputDir string) error {
 	buffer.WriteString("Network Interfaces:\n")
 	for _, iface := range interfaces {
 		buffer.WriteString(fmt.Sprintf("Name: %s, MTU: %d, HardwareAddr: %s, Flags: %v\n",
-			iface.Name, iface.MTU, iface.HardwareAddr, iface.Flags))
-		for _, addr := range iface.Addrs {
-			buffer.WriteString(fmt.Sprintf("  Address: %s\n", addr.Addr))
+			iface.Name, iface.MTU, iface.HardwareAddr.String(), iface.Flags))
+		addrs, err := iface.Addrs()
+		if err != nil {
+			buffer.WriteString(fmt.Sprintf("  Address error: %v\n", err))
+			continue
+		}
+		for _, addr := range addrs {
+			buffer.WriteString(fmt.Sprintf("  Address: %s\n", addr.String()))
 		}
 	}
 

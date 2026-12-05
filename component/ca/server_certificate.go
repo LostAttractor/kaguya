@@ -4,6 +4,7 @@
 package ca
 
 import (
+	"context"
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/pem"
@@ -22,6 +23,10 @@ const serverCertificateLifetime = 90 * 24 * time.Hour
 // Only an absent or expired leaf is renewed; invalid stored identities are errors.
 // The caller owns the path and serializes access.
 func (a *Authority) PersistentServerCertificate(path, host string) (*tls.Certificate, error) {
+	host = normalizeHost(host)
+	if err := validateHost(host); err != nil {
+		return nil, err
+	}
 	data, err := readFile(path, true)
 	if errors.Is(err, os.ErrNotExist) {
 		return a.renewServerCertificate(path, host)
@@ -90,23 +95,13 @@ func writeServerCertificate(path string, leaf *tls.Certificate) error {
 	if err := persist.MkdirAll(directory, 0700); err != nil {
 		return err
 	}
-	file, err := os.CreateTemp(directory, ".server-certificate-")
+	dir, err := os.Open(directory)
 	if err != nil {
 		return err
 	}
-	defer os.Remove(file.Name())
-	defer file.Close()
-	if _, err := file.Write(data); err != nil {
+	defer dir.Close()
+	if err := persist.ReplaceFile(context.Background(), dir, filepath.Base(path), data); err != nil {
 		return err
 	}
-	if err := file.Sync(); err != nil {
-		return err
-	}
-	if err := file.Close(); err != nil {
-		return err
-	}
-	if err := os.Rename(file.Name(), path); err != nil {
-		return err
-	}
-	return persist.AfterPublish(persist.SyncDir(directory))
+	return persist.AfterPublish(dir.Sync())
 }

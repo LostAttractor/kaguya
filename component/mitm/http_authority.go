@@ -4,7 +4,6 @@
 package mitm
 
 import (
-	"container/list"
 	"net"
 	"net/http"
 	"net/netip"
@@ -13,6 +12,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/LostAttractor/kaguya/common/lru"
 	"github.com/LostAttractor/kaguya/component/plugin"
 	"github.com/LostAttractor/quic-go/http3"
 )
@@ -112,34 +112,20 @@ func requestScheme(r *http.Request, connectionScheme string) string {
 // Retain the original chain and the 32 most recently used coalesced chains.
 func (h *Host) chainsForFlow(original plugin.Flow, terminal func(plugin.Flow) plugin.Handler) func(plugin.Flow) httpChain {
 	originalChain := h.chain(original, terminal(original))
-	type cachedChain struct {
-		host string
-		get  func() httpChain
-	}
-	chains := make(map[string]*list.Element)
-	var recent list.List
+	chains := lru.New[string, func() httpChain](32)
 	var mu sync.Mutex
 	return func(flow plugin.Flow) httpChain {
 		if flow.Host == original.Host {
 			return originalChain
 		}
 		mu.Lock()
-		element := chains[flow.Host]
-		if element == nil {
-			chain := cachedChain{host: flow.Host, get: sync.OnceValue(func() httpChain {
+		get, ok := chains.Get(flow.Host)
+		if !ok {
+			get = sync.OnceValue(func() httpChain {
 				return h.chain(flow, terminal(flow))
-			})}
-			element = recent.PushFront(chain)
-			chains[flow.Host] = element
-			if recent.Len() > 32 {
-				oldest := recent.Back()
-				delete(chains, oldest.Value.(cachedChain).host)
-				recent.Remove(oldest)
-			}
-		} else {
-			recent.MoveToFront(element)
+			})
+			chains.Put(flow.Host, get)
 		}
-		get := element.Value.(cachedChain).get
 		mu.Unlock()
 		// Chain construction for one authority must not block unrelated streams.
 		return get()

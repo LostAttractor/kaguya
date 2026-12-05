@@ -1,8 +1,6 @@
 package bbr
 
-import (
-	"golang.org/x/exp/constraints"
-)
+import "cmp"
 
 // Implements Kathleen Nichols' algorithm for tracking the minimum (or maximum)
 // estimate of a stream of samples over some fixed time interval. (E.g.,
@@ -35,7 +33,9 @@ type WindowedFilterValue interface {
 }
 
 type WindowedFilterTime interface {
-	constraints.Integer | constraints.Float
+	~int | ~int8 | ~int16 | ~int32 | ~int64 |
+		~uint | ~uint8 | ~uint16 | ~uint32 | ~uint64 | ~uintptr |
+		~float32 | ~float64
 }
 
 type WindowedFilter[V WindowedFilterValue, T WindowedFilterTime] struct {
@@ -52,7 +52,7 @@ type entry[V WindowedFilterValue, T WindowedFilterTime] struct {
 
 // Compares two values and returns true if the first is greater than or equal
 // to the second.
-func MaxFilter[O constraints.Ordered](a, b O) int {
+func MaxFilter[O cmp.Ordered](a, b O) int {
 	if a > b {
 		return 1
 	} else if a < b {

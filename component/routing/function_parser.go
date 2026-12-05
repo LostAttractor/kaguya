@@ -17,8 +17,11 @@ import (
 	"github.com/LostAttractor/kaguya/common/consts"
 	"github.com/LostAttractor/kaguya/pkg/config_parser"
 	log "github.com/sirupsen/logrus"
-	"golang.org/x/exp/constraints"
 )
+
+type unsignedInt interface {
+	~uint | ~uint8 | ~uint16 | ~uint32 | ~uint64 | ~uintptr
+}
 
 type FunctionParser func(f *config_parser.Function, key string, paramValueGroup []string, overrideOutbound *Outbound) (err error)
 
@@ -152,7 +155,7 @@ func toProcessName(processName string) (procName [consts.TaskCommLen]byte) {
 	return procName
 }
 
-func UintParserFactory[T constraints.Unsigned](callback func(f *config_parser.Function, values []T, overrideOutbound *Outbound) (err error)) FunctionParser {
+func UintParserFactory[T unsignedInt](callback func(f *config_parser.Function, values []T, overrideOutbound *Outbound) (err error)) FunctionParser {
 	size := binary.Size(new(T))
 	return EmptyKeyPlainParserFactory(func(f *config_parser.Function, paramValueGroup []string, overrideOutbound *Outbound) (err error) {
 		var values []T

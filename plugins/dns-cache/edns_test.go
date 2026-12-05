@@ -27,7 +27,9 @@ func TestCacheRebuildsOPTForCurrentTransaction(t *testing.T) {
 		response.DNSPacket = plugin.DNSMessage(message)
 		c.StoreDNSUpstream(request, response)
 		key, _ := cacheKey(request)
-		if entry, ok := c.store.Peek(key); !ok || entry.Value.MessageCopy().IsEdns0() != nil {
+		entry, ok := c.store.Peek(key)
+		var stored dns.Msg
+		if !ok || stored.Unpack(entry.Value.wire) != nil || stored.IsEdns0() != nil {
 			t.Fatal("missing answer or stored an OPT control record")
 		}
 		query.Id++

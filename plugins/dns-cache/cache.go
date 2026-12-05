@@ -33,8 +33,15 @@ type key struct {
 	upstream plugin.DNSUpstreamKey
 	query    cachepolicy.Query
 }
+type cachedResponse struct {
+	wire     []byte
+	origin   string
+	protocol string
+	outbound string
+}
+
 type Cache struct {
-	store    *cachepolicy.Store[key, *plugin.DNSResponse]
+	store    *cachepolicy.Store[key, cachedResponse]
 	fixed    map[string]uint32
 	bypasses atomic.Uint64
 }
@@ -48,7 +55,7 @@ func Configure(spec plugin.Spec) (plugin.Configured, error) {
 		Config: conf,
 		Plan:   dnsPlan(),
 		Build: func(_ context.Context, services plugin.RuntimeServices) (plugin.Plugin, error) {
-			c := &Cache{store: cachepolicy.NewStore[key, *plugin.DNSResponse](conf.Size, conf.MemoryLimit), fixed: fixed}
+			c := &Cache{store: cachepolicy.NewStore[key, cachedResponse](conf.Size, conf.MemoryLimit), fixed: fixed}
 			if services.Metrics != nil {
 				if err := services.Metrics.Register(c); err != nil {
 					return nil, fmt.Errorf("cache metrics: %w", err)
@@ -70,24 +77,37 @@ func parseSettings(spec plugin.Spec) (settings, map[string]uint32, error) {
 	fixed := make(map[string]uint32)
 	for _, item := range conf.FixedTTL {
 		name, value, ok := strings.Cut(item, ":")
-		ttl, err := strconv.ParseUint(strings.TrimSpace(value), 0, 31)
-		if !ok || err != nil {
+		trimmedName := strings.TrimSpace(name)
+		ttl, err := strconv.ParseUint(strings.TrimSpace(value), 10, 31)
+		if !ok || trimmedName == "" || err != nil {
 			return conf, nil, fmt.Errorf("invalid value in fixed_domain_ttl; expected domain:ttl")
 		}
-		fixed[dns.CanonicalName(strings.TrimSpace(name))] = uint32(ttl)
+		fixed[dns.CanonicalName(trimmedName)] = uint32(ttl)
 	}
 	return conf, fixed, nil
 }
 
 func dnsPlan() plugin.Plan { return plugin.Plan{DNS: []plugin.DNSScope{{}}} }
 
-func cacheKey(request *plugin.DNSExchange) (key, bool) {
-	query, ok := queryKey(request)
+func cacheKeyWithMessage(request *plugin.DNSExchange) (key, *dns.Msg, bool) {
 	// An answer is attributable only to a known resolver and egress.
-	if !ok || request.Egress == "" || request.Upstream == "" {
-		return key{}, false
+	if request.Egress == "" || request.Upstream == "" {
+		return key{}, nil, false
 	}
-	return key{upstream: request.UpstreamKey(), query: query}, true
+	message := request.MessageCopy()
+	if !clientCacheEDNS(message) {
+		return key{}, nil, false
+	}
+	query, ok := cachepolicy.QueryKey(message)
+	if !ok {
+		return key{}, nil, false
+	}
+	return key{upstream: request.UpstreamKey(), query: query}, message, true
+}
+
+func cacheKey(request *plugin.DNSExchange) (key, bool) {
+	k, _, ok := cacheKeyWithMessage(request)
+	return k, ok
 }
 
 func queryKey(request *plugin.DNSExchange) (cachepolicy.Query, bool) {
@@ -107,13 +127,13 @@ func clientCacheEDNS(m *dns.Msg) bool {
 }
 
 func (c *Cache) LookupDNSUpstream(request *plugin.DNSExchange) *plugin.DNSResponse {
-	k, ok := cacheKey(request)
+	k, query, ok := cacheKeyWithMessage(request)
 	if !ok {
 		return nil
 	}
 	now := time.Now()
 	if entry, hit := c.store.Lookup(k, now); hit {
-		return replayResponse(entry, request.MessageCopy(), now)
+		return replayResponse(entry, query, now)
 	}
 	return nil
 }
@@ -131,19 +151,26 @@ func (c *Cache) RecordDNSUpstream(request *plugin.DNSExchange, hit bool) {
 	c.store.Record(hit)
 }
 
-func replayResponse(entry cachepolicy.Record[*plugin.DNSResponse], query *dns.Msg, now time.Time) *plugin.DNSResponse {
-	response := entry.Value.Copy()
+func replayResponse(entry cachepolicy.Record[cachedResponse], query *dns.Msg, now time.Time) *plugin.DNSResponse {
+	var message dns.Msg
+	if err := message.Unpack(entry.Value.wire); err != nil {
+		return nil
+	}
 	elapsed := uint32(max(0, now.Sub(entry.ReceivedAt)/time.Second))
-	message := response.MessageCopy()
-	cachepolicy.Age(message, elapsed)
-	cachepolicy.Replay(message, query)
-	response.DNSPacket = plugin.DNSMessage(message)
-	response.Cached = true
-	return response
+	cachepolicy.Age(&message, elapsed)
+	cachepolicy.Replay(&message, query)
+	return &plugin.DNSResponse{
+		DNSPacket:  plugin.DNSMessage(&message),
+		ReceivedAt: entry.ReceivedAt,
+		Cached:     true,
+		Origin:     entry.Value.origin,
+		Protocol:   entry.Value.protocol,
+		Outbound:   entry.Value.outbound,
+	}
 }
 
 func (c *Cache) StoreDNSUpstream(request *plugin.DNSExchange, response *plugin.DNSResponse) *plugin.DNSResponse {
-	k, ok := cacheKey(request)
+	k, query, ok := cacheKeyWithMessage(request)
 	if !ok {
 		return response
 	}
@@ -151,7 +178,6 @@ func (c *Cache) StoreDNSUpstream(request *plugin.DNSExchange, response *plugin.D
 		response = response.Copy()
 		response.ReceivedAt = time.Now()
 	}
-	query := request.MessageCopy()
 	// Wire is authoritative. Never repair an opaque/malformed packet by
 	// unpacking loosely and then discarding the original bytes.
 	m := response.MessageCopy()
@@ -183,10 +209,15 @@ func (c *Cache) StoreDNSUpstream(request *plugin.DNSExchange, response *plugin.D
 	if err != nil {
 		return response
 	}
-	bytes := 4*len(wire) + len(k.upstream.Endpoint) + len(k.upstream.Egress) + len(k.query.Question.Name) + len(k.query.Options) + 512
-	owned := response.Copy()
-	owned.DNSPacket = plugin.DNSMessage(m)
-	c.store.Put(k, cachepolicy.Record[*plugin.DNSResponse]{Value: owned, ReceivedAt: at, Expires: expires}, bytes)
+	bytes := len(wire) + len(k.upstream.Endpoint) + len(k.upstream.Egress) + len(k.query.Question.Name) + len(k.query.Options) +
+		len(response.Origin) + len(response.Protocol) + len(response.Outbound) + 256
+	cached := cachedResponse{
+		wire:     wire,
+		origin:   response.Origin,
+		protocol: response.Protocol,
+		outbound: response.Outbound,
+	}
+	c.store.Put(k, cachepolicy.Record[cachedResponse]{Value: cached, ReceivedAt: at, Expires: expires}, bytes)
 	return response
 }
 

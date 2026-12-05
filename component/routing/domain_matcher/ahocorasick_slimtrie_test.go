@@ -8,11 +8,11 @@ package domain_matcher
 
 import (
 	"math/rand"
+	"slices"
 	"testing"
 
 	"github.com/LostAttractor/kaguya/common/consts"
 	"github.com/LostAttractor/kaguya/component/routing"
-	"golang.org/x/exp/slices"
 )
 
 var domainMatcherTestSamples = []string{

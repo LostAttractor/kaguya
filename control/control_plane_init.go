@@ -7,10 +7,10 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/bits-and-blooms/bloom/v3"
 	"github.com/LostAttractor/kaguya/common"
 	"github.com/LostAttractor/kaguya/common/clientmatch"
 	"github.com/LostAttractor/kaguya/common/consts"
+	"github.com/LostAttractor/kaguya/common/lru"
 	"github.com/LostAttractor/kaguya/component/settings"
 	"github.com/LostAttractor/kaguya/config"
 )
@@ -90,7 +90,7 @@ func (c *ControlPlane) initialize(core *controlPlaneCore) {
 	c.ctx, c.cancel = context.WithCancel(context.Background())
 	c.dnsRelay = newDNSRelay()
 	c.hostReconcileCh = make(chan struct{}, 1)
-	c.realDomainSet = bloom.NewWithEstimates(2048, 0.001)
+	c.realDomainSet = lru.New[string, struct{}](4096)
 	// Plugin shutdown drains requests before DNS, outbound checks and transports.
 	c.cleanups.add(c.closeOutbounds)
 	c.cleanups.add(c.dnsRelay.Close)

@@ -110,7 +110,9 @@ func (c *ControlPlane) diagnosticState(request api.ExplainRequest, input routing
 	}
 	c.muRealDomainSet.Lock()
 	if c.realDomainSet != nil {
-		s.verifiedName = c.realDomainSet.TestString(diagnosticHostname(request) + ".")
+		if host := strings.TrimSuffix(strings.ToLower(diagnosticHostname(request)), "."); host != "" {
+			s.verifiedName = c.realDomainSet.Contains(host + ".")
+		}
 	}
 	c.muRealDomainSet.Unlock()
 	if c.deviceRoutes != nil {

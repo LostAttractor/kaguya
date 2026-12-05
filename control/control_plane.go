@@ -16,9 +16,9 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/bits-and-blooms/bloom/v3"
 	"github.com/LostAttractor/kaguya/api"
 	"github.com/LostAttractor/kaguya/common/consts"
+	"github.com/LostAttractor/kaguya/common/lru"
 	"github.com/LostAttractor/kaguya/common/selector"
 	"github.com/LostAttractor/kaguya/component/outbound"
 	"github.com/LostAttractor/kaguya/component/settings"
@@ -62,7 +62,7 @@ type ControlPlane struct {
 	routingMatcher         *RoutingMatcher
 	routingState           *routingState
 	muRealDomainSet        sync.Mutex
-	realDomainSet          *bloom.BloomFilter
+	realDomainSet          *lru.Cache[string, struct{}]
 	dialTargetOverride     bool
 	rerouteMode            consts.RerouteMode
 	sniffingTimeout        time.Duration

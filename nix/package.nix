@@ -19,7 +19,7 @@
   # Executables that plugins look up in PATH at runtime, such as ffmpeg.
   runtimeInputs ? [ ],
   # Depends on `pluginModules`.
-  vendorHash ? "sha256-mnYc+8d0bBCg4AVAA9eAXbCyuigq70p27pkm/uF5GNQ=",
+  vendorHash ? "sha256-CBEJHdwlvoxfnVIbl/AGhRHSVYMJj40dcxkPQKZiSs8=",
 }:
 
 let

@@ -168,7 +168,7 @@ func (c *ControlPlane) verifySniff(ctx context.Context, dst netip.AddrPort, doma
 		}
 	} else {
 		// Successful sniff without DNS lookup record.
-		// Check if the domain is in real-domain set (bloom filter).
+		// Check if the domain is in the bounded verified-domain LRU set.
 		switch c.sniffVerifyMode {
 		case consts.SniffVerifyMode_None:
 			verified = true
@@ -176,7 +176,7 @@ func (c *ControlPlane) verifySniff(ctx context.Context, dst netip.AddrPort, doma
 			verified = false
 		case consts.SniffVerifyMode_Loose:
 			c.muRealDomainSet.Lock()
-			verified = c.realDomainSet.TestString(fqdn)
+			verified = c.realDomainSet.Contains(fqdn)
 			c.muRealDomainSet.Unlock()
 			if !verified {
 				// Check existence through the system resolver; this is not observed client DNS evidence.
@@ -190,7 +190,7 @@ func (c *ControlPlane) verifySniff(ctx context.Context, dst netip.AddrPort, doma
 				if ip46.IsValid() {
 					// Add it to real-domain set.
 					c.muRealDomainSet.Lock()
-					c.realDomainSet.AddString(fqdn)
+					c.realDomainSet.Put(fqdn, struct{}{})
 					c.muRealDomainSet.Unlock()
 					verified = true
 				}

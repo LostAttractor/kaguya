@@ -19,7 +19,6 @@ import (
 	"github.com/LostAttractor/kaguya/common/resource"
 	"github.com/LostAttractor/kaguya/pkg/config_parser"
 	"github.com/LostAttractor/kaguya/pkg/geodata"
-	"github.com/mohae/deepcopy"
 	"github.com/oschwald/maxminddb-golang/v2"
 	"github.com/oschwald/maxminddb-golang/v2/mmdbdata"
 	log "github.com/sirupsen/logrus"
@@ -29,8 +28,68 @@ type RulesOptimizer interface {
 	Optimize(rules []*config_parser.RoutingRule) ([]*config_parser.RoutingRule, error)
 }
 
-func DeepCloneRules(rules []*config_parser.RoutingRule) (newRules []*config_parser.RoutingRule) {
-	return deepcopy.Copy(rules).([]*config_parser.RoutingRule)
+func DeepCloneRules(rules []*config_parser.RoutingRule) []*config_parser.RoutingRule {
+	if rules == nil {
+		return nil
+	}
+	cloned := make([]*config_parser.RoutingRule, len(rules))
+	for i, rule := range rules {
+		if rule == nil {
+			continue
+		}
+		cloned[i] = &config_parser.RoutingRule{
+			AndFunctions: cloneFunctions(rule.AndFunctions),
+			Outbound:     cloneFunctionValue(rule.Outbound),
+			Sources:      slices.Clone(rule.Sources),
+		}
+	}
+	return cloned
+}
+
+func cloneFunctions(funcs []*config_parser.Function) []*config_parser.Function {
+	if funcs == nil {
+		return nil
+	}
+	cloned := make([]*config_parser.Function, len(funcs))
+	for i, fn := range funcs {
+		if fn == nil {
+			continue
+		}
+		v := cloneFunctionValue(*fn)
+		cloned[i] = &v
+	}
+	return cloned
+}
+
+func cloneFunctionValue(fn config_parser.Function) config_parser.Function {
+	return config_parser.Function{
+		Name:          fn.Name,
+		Not:           fn.Not,
+		Params:        cloneParams(fn.Params),
+		Quoted:        fn.Quoted,
+		DisplayParams: cloneParams(fn.DisplayParams),
+	}
+}
+
+func cloneParams(params []*config_parser.Param) []*config_parser.Param {
+	if params == nil {
+		return nil
+	}
+	cloned := make([]*config_parser.Param, len(params))
+	for i, param := range params {
+		if param == nil {
+			continue
+		}
+		cloned[i] = &config_parser.Param{
+			Key:          param.Key,
+			Val:          param.Val,
+			AndFunctions: cloneFunctions(param.AndFunctions),
+			Quoted:       param.Quoted,
+			ValueList:    slices.Clone(param.ValueList),
+			Annotation:   cloneParams(param.Annotation),
+		}
+	}
+	return cloned
 }
 
 func ApplyRulesOptimizers(rules []*config_parser.RoutingRule, optimizers ...RulesOptimizer) ([]*config_parser.RoutingRule, error) {

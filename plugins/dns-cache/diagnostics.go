@@ -30,7 +30,7 @@ func (c *Cache) ExplainDNSCache(_ context.Context, req plugin.DNSCacheExplainReq
 	}
 	type observation struct {
 		present bool
-		entry   cachepolicy.Record[*plugin.DNSResponse]
+		entry   cachepolicy.Record[cachedResponse]
 		at      time.Time
 	}
 	sample := req.Samples.Sample(struct {
