@@ -132,6 +132,7 @@ type compiledStreamFilter struct {
 
 type streamHostFilter struct {
 	domain         string
+	dotDomain      string
 	subdomainsOnly bool
 }
 
@@ -161,7 +162,7 @@ func compileStreamFilter(f StreamFilter) (compiledStreamFilter, error) {
 		if domain == "" || strings.HasPrefix(domain, ".") || strings.HasSuffix(domain, ".") || strings.ContainsAny(domain, "*?[]") {
 			return compiledStreamFilter{}, fmt.Errorf("invalid keylog host %q: expected domain or *.domain", raw)
 		}
-		cf.hosts = append(cf.hosts, streamHostFilter{domain: domain, subdomainsOnly: wildcard})
+		cf.hosts = append(cf.hosts, streamHostFilter{domain: domain, dotDomain: "." + domain, subdomainsOnly: wildcard})
 	}
 	return cf, nil
 }
@@ -189,7 +190,7 @@ func (f *compiledStreamFilter) matches(leg Leg, meta ConnMeta, cr [32]byte, ts t
 		}
 		matched := false
 		for _, want := range f.hosts {
-			if (!want.subdomainsOnly && host == want.domain) || strings.HasSuffix(host, "."+want.domain) {
+			if (!want.subdomainsOnly && host == want.domain) || strings.HasSuffix(host, want.dotDomain) {
 				matched = true
 				break
 			}
@@ -310,16 +311,16 @@ func (h *replayHeap) Pop() any {
 func (m *Manager) snapshotReplayLocked(filter *compiledStreamFilter, after uint64) replayHeap {
 	var records replayHeap
 	var size int64
-	for rec := m.head; rec != nil; rec = rec.next {
-		if !filter.matches(rec.Leg, rec.Meta, rec.ClientRandom, rec.UpdatedAt) {
-			continue
+	visit := func(rec *HandshakeRecord) {
+		if rec == nil || !filter.matches(rec.Leg, rec.Meta, rec.ClientRandom, rec.UpdatedAt) {
+			return
 		}
 		i, found := slices.BinarySearch(rec.lineSeqs, after)
 		if found {
 			i++
 		}
 		if i == len(rec.Lines) {
-			continue
+			return
 		}
 		records = append(records, &replayHandshake{
 			event: StreamEvent{
@@ -330,6 +331,22 @@ func (m *Manager) snapshotReplayLocked(filter *compiledStreamFilter, after uint6
 		})
 		for _, line := range rec.Lines[i:] {
 			size += int64(len(line) - 1) // validated NSS lines end in a newline
+		}
+	}
+	switch {
+	case filter.hasRandom:
+		visit(m.byRandom[filter.clientRandom])
+	case filter.connID != "":
+		for _, rec := range m.byConnID[filter.connID] {
+			visit(rec)
+		}
+	case filter.flowID != 0:
+		for _, rec := range m.byFlowID[filter.flowID] {
+			visit(rec)
+		}
+	default:
+		for rec := m.head; rec != nil; rec = rec.next {
+			visit(rec)
 		}
 	}
 	if size > 0 && size <= maxReplayBytesPerStream && m.replayBudget.TryAcquire(size) {

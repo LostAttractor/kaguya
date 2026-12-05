@@ -90,7 +90,9 @@ func readReplacement(value string) (_ *replacementState, resultErr error) {
 	if !m.Deadline.After(now) {
 		return nil, errors.New("replacement startup deadline expired")
 	}
-	if m.CutoverAt.IsZero() || m.CutoverAt.After(now) {
+	// Allow small NTP/VM wall-clock steps during cutover while still rejecting corrupt future manifests.
+	const replacementCutoverSkew = 5 * time.Second
+	if m.CutoverAt.IsZero() || m.CutoverAt.After(now.Add(replacementCutoverSkew)) {
 		return nil, errors.New("invalid replacement cutover time")
 	}
 	for name, resourceFD := range m.Files {

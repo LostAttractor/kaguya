@@ -548,13 +548,9 @@ func (m *Manager) FlowSummary(flowID uint64) FlowSummary {
 	}
 	var legMask Leg
 	randoms := make([]string, 0, len(recs))
-	seen := make(map[[32]byte]struct{}, len(recs))
 	for _, rec := range recs {
 		legMask |= rec.Leg
-		if _, dup := seen[rec.ClientRandom]; !dup {
-			seen[rec.ClientRandom] = struct{}{}
-			randoms = append(randoms, hex.EncodeToString(rec.ClientRandom[:]))
-		}
+		randoms = append(randoms, hex.EncodeToString(rec.ClientRandom[:]))
 	}
 	return FlowSummary{
 		Available:      true,

@@ -266,7 +266,7 @@ func Run(conf *config.Config, geoDirs []string, definitions map[string]plugin.De
 		if err := datapath.CommitReplacement(ctx); err != nil {
 			return err
 		}
-		log.WithField("cutover", time.Since(incoming.manifest.CutoverAt)).Info("Replacement datapath ready")
+		log.WithField("cutover", max(time.Since(incoming.manifest.CutoverAt), 0)).Info("Replacement datapath ready")
 		app.localAPI.Activate()
 		app.managementAPI.Activate()
 		candidate.apiUpdate.Commit()

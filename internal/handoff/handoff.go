@@ -63,7 +63,7 @@ func (c *Channel) Receive(value any) error {
 }
 
 func Dup(fd int, name string) (*os.File, error) {
-	copy, err := unix.FcntlInt(uintptr(fd), unix.F_DUPFD_CLOEXEC, 0)
+	copy, err := unix.FcntlInt(uintptr(fd), unix.F_DUPFD_CLOEXEC, 3)
 	if err != nil {
 		return nil, fmt.Errorf("duplicate %s: %w", name, err)
 	}
