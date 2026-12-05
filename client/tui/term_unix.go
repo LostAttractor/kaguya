@@ -45,8 +45,8 @@ func openTerminal(in io.Reader, out io.Writer) (*terminalSession, error) {
 	sigCh := make(chan os.Signal, 2)
 	signal.Notify(sigCh, syscall.SIGWINCH)
 
-	// Switch to alternate screen buffer, hide cursor, clear screen.
-	if _, err := io.WriteString(out, "\x1b[?1049h\x1b[?25l\x1b[2J\x1b[H"); err != nil {
+	// Switch to alternate screen buffer, enable SGR mouse tracking, hide cursor, clear screen.
+	if _, err := io.WriteString(out, "\x1b[?1049h\x1b[?1000h\x1b[?1006h\x1b[?25l\x1b[2J\x1b[H"); err != nil {
 		signal.Stop(sigCh)
 		_ = term.Restore(inFD, oldState)
 		return nil, err
@@ -78,7 +78,7 @@ func (t *terminalSession) Close() {
 	}
 	t.restored = true
 	signal.Stop(t.sigCh)
-	_, _ = io.WriteString(t.out, "\x1b[0m\x1b[?25h\x1b[?1049l")
+	_, _ = io.WriteString(t.out, "\x1b[0m\x1b[?1006l\x1b[?1000l\x1b[?25h\x1b[?1049l")
 	_ = term.Restore(t.inFD, t.state)
 }
 

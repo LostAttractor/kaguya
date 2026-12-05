@@ -30,6 +30,26 @@ func (r *recentRows[T]) at(position int) T {
 	return r.rows[(r.newest-position+len(r.rows))%len(r.rows)]
 }
 
+func (r *recentRows[T]) get(id string) (T, bool) {
+	slot, ok := r.slots[id]
+	if !ok {
+		var zero T
+		return zero, false
+	}
+	return r.rows[slot], true
+}
+
+func (r *recentRows[T]) newestFirst() []T {
+	if len(r.rows) == 0 {
+		return nil
+	}
+	out := make([]T, len(r.rows))
+	for i := range out {
+		out[i] = r.at(i)
+	}
+	return out
+}
+
 func (r *recentRows[T]) position(id string) (int, bool) {
 	slot, ok := r.slots[id]
 	if !ok {

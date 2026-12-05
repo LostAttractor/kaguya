@@ -1141,7 +1141,12 @@ func TestTUISplitRightClippingAndInspectorTabs(t *testing.T) {
 	if !strings.Contains(respJoined, "upstream connection reset by peer") {
 		t.Fatalf("SplitRight L7 Response tab missing Error:\n%s", respJoined)
 	}
-	// Inspector-focused 'W' exports only the inspected L7 exchange ID.
+	// Inspector-focused 'W' exports only the inspected L7 exchange ID even when multiple L7 rows exist.
+	app.ApplyStreamEvent(api.ObserveStreamEvent{
+		Type: "l7",
+		L7:   &api.L7Exchange{ID: "ex-2", Method: "GET", Host: "other.example", Path: "/other"},
+	})
+	app.focus = FocusInspector
 	job := app.snapshotExport("/tmp/single.har")
 	if job.L7Req == nil || len(job.L7Req.ExchangeIDs) != 1 || job.L7Req.ExchangeIDs[0] != "ex-1" {
 		t.Fatalf("inspector-focused L7 export req = %+v, want ExchangeIDs=[ex-1]", job.L7Req)

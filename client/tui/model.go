@@ -5,217 +5,27 @@ package tui
 
 import (
 	"cmp"
-	"context"
 	"fmt"
-	"io"
 	"maps"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/LostAttractor/kaguya/api"
-	apiclient "github.com/LostAttractor/kaguya/api/client"
 )
 
 const (
-	maxBufferedFlows = 2000
-	maxBufferedL7    = 2000
-	maxBufferedDNS   = 2000
-	maxPausedEvents  = 2000
-	maxFilterHistory = 50
+	maxBufferedFlows   = 2000
+	maxBufferedL7      = 2000
+	maxBufferedDNS     = 2000
+	maxCachedL7Details = 512
+	maxPausedEvents    = 2000
+	maxFilterHistory   = 50
 )
 
-// ViewMode selects the primary TUI workspace tab.
-type ViewMode uint8
-
-const (
-	ViewFlows ViewMode = iota
-	ViewL7
-	ViewDNS
-	ViewStats
-)
-
-func (v ViewMode) Name() string {
-	switch v {
-	case ViewFlows:
-		return "Flows"
-	case ViewL7:
-		return "L7 HTTP"
-	case ViewDNS:
-		return "DNS"
-	case ViewStats:
-		return "Stats"
-	default:
-		return "Flows"
-	}
-}
-
-// SplitMode controls inspector pane layout.
-type SplitMode uint8
-
-const (
-	SplitNone SplitMode = iota
-	SplitBottom
-	SplitRight
-	SplitFull
-)
-
-// FocusPane identifies which pane receives scroll/navigation keys.
-type FocusPane uint8
-
-const (
-	FocusList FocusPane = iota
-	FocusInspector
-)
-
-// InputMode identifies whether a prompt/overlay is capturing keystrokes.
-type InputMode uint8
-
-const (
-	InputNormal InputMode = iota
-	InputQuickFilter
-	InputExprFilter
-	InputExportPrompt
-	InputHelp
-)
-
-// StreamState describes live SSE connectivity.
-type StreamState uint8
-
-const (
-	StreamConnecting StreamState = iota
-	StreamLive
-	StreamPaused
-	StreamReconnecting
-	StreamFailed
-)
-
-// Config configures a Moon interactive TUI session.
-type Config struct {
-	Endpoint       string
-	InitialView    ViewMode
-	FlowFilter     api.FlowFilter
-	FlowQueryLimit int
-	L7Filter       api.L7Filter
-	DNSFilter      api.DNSFilter
-	Window         string
-	SortBy         string
-	Order          string
-	Color          bool
-}
-
-// Backend abstracts the Moon HTTP/SSE client so the TUI is testable without a daemon.
-type Backend interface {
-	StreamObserve(ctx context.Context, req api.ObserveStreamRequest, lastEventID string) (EventStream, error)
-	QueryFlows(ctx context.Context, req api.FlowQueryRequest) (*api.FlowQueryResponse, error)
-	Flow(ctx context.Context, id string) (*api.FlowDetailResponse, error)
-	ExplainFlow(ctx context.Context, id string, req *api.FlowExplainRequest) (*api.FlowExplainResponse, error)
-	QueryL7(ctx context.Context, req api.L7QueryRequest) (*api.L7QueryResponse, error)
-	L7Exchange(ctx context.Context, id string) (*api.L7ExchangeDetail, error)
-	L7Body(ctx context.Context, id string) (*api.L7BodyResponse, error)
-	QueryDNS(ctx context.Context, req api.DNSQueryRequest) (*api.DNSQueryResponse, error)
-	ObserveStats(ctx context.Context, req api.ObserveStatsRequest) (*api.ObserveStatsResponse, error)
-	InspectStatus(ctx context.Context) (*api.InspectStatus, error)
-	UpdateInspect(ctx context.Context, cfg api.InspectUpdateRequest) (*api.InspectStatus, error)
-	KeylogStatus(ctx context.Context) (*api.KeylogStatus, error)
-	UpdateKeylog(ctx context.Context, req api.KeylogUpdateRequest) (*api.KeylogStatus, error)
-	ObserveCapabilities(ctx context.Context) (*api.ObserveCapabilities, error)
-	ExportL7(ctx context.Context, req *api.L7ExportRequest, out io.Writer) error
-}
-
-// EventStream reads ObserveStreamEvents from an SSE stream.
-type EventStream interface {
-	Next() (api.ObserveStreamEvent, error)
-	LastEventID() string
-	Close() error
-}
-
-// ClientBackend adapts *apiclient.Client to Backend.
-type ClientBackend struct {
-	Client *apiclient.Client
-}
-
-func (b ClientBackend) StreamObserve(ctx context.Context, req api.ObserveStreamRequest, lastEventID string) (EventStream, error) {
-	return b.Client.StreamObserveWithLastID(ctx, req, lastEventID)
-}
-func (b ClientBackend) QueryFlows(ctx context.Context, req api.FlowQueryRequest) (*api.FlowQueryResponse, error) {
-	return b.Client.QueryFlows(ctx, req)
-}
-func (b ClientBackend) Flow(ctx context.Context, id string) (*api.FlowDetailResponse, error) {
-	return b.Client.Flow(ctx, id)
-}
-func (b ClientBackend) ExplainFlow(ctx context.Context, id string, req *api.FlowExplainRequest) (*api.FlowExplainResponse, error) {
-	return b.Client.ExplainFlow(ctx, id, req)
-}
-func (b ClientBackend) QueryL7(ctx context.Context, req api.L7QueryRequest) (*api.L7QueryResponse, error) {
-	return b.Client.QueryL7(ctx, req)
-}
-func (b ClientBackend) L7Exchange(ctx context.Context, id string) (*api.L7ExchangeDetail, error) {
-	return b.Client.L7Exchange(ctx, id)
-}
-func (b ClientBackend) L7Body(ctx context.Context, id string) (*api.L7BodyResponse, error) {
-	return b.Client.L7Body(ctx, id)
-}
-func (b ClientBackend) QueryDNS(ctx context.Context, req api.DNSQueryRequest) (*api.DNSQueryResponse, error) {
-	return b.Client.QueryDNS(ctx, req)
-}
-func (b ClientBackend) ObserveStats(ctx context.Context, req api.ObserveStatsRequest) (*api.ObserveStatsResponse, error) {
-	return b.Client.ObserveStats(ctx, req)
-}
-func (b ClientBackend) InspectStatus(ctx context.Context) (*api.InspectStatus, error) {
-	return b.Client.InspectStatus(ctx)
-}
-func (b ClientBackend) UpdateInspect(ctx context.Context, cfg api.InspectUpdateRequest) (*api.InspectStatus, error) {
-	return b.Client.UpdateInspect(ctx, cfg)
-}
-func (b ClientBackend) KeylogStatus(ctx context.Context) (*api.KeylogStatus, error) {
-	return b.Client.KeylogStatus(ctx)
-}
-func (b ClientBackend) UpdateKeylog(ctx context.Context, req api.KeylogUpdateRequest) (*api.KeylogStatus, error) {
-	return b.Client.UpdateKeylog(ctx, req)
-}
-func (b ClientBackend) ObserveCapabilities(ctx context.Context) (*api.ObserveCapabilities, error) {
-	return b.Client.ObserveCapabilities(ctx)
-}
-func (b ClientBackend) ExportL7(ctx context.Context, req *api.L7ExportRequest, out io.Writer) error {
-	return b.Client.ExportL7(ctx, req, out)
-}
-
-// ActionKind tells the event loop what async side-effect a keypress requested.
-type ActionKind uint8
-
-const (
-	ActionNone ActionKind = iota
-	ActionQuit
-	ActionResubscribe
-	ActionLoadFlowDetail
-	ActionLoadFlowExplain
-	ActionLoadL7Detail
-	ActionLoadL7Body
-	ActionToggleInspect
-	ActionToggleKeylog
-	ActionInspectHost
-	ActionExport
-	ActionRefreshAll
-)
-
-// ExportSnapshot freezes the active view, filters, and local records at the
-// exact moment the user confirms an export so subsequent tab switches or edits
-// cannot race with or corrupt the in-flight export.
-type ExportSnapshot struct {
-	Path  string
-	View  ViewMode
-	Flows []api.FlowRecord
-	L7Req *api.L7ExportRequest
-	DNS   []api.DNSQueryRecord
-	Stats *api.ObserveStatsResponse
-}
-
-// Action describes a requested async side effect from App.HandleKey.
-type Action struct {
-	Kind   ActionKind
-	Target string
-	Export *ExportSnapshot
+type tabHitRegion struct {
+	mode ViewMode
+	x0   int
+	x1   int
 }
 
 var (
@@ -244,8 +54,16 @@ type App struct {
 	liveFlowAt       map[string]time.Time
 	removedFlows     map[string]time.Time
 	l7               recentRows[api.L7Exchange]
+	l7Details        map[string]*api.L7ExchangeDetail
+	l7DetailOrder    []string
 	dns              recentRows[api.DNSQueryRecord]
 	stats            *api.ObserveStatsResponse
+	topology         *api.TopologyResponse
+	status           *api.StatusSnapshot
+	selectors        *api.SelectorsResponse
+	clientGroups     *api.ClientGroups
+	freeExplain      *api.ExplainResponse
+	freeExplainQuery string
 	inspectSt        *api.InspectStatus
 	keylogSt         *api.KeylogStatus
 	capabilities     *api.ObserveCapabilities
@@ -264,6 +82,13 @@ type App struct {
 	dnsSel     int
 	dnsScroll  int
 	statsTab   int
+	chartMode  int
+	topoTab    int
+	topoSel    int
+	topoScroll int
+	ctrlTab    int
+	ctrlSel    int
+	ctrlScroll int
 	autoFollow bool
 
 	// Filters & sorting
@@ -291,24 +116,30 @@ type App struct {
 	exportBodies bool
 
 	// Inspector state
-	inspFlowID  string
-	inspFlow    *api.FlowDetailResponse
-	inspExplain *api.FlowExplainResponse
-	inspL7ID    string
-	inspL7      *api.L7ExchangeDetail
-	inspBody    *api.L7BodyResponse
-	l7BodyCache l7BodyRenderCache
-	inspTab     int
-	inspScroll  int
-	inspLoading bool
-	inspErr     string
+	inspFlowID    string
+	inspFlow      *api.FlowDetailResponse
+	inspExplain   *api.FlowExplainResponse
+	inspL7ID      string
+	inspL7        *api.L7ExchangeDetail
+	inspBody      *api.L7BodyResponse
+	l7BodyCache   l7BodyRenderCache
+	inspTab       int
+	inspScroll    int
+	inspLoading   bool
+	inspLocal     bool
+	inspErr       string
+	lastInspLines int
+	lastInspRows  int
 
 	// Toast / status notification
 	toast     string
 	toastWarn bool
 	toastExp  time.Time
 
-	lastListRows int
+	lastListRows        int
+	lastListWidth       int
+	tabHitRegions       []tabHitRegion
+	effectiveStatsCache *api.ObserveStatsResponse
 }
 
 // NewApp constructs a new Moon TUI state machine.
@@ -327,6 +158,7 @@ func NewApp(cfg Config) *App {
 		liveFlowAt:     make(map[string]time.Time),
 		removedFlows:   make(map[string]time.Time),
 		l7:             newRecentRows(maxBufferedL7, func(row api.L7Exchange) string { return row.ID }, func(row api.L7Exchange) time.Time { return row.StartedAt }),
+		l7Details:      make(map[string]*api.L7ExchangeDetail),
 		dns:            newRecentRows(maxBufferedDNS, func(row api.DNSQueryRecord) string { return row.ID }, func(row api.DNSQueryRecord) time.Time { return row.Timestamp }),
 		autoFollow:     true,
 		baseFlowFilter: cfg.FlowFilter,
@@ -406,14 +238,15 @@ func (a *App) StreamRequest() api.ObserveStreamRequest {
 	l7f := a.EffectiveL7Filter()
 	dnsf := a.EffectiveDNSFilter()
 	return api.ObserveStreamRequest{
-		Channels:   []string{"flows", "l7", "dns", "stats", "keylog_status"},
-		Filter:     a.EffectiveFlowFilter(),
-		L7Filter:   &l7f,
-		DNSFilter:  &dnsf,
-		Window:     a.window,
-		ThrottleMS: 150,
-		BatchMS:    150,
-		Snapshot:   true,
+		Channels:        []string{"flows", "topology", "l7", "dns", "stats", "keylog_status"},
+		Filter:          a.EffectiveFlowFilter(),
+		L7Filter:        &l7f,
+		DNSFilter:       &dnsf,
+		Window:          a.window,
+		ThrottleMS:      150,
+		BatchMS:         150,
+		Snapshot:        true,
+		IncludeL7Detail: true,
 	}
 }
 
@@ -422,6 +255,15 @@ func (a *App) SetToast(msg string, warn bool) {
 	a.toast = msg
 	a.toastWarn = warn
 	a.toastExp = time.Now().Add(3500 * time.Millisecond)
+}
+
+// ExpireToast clears an expired toast and reports whether the UI needs a redraw.
+func (a *App) ExpireToast(now time.Time) bool {
+	if a.toast != "" && !now.Before(a.toastExp) {
+		a.toast = ""
+		return true
+	}
+	return false
 }
 
 // SetStreamState updates the live stream indicator.
@@ -527,6 +369,7 @@ func (a *App) ApplyFlowQuery(resp *api.FlowQueryResponse) {
 
 	selected := a.selectedFlowID()
 	a.flows = slices.Collect(maps.Values(merged))
+	a.effectiveStatsCache = nil
 	a.sortFlows(selected)
 	a.clampSelection()
 }
@@ -550,6 +393,7 @@ func (a *App) ApplyDNSQuery(resp *api.DNSQueryResponse) {
 	}
 	a.advanceWindow(resp.ObservedAt)
 	a.dns.merge(resp.Queries, resp.ObservedAt, &a.dnsSel, a.followNewest(ViewDNS))
+	a.effectiveStatsCache = nil
 	a.clampSelection()
 }
 
@@ -562,6 +406,7 @@ func (a *App) ApplyStats(resp *api.ObserveStatsResponse) {
 		return
 	}
 	a.stats = resp
+	a.effectiveStatsCache = nil
 	if !a.paused {
 		a.advanceWindow(resp.ObservedAt)
 		a.clampSelection()
@@ -595,17 +440,91 @@ func (a *App) ApplyCapabilities(caps *api.ObserveCapabilities) {
 	}
 }
 
-// ApplyFlowDetail updates the inspector with a fetched FlowDetailResponse.
+// ApplyTopology updates the cached live topology snapshot.
+func (a *App) ApplyTopology(topo *api.TopologyResponse) {
+	if topo == nil {
+		return
+	}
+	if a.topology != nil && !a.topology.ObservedAt.IsZero() && !topo.ObservedAt.IsZero() && topo.ObservedAt.Before(a.topology.ObservedAt) {
+		return
+	}
+	a.topology = topo
+	if topo.Generation != 0 {
+		a.generation = topo.Generation
+	}
+}
+
+// ApplyStatus updates cached daemon status snapshot.
+func (a *App) ApplyStatus(st *api.StatusSnapshot) {
+	if st != nil {
+		a.status = st
+	}
+}
+
+// ApplySelectors updates cached outbound selectors.
+func (a *App) ApplySelectors(resp *api.SelectorsResponse) {
+	if resp != nil {
+		a.selectors = resp
+	}
+}
+
+// ApplyClientGroups updates cached client groups.
+func (a *App) ApplyClientGroups(resp *api.ClientGroups) {
+	if resp != nil {
+		a.clientGroups = resp
+	}
+}
+
+// ApplyFreeExplain stores the result of an interactive Explain query.
+func (a *App) ApplyFreeExplain(query string, resp *api.ExplainResponse, err error) {
+	if err != nil {
+		a.SetToast("Explain failed: "+err.Error(), true)
+		return
+	}
+	a.freeExplainQuery = query
+	a.freeExplain = resp
+	a.closeInspector()
+	a.view = ViewControl
+	a.ctrlTab = 3
+	a.SetToast("Explained: "+query, false)
+}
+
+func (a *App) cacheL7Detail(detail *api.L7ExchangeDetail) {
+	if detail == nil || detail.Exchange.ID == "" {
+		return
+	}
+	id := detail.Exchange.ID
+	if _, exists := a.l7Details[id]; !exists {
+		if len(a.l7DetailOrder) >= maxCachedL7Details {
+			evict := a.l7DetailOrder[0]
+			a.l7DetailOrder = a.l7DetailOrder[1:]
+			delete(a.l7Details, evict)
+		}
+		a.l7DetailOrder = append(a.l7DetailOrder, id)
+	}
+	cp := *detail
+	a.l7Details[id] = &cp
+}
+
+// ApplyFlowDetail updates the inspector with a fetched FlowDetailResponse,
+// synthesizing local streamed detail when the flow is no longer retained on the daemon.
 func (a *App) ApplyFlowDetail(id string, detail *api.FlowDetailResponse, err error) {
 	if a.inspFlowID != id {
 		return
 	}
 	a.inspLoading = false
 	if err != nil {
+		if f, ok := a.flowByID(id); ok {
+			a.inspFlow = buildLocalFlowDetail(f, a.l7.newestFirst(), a.dns.newestFirst(), a.flows)
+			a.inspLocal = true
+			a.inspErr = ""
+			return
+		}
 		a.inspErr = err.Error()
 		return
 	}
 	a.inspErr = ""
+	a.inspLocal = false
 	a.inspFlow = detail
 }
 
@@ -624,18 +543,36 @@ func (a *App) ApplyFlowExplain(id string, explain *api.FlowExplainResponse, err 
 	a.SetToast("Loaded live routing explain for "+id, false)
 }
 
-// ApplyL7Detail updates the inspector with a fetched L7ExchangeDetail.
+// ApplyL7Detail updates the inspector with a fetched L7ExchangeDetail,
+// falling back to inline streamed L7Detail or summary when the daemon is in zero-retention mode.
 func (a *App) ApplyL7Detail(id string, detail *api.L7ExchangeDetail, err error) {
 	if a.inspL7ID != id {
 		return
 	}
 	a.inspLoading = false
 	if err != nil {
+		if cached, ok := a.l7Details[id]; ok {
+			a.inspL7 = cached
+			a.inspLocal = true
+			a.inspErr = ""
+			return
+		}
+		if ex, ok := a.l7.get(id); ok {
+			a.inspL7 = &api.L7ExchangeDetail{
+				Schema:   api.ObserveSchemaVersion,
+				Exchange: ex,
+			}
+			a.inspLocal = true
+			a.inspErr = ""
+			return
+		}
 		a.inspErr = err.Error()
 		return
 	}
 	a.inspErr = ""
+	a.inspLocal = false
 	a.inspL7 = detail
+	a.cacheL7Detail(detail)
 }
 
 // ApplyL7Body updates the inspector with a fetched L7BodyResponse.
@@ -672,9 +609,13 @@ func (a *App) NextFilterGen() uint64 {
 	clear(a.liveFlowAt)
 	clear(a.removedFlows)
 	a.l7.reset(nil)
+	clear(a.l7Details)
+	a.l7DetailOrder = a.l7DetailOrder[:0]
 	a.dns.reset(nil)
 	a.setHistoryWindows()
 	a.stats = nil
+	a.effectiveStatsCache = nil
+	a.topology = nil
 	a.pausedEvents = nil
 	a.pausedDropped = 0
 	a.clampSelection()
@@ -727,10 +668,32 @@ func (a *App) applyEventNow(ev api.ObserveStreamEvent) {
 	a.clampSelection()
 }
 
+func (a *App) applyStreamEventDeferred(gen uint64, ev api.ObserveStreamEvent) (applied, flowsDirty bool) {
+	if !a.AcceptGen(gen) {
+		return false, false
+	}
+	if a.paused {
+		a.ApplyStreamEvent(ev)
+		return true, false
+	}
+	return true, a.applyEvent(ev, true)
+}
+
+func (a *App) finishStreamBatch(flowsDirty bool) {
+	if a.paused {
+		return
+	}
+	if flowsDirty {
+		a.sortFlows(a.selectedFlowID())
+	}
+	a.clampSelection()
+}
+
 func (a *App) applyEvent(ev api.ObserveStreamEvent, deferSort bool) (flowsDirty bool) {
 	if ev.Generation != 0 {
 		a.generation = ev.Generation
 	}
+	a.effectiveStatsCache = nil
 	switch ev.Type {
 	case "flow_open", "flow_update", "flow_close":
 		if ev.Flow != nil {
@@ -754,7 +717,7 @@ func (a *App) applyEvent(ev api.ObserveStreamEvent, deferSort bool) (flowsDirty 
 				continue
 			}
 			snapIDs[f.ID] = struct{}{}
-			if idx, ok := a.flowIndex[f.ID]; ok && idx < len(a.flows) && a.flows[idx].ID == f.ID {
+			if idx, ok := a.flowIndex[f.ID]; ok {
 				// Preserve newer live updates that arrived after this snapshot record.
 				liveTS, isLive := a.liveFlowAt[f.ID]
 				if preferExistingFlow(a.flows[idx], f, isLive, liveTS, ev.Timestamp) {
@@ -833,12 +796,25 @@ func (a *App) applyEvent(ev api.ObserveStreamEvent, deferSort bool) (flowsDirty 
 			if a.l7.put(*ev.L7, ev.Timestamp) && !a.followNewest(ViewL7) {
 				a.l7Sel++
 			}
+			if ev.L7Detail != nil {
+				a.cacheL7Detail(ev.L7Detail)
+				if a.inspL7ID == ev.L7.ID && a.inspL7 == nil {
+					a.inspL7 = a.l7Details[ev.L7.ID]
+					a.inspLocal = true
+					a.inspLoading = false
+					a.inspErr = ""
+				}
+			}
 		}
 	case "dns":
 		if ev.DNS != nil {
 			if a.dns.put(*ev.DNS, ev.Timestamp) && !a.followNewest(ViewDNS) {
 				a.dnsSel++
 			}
+		}
+	case "topology":
+		if ev.Topology != nil {
+			a.ApplyTopology(ev.Topology)
 		}
 	case "stats":
 		if ev.Stats != nil {
@@ -873,8 +849,16 @@ func (a *App) markFlowRemoved(id string, at time.Time) {
 	a.removedFlows[id] = at
 }
 
+func (a *App) flowByID(id string) (api.FlowRecord, bool) {
+	idx, ok := a.flowIndex[id]
+	if !ok {
+		return api.FlowRecord{}, false
+	}
+	return a.flows[idx], true
+}
+
 func (a *App) upsertFlow(f api.FlowRecord) {
-	if idx, ok := a.flowIndex[f.ID]; ok && idx < len(a.flows) && a.flows[idx].ID == f.ID {
+	if idx, ok := a.flowIndex[f.ID]; ok {
 		a.flows[idx] = f
 		return
 	}
@@ -914,6 +898,7 @@ func (a *App) setHistoryWindows() {
 	}
 	a.l7.setWindow(since(a.l7Filter.Since, a.l7Filter.Until), a.l7Filter.Until, &a.l7Sel, a.followNewest(ViewL7))
 	a.dns.setWindow(since(a.baseDNSFilter.Since, a.baseDNSFilter.Until), a.baseDNSFilter.Until, &a.dnsSel, a.followNewest(ViewDNS))
+	a.effectiveStatsCache = nil
 }
 
 func (a *App) sortFlows(selectedID string) {
@@ -979,6 +964,19 @@ func (a *App) currentListLen() int {
 		return len(a.l7.rows)
 	case ViewDNS:
 		return len(a.dns.rows)
+	case ViewTopology:
+		if a.topology == nil {
+			return 0
+		}
+		if topologyTabColumns[a.topoTab%len(topologyTabColumns)].key == "interfaces" {
+			return len(a.topology.Interfaces)
+		}
+		return len(a.topologyFilteredNodes())
+	case ViewControl:
+		if a.ctrlTab%len(controlTabNames) == 1 {
+			return len(a.selectorRows())
+		}
+		return 0
 	default:
 		return 0
 	}
@@ -992,8 +990,26 @@ func (a *App) selectedPtr() (*int, *int) {
 		return &a.l7Sel, &a.l7Scroll
 	case ViewDNS:
 		return &a.dnsSel, &a.dnsScroll
+	case ViewTopology:
+		return &a.topoSel, &a.topoScroll
+	case ViewControl:
+		if a.ctrlTab%len(controlTabNames) == 1 {
+			return &a.ctrlSel, &a.ctrlScroll
+		}
+		return nil, nil
 	default:
 		return nil, nil
+	}
+}
+
+func (a *App) inspectorTabCount() int {
+	switch a.view {
+	case ViewFlows, ViewL7:
+		return 4
+	case ViewDNS:
+		return 1
+	default:
+		return 1
 	}
 }
 
@@ -1024,621 +1040,4 @@ func (a *App) clampSelection() {
 	}
 	maxScroll := max(0, n-page)
 	*scroll = min(max(*scroll, 0), maxScroll)
-}
-
-// HandleKey processes one keyboard event and returns an optional async Action.
-func (a *App) HandleKey(ev KeyEvent) Action {
-	if ev.Key == KeyCtrlC {
-		return Action{Kind: ActionQuit}
-	}
-	switch a.inputMode {
-	case InputHelp:
-		if ev.Key == KeyEsc || ev.Key == KeyEnter || (ev.Key == KeyRune && (ev.Rune == '?' || ev.Rune == 'q')) {
-			a.inputMode = InputNormal
-		}
-		return Action{}
-	case InputQuickFilter, InputExprFilter, InputExportPrompt:
-		return a.handlePromptKey(ev)
-	}
-
-	// Normal mode
-	switch ev.Key {
-	case KeyEsc:
-		if a.split != SplitNone {
-			a.closeInspector()
-			return Action{}
-		}
-		return Action{}
-	case KeyTab, KeyBackTab:
-		if a.split != SplitNone {
-			if a.focus == FocusList {
-				a.focus = FocusInspector
-			} else {
-				a.focus = FocusList
-			}
-		}
-		return Action{}
-	case KeyEnter:
-		return a.openInspector()
-	case KeyUp:
-		return a.moveCursor(-1)
-	case KeyDown:
-		return a.moveCursor(1)
-	case KeyPgUp, KeyCtrlU:
-		return a.moveCursor(-max(a.lastListRows/2, 5))
-	case KeyPgDn, KeyCtrlD:
-		return a.moveCursor(max(a.lastListRows/2, 5))
-	case KeyHome:
-		return a.jumpTop()
-	case KeyEnd:
-		return a.jumpBottom()
-	case KeyLeft:
-		if a.split != SplitNone {
-			a.inspTab = (a.inspTab + 3) % 4
-			a.inspScroll = 0
-		}
-		return Action{}
-	case KeyRight:
-		if a.split != SplitNone {
-			a.inspTab = (a.inspTab + 1) % 4
-			a.inspScroll = 0
-		}
-		return Action{}
-	case KeyCtrlL:
-		return Action{Kind: ActionRefreshAll}
-	case KeyRune:
-		return a.handleNormalRune(ev.Rune)
-	}
-	return Action{}
-}
-
-func (a *App) handleNormalRune(r rune) Action {
-	switch r {
-	case 'q':
-		return Action{Kind: ActionQuit}
-	case '?':
-		a.inputMode = InputHelp
-		return Action{}
-	case '1':
-		return a.switchView(ViewFlows)
-	case '2':
-		return a.switchView(ViewL7)
-	case '3':
-		return a.switchView(ViewDNS)
-	case '4':
-		return a.switchView(ViewStats)
-	case 'j':
-		return a.moveCursor(1)
-	case 'k':
-		return a.moveCursor(-1)
-	case 'g':
-		return a.jumpTop()
-	case 'G':
-		return a.jumpBottom()
-	case 'h', '[':
-		if a.split != SplitNone {
-			a.inspTab = (a.inspTab + 3) % 4
-			a.inspScroll = 0
-		} else if a.view == ViewStats {
-			a.statsTab = (a.statsTab + 5) % 6
-		}
-		return Action{}
-	case 'l', ']':
-		if a.split != SplitNone {
-			a.inspTab = (a.inspTab + 1) % 4
-			a.inspScroll = 0
-		} else if a.view == ViewStats {
-			a.statsTab = (a.statsTab + 1) % 6
-		}
-		return Action{}
-	case 'v':
-		switch a.split {
-		case SplitNone:
-			return a.openInspector()
-		case SplitBottom:
-			a.split = SplitRight
-		case SplitRight:
-			a.split = SplitFull
-			a.focus = FocusInspector
-		case SplitFull:
-			a.split = SplitBottom
-			a.focus = FocusList
-		}
-		return Action{}
-	case '/':
-		label := "Flows filter"
-		switch a.view {
-		case ViewL7:
-			label = "L7 filter"
-		case ViewDNS:
-			label = "DNS filter"
-		}
-		a.startPrompt(InputQuickFilter, label, a.activeQuickFilter())
-		return Action{}
-	case 'f':
-		if a.view == ViewL7 || a.view == ViewDNS {
-			a.SetToast("Expr (-e) filter applies to Flows/Stats; use / for "+a.view.Name(), false)
-			return Action{}
-		}
-		a.startPrompt(InputExprFilter, "Expr (-e)", a.exprFilter)
-		return Action{}
-	case 'c':
-		switch a.view {
-		case ViewL7:
-			a.l7QuickFilter = ""
-			a.l7Filter = a.cfg.L7Filter
-		case ViewDNS:
-			a.dnsQuickFilter = ""
-		default:
-			a.flowQuickFilter = ""
-			a.exprFilter = ""
-			a.activeOnly = false
-			a.mitmOnly = false
-			a.inboundOnly = false
-		}
-		a.SetToast("Cleared "+a.view.Name()+" filters", false)
-		return Action{Kind: ActionResubscribe}
-	case 'i':
-		if a.view == ViewL7 || a.view == ViewDNS {
-			a.SetToast("Inbound-only filter applies to Flows/Stats", false)
-			return Action{}
-		}
-		a.inboundOnly = !a.inboundOnly
-		state := "off"
-		if a.inboundOnly {
-			state = "on"
-		}
-		a.SetToast("Inbound-only filter: "+state, false)
-		return Action{Kind: ActionResubscribe}
-	case 'a':
-		if a.view == ViewL7 || a.view == ViewDNS {
-			a.SetToast("Active-only filter applies to Flows/Stats", false)
-			return Action{}
-		}
-		a.activeOnly = !a.activeOnly
-		state := "off"
-		if a.activeOnly {
-			state = "on"
-		}
-		a.SetToast("Active-only filter: "+state, false)
-		return Action{Kind: ActionResubscribe}
-	case 'm':
-		if a.view == ViewL7 || a.view == ViewDNS {
-			a.SetToast("MITM-only filter applies to Flows/Stats", false)
-			return Action{}
-		}
-		a.mitmOnly = !a.mitmOnly
-		state := "off"
-		if a.mitmOnly {
-			state = "on"
-		}
-		a.SetToast("MITM-only filter: "+state, false)
-		return Action{Kind: ActionResubscribe}
-	case 's':
-		idx := slices.Index(sortFields, a.sortBy)
-		a.sortBy = sortFields[(idx+1)%len(sortFields)]
-		a.sortFlows(a.selectedFlowID())
-		a.SetToast("Sort: "+a.sortBy+" ("+a.order+")", false)
-		return Action{}
-	case 'S':
-		if a.order == "asc" {
-			a.order = "desc"
-		} else {
-			a.order = "asc"
-		}
-		a.sortFlows(a.selectedFlowID())
-		a.SetToast("Sort: "+a.sortBy+" ("+a.order+")", false)
-		return Action{}
-	case 'w':
-		idx := slices.Index(windows, a.window)
-		a.window = windows[(idx+1)%len(windows)]
-		a.SetToast("Window: "+a.window, false)
-		return Action{Kind: ActionResubscribe}
-	case ' ', 'p':
-		return a.togglePause()
-	case 'x':
-		switch a.view {
-		case ViewFlows:
-			a.flows = nil
-			clear(a.flowIndex)
-			clear(a.liveFlowAt)
-			clear(a.removedFlows)
-		case ViewL7:
-			a.l7.reset(nil)
-		case ViewDNS:
-			a.dns.reset(nil)
-		}
-		a.clampSelection()
-		a.closeInspector()
-		a.SetToast("Cleared local "+a.view.Name()+" buffer", false)
-		return Action{}
-	case 'e':
-		if f, ok := a.selectedFlow(); ok {
-			a.openInspector()
-			a.inspLoading = true
-			return Action{Kind: ActionLoadFlowExplain, Target: f.ID}
-		}
-		return Action{}
-	case 'b':
-		if ex, ok := a.selectedL7(); ok {
-			a.openInspector()
-			a.inspLoading = true
-			return Action{Kind: ActionLoadL7Body, Target: ex.ID}
-		}
-		return Action{}
-	case 'I':
-		return Action{Kind: ActionToggleInspect}
-	case 'H':
-		if f, ok := a.selectedFlow(); ok {
-			host := cmp.Or(f.Domain, f.SNI, f.DestIP)
-			if host != "" {
-				return Action{Kind: ActionInspectHost, Target: host}
-			}
-		}
-		return Action{}
-	case 'K':
-		return Action{Kind: ActionToggleKeylog}
-	case 'W':
-		a.exportBodies = false
-		ts := time.Now().Format("20060102-150405")
-		ext := "jsonl"
-		prompt := "Export (.jsonl)"
-		switch a.view {
-		case ViewFlows:
-			prompt = "Export (.jsonl/.csv)"
-		case ViewL7:
-			ext = "har"
-			prompt = "Export (.har/.jsonl)"
-		}
-		defaultPath := fmt.Sprintf("moon-%s-%s.%s", strings.ToLower(strings.ReplaceAll(a.view.Name(), " ", "-")), ts, ext)
-		a.startPrompt(InputExportPrompt, prompt, defaultPath)
-		return Action{}
-	case 'r':
-		a.SetToast("Refreshing...", false)
-		return Action{Kind: ActionRefreshAll}
-	}
-	return Action{}
-}
-
-func (a *App) switchView(v ViewMode) Action {
-	if a.view == v {
-		return Action{}
-	}
-	a.view = v
-	a.focus = FocusList
-	if v == ViewStats {
-		a.closeInspector()
-	}
-	a.clampSelection()
-	if a.split != SplitNone {
-		return a.loadSelectedForInspector()
-	}
-	return Action{}
-}
-
-func (a *App) togglePause() Action {
-	a.paused = !a.paused
-	if a.paused {
-		if a.streamState == StreamLive {
-			a.streamState = StreamPaused
-		}
-		a.SetToast("Paused live updates (Space to resume)", false)
-		return Action{}
-	}
-	queued := a.pausedEvents
-	dropped := a.pausedDropped
-	a.pausedEvents = nil
-	a.pausedDropped = 0
-	if dropped > 0 {
-		a.streamState = StreamConnecting
-		a.SetToast(
-			fmt.Sprintf("Pause buffer overflowed (%d event(s) dropped, unrecoverable history gap); resyncing...", dropped),
-			true,
-		)
-		return Action{Kind: ActionRefreshAll}
-	}
-	if a.streamState == StreamPaused {
-		a.streamState = StreamLive
-	}
-	selected := a.selectedFlowID()
-	flowsDirty := false
-	for _, ev := range queued {
-		if a.applyEvent(ev, true) {
-			flowsDirty = true
-		}
-	}
-	if flowsDirty {
-		a.sortFlows(selected)
-	}
-	a.clampSelection()
-	a.SetToast(fmt.Sprintf("Resumed (%d queued events applied)", len(queued)), false)
-	return Action{}
-}
-
-func (a *App) moveCursor(delta int) Action {
-	if a.focus == FocusInspector && a.split != SplitNone {
-		a.inspScroll = max(0, a.inspScroll+delta)
-		return Action{}
-	}
-	sel, _ := a.selectedPtr()
-	if sel == nil {
-		return Action{}
-	}
-	n := a.currentListLen()
-	if n == 0 {
-		return Action{}
-	}
-	next := min(max(*sel+delta, 0), n-1)
-	if next == *sel {
-		return Action{}
-	}
-	*sel = next
-	a.autoFollow = (*sel == 0)
-	a.clampSelection()
-	if a.split != SplitNone {
-		return a.loadSelectedForInspector()
-	}
-	return Action{}
-}
-
-func (a *App) jumpTop() Action {
-	if a.focus == FocusInspector && a.split != SplitNone {
-		a.inspScroll = 0
-		return Action{}
-	}
-	sel, scroll := a.selectedPtr()
-	if sel == nil {
-		return Action{}
-	}
-	*sel, *scroll = 0, 0
-	a.autoFollow = true
-	if a.split != SplitNone {
-		return a.loadSelectedForInspector()
-	}
-	return Action{}
-}
-
-func (a *App) jumpBottom() Action {
-	if a.focus == FocusInspector && a.split != SplitNone {
-		a.inspScroll += 50
-		return Action{}
-	}
-	sel, _ := a.selectedPtr()
-	if sel == nil {
-		return Action{}
-	}
-	n := a.currentListLen()
-	if n == 0 {
-		return Action{}
-	}
-	*sel = n - 1
-	a.autoFollow = false
-	a.clampSelection()
-	if a.split != SplitNone {
-		return a.loadSelectedForInspector()
-	}
-	return Action{}
-}
-
-func (a *App) openInspector() Action {
-	if a.currentListLen() == 0 {
-		return Action{}
-	}
-	if a.split == SplitNone {
-		a.split = SplitBottom
-	}
-	a.inspScroll = 0
-	return a.loadSelectedForInspector()
-}
-
-func (a *App) resetInspector(flowID, l7ID string) {
-	a.inspFlowID, a.inspL7ID = flowID, l7ID
-	a.inspFlow, a.inspExplain = nil, nil
-	a.inspL7, a.inspBody = nil, nil
-	a.l7BodyCache = l7BodyRenderCache{}
-	a.inspErr, a.inspLoading = "", false
-	a.inspScroll = 0
-}
-
-func (a *App) closeInspector() {
-	a.split = SplitNone
-	a.focus = FocusList
-	a.resetInspector("", "")
-}
-
-func (a *App) loadSelectedForInspector() Action {
-	if f, ok := a.selectedFlow(); ok {
-		if a.inspFlowID != f.ID {
-			a.resetInspector(f.ID, "")
-		}
-		if a.inspFlow == nil {
-			a.inspLoading = true
-			return Action{Kind: ActionLoadFlowDetail, Target: f.ID}
-		}
-	} else if ex, ok := a.selectedL7(); ok {
-		if a.inspL7ID != ex.ID {
-			a.resetInspector("", ex.ID)
-		}
-		if a.inspL7 == nil {
-			a.inspLoading = true
-			return Action{Kind: ActionLoadL7Detail, Target: ex.ID}
-		}
-	} else {
-		a.resetInspector("", "")
-	}
-	return Action{}
-}
-
-func (a *App) selectedFlow() (api.FlowRecord, bool) {
-	if a.view != ViewFlows || a.flowSel < 0 || a.flowSel >= len(a.flows) {
-		return api.FlowRecord{}, false
-	}
-	return a.flows[a.flowSel], true
-}
-
-func (a *App) selectedL7() (api.L7Exchange, bool) {
-	if a.view != ViewL7 || a.l7Sel < 0 || a.l7Sel >= len(a.l7.rows) {
-		return api.L7Exchange{}, false
-	}
-	return a.l7.at(a.l7Sel), true
-}
-
-func (a *App) selectedDNS() (api.DNSQueryRecord, bool) {
-	if a.dnsSel < 0 || a.dnsSel >= len(a.dns.rows) {
-		return api.DNSQueryRecord{}, false
-	}
-	return a.dns.at(a.dnsSel), true
-}
-
-func (a *App) startPrompt(mode InputMode, label, initial string) {
-	a.inputMode = mode
-	a.promptLabel = label
-	a.inputBuf = []rune(initial)
-	a.inputCursor = len(a.inputBuf)
-	a.histPos = len(a.filterHist)
-}
-
-func (a *App) handlePromptKey(ev KeyEvent) Action {
-	a.promptError = ""
-	switch ev.Key {
-	case KeyEsc:
-		a.inputMode = InputNormal
-		return Action{}
-	case KeyTab:
-		if a.inputMode == InputExportPrompt && a.view == ViewL7 {
-			a.exportBodies = !a.exportBodies
-		}
-	case KeyEnter:
-		val := strings.TrimSpace(string(a.inputBuf))
-		mode := a.inputMode
-		if mode == InputQuickFilter {
-			if err := a.setActiveQuickFilter(val); err != nil {
-				a.promptError = err.Error()
-				return Action{}
-			}
-		}
-		a.inputMode = InputNormal
-		if val != "" && mode != InputExportPrompt {
-			if len(a.filterHist) == 0 || a.filterHist[len(a.filterHist)-1] != val {
-				a.filterHist = append(a.filterHist, val)
-				if len(a.filterHist) > maxFilterHistory {
-					a.filterHist = a.filterHist[1:]
-				}
-			}
-		}
-		switch mode {
-		case InputQuickFilter:
-			a.SetToast("Applied "+a.view.Name()+" filter", false)
-			return Action{Kind: ActionResubscribe}
-		case InputExprFilter:
-			a.exprFilter = val
-			a.SetToast("Applied expression filter", false)
-			return Action{Kind: ActionResubscribe}
-		case InputExportPrompt:
-			if val == "" {
-				return Action{}
-			}
-			snap := a.snapshotExport(val)
-			return Action{Kind: ActionExport, Target: val, Export: snap}
-		}
-		return Action{}
-	case KeyBackspace:
-		if a.inputCursor > 0 {
-			a.inputBuf = slices.Delete(a.inputBuf, a.inputCursor-1, a.inputCursor)
-			a.inputCursor--
-		}
-	case KeyDelete:
-		if a.inputCursor < len(a.inputBuf) {
-			a.inputBuf = slices.Delete(a.inputBuf, a.inputCursor, a.inputCursor+1)
-		}
-	case KeyLeft:
-		if a.inputCursor > 0 {
-			a.inputCursor--
-		}
-	case KeyRight:
-		if a.inputCursor < len(a.inputBuf) {
-			a.inputCursor++
-		}
-	case KeyHome, KeyCtrlA:
-		a.inputCursor = 0
-	case KeyEnd, KeyCtrlE:
-		a.inputCursor = len(a.inputBuf)
-	case KeyCtrlU:
-		a.inputBuf = a.inputBuf[a.inputCursor:]
-		a.inputCursor = 0
-	case KeyCtrlW:
-		if a.inputCursor > 0 {
-			i := a.inputCursor
-			for i > 0 && a.inputBuf[i-1] == ' ' {
-				i--
-			}
-			for i > 0 && a.inputBuf[i-1] != ' ' {
-				i--
-			}
-			a.inputBuf = slices.Delete(a.inputBuf, i, a.inputCursor)
-			a.inputCursor = i
-		}
-	case KeyUp:
-		if a.inputMode != InputExportPrompt && len(a.filterHist) > 0 && a.histPos > 0 {
-			a.histPos--
-			a.inputBuf = []rune(a.filterHist[a.histPos])
-			a.inputCursor = len(a.inputBuf)
-		}
-	case KeyDown:
-		if a.inputMode != InputExportPrompt && len(a.filterHist) > 0 {
-			if a.histPos < len(a.filterHist)-1 {
-				a.histPos++
-				a.inputBuf = []rune(a.filterHist[a.histPos])
-			} else {
-				a.histPos = len(a.filterHist)
-				a.inputBuf = nil
-			}
-			a.inputCursor = len(a.inputBuf)
-		}
-	case KeyRune:
-		a.inputBuf = slices.Insert(a.inputBuf, a.inputCursor, ev.Rune)
-		a.inputCursor++
-	}
-	return Action{}
-}
-
-func (a *App) snapshotExport(path string) *ExportSnapshot {
-	snap := &ExportSnapshot{
-		Path: path,
-		View: a.view,
-	}
-	switch a.view {
-	case ViewFlows:
-		snap.Flows = slices.Clone(a.flows)
-	case ViewL7:
-		format := "har"
-		if strings.HasSuffix(strings.ToLower(path), ".jsonl") {
-			format = "jsonl"
-		}
-		var ids []string
-		if a.split != SplitNone && a.focus == FocusInspector && a.inspL7ID != "" {
-			ids = []string{a.inspL7ID}
-		} else {
-			ids = make([]string, len(a.l7.rows))
-			for i := range ids {
-				ids[i] = a.l7.at(i).ID
-			}
-		}
-		snap.L7Req = &api.L7ExportRequest{
-			ExchangeIDs:   ids,
-			IncludeBodies: a.exportBodies,
-			Format:        format,
-		}
-	case ViewDNS:
-		snap.DNS = make([]api.DNSQueryRecord, len(a.dns.rows))
-		for i := range snap.DNS {
-			snap.DNS[i] = a.dns.at(i)
-		}
-	case ViewStats:
-		if a.stats != nil {
-			cp := *a.stats
-			snap.Stats = &cp
-		}
-	}
-	return snap
 }

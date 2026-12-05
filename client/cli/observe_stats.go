@@ -277,9 +277,10 @@ func newObserveClearCommand(connection *Connection, raw *bool, colorMode *string
 
 func newObserveCapabilitiesCommand(connection *Connection, raw *bool, colorMode *string) *cobra.Command {
 	var setKernelEvents string
+	var setHistorySize int
 	cmd := &cobra.Command{
 		Use:          "capabilities",
-		Short:        "Show active observability capabilities or toggle kernel flow telemetry.",
+		Short:        "Show active observability capabilities or update runtime kernel/ring-buffer settings.",
 		Args:         cobra.NoArgs,
 		SilenceUsage: true,
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -293,13 +294,26 @@ func newObserveCapabilitiesCommand(connection *Connection, raw *bool, colorMode 
 			}
 			defer remote.Close()
 			var caps *api.ObserveCapabilities
+			var req api.ObserveSettingsRequest
+			update := false
 			if setKernelEvents != "" {
 				enabled, parseErr := strconv.ParseBool(setKernelEvents)
 				if parseErr != nil {
 					return fmt.Errorf("invalid --kernel-flow-events %q (expected true or false)", setKernelEvents)
 				}
+				req.KernelFlowEvents = &enabled
+				update = true
+			}
+			if cmd.Flags().Changed("flow-history-size") {
+				if setHistorySize < 0 {
+					return fmt.Errorf("invalid --flow-history-size %d (must be >= 0)", setHistorySize)
+				}
+				req.FlowHistorySize = &setHistorySize
+				update = true
+			}
+			if update {
 				caps, err = WithProgress(cmd, "Updating observability settings...", func() (*api.ObserveCapabilities, error) {
-					return remote.UpdateObserveSettings(cmd.Context(), api.ObserveSettingsRequest{KernelFlowEvents: &enabled})
+					return remote.UpdateObserveSettings(cmd.Context(), req)
 				})
 			} else {
 				caps, err = WithProgress(cmd, "Fetching observability capabilities...", func() (*api.ObserveCapabilities, error) {
@@ -316,6 +330,7 @@ func newObserveCapabilitiesCommand(connection *Connection, raw *bool, colorMode 
 		},
 	}
 	cmd.Flags().StringVar(&setKernelEvents, "kernel-flow-events", "", "Toggle eBPF kernel flow events at runtime (true or false)")
+	cmd.Flags().IntVar(&setHistorySize, "flow-history-size", -1, "Set completed-flow ring buffer size at runtime (0 = pure streaming)")
 	return cmd
 }
 

@@ -34,6 +34,7 @@ func newRootCommand() *cobra.Command {
 	)
 	inspect := []*cobra.Command{
 		cli.NewStatusCommand(),
+		cli.NewUICommand(),
 		cli.NewObserveCommand(),
 		cli.NewSelectorCommand(),
 		cli.NewPluginsCommand(map[string]plugincli.CommandBuilder{"surge": surgeclient.Commands}),

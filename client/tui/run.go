@@ -147,6 +147,26 @@ func Run(ctx context.Context, in io.Reader, out io.Writer, backend Backend, cfg 
 		})
 	}
 
+	ctrlBackend, hasControl := backend.(ControlBackend)
+
+	refreshControl := func(gen uint64) {
+		if !hasControl {
+			return
+		}
+		dispatch(gen, func(c context.Context) func(*App) {
+			st, err := ctrlBackend.Status(c)
+			return refreshResult(st, err, (*App).ApplyStatus)
+		})
+		dispatch(gen, func(c context.Context) func(*App) {
+			sel, err := ctrlBackend.Selectors(c)
+			return refreshResult(sel, err, (*App).ApplySelectors)
+		})
+		dispatch(gen, func(c context.Context) func(*App) {
+			cg, err := ctrlBackend.ClientGroups(c)
+			return refreshResult(cg, err, (*App).ApplyClientGroups)
+		})
+	}
+
 	refreshAll := func(gen uint64) {
 		flowReq := api.FlowQueryRequest{
 			Filter: app.EffectiveFlowFilter(),
@@ -164,6 +184,16 @@ func Run(ctx context.Context, in io.Reader, out io.Writer, backend Backend, cfg 
 			resp, err := backend.ObserveStats(c, statsReq)
 			return refreshResult(resp, err, (*App).ApplyStats)
 		})
+		if hasControl {
+			topoReq := api.TopologyRequest{Window: app.window, Filter: app.EffectiveFlowFilter()}
+			dispatch(gen, func(c context.Context) func(*App) {
+				resp, err := ctrlBackend.ObserveTopology(c, topoReq)
+				return refreshResult(resp, err, (*App).ApplyTopology)
+			})
+			if app.view == ViewControl {
+				refreshControl(gen)
+			}
+		}
 		dispatch(gen, func(c context.Context) func(*App) {
 			st, err := backend.InspectStatus(c)
 			return refreshResult(st, err, (*App).ApplyInspectStatus)
@@ -200,8 +230,35 @@ func Run(ctx context.Context, in io.Reader, out io.Writer, backend Backend, cfg 
 			reloadGeneration()
 		case ActionLoadFlowExplain:
 			id := act.Target
+			localFlow, hasLocalFlow := app.flowByID(id)
+			var localL7 []api.L7Exchange
+			if hasLocalFlow {
+				localL7 = app.l7.newestFirst()
+			}
 			dispatch(app.FilterGen(), func(c context.Context) func(*App) {
 				resp, err := backend.ExplainFlow(c, id, &api.FlowExplainRequest{Detail: "predicates"})
+				if err != nil && hasLocalFlow && hasControl {
+					if apiErr, ok := errors.AsType[*apiclient.Error](err); ok && apiErr.StatusCode == 404 {
+						req := buildExplainRequestFromFlow(localFlow, localL7)
+						if fallback, fErr := ctrlBackend.Explain(c, req, false); fErr == nil && fallback != nil {
+							var origGen uint32
+							if localFlow.Rule != nil {
+								origGen = localFlow.Rule.Generation
+							}
+							resp = &api.FlowExplainResponse{
+								Schema:             api.ObserveSchemaVersion,
+								FlowID:             localFlow.ID,
+								OriginalGeneration: origGen,
+								CurrentGeneration:  fallback.Generation,
+								Drifted:            origGen != 0 && fallback.Generation != 0 && origGen != fallback.Generation,
+								OriginalRule:       localFlow.Rule,
+								Flow:               localFlow,
+								Explain:            fallback,
+							}
+							err = nil
+						}
+					}
+				}
 				return func(a *App) { a.ApplyFlowExplain(id, resp, err) }
 			})
 			if app.inspFlow != nil {
@@ -308,6 +365,151 @@ func Run(ctx context.Context, in io.Reader, out io.Writer, backend Backend, cfg 
 					}
 				}
 			})
+		case ActionToggleKernelEvents:
+			if !hasControl {
+				app.SetToast("Kernel flow toggle unavailable on this backend", true)
+				return false
+			}
+			next := true
+			if app.capabilities != nil && app.capabilities.KernelFlowEventsConfigured {
+				next = false
+			}
+			dispatch(0, func(c context.Context) func(*App) {
+				caps, err := ctrlBackend.UpdateObserveSettings(c, api.ObserveSettingsRequest{KernelFlowEvents: new(next)})
+				return func(a *App) {
+					if err != nil {
+						a.SetToast("Kernel flow events update failed: "+err.Error(), true)
+						return
+					}
+					a.ApplyCapabilities(caps)
+					if caps.KernelFlowEventsEnabled {
+						a.SetToast("Kernel flow events enabled", false)
+					} else if caps.KernelFlowEventsConfigured {
+						a.SetToast("Kernel flow events configured (waiting for reader)", false)
+					} else {
+						a.SetToast("Kernel flow events disabled", false)
+					}
+				}
+			})
+		case ActionCycleHistorySize:
+			if !hasControl {
+				app.SetToast("Ring buffer control unavailable on this backend", true)
+				return false
+			}
+			cur := 0
+			if app.capabilities != nil {
+				cur = app.capabilities.FlowHistorySize
+			}
+			presets := []int{0, 2048, 8192, 32768}
+			next := presets[0]
+			for _, p := range presets {
+				if p > cur {
+					next = p
+					break
+				}
+			}
+			dispatch(0, func(c context.Context) func(*App) {
+				caps, err := ctrlBackend.UpdateObserveSettings(c, api.ObserveSettingsRequest{FlowHistorySize: new(next)})
+				return func(a *App) {
+					if err != nil {
+						a.SetToast("Ring buffer resize failed: "+err.Error(), true)
+						return
+					}
+					a.ApplyCapabilities(caps)
+					if caps.FlowHistorySize == 0 {
+						a.SetToast("Ring buffer: 0 (Pure Streaming mode)", false)
+					} else {
+						a.SetToast(fmt.Sprintf("Ring buffer: %d flows (+ Live Stream)", caps.FlowHistorySize), false)
+					}
+				}
+			})
+		case ActionClearServerFlows:
+			if !hasControl {
+				app.SetToast("Clear router history unavailable on this backend", true)
+				return false
+			}
+			dispatch(0, func(c context.Context) func(*App) {
+				resp, err := ctrlBackend.ClearFlows(c)
+				return func(a *App) {
+					if err != nil {
+						a.SetToast("Clear router history failed: "+err.Error(), true)
+						return
+					}
+					a.SetToast(fmt.Sprintf("Cleared router history (%d flows, %d DNS)", resp.ClearedFlows, resp.ClearedDNS), false)
+				}
+			})
+		case ActionRefreshControl:
+			refreshControl(0)
+		case ActionSelectNode:
+			if !hasControl {
+				return false
+			}
+			group, nodeID := act.Target, act.Arg
+			dispatch(0, func(c context.Context) func(*App) {
+				_, err := ctrlBackend.SelectNode(c, group, nodeID)
+				if err != nil {
+					return func(a *App) { a.SetToast("Select node failed: "+err.Error(), true) }
+				}
+				sel, _ := ctrlBackend.Selectors(c)
+				return func(a *App) {
+					a.ApplySelectors(sel)
+					a.SetToast("Selected node in "+group, false)
+				}
+			})
+		case ActionResetSelector:
+			if !hasControl {
+				return false
+			}
+			group := act.Target
+			dispatch(0, func(c context.Context) func(*App) {
+				_, err := ctrlBackend.ResetSelector(c, group)
+				if err != nil {
+					return func(a *App) { a.SetToast("Reset selector failed: "+err.Error(), true) }
+				}
+				sel, _ := ctrlBackend.Selectors(c)
+				return func(a *App) {
+					a.ApplySelectors(sel)
+					a.SetToast("Reset override for "+group, false)
+				}
+			})
+		case ActionReloadConfig:
+			if !hasControl {
+				return false
+			}
+			dispatch(0, func(c context.Context) func(*App) {
+				op, err := ctrlBackend.SubmitOperation(c, api.OperationRequest{Kind: "reload"})
+				return func(a *App) {
+					if err != nil {
+						a.SetToast("Reload failed: "+err.Error(), true)
+						return
+					}
+					a.SetToast("Queued config reload (op "+op.ID+")", false)
+				}
+			})
+		case ActionRefreshResources:
+			if !hasControl {
+				return false
+			}
+			dispatch(0, func(c context.Context) func(*App) {
+				op, err := ctrlBackend.RefreshResources(c)
+				return func(a *App) {
+					if err != nil {
+						a.SetToast("Resource refresh failed: "+err.Error(), true)
+						return
+					}
+					a.SetToast("Queued resource refresh (op "+op.ID+")", false)
+				}
+			})
+		case ActionFreeExplain:
+			if !hasControl || act.ExplainReq == nil {
+				app.SetToast("Explain unavailable on this backend", true)
+				return false
+			}
+			query, req := act.Target, *act.ExplainReq
+			dispatch(0, func(c context.Context) func(*App) {
+				resp, err := ctrlBackend.Explain(c, req, false)
+				return func(a *App) { a.ApplyFreeExplain(query, resp, err) }
+			})
 		}
 		return false
 	}
@@ -371,22 +573,31 @@ func Run(ctx context.Context, in io.Reader, out io.Writer, backend Backend, cfg 
 				dirty = true
 			}
 		case ev := <-streamCh:
-			if app.ApplyStreamEventForGen(ev.gen, ev.ev) {
+			applied, flowsDirty := app.applyStreamEventDeferred(ev.gen, ev.ev)
+			if applied {
 				dirty = true
 			}
-			// Drain up to 64 queued stream events in one batch.
+			// Drain up to 64 queued stream events in one batch and sort flows once.
 		drain:
 			for range 64 {
 				select {
 				case more := <-streamCh:
-					if app.ApplyStreamEventForGen(more.gen, more.ev) {
+					a, fd := app.applyStreamEventDeferred(more.gen, more.ev)
+					if a {
 						dirty = true
 					}
+					flowsDirty = flowsDirty || fd
 				default:
 					break drain
 				}
 			}
-		case <-renderTicker.C:
+			if dirty {
+				app.finishStreamBatch(flowsDirty)
+			}
+		case now := <-renderTicker.C:
+			if app.ExpireToast(now) {
+				dirty = true
+			}
 			if dirty {
 				app.Render(screen)
 				if err := screen.Flush(out); err != nil {
@@ -481,6 +692,11 @@ func runStreamLoop(ctx context.Context, gen uint64, backend Backend, req api.Obs
 func ExecuteExport(ctx context.Context, snap *ExportSnapshot, backend Backend) error {
 	if snap == nil || snap.Path == "" {
 		return fmt.Errorf("export path is required")
+	}
+	switch snap.View {
+	case ViewFlows, ViewL7, ViewDNS, ViewStats:
+	default:
+		return fmt.Errorf("export is not supported for %s view", snap.View.Name())
 	}
 	clean := filepath.Clean(snap.Path)
 	switch strings.ToLower(filepath.Ext(clean)) {

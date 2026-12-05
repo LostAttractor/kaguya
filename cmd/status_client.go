@@ -6,5 +6,5 @@ package cmd
 import "github.com/LostAttractor/kaguya/client/cli"
 
 func init() {
-	rootCmd.AddCommand(cli.NewStatusCommand(), cli.NewObserveCommand(), cli.NewSelectorCommand(), cli.NewExplainCommand(), cli.NewClientCommand(), cli.NewCertificateCommand(), cli.NewPprofCommand(), cli.NewOperationCommand())
+	rootCmd.AddCommand(cli.NewStatusCommand(), cli.NewUICommand(), cli.NewObserveCommand(), cli.NewSelectorCommand(), cli.NewExplainCommand(), cli.NewClientCommand(), cli.NewCertificateCommand(), cli.NewPprofCommand(), cli.NewOperationCommand())
 }

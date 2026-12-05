@@ -38,12 +38,18 @@ const (
 	KeyCtrlW
 	KeyCtrlA
 	KeyCtrlE
+	KeyMouseWheelUp
+	KeyMouseWheelDown
+	KeyMouseClick
 )
 
-// KeyEvent represents a decoded terminal keystroke.
+// KeyEvent represents a decoded terminal keystroke or SGR mouse event.
 type KeyEvent struct {
-	Key  Key
-	Rune rune
+	Key      Key
+	Rune     rune
+	MouseX   int
+	MouseY   int
+	MouseBtn int
 }
 
 // ReadKeys reads raw terminal bytes from r and emits decoded KeyEvents on out
@@ -194,20 +200,23 @@ func decodeEscape(b []byte) (KeyEvent, int, bool) {
 		}
 		// Find the CSI final byte in 0x40..0x7E.
 		end := -1
-		for i := 2; i < len(b) && i < 16; i++ {
+		for i := 2; i < len(b) && i < 24; i++ {
 			if b[i] >= 0x40 && b[i] <= 0x7e {
 				end = i
 				break
 			}
 		}
 		if end == -1 {
-			if len(b) < 16 {
+			if len(b) < 24 {
 				return KeyEvent{}, 0, true
 			}
 			return KeyEvent{Key: KeyEsc}, 1, false
 		}
 		seq := b[2 : end+1]
 		n := end + 1
+		if len(seq) >= 6 && seq[0] == '<' && (seq[len(seq)-1] == 'M' || seq[len(seq)-1] == 'm') {
+			return decodeSGRMouse(seq), n, false
+		}
 		switch {
 		case bytes.Equal(seq, []byte("A")):
 			return KeyEvent{Key: KeyUp}, n, false
@@ -258,5 +267,63 @@ func decodeEscape(b []byte) (KeyEvent, int, bool) {
 	default:
 		// Bare Esc followed by another key: return Esc first, leave next byte intact.
 		return KeyEvent{Key: KeyEsc}, 1, false
+	}
+}
+
+// decodeSGRMouse parses an SGR 1006 mouse CSI sequence of the form "<btn;x;yM" or "<btn;x;ym".
+func decodeSGRMouse(seq []byte) KeyEvent {
+	if len(seq) < 6 || seq[0] != '<' {
+		return KeyEvent{}
+	}
+	release := seq[len(seq)-1] == 'm'
+	if release {
+		return KeyEvent{}
+	}
+	parts := bytes.Split(seq[1:len(seq)-1], []byte{';'})
+	if len(parts) != 3 {
+		return KeyEvent{}
+	}
+	parseNum := func(b []byte) (int, bool) {
+		if len(b) == 0 {
+			return 0, false
+		}
+		v := 0
+		for _, ch := range b {
+			if ch < '0' || ch > '9' {
+				return 0, false
+			}
+			v = v*10 + int(ch-'0')
+			if v > 10000 {
+				return 0, false
+			}
+		}
+		return v, true
+	}
+	btn, ok1 := parseNum(parts[0])
+	x, ok2 := parseNum(parts[1])
+	y, ok3 := parseNum(parts[2])
+	if !ok1 || !ok2 || !ok3 || x <= 0 || y <= 0 {
+		return KeyEvent{}
+	}
+	// Convert 1-based terminal coordinates to 0-based screen coordinates.
+	sx, sy := x-1, y-1
+	switch {
+	case btn&32 != 0:
+		// Ignore motion/drag events.
+		return KeyEvent{}
+	case btn&64 != 0:
+		switch btn & 3 {
+		case 0:
+			return KeyEvent{Key: KeyMouseWheelUp, MouseX: sx, MouseY: sy, MouseBtn: btn}
+		case 1:
+			return KeyEvent{Key: KeyMouseWheelDown, MouseX: sx, MouseY: sy, MouseBtn: btn}
+		default:
+			return KeyEvent{}
+		}
+	case btn&^28 == 0:
+		// Primary button click (with optional Shift/Alt/Ctrl modifiers, excluding extra buttons >= 128).
+		return KeyEvent{Key: KeyMouseClick, MouseX: sx, MouseY: sy, MouseBtn: 0}
+	default:
+		return KeyEvent{}
 	}
 }
