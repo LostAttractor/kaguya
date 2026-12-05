@@ -81,6 +81,8 @@ func (a *Admission) ServePacketConnContext(parentCtx context.Context, conn net.P
 	})
 	cfg.MinVersion = tls.VersionTLS13
 	cfg.NextProtos = []string{http3.NextProtoH3}
+	var connections sync.WaitGroup
+	defer connections.Wait()
 	transport := &quic.Transport{
 		Conn: conn,
 		ConnContext: func(ctx context.Context, info *quic.ClientInfo) (context.Context, error) {
@@ -105,8 +107,6 @@ func (a *Admission) ServePacketConnContext(parentCtx context.Context, conn net.P
 		return fmt.Errorf("mitm QUIC listener: %w", err)
 	}
 	defer listener.Close()
-	var connections sync.WaitGroup
-	defer connections.Wait()
 	// ReverseProxy uses net/http's server context to decide whether a body
 	// copy failure must panic with ErrAbortHandler. quic-go supplies its own
 	// server key only; without this compatibility context ReverseProxy takes
@@ -146,6 +146,7 @@ func (a *Admission) ServePacketConnContext(parentCtx context.Context, conn net.P
 	// ServeListener returns when GOAWAY stops Accept, before active streams
 	// finish. Wait for them before closing the association or its transports.
 	_ = server.Shutdown(h.forceContext)
+	_ = server.Close()
 	if errors.Is(err, net.ErrClosed) || errors.Is(err, http.ErrServerClosed) {
 		return nil
 	}

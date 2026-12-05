@@ -57,6 +57,11 @@ func (h *Host) connectionTransportWithKeyLog(scheme string, flow plugin.Flow, pl
 			if err != nil {
 				return UpstreamPlan{}, err
 			}
+			// Stateful discovery plans carry per-attempt Next/Close handles and
+			// cannot be shared across concurrent streams or reused after Close.
+			if selected.Next != nil || selected.Close != nil {
+				return selected, nil
+			}
 			original = selected
 		}
 		return original, nil
