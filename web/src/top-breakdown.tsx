@@ -8,6 +8,7 @@ import {
   HardDrivesIcon,
   LinkSimpleIcon,
   ShareNetworkIcon,
+  TerminalWindowIcon,
   type Icon,
 } from "@phosphor-icons/react";
 import { useEffect, useMemo, useRef, useState, type HTMLAttributes } from "react";
@@ -23,7 +24,7 @@ type FlowFilter = components["schemas"]["FlowFilter"];
 type ObserveTopEntry = components["schemas"]["ObserveTopEntry"];
 type NodeGeo = components["schemas"]["NodeGeo"];
 
-export type TopBreakdownCategory = "devices" | "domains" | "countries" | "nodes" | "outbounds" | "rules";
+export type TopBreakdownCategory = "devices" | "domains" | "countries" | "nodes" | "outbounds" | "rules" | "processes";
 
 /** Canonical category icons shared identically across Overview and Observe → Traffic & Map. */
 export const TOP_CATEGORY_ICONS: Readonly<Record<TopBreakdownCategory, Icon>> = {
@@ -33,6 +34,7 @@ export const TOP_CATEGORY_ICONS: Readonly<Record<TopBreakdownCategory, Icon>> = 
   nodes: HardDrivesIcon,
   outbounds: ShareNetworkIcon,
   rules: FunnelSimpleIcon,
+  processes: TerminalWindowIcon,
 };
 
 export function buildDeviceFilterPatch(entry: ObserveTopEntry): Partial<FlowFilter> {
@@ -165,6 +167,23 @@ export function buildTopRuleRows(
     filterPatch: item.rule
       ? { ...filterPrefix, rule: item.rule }
       : { ...filterPrefix, search: item.label || item.key },
+    href,
+  }));
+}
+
+export function buildTopProcessRows(
+  entries: readonly ObserveTopEntry[],
+  options: { limit?: number; filterPrefix?: Partial<FlowFilter>; href?: string } = {},
+): TopBreakdownRow[] {
+  const { limit = 10, filterPrefix, href } = options;
+  return entries.slice(0, limit).map(item => ({
+    key: item.key,
+    label: item.label || item.key,
+    sublabel: item.sublabel,
+    flows: item.flows ?? 0,
+    activeFlows: item.active_flows ?? 0,
+    totalBytes: (item.upload_bytes ?? 0) + (item.download_bytes ?? 0),
+    filterPatch: { ...filterPrefix, processes: [item.key] },
     href,
   }));
 }

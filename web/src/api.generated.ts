@@ -2397,6 +2397,8 @@ export interface components {
             dest_port: number;
             /** Format: double */
             dial_ms?: number;
+            /** @description Resolved upstream dial target (e.g. host:port or proxy endpoint) streamed inline so pure-stream clients do not lose dial metadata. */
+            dial_target?: string;
             /** @enum {string} */
             direction?: "outbound" | "inbound";
             dns_count?: number;
@@ -3084,6 +3086,8 @@ export interface components {
             upload_bps: number;
         };
         ObserveSettingsRequest: {
+            /** @description Runtime completed-flow ring buffer capacity. Zero enables pure on-demand streaming; positive values retain bounded flow/DNS/L7 history on the daemon. */
+            flow_history_size?: number;
             /** @description Allow kernel flow telemetry during demand-driven or explicitly retained collection. False disables kernel telemetry even with eligible subscribers. */
             kernel_flow_events?: boolean;
         };
@@ -3178,6 +3182,8 @@ export interface components {
             /** @description Recording state and counters for the Capture panel. */
             keylog_status?: components["schemas"]["KeylogStatus"];
             l7?: components["schemas"]["L7Exchange"];
+            /** @description Bounded inline L7ExchangeDetail delivered when include_l7_detail is enabled. */
+            l7_detail?: components["schemas"]["L7ExchangeDetail"];
             /** @description For flow_batch, retained flow IDs whose corrected metadata no longer matches this subscription. */
             removed_flow_ids?: string[];
             seq: number;
@@ -3194,6 +3200,8 @@ export interface components {
             channels?: ("flows" | "topology" | "stats" | "l7" | "dns" | "keylog_status")[];
             dns_filter?: components["schemas"]["DNSFilter"];
             filter?: components["schemas"]["FlowFilter"];
+            /** @description When true, each live l7 stream event carries a bounded inline l7_detail snapshot (headers, timings, plugin steps, WS frames, gRPC info) so zero-retention clients can inspect exchanges without hitting GET /api/moon/l7/{id}. */
+            include_l7_detail?: boolean;
             l7_filter?: components["schemas"]["L7Filter"];
             snapshot?: boolean;
             throttle_ms?: number;

@@ -51,6 +51,7 @@ import {
 } from "./inspect-helpers.ts";
 import { FlowCorrelationPanel } from "./flow-correlation-panel.tsx";
 import { decodePayloadBytes, PayloadViewer } from "./payload-viewer.tsx";
+import { currentObserveHistory } from "./session-history.ts";
 import { isInboundFlow } from "./types.ts";
 import type {
   FlowDetailResponse,
@@ -471,6 +472,7 @@ export function UnifiedInspectorContent({
   const flowDetailReq = useRequest<FlowDetailResponse>();
   const [flowAgedOut, setFlowAgedOut] = useState(false);
   const [summaryOnlyId, setSummaryOnlyId] = useState<string | null>(null);
+  const [evictedOnServerId, setEvictedOnServerId] = useState<string | null>(null);
   const [keylogBusy, setKeylogBusy] = useState(false);
   const [exportError, setExportError] = useState<{ title: string; description: string } | null>(null);
   const [inspectHostBusy, setInspectHostBusy] = useState(false);
@@ -489,6 +491,7 @@ export function UnifiedInspectorContent({
   useEffect(() => {
     loadedBodyIdRef.current = null;
     setSummaryOnlyId(null);
+    setEvictedOnServerId(null);
     setExportError(null);
     setCopiedAction(null);
     setIncludeHarBodies(false);
@@ -497,13 +500,27 @@ export function UnifiedInspectorContent({
       detailReq.reset();
       return;
     }
+    const history = currentObserveHistory();
+    const streamedDetail = history?.getL7Detail(exchangeId);
     const op = detailReq.start();
-    request<L7ExchangeDetail>(`/api/moon/l7/${encodeURIComponent(exchangeId)}`).then(op.resolve, err => {
-      if (errorStatus(err) === 404 && op.current()) {
-        setSummaryOnlyId(exchangeId);
-        detailReq.reset();
-      } else op.reject(err);
-    });
+    request<L7ExchangeDetail>(`/api/moon/l7/${encodeURIComponent(exchangeId)}`).then(
+      val => {
+        if (op.current()) history?.putL7Detail(val);
+        op.resolve(val);
+      },
+      err => {
+        if (errorStatus(err) === 404 && op.current()) {
+          const fallback = streamedDetail ?? history?.getL7Detail(exchangeId);
+          setEvictedOnServerId(exchangeId);
+          if (fallback) {
+            op.resolve(fallback);
+          } else {
+            setSummaryOnlyId(exchangeId);
+            detailReq.reset();
+          }
+        } else op.reject(err);
+      },
+    );
     return op.cancel;
   }, [exchangeId, requestBodyAvailable, responseBodyAvailable, detailReq.start, detailReq.reset, bodyReq.reset]);
 
@@ -526,7 +543,13 @@ export function UnifiedInspectorContent({
         if (errorStatus(err) === 404) {
           if (op.current()) {
             setFlowAgedOut(true);
-            flowDetailReq.reset();
+            const snap = flowSnapshotRef.current;
+            const history = currentObserveHistory();
+            if (snap && history) {
+              op.resolve(history.synthesizeFlowDetail(snap));
+            } else {
+              flowDetailReq.reset();
+            }
           }
           return;
         }
@@ -598,10 +621,10 @@ export function UnifiedInspectorContent({
   useEffect(() => {
     if (!exchangeId || activeExchange?.id !== exchangeId) return;
     if (activeTab !== "request" && activeTab !== "response") return;
-    if (!hasAnyBody || summaryOnlyId === exchangeId) return;
+    if (!hasAnyBody || summaryOnlyId === exchangeId || evictedOnServerId === exchangeId) return;
     if (loadedBodyIdRef.current === exchangeId) return;
     loadExchangeBody(exchangeId);
-  }, [exchangeId, requestBodyAvailable, responseBodyAvailable, activeExchange?.id, hasAnyBody, summaryOnlyId, activeTab, loadExchangeBody]);
+  }, [exchangeId, requestBodyAvailable, responseBodyAvailable, activeExchange?.id, hasAnyBody, summaryOnlyId, evictedOnServerId, activeTab, loadExchangeBody]);
 
   // Lazy-fetch flow explain when Overview tab is active.
   // If /api/moon/flows/<id>/explain returns 404 (evicted while paused), automatically fall back

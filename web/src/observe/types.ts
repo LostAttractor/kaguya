@@ -68,6 +68,7 @@ export type FlowExplainResponse = Schema<"FlowExplainResponse">;
 export type ObserveStatsRequest = Schema<"ObserveStatsRequest">;
 export type ObserveStatsResponse = Schema<"ObserveStatsResponse"> & { tab_closed_flows?: number };
 export type ObserveStatsSummary = Schema<"ObserveStatsSummary">;
+export type ObserveDNSSummary = Schema<"ObserveDNSSummary">;
 export type ObserveSeriesPoint = Schema<"ObserveSeriesPoint">;
 export type ObserveGeoTarget = Schema<"ObserveGeoTarget">;
 export type ObserveGeoCityStat = Schema<"ObserveGeoCityStat">;
@@ -221,6 +222,7 @@ export interface ObserveStore {
   stopStream(): void;
   refreshCapabilities(confirmed?: Partial<Pick<ObserveCapabilities, "mitm_enabled" | "inspect_enabled" | "keylog_enabled">>): Promise<ObserveCapabilities | null>;
   setKernelFlowEvents(enabled: boolean): Promise<ObserveCapabilities | null>;
+  setFlowHistorySize(size: number): Promise<ObserveCapabilities | null>;
   queryFlows(req?: HistoryQueryOptions<FlowQueryRequest>): Promise<FlowQueryResponse & { appendedIds: string[] }>;
   queryL7(req?: HistoryQueryOptions<L7QueryRequest>): Promise<L7QueryResponse>;
   queryDNS(req?: HistoryQueryOptions<DNSQueryRequest>): Promise<DNSQueryResponse>;

@@ -22,10 +22,12 @@ import {
   buildTopDomainRows,
   buildTopNodeRows,
   buildTopOutboundRows,
+  buildTopProcessRows,
   buildTopRuleRows,
   type TopBreakdownRow,
 } from "../top-breakdown.tsx";
 import {
+  activitySeries,
   buildSeriesChartPoints,
   bytes,
   datapathSeries,
@@ -217,6 +219,24 @@ export default function TrafficMapView({
     () => buildTopRuleRows(stats?.top_rules ?? [], { limit: 10 }),
     [stats?.top_rules],
   );
+  const processRows = useMemo<TopBreakdownRow[]>(
+    () => buildTopProcessRows(stats?.top_processes ?? [], { limit: 10 }),
+    [stats?.top_processes],
+  );
+  const dnsRCodeEntries = useMemo(
+    () =>
+      Object.entries(stats?.dns?.by_rcode ?? {})
+        .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+        .slice(0, 6),
+    [stats?.dns?.by_rcode],
+  );
+  const dnsUpstreamEntries = useMemo(
+    () =>
+      Object.entries(stats?.dns?.by_upstream ?? {})
+        .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+        .slice(0, 6),
+    [stats?.dns?.by_upstream],
+  );
   const inboundFlows = summary?.inbound_flows ?? 0;
   const inboundUploadBytes = summary?.inbound_upload_bytes ?? 0;
   const inboundDownloadBytes = summary?.inbound_download_bytes ?? 0;
@@ -269,7 +289,8 @@ export default function TrafficMapView({
   const blockPct = share(summary?.blocked_flows ?? 0, totalVerdictFlows) || "0%";
 
   const geoCap = state.capabilities?.geoip;
-  const activeLegend = chartMode === "datapath" ? datapathSeries : directionSeries;
+  const activeLegend =
+    chartMode === "activity" ? activitySeries : chartMode === "datapath" ? datapathSeries : directionSeries;
   const handleSelectRow = useCallback(
     (row: TopBreakdownRow) => {
       if (row.filterPatch) onJumpToFlows(row.filterPatch);
@@ -545,7 +566,7 @@ export default function TrafficMapView({
       <LayerCard.Secondary className="flex-wrap justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <h2 id="traffic-series-title" className={cardTitle}>
-            Transfer Rate ({state.window})
+            {chartMode === "activity" ? `Flow Activity (${state.window})` : `Transfer Rate (${state.window})`}
           </h2>
           {stats?.series_scoped && (
             <span title="Transfer rate series is scoped to the active filter">
@@ -574,6 +595,7 @@ export default function TrafficMapView({
             options={[
               { value: "direction", label: "Download / Upload" },
               { value: "datapath", label: "Proxy vs Direct" },
+              { value: "activity", label: "Flows & Errors" },
             ]}
           />
         </div>
@@ -733,6 +755,95 @@ export default function TrafficMapView({
             emptyText="No rule matches recorded in this window."
             onSelectRow={handleSelectRow}
           />
+        )}
+        {processRows.length > 0 && (
+          <TopBreakdownCard
+            title="Top Processes"
+            icon={TOP_CATEGORY_ICONS.processes}
+            subtitle={`${processRows.length} shown`}
+            rows={processRows}
+            resetKey={`processes:${state.window}`}
+            emptyText="No local process traffic recorded in this window."
+            onSelectRow={handleSelectRow}
+          />
+        )}
+        {stats?.dns && stats.dns.queries > 0 && (
+          <LayerCard render={<article aria-label="DNS telemetry" />} className="mb-3 break-inside-avoid">
+            <LayerCard.Secondary className="flex-wrap justify-between gap-2">
+              <h3 className={cardTitle}>DNS Telemetry</h3>
+              <span className="text-xs text-kumo-subtle tabular-nums">
+                {stats.dns.queries.toLocaleString()} queries
+              </span>
+            </LayerCard.Secondary>
+            <LayerCard.Primary className="grid gap-3 p-3.5 text-xs">
+              <dl className="grid grid-cols-3 gap-2 tabular-nums">
+                <div>
+                  <dt className="text-[11px] text-kumo-subtle">Cache Hit</dt>
+                  <dd className="mt-0.5 text-sm font-semibold text-kumo-default">
+                    {share(stats.dns.cache_hits, stats.dns.queries) || "0%"}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-[11px] text-kumo-subtle">Errors</dt>
+                  <dd className={`mt-0.5 text-sm font-semibold ${stats.dns.errors > 0 ? "text-kumo-danger" : "text-kumo-default"}`}>
+                    {stats.dns.errors.toLocaleString()}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-[11px] text-kumo-subtle">Avg / P95</dt>
+                  <dd className="mt-0.5 text-sm font-semibold text-kumo-default">
+                    {Math.round(stats.dns.avg_ms ?? 0)}ms / {Math.round(stats.dns.p95_ms ?? 0)}ms
+                  </dd>
+                </div>
+              </dl>
+              {dnsRCodeEntries.length > 0 && (
+                <div className="grid gap-1.5 border-t border-kumo-hairline pt-2.5">
+                  <span className="text-[11px] font-medium text-kumo-subtle">Response Codes</span>
+                  {dnsRCodeEntries.map(([rcode, count]) => {
+                    const pct = Math.max(2, Math.round((count * 100) / Math.max(1, stats.dns!.queries)));
+                    const barCls =
+                      rcode === "NOERROR"
+                        ? "bg-kumo-success"
+                        : rcode === "SERVFAIL"
+                          ? "bg-kumo-danger"
+                          : "bg-kumo-warning";
+                    return (
+                      <div key={rcode} className="grid gap-0.5">
+                        <div className="flex items-center justify-between gap-2 tabular-nums">
+                          <span className="font-mono text-kumo-default">{rcode}</span>
+                          <span className="text-kumo-subtle">
+                            {count.toLocaleString()} ({share(count, stats.dns!.queries) || "0%"})
+                          </span>
+                        </div>
+                        <div className="h-1.5 overflow-hidden rounded-full bg-kumo-fill">
+                          <div className={`h-full rounded-full ${barCls}`} style={{ width: `${pct}%` }} />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+              {dnsUpstreamEntries.length > 0 && (
+                <div className="grid gap-1.5 border-t border-kumo-hairline pt-2.5">
+                  <span className="text-[11px] font-medium text-kumo-subtle">Upstreams</span>
+                  {dnsUpstreamEntries.map(([upstream, count]) => {
+                    const pct = Math.max(2, Math.round((count * 100) / Math.max(1, stats.dns!.queries)));
+                    return (
+                      <div key={upstream} className="grid gap-0.5">
+                        <div className="flex items-center justify-between gap-2 tabular-nums">
+                          <span className="truncate font-mono text-kumo-default">{upstream}</span>
+                          <span className="shrink-0 text-kumo-subtle">{count.toLocaleString()}</span>
+                        </div>
+                        <div className="h-1.5 overflow-hidden rounded-full bg-kumo-fill">
+                          <div className="h-full rounded-full bg-kumo-brand" style={{ width: `${pct}%` }} />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </LayerCard.Primary>
+          </LayerCard>
         )}
         <TopBreakdownCard
           title="Top Domains"

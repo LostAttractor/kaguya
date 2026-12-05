@@ -1003,7 +1003,7 @@ export function createObserveStoreCore(options: CreateObserveStoreCoreOptions): 
       requestBody: {
         channels: normalizedChannels,
         ...(Object.keys(streamFlowFilter).length ? { filter: streamFlowFilter } : {}),
-        ...(normalizedChannels.includes("l7") ? { l7_filter: streamL7Filter } : {}),
+        ...(normalizedChannels.includes("l7") ? { l7_filter: streamL7Filter, include_l7_detail: true } : {}),
         ...(normalizedChannels.includes("dns") ? { dns_filter: streamDNSFilter } : {}),
         window: streamWindow,
         ...(normalizedChannels.includes("topology")
@@ -1590,6 +1590,26 @@ export function createObserveStoreCore(options: CreateObserveStoreCoreOptions): 
       capReqSeq++;
       const generation = state.generation;
       const body: ObserveSettingsRequest = { kernel_flow_events: enabled };
+      const write = {
+        request: requestFn<ObserveCapabilities>("/api/moon/settings", "PUT", body),
+        confirmed: {},
+      };
+      kernelWrite = write;
+      try {
+        const cap = await write.request;
+        if (kernelWrite === write) {
+          const latest = state.capabilities?.generation === cap.generation ? { ...cap, ...write.confirmed } : cap;
+          publishCapabilities(latest, generation);
+        }
+        return cap;
+      } finally {
+        if (kernelWrite === write) kernelWrite = undefined;
+      }
+    },
+    setFlowHistorySize: async size => {
+      capReqSeq++;
+      const generation = state.generation;
+      const body: ObserveSettingsRequest = { flow_history_size: size };
       const write = {
         request: requestFn<ObserveCapabilities>("/api/moon/settings", "PUT", body),
         confirmed: {},

@@ -41,7 +41,7 @@ export function useTabStats(
     };
     const unsubscribe = history.subscribe(event => {
       if (event.type === "flow_close" || event.type === "flow_remove" || event.type === "flow_snapshot" ||
-          (event.flow && !isActiveFlow(event.flow)) || event.removed_flow_ids?.length ||
+          event.type === "dns" || (event.flow && !isActiveFlow(event.flow)) || event.removed_flow_ids?.length ||
           event.flows?.some(flow => !isActiveFlow(flow))) schedule();
     }, () => {}, schedule);
     if (typeof document !== "undefined") document.addEventListener("visibilitychange", onVisibility);

@@ -4,7 +4,7 @@ import type { ObserveHistory } from "./session-history.ts";
 import { compareObserveTimes } from "./observe-time.ts";
 import { flowDomainLabel } from "./topology-flow-identity.ts";
 import { flowDeviceIP, flowDeviceMAC, geoCityKey, isInboundFlow, trafficArcKey } from "./types.ts";
-import type { FlowFilter, FlowRecord, ObserveGeoCityStat, ObserveGeoStat, ObserveStatsResponse, ObserveTopEntry, ObserveTrafficArc } from "./types.ts";
+import type { DNSQueryRecord, FlowFilter, FlowRecord, ObserveDNSSummary, ObserveGeoCityStat, ObserveGeoStat, ObserveStatsResponse, ObserveTopEntry, ObserveTrafficArc } from "./types.ts";
 
 export const TAB_RANKING_COVERAGE = "Includes completed flows observed in this tab. Active traffic outside the router’s top entries may be missing from rankings.";
 
@@ -27,6 +27,38 @@ function flowRuleSelector(flow: FlowRecord): FlowFilter["rule"] {
   };
 }
 
+function summarizeTabDNS(rows: readonly DNSQueryRecord[]): ObserveDNSSummary | undefined {
+  if (!rows.length) return undefined;
+  const byRcode: Record<string, number> = {};
+  const byUpstream: Record<string, number> = {};
+  const latencies: number[] = [];
+  let errors = 0;
+  let cacheHits = 0;
+  let totalMs = 0;
+  for (const q of rows) {
+    if (q.cache_hit) cacheHits++;
+    if (q.error || (q.rcode && q.rcode.toUpperCase() !== "NOERROR")) errors++;
+    if (q.rcode) byRcode[q.rcode] = (byRcode[q.rcode] ?? 0) + 1;
+    const up = q.upstream || q.protocol;
+    if (up) byUpstream[up] = (byUpstream[up] ?? 0) + 1;
+    if (Number.isFinite(q.duration_ms) && q.duration_ms >= 0) {
+      totalMs += q.duration_ms;
+      latencies.push(q.duration_ms);
+    }
+  }
+  latencies.sort((a, b) => a - b);
+  const p95 = latencies.length ? latencies[Math.floor((latencies.length - 1) * 0.95)]! : 0;
+  return {
+    queries: rows.length,
+    errors,
+    cache_hits: cacheHits,
+    avg_ms: latencies.length ? totalMs / latencies.length : 0,
+    p95_ms: p95,
+    by_rcode: Object.keys(byRcode).length ? byRcode : undefined,
+    by_upstream: Object.keys(byUpstream).length ? byUpstream : undefined,
+  };
+}
+
 // A zero-retention router's snapshot already includes every matching active flow.
 // Kernel close timestamps can precede delivery. Compare daemon completion order to the snapshot.
 export function withTabClosedFlows(
@@ -46,9 +78,27 @@ export function withTabClosedFlows(
     if (compareObserveTimes(flow.updated_at, server.observed_at) <= 0 &&
         (!from || compareObserveTimes(flow.updated_at, from) >= 0) && compareObserveTimes(flow.started_at, to) <= 0) closed.push(flow);
   }
-  if (!closed.length) return server;
+  const tabDNS: DNSQueryRecord[] = [];
+  if (!server.dns || server.dns.queries === 0) {
+    for (const q of history.rows("dns")) {
+      if (compareObserveTimes(q.timestamp, to) <= 0 && (!from || compareObserveTimes(q.timestamp, from) >= 0)) {
+        tabDNS.push(q);
+      }
+    }
+  }
+  if (!closed.length && !tabDNS.length) return server;
 
-  const result = { ...server, summary: { ...server.summary }, tab_closed_flows: closed.length };
+  const result = { ...server, summary: { ...server.summary }, ...(closed.length ? { tab_closed_flows: closed.length } : {}) };
+  if (tabDNS.length) {
+    const dnsSummary = summarizeTabDNS(tabDNS);
+    if (dnsSummary) {
+      result.dns = dnsSummary;
+      result.summary.dns_queries = dnsSummary.queries;
+      result.summary.dns_errors = dnsSummary.errors;
+      result.summary.dns_cache_hits = dnsSummary.cache_hits;
+    }
+  }
+  if (!closed.length) return result;
   const topKeys = ["top_devices", "top_domains", "top_nodes", "top_outbounds", "top_processes", "top_rules"] as const;
   const tops = new Map(topKeys.map(key => [key, new Map((server[key] ?? []).map(row => [
     key === "top_rules" && row.rule ? ruleSelectorKey(row.rule) : row.key,

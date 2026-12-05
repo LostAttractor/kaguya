@@ -5,7 +5,14 @@ export function startPanelMetadata() {
   const owner = currentObserveHistory();
   if (!owner) return;
   const stream = createBrowserObserveStream({
-    requestBody: { channels: ["flows", "dns", "l7"], window: "all", throttle_ms: 1500, batch_ms: 1000, snapshot: true },
+    requestBody: {
+      channels: ["flows", "dns", "l7"],
+      window: "all",
+      throttle_ms: 1500,
+      batch_ms: 1000,
+      snapshot: true,
+      include_l7_detail: true,
+    },
     onEvent: event => owner.receive(event),
     onStatus: (status, error) => owner.setStatus(status, error),
   });

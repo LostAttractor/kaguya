@@ -593,6 +593,17 @@ function navigateFromShortcut(route: Parameters<typeof navigation.show>[0]) {
   navigation.show(route, true, params);
 }
 
+function clearLocalObserveHistory() {
+  if (observeController) {
+    observeController.getStore().clear();
+    return;
+  }
+  const scope = activeHistoryScope();
+  void import("./observe/session-history.ts").then(({ currentObserveHistory }) => {
+    if (scope === activeHistoryScope()) currentObserveHistory()?.clearObserve();
+  });
+}
+
 function buildCommandContext() {
   const obsStore = observeController?.getStore();
   return {
@@ -619,14 +630,30 @@ function buildCommandContext() {
     onOpenCapture: moonAvailable ? openCaptureSettings : undefined,
     onClearHistory: moonAvailable
       ? () => {
-          if (observeController) observeController.getStore().clear();
-          else {
-            const scope = activeHistoryScope();
-            void import("./observe/session-history.ts").then(({ currentObserveHistory }) => {
-              if (scope === activeHistoryScope()) currentObserveHistory()?.clearObserve();
-            });
-          }
+          clearLocalObserveHistory();
           message("Cleared local traffic history.");
+        }
+      : undefined,
+    onClearRouterHistory: moonAvailable && currentAdmin
+      ? () => {
+          void run(async () => {
+            await adminRequest("/api/moon/flows", "DELETE");
+            clearLocalObserveHistory();
+          }, "Cleared router flow & DNS history.", "Clearing router history…");
+        }
+      : undefined,
+    onReloadDaemon: currentAdmin
+      ? () => {
+          void run(async () => {
+            await adminRequest("/api/operations", "POST", { kind: "reload" });
+          }, "Configuration reload queued.", "Queueing configuration reload…");
+        }
+      : undefined,
+    onRefreshResources: currentAdmin
+      ? () => {
+          void run(async () => {
+            await adminRequest("/api/resources/refresh", "POST");
+          }, "External resource refresh queued.", "Queueing resource refresh…");
         }
       : undefined,
     onApplyLiveFilter: moonAvailable

@@ -12,6 +12,7 @@ import {
   peakRate,
   rate,
   series as directionSeries,
+  seriesSwatchClass,
   share,
   splitRatio,
   type TrafficChartMode,
@@ -41,13 +42,7 @@ class ChartBoundary extends Component<{ children: ReactNode }, { failed: boolean
 }
 
 export function Swatch({ series: key }: { series: string }) {
-  const cls =
-    key === "upload"
-      ? "border-dashed border-(--chart-upload)"
-      : key === "direct"
-        ? "border-kumo-success"
-        : "border-(--chart-download)";
-  return <span className={`inline-block w-3.5 flex-none border-t-2 ${cls}`} aria-hidden="true" />;
+  return <span className={`inline-block w-3.5 flex-none border-t-2 ${seriesSwatchClass(key)}`} aria-hidden="true" />;
 }
 
 export function TransferRatioBar({

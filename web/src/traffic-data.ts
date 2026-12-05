@@ -4,7 +4,7 @@ type PathStats = components["schemas"]["PathStats"];
 type TrafficSeriesPoint = components["schemas"]["TrafficSeriesPoint"];
 export type TrafficWindow = "1m" | "15m" | "1h" | "24h";
 
-export type TrafficChartMode = "direction" | "datapath";
+export type TrafficChartMode = "direction" | "datapath" | "activity";
 
 export interface TrafficPoint {
   seconds: number;
@@ -25,12 +25,13 @@ export interface UnifiedTrafficPoint {
   direct: number | null;
   mitm?: number | null;
   active?: number;
+  newFlows?: number;
   blocked?: number;
   errors?: number;
 }
 
 export interface SeriesConfig {
-  key: "upload" | "download" | "proxy" | "direct";
+  key: "upload" | "download" | "proxy" | "direct" | "active" | "newFlows" | "blocked" | "errors";
   name: string;
   color: string;
   gradientId: string;
@@ -64,8 +65,17 @@ export function share(value = 0, total = 0) {
 export const rate = (value = 0) => `${bytes(value)}/s`;
 
 export function peakRate<
-  T extends { upload?: number | null; download?: number | null; proxy?: number | null; direct?: number | null },
->(points: readonly T[], key: "upload" | "download" | "proxy" | "direct"): number {
+  T extends {
+    upload?: number | null;
+    download?: number | null;
+    proxy?: number | null;
+    direct?: number | null;
+    active?: number | null;
+    newFlows?: number | null;
+    blocked?: number | null;
+    errors?: number | null;
+  },
+>(points: readonly T[], key: SeriesConfig["key"]): number {
   let max = 0;
   for (const point of points) {
     const value = point[key];
@@ -75,9 +85,17 @@ export function peakRate<
 }
 
 export function peakSeriesRate(
-  points: readonly Pick<UnifiedTrafficPoint, "upload" | "download" | "proxy" | "direct">[],
+  points: readonly Pick<UnifiedTrafficPoint, "upload" | "download" | "proxy" | "direct" | "active" | "newFlows" | "blocked" | "errors">[],
   mode: TrafficChartMode = "direction",
 ): number {
+  if (mode === "activity") {
+    return Math.max(
+      peakRate(points, "active"),
+      peakRate(points, "newFlows"),
+      peakRate(points, "blocked"),
+      peakRate(points, "errors"),
+    );
+  }
   if (mode === "datapath") {
     return Math.max(peakRate(points, "proxy"), peakRate(points, "direct"));
   }
@@ -132,6 +150,30 @@ export const datapathSeries: readonly SeriesConfig[] = [
   { key: "direct", name: "Kernel Direct", color: "var(--chart-direct)", gradientId: "traffic-direct-fill" },
 ];
 
+export const activitySeries: readonly SeriesConfig[] = [
+  { key: "active", name: "Active", color: "var(--chart-download)", gradientId: "traffic-dl-fill" },
+  { key: "newFlows", name: "New", color: "var(--chart-direct)", gradientId: "traffic-direct-fill", dash: "4 3" },
+  { key: "blocked", name: "Blocked", color: "var(--color-kumo-warning)", gradientId: "traffic-ul-fill", dash: "3 3" },
+  { key: "errors", name: "Errors", color: "var(--color-kumo-danger)", gradientId: "traffic-ul-fill", dash: "2 2" },
+];
+
+export function seriesSwatchClass(key: string): string {
+  switch (key) {
+    case "upload":
+      return "border-dashed border-(--chart-upload)";
+    case "direct":
+      return "border-kumo-success";
+    case "newFlows":
+      return "border-dashed border-kumo-success";
+    case "blocked":
+      return "border-dashed border-kumo-warning";
+    case "errors":
+      return "border-dashed border-kumo-danger";
+    default:
+      return "border-(--chart-download)";
+  }
+}
+
 export function formatSeriesClockLabel(ts: number, window: TrafficWindow | "all"): string {
   if (!Number.isFinite(ts) || ts <= 0) return "";
   const date = new Date(ts);
@@ -184,6 +226,7 @@ export function buildHistoryChartPoints(stats: PathStats): UnifiedTrafficPoint[]
 /** Convert API TrafficSeriesPoint[] or ObserveSeriesPoint[] into unified chart points. */
 export function buildSeriesChartPoints(
   points: readonly (TrafficSeriesPoint & {
+    new_flows?: number;
     blocked_flows?: number;
     error_flows?: number;
     mitm_upload_bps?: number;
@@ -223,6 +266,7 @@ export function buildSeriesChartPoints(
         direct: directTotal,
         mitm: mitmTotal > 0 ? mitmTotal : null,
         active: pt.active_connections,
+        newFlows: pt.new_flows,
         blocked: pt.blocked_flows,
         errors: pt.error_flows,
       };
@@ -238,6 +282,7 @@ export function buildSeriesChartPoints(
       label: formatSeriesClockLabel(ts, window),
       tooltipTitle: new Date(ts).toLocaleTimeString(undefined, { hour12: false }),
       active: pt.active_connections,
+      newFlows: pt.new_flows,
       blocked: pt.blocked_flows,
       errors: pt.error_flows,
     };

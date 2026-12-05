@@ -47,6 +47,9 @@ export interface CommandPaletteContext {
   onTogglePause?: () => void;
   onOpenCapture?: () => void;
   onClearHistory?: () => void;
+  onClearRouterHistory?: () => void;
+  onReloadDaemon?: () => void;
+  onRefreshResources?: () => void;
   onApplyLiveFilter?: (preset: "active" | "mitm" | "block" | "kernel" | "userspace" | "reset") => void;
   onSelectNode?: (groupName: string, nodeId: string, nodeName: string) => void;
   onOpenShortcuts: () => void;
@@ -187,6 +190,42 @@ export function CommandPalette({
         keywords: "purge reset buffer",
         icon: <TrashIcon size={15} aria-hidden />,
         run: () => context.onClearHistory?.(),
+      });
+    }
+
+    if (context.moonAvailable && context.admin && context.onClearRouterHistory) {
+      items.push({
+        id: "live-clear-router",
+        group: "Live Controls",
+        label: "Clear Router Flow & DNS History",
+        description: "Purge retained flows and DNS history on the daemon (DELETE /api/moon/flows)",
+        keywords: "purge reset router ring buffer",
+        icon: <TrashIcon size={15} aria-hidden />,
+        run: () => context.onClearRouterHistory?.(),
+      });
+    }
+
+    if (context.admin && context.onReloadDaemon) {
+      items.push({
+        id: "op-reload",
+        group: "Live Controls",
+        label: "Reload Daemon Configuration",
+        description: "Queue a configuration reload operation on the daemon",
+        keywords: "operation reload config apply",
+        icon: <ArrowsClockwiseIcon size={15} aria-hidden />,
+        run: () => context.onReloadDaemon?.(),
+      });
+    }
+
+    if (context.admin && context.onRefreshResources) {
+      items.push({
+        id: "op-refresh-resources",
+        group: "Live Controls",
+        label: "Refresh External Resources",
+        description: "Queue a GeoIP / subscription / rule resource refresh on the daemon",
+        keywords: "operation resources geoip subscriptions update",
+        icon: <ArrowsClockwiseIcon size={15} aria-hidden />,
+        run: () => context.onRefreshResources?.(),
       });
     }
 

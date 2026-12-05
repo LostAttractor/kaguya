@@ -3,7 +3,7 @@ import { readSamples, rememberCounters, type CounterSample } from "./flow-sample
 import { normalizeDeviceIdentity } from "./filter.ts";
 import { compareObserveTimes } from "./observe-time.ts";
 import { isActiveFlow, lastSeenFlow } from "./types.ts";
-import type { DNSQueryRecord, FlowRecord, L7Exchange, ObserveStatsResponse, ObserveStreamEvent, StreamStatus, TopologyResponse } from "./types.ts";
+import type { DNSQueryRecord, FlowDetailResponse, FlowRecord, L7Exchange, L7ExchangeDetail, ObserveStatsResponse, ObserveStreamEvent, StreamStatus, TopologyResponse } from "./types.ts";
 
 const CLEAR_KEY = PREFIX + "cleared-through";
 type RecordGroups = {
@@ -17,6 +17,7 @@ type Group = keyof RecordGroups;
 // Each budget counts UTF-16 code units, including the storage keys. Leave room for other tab state.
 const budgets = { flow: [2000, 650_000], dns: [2000, 350_000], l7: [1000, 350_000], stats: [4, 210_000], topology: [4, 230_000] } as const;
 const SESSION_FLUSH_INTERVAL_MS = 5000;
+const MAX_IN_MEMORY_L7_DETAILS = 256;
 
 function dataTime(record: RecordGroups[Group]) {
   if ("updated_at" in record) return record.updated_at;
@@ -81,6 +82,10 @@ export class ObserveHistory {
   };
   // L7/DNS rows have an observation start time, but no last-modified time.
   // Remember stream arrivals so a pending query cannot replace a newer live row.
+  // In-memory-only bounded cache for streamed L7ExchangeDetail (headers, timings,
+  // plugin steps, WS/gRPC). Deliberately excluded from sessionStorage so sensitive
+  // header/preview detail never persists beyond the live tab.
+  private l7Details = new Map<string, L7ExchangeDetail>();
   private samples = new WeakMap<FlowRecord, CounterSample[]>();
   private arrivals = new WeakMap<L7Exchange | DNSQueryRecord, number>();
   streamRevision = 0;
@@ -219,6 +224,94 @@ export class ObserveHistory {
   get<G extends Group>(group: G, id: string) { return this.map(group).get(id); }
 
   counterSamples(flow: FlowRecord) { return this.samples.get(flow); }
+
+  getL7Detail(id: string): L7ExchangeDetail | undefined {
+    const detail = this.l7Details.get(id);
+    if (!detail) return undefined;
+    // Refresh LRU order on read.
+    this.l7Details.delete(id);
+    this.l7Details.set(id, detail);
+    return detail;
+  }
+
+  putL7Detail(detail: L7ExchangeDetail) {
+    const id = detail.exchange?.id;
+    if (this.closed || !id) return;
+    if (this.l7Details.has(id)) this.l7Details.delete(id);
+    this.l7Details.set(id, detail);
+    while (this.l7Details.size > MAX_IN_MEMORY_L7_DETAILS) {
+      this.l7Details.delete(this.l7Details.keys().next().value!);
+    }
+  }
+
+  /** Synthesize a local FlowDetailResponse from streamed tab history when the router has zero retention or evicted the flow. */
+  synthesizeFlowDetail(flow: FlowRecord): FlowDetailResponse {
+    const l7All: L7Exchange[] = [];
+    for (const ex of this.rows("l7")) {
+      if (ex.flow_id === flow.flow_id) l7All.push(ex);
+    }
+    const l7Exchanges = l7All.slice(-64).reverse();
+
+    const targetDomain = (flow.domain || flow.sni || "").replace(/\.$/, "").toLowerCase();
+    const flowStartMs = Date.parse(flow.started_at);
+    const dnsAll: DNSQueryRecord[] = [];
+    for (const q of this.rows("dns")) {
+      const qTs = Date.parse(q.timestamp);
+      if (Number.isFinite(flowStartMs) && Number.isFinite(qTs) && qTs > flowStartMs + 5000) continue;
+      if (flow.mac && q.client_mac && flow.mac.toLowerCase() !== q.client_mac.toLowerCase()) continue;
+      if (flow.source_ip && q.client_ip && flow.source_ip !== q.client_ip) continue;
+      const matchesIP = Boolean(flow.dest_ip && q.answer_ips?.includes(flow.dest_ip));
+      const matchesDomain = Boolean(targetDomain && q.qname.replace(/\.$/, "").toLowerCase() === targetDomain);
+      if (!matchesIP && !matchesDomain) continue;
+      dnsAll.push(q);
+    }
+    const dnsQueries = dnsAll.slice(-8).reverse();
+
+    const relatedAll: FlowRecord[] = [];
+    for (const cand of this.rows("flow")) {
+      if (cand.id === flow.id) continue;
+      const sameClient = Boolean(
+        (flow.mac && cand.mac && flow.mac.toLowerCase() === cand.mac.toLowerCase()) ||
+        (flow.source_ip && cand.source_ip === flow.source_ip),
+      );
+      if (!sameClient) continue;
+      const candDomain = (cand.domain || cand.sni || "").replace(/\.$/, "").toLowerCase();
+      const sameDest = Boolean((targetDomain && candDomain === targetDomain) || (flow.dest_ip && cand.dest_ip === flow.dest_ip));
+      if (!sameDest) continue;
+      relatedAll.push(cand);
+    }
+    const relatedFlows = relatedAll.slice(-8).reverse();
+    const dialTarget = flow.dial_target || l7Exchanges[0]?.upstream?.target;
+    return {
+      schema: 1,
+      generation: flow.rule?.generation ?? 0,
+      observed_at: new Date().toISOString(),
+      flow,
+      l7_exchanges: l7Exchanges,
+      dns_queries: dnsQueries,
+      related_flows: relatedFlows,
+      network: {
+        direction: flow.direction ?? "outbound",
+        in_interface: flow.ingress_interface || flow.interface,
+        ifindex: flow.ingress_ifindex || flow.ifindex,
+        physinif: flow.physical_ifindex,
+        bridge_port: flow.bridge_port,
+        bridge_port_ifindex: flow.bridge_port_ifindex || flow.physical_ifindex,
+        bridge_vlan: flow.bridge_vlan,
+        egress_interface: flow.egress_interface,
+        egress_ifindex: flow.egress_ifindex,
+        nat_dest_ip: flow.nat_dest_ip,
+        nat_dest_port: flow.nat_dest_port,
+        mark: flow.mark,
+        dscp: flow.dscp,
+        ip_version: flow.ip_version,
+        origin: flow.origin,
+        original_outbound: flow.original_outbound,
+        dial_target: dialTarget,
+        failover: Boolean(flow.original_outbound && flow.outbound && flow.original_outbound.toLowerCase() !== flow.outbound.toLowerCase()),
+      },
+    };
+  }
 
   mergeQueryRow<G extends "dns" | "l7">(group: G, row: RecordGroups[G], revision: number): RecordGroups[G] {
     const current = this.get(group, row.id);
@@ -360,11 +453,13 @@ export class ObserveHistory {
     } else if (event.type === "l7" && event.l7) {
       this.arrivals.set(event.l7, ++this.streamRevision);
       this.put("l7", event.l7.id, event.l7);
+      if (event.l7_detail) this.putL7Detail(event.l7_detail);
     }
     return event;
   }
 
   private clearGroups(keepOverview: boolean) {
+    this.l7Details.clear();
     for (const [group, keys] of this.unread) {
       const keep = [];
       for (const key of keys) {
@@ -384,6 +479,7 @@ export class ObserveHistory {
   }
 
   clearGroup(group: Group) {
+    if (group === "l7") this.l7Details.clear();
     const unreadKeys = this.unread.get(group);
     if (unreadKeys) {
       for (const key of unreadKeys) this.storage?.removeItem(key);
@@ -412,6 +508,7 @@ export class ObserveHistory {
   close() {
     clearTimeout(this.timer);
     this.closed = true;
+    this.l7Details.clear();
     this.unread.clear();
     this.subscribers.clear();
     this.pending.clear();

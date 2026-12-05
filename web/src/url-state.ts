@@ -358,7 +358,7 @@ export function encodeObserveParams(
       ) {
         params.set("arcs", traffic.arcBudget);
       }
-      if (traffic.seriesMode === "datapath") params.set("chart", "datapath");
+      if (traffic.seriesMode === "datapath" || traffic.seriesMode === "activity") params.set("chart", traffic.seriesMode);
     }
   }
 
@@ -539,7 +539,7 @@ export function decodeObserveParams(
   const traffic: ObserveTrafficSettings = {
     mapMode: params.get("map") === "2d" ? "2d" : "globe",
     arcBudget,
-    seriesMode: params.get("chart") === "datapath" ? "datapath" : "direction",
+    seriesMode: params.get("chart") === "datapath" ? "datapath" : params.get("chart") === "activity" ? "activity" : "direction",
   };
 
   const draft = params.get("draft");

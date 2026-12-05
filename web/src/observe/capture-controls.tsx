@@ -54,6 +54,8 @@ export function CaptureControls({ store }: CaptureControlsProps) {
   const [popoverOpen, setPopoverOpen] = useState(false);
   const [kernelBusy, setKernelBusy] = useState(false);
   const [kernelError, setKernelError] = useState<string | null>(null);
+  const [historyBusy, setHistoryBusy] = useState(false);
+  const [historyError, setHistoryError] = useState<string | null>(null);
 
   // Runtime L7 Inspect state
   const [inspectStatus, setInspectStatus] = useState<InspectStatus | null>(null);
@@ -206,6 +208,34 @@ export function CaptureControls({ store }: CaptureControlsProps) {
   }, [popoverOpen, keylogEnabled, keylogBusy, receiveKeylog]);
 
   const activeSources = [kernelEnabled && "Kernel", inspectActive && "L7", keylogEnabled && "TLS keys"].filter(Boolean);
+
+  const flowHistorySize = state.capabilities?.flow_history_size ?? 0;
+  const historySizeItems = useMemo(() => {
+    const presets: Record<string, string> = {
+      "0": "0 · Pure Stream (no router buffer)",
+      "2048": "2,048 flows (Ring + Stream)",
+      "8192": "8,192 flows (Ring + Stream)",
+      "32768": "32,768 flows (Ring + Stream)",
+    };
+    const key = String(flowHistorySize);
+    if (!Object.hasOwn(presets, key)) {
+      presets[key] = `${flowHistorySize.toLocaleString()} flows (Ring + Stream)`;
+    }
+    return presets;
+  }, [flowHistorySize]);
+
+  async function updateFlowHistorySize(next: number) {
+    if (historyBusy || !Number.isInteger(next) || next < 0) return;
+    setHistoryBusy(true);
+    setHistoryError(null);
+    try {
+      await store.setFlowHistorySize(next);
+    } catch (err) {
+      if (mountedRef.current) setHistoryError(errorMessage(err));
+    } finally {
+      if (mountedRef.current) setHistoryBusy(false);
+    }
+  }
 
   async function toggleKernel(next: boolean) {
     if (kernelBusy) return;
@@ -458,6 +488,30 @@ export function CaptureControls({ store }: CaptureControlsProps) {
               </div>
 
               <div className="grid gap-3">
+                <section className="grid gap-2 border-b border-kumo-hairline pb-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-kumo-default">Flow Ring Buffer</span>
+                    <Badge variant={flowHistorySize === 0 ? "info" : "secondary"} className="tabular-nums">
+                      {flowHistorySize === 0 ? "Pure Stream" : `${flowHistorySize.toLocaleString()} retained`}
+                    </Badge>
+                  </div>
+                  <Select
+                    aria-label="Flow ring buffer capacity"
+                    size="sm"
+                    disabled={historyBusy || !state.capabilities}
+                    value={String(flowHistorySize)}
+                    onValueChange={val => {
+                      if (typeof val !== "string" || !val) return;
+                      const n = Number(val);
+                      if (Number.isInteger(n) && n >= 0 && n !== flowHistorySize) void updateFlowHistorySize(n);
+                    }}
+                    items={historySizeItems}
+                  />
+                  <p className="text-[11px] text-kumo-subtle">
+                    Zero streams completed flows and L7 details directly to active clients without retaining router history.
+                  </p>
+                  {historyError && <InlineNotice tone="error">{historyError}</InlineNotice>}
+                </section>
                 {kernelSupported && (
                   <section className="grid gap-1.5 border-b border-kumo-hairline pb-2.5">
                     <Switch
