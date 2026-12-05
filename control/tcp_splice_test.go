@@ -308,7 +308,7 @@ func TestNativeTCPConcurrentSamplingAndClose(t *testing.T) {
 	right, server := relayTestTCPPair(t)
 	m := nativeTestMonitor(t)
 	done, path := nativeTestStart(t, left, right, m, nil, nil, nil, true)
-	stop, sampled := make(chan struct{}), make(chan struct{})
+	stop, started, sampled := make(chan struct{}), make(chan struct{}), make(chan struct{})
 	var reads atomic.Int64
 	go func() {
 		defer close(sampled)
@@ -318,10 +318,13 @@ func TestNativeTCPConcurrentSamplingAndClose(t *testing.T) {
 				return
 			default:
 				m.sample()
-				reads.Add(1)
+				if reads.Add(1) == 1 {
+					close(started)
+				}
 			}
 		}
 	}()
+	<-started
 	payload := bytes.Repeat([]byte("duplex"), 8192)
 	copied := make(chan error, 1)
 	go func() { _, err := client.Write(payload); copied <- errors.Join(err, client.CloseWrite()) }()
