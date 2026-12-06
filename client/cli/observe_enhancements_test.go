@@ -1317,3 +1317,46 @@ func TestObserveCLIInterfaceZoningAndInboundMonitoring(t *testing.T) {
 		}
 	}
 }
+
+func TestObserveCLIDurationBoundsAndKeylogDedupRing(t *testing.T) {
+	for _, bad := range []string{"Infd", "NaNd", "1e10d", "-1d", "0d"} {
+		if _, ok := parseRelativeDuration(bad); ok {
+			t.Errorf("parseRelativeDuration(%q) unexpectedly succeeded", bad)
+		}
+	}
+	if d, ok := parseRelativeDuration("2d"); !ok || d != 48*time.Hour {
+		t.Fatalf("parseRelativeDuration(2d) = (%v, %v)", d, ok)
+	}
+
+	for _, args := range [][]string{
+		{"topology", "--max-nodes", "-1", "--api", "http://127.0.0.1:1"},
+		{"export", "l7", "--limit", "-1", "--api", "http://127.0.0.1:1"},
+	} {
+		cmd := NewObserveCommand()
+		cmd.SetOut(&bytes.Buffer{})
+		cmd.SetErr(&bytes.Buffer{})
+		cmd.SetArgs(args)
+		if err := cmd.Execute(); err == nil {
+			t.Errorf("observe %v unexpectedly succeeded", args)
+		}
+	}
+
+	dedup := newKeylogDedup(3)
+	for _, line := range []string{"k1", "k2", "k3"} {
+		if !dedup.Add(line) {
+			t.Fatalf("Add(%q) = false, want true", line)
+		}
+	}
+	if dedup.Add("k2") {
+		t.Fatal("duplicate k2 was accepted")
+	}
+	if !dedup.Add("k4") {
+		t.Fatal("Add(k4) after full ring returned false")
+	}
+	if !dedup.Add("k1") {
+		t.Fatal("evicted k1 was still marked seen")
+	}
+	if dedup.Add("k3") {
+		t.Fatal("non-evicted k3 was dropped prematurely")
+	}
+}

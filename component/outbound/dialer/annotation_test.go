@@ -102,6 +102,16 @@ func TestNewAnnotation_Priority_Invalid(t *testing.T) {
 	if _, err := NewAnnotation([]*config_parser.Param{{Key: "priority", Val: "1; 2(abc, 200ms)"}}); err == nil {
 		t.Errorf("invalid conditional priority low should return an error")
 	}
+	for _, bad := range []string{
+		"1; 2(100ms)",
+		"1; garbage",
+		"1; 2(200ms, 100ms)",
+		"1 extra",
+	} {
+		if _, err := NewAnnotation([]*config_parser.Param{{Key: "priority", Val: bad}}); err == nil {
+			t.Errorf("malformed priority %q should return an error", bad)
+		}
+	}
 }
 
 func TestNewAnnotation_UnknownKey(t *testing.T) {

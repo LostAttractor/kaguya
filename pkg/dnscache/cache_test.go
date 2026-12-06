@@ -186,3 +186,29 @@ func TestTTLCalculationDoesNotChooseEDNSPolicy(t *testing.T) {
 		t.Fatalf("TTL calculation depends on option policy: %d", ttl)
 	}
 }
+
+func TestCacheGetForQueryPreservesUpstreamOPTPresence(t *testing.T) {
+	c := New(8, 8192)
+	now := time.Now()
+	q, rNoOPT := cacheMessages()
+	q.SetEdns0(1232, true)
+	k1 := Key{Namespace: "no-opt"}
+	if c.Put(k1, q.Question[0].Qtype, rNoOPT, now).IsZero() {
+		t.Fatal("Put(non-EDNS0 reply) failed")
+	}
+	got, _, ok := c.GetForQuery(k1, q, now)
+	if !ok || got.IsEdns0() != nil {
+		t.Fatalf("GetForQuery fabricated OPT for non-EDNS0 upstream: ok=%v opt=%v", ok, got.IsEdns0())
+	}
+
+	_, rWithOPT := cacheMessages()
+	rWithOPT.SetEdns0(4096, false)
+	k2 := Key{Namespace: "with-opt"}
+	if c.Put(k2, q.Question[0].Qtype, rWithOPT, now).IsZero() {
+		t.Fatal("Put(EDNS0 reply) failed")
+	}
+	got2, _, ok := c.GetForQuery(k2, q, now)
+	if !ok || got2.IsEdns0() == nil || got2.IsEdns0().UDPSize() != 1232 || !got2.IsEdns0().Do() {
+		t.Fatalf("GetForQuery did not replay OPT for EDNS0 upstream: ok=%v opt=%v", ok, got2.IsEdns0())
+	}
+}

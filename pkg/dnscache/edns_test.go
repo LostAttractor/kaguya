@@ -41,4 +41,9 @@ func TestReplayReplacesControlDataButPreservesRecords(t *testing.T) {
 	if len(r.Extra) != 1 || r.IsEdns0() != nil {
 		t.Fatal("ordinary additional record was removed or OPT survived")
 	}
+	q.SetEdns0(256, true)
+	Replay(r, q)
+	if opt := r.IsEdns0(); opt == nil || opt.UDPSize() != dns.MinMsgSize || !opt.Do() {
+		t.Fatalf("small UDPSize was not clamped to 512: %v", opt)
+	}
 }

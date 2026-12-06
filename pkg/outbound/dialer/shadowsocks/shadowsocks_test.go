@@ -179,3 +179,23 @@ func TestParseSSURLBase64Forms(t *testing.T) {
 		}
 	}
 }
+
+func TestSip003PathPrefixTLSAndExportPadding(t *testing.T) {
+	opts := ParseSip003Opts("tls;mode=websocket;host=cdn.example;path=ws")
+	if opts.Path != "/ws" || opts.Tls != "tls" || opts.Obfs != "websocket" || opts.Host != "cdn.example" {
+		t.Fatalf("ParseSip003Opts = %+v", opts)
+	}
+	s := Sip003{Name: "v2ray-plugin", Opts: opts}
+	if got := s.String(); !strings.Contains(got, ";tls;") && !strings.HasSuffix(got, ";tls") {
+		t.Fatalf("Sip003.String() omitted tls: %q", got)
+	}
+	ss := &Shadowsocks{Cipher: "aes-128-gcm", Password: "p", Server: "proxy.example", Port: 443, Plugin: s}
+	exported := ss.ExportToURL()
+	if strings.Contains(strings.SplitN(exported, "@", 2)[0], "=") {
+		t.Fatalf("ExportToURL left base64 padding in userinfo: %q", exported)
+	}
+	parsed, err := ParseSSURL(exported)
+	if err != nil || parsed.Plugin.Opts.Tls != "tls" || parsed.Plugin.Opts.Path != "/ws" {
+		t.Fatalf("round-trip failed: err=%v plugin=%+v", err, parsed.Plugin)
+	}
+}

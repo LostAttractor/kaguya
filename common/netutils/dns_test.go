@@ -132,7 +132,7 @@ func TestResolveNetipContextResponseCode(t *testing.T) {
 
 			ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 			defer cancel()
-			addrs, err := ResolveNetipContext(ctx, blockingDNSDialer{conn: client}, netip.MustParseAddrPort("127.0.0.1:53"), "example.com", dnsmessage.TypeA, "tcp")
+			addrs, err := ResolveNetipContext(ctx, blockingDNSDialer{conn: client}, netip.MustParseAddrPort("127.0.0.1:53"), "example.com", dnsmessage.TypeA, "tcp4")
 			if !slices.Equal(addrs, tt.wantAddrs) {
 				t.Errorf("addresses = %v, want %v", addrs, tt.wantAddrs)
 			}

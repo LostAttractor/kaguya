@@ -2871,3 +2871,13 @@ test("compileIPMatcher matches IPv4-mapped IPv6 CIDRs without matching IPv4 on :
   assert.equal(v6Default("2001:db8::1"), true);
   assert.equal(v6Default("192.0.2.5"), false);
 });
+
+test("parseQuickFilterToken handles -mitm, mitm:false, and rejects active:false", () => {
+  assert.deepEqual(parseQuickFilterToken("-mitm"), { exclude: { mitm_only: true } });
+  assert.deepEqual(parseQuickFilterToken("-mitm:true"), { exclude: { mitm_only: true } });
+  assert.deepEqual(parseQuickFilterToken("mitm:false"), { exclude: { mitm_only: true } });
+  assert.deepEqual(parseQuickFilterToken("mitm:true"), { mitm_only: true });
+  assert.deepEqual(parseQuickFilterToken("active:true"), { active_only: true });
+  assert.throws(() => parseQuickFilterToken("active:false"));
+  assert.throws(() => parseQuickFilterToken("-active:true"));
+});

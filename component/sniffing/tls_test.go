@@ -213,3 +213,54 @@ func TestSniffHTTPAuthority(t *testing.T) {
 		}
 	}
 }
+
+func TestNormalizeDomainIPv6AndExtensionlessTLS12(t *testing.T) {
+	for _, tc := range []struct {
+		in, want string
+	}{
+		{"[2001:0db8::1]:443", "2001:db8::1"},
+		{"[::ffff:192.0.2.1]:443", "192.0.2.1"},
+		{"[fe80::1%eth0]", ""},
+	} {
+		if got := NormalizeDomain(tc.in); got != tc.want {
+			t.Errorf("NormalizeDomain(%q) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+
+	// Minimal RFC 5246 TLS 1.2 ClientHello without any extensions section.
+	var body bytes.Buffer
+	body.Write([]byte{0x03, 0x03})     // legacy_version TLS 1.2
+	body.Write(make([]byte, 32))       // random
+	body.WriteByte(0)                  // session_id length = 0
+	body.Write([]byte{0x00, 0x02})     // cipher_suites length = 2
+	body.Write([]byte{0x00, 0x2f})     // TLS_RSA_WITH_AES_128_CBC_SHA
+	body.Write([]byte{0x01, 0x00})     // compression_methods: null
+	handshake := make([]byte, 4+body.Len())
+	handshake[0] = HandShakeType_Hello
+	handshake[1] = byte(body.Len() >> 16)
+	handshake[2] = byte(body.Len() >> 8)
+	handshake[3] = byte(body.Len())
+	copy(handshake[4:], body.Bytes())
+	record := make([]byte, 5+len(handshake))
+	record[0] = 0x16
+	record[1], record[2] = 0x03, 0x01
+	binary.BigEndian.PutUint16(record[3:5], uint16(len(handshake)))
+	copy(record[5:], handshake)
+
+	s := NewStreamSniffer(bytes.NewReader(record), time.Second)
+	defer s.Close()
+	domain, err := s.SniffTcp()
+	if !s.IsTLS() || domain != "" || !errors.Is(err, ErrNotFound) {
+		t.Fatalf("extensionless TLS 1.2: isTLS=%v domain=%q err=%v", s.IsTLS(), domain, err)
+	}
+
+	// Concurrent SniffHttp and Close must be race-free.
+	sHTTP := NewStreamSniffer(strings.NewReader("GET / HTTP/1.1\r\nHost: race.example\r\n\r\n"), time.Second)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		_, _ = sHTTP.SniffHttp()
+	}()
+	_ = sHTTP.Close()
+	<-done
+}

@@ -40,4 +40,10 @@ func TestSameControlConfigIgnoresObservability(t *testing.T) {
 	if !sameControlConfig(a, b) {
 		t.Fatal("observability-only changes require a new routing plane")
 	}
+	b.MITM.Inspect.Enabled = true
+	b.MITM.Inspect.CaptureBody = true
+	b.MITM.Inspect.MaxBodyBytes = 128 << 10
+	if !sameControlConfig(a, b) {
+		t.Fatal("mitm.inspect-only changes require a new routing plane")
+	}
 }

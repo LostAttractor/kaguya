@@ -279,3 +279,43 @@ func TestAuthorityTLSHandshake(t *testing.T) {
 		})
 	}
 }
+
+func TestLeafCacheRenewalMarginAndNotBefore(t *testing.T) {
+	a, _, _ := testAuthority(t)
+	first, err := a.serverCertificate(t.Context(), "renew.example")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Cached entry within validity and outside 5m renewal margin is reused.
+	second, err := a.serverCertificate(t.Context(), "renew.example")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first.Leaf.SerialNumber.Cmp(second.Leaf.SerialNumber) != 0 {
+		t.Fatal("fresh cached leaf was unexpectedly re-issued")
+	}
+
+	// Simulate leaf entering the 5-minute pre-expiry renewal window.
+	a.mu.Lock()
+	first.Leaf.NotAfter = time.Now().Add(2 * time.Minute)
+	a.mu.Unlock()
+	renewed, err := a.serverCertificate(t.Context(), "renew.example")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first.Leaf.SerialNumber.Cmp(renewed.Leaf.SerialNumber) == 0 {
+		t.Fatal("leaf within 5m renewal margin was not re-issued")
+	}
+
+	// Simulate backward host clock step putting NotBefore in the future.
+	a.mu.Lock()
+	renewed.Leaf.NotBefore = time.Now().Add(10 * time.Minute)
+	a.mu.Unlock()
+	afterStep, err := a.serverCertificate(t.Context(), "renew.example")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if renewed.Leaf.SerialNumber.Cmp(afterStep.Leaf.SerialNumber) == 0 {
+		t.Fatal("not-yet-valid leaf after backward clock step was not re-issued")
+	}
+}

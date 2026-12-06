@@ -53,3 +53,33 @@ func TestUnpackAndValidate(t *testing.T) {
 		t.Fatalf("question was not restored: %+v", neg.Question)
 	}
 }
+
+func TestUnpackCompressionPointerValidation(t *testing.T) {
+	// 12-byte header (QDCOUNT=1) + question name with pointer into header (offset 0x0004 < 12) + QTYPE/QCLASS.
+	headerPtr := []byte{
+		0x12, 0x34, 0x01, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+		0xc0, 0x04, 0x00, 0x01, 0x00, 0x01,
+	}
+	var msg dns.Msg
+	if err := UnpackMessage(headerPtr, &msg); !errors.Is(err, ErrBadDnsResponse) {
+		t.Fatalf("header compression pointer (<12) = %v, want ErrBadDnsResponse", err)
+	}
+
+	// Forward pointer (offset 0x0010 >= current offset 12).
+	forwardPtr := []byte{
+		0x12, 0x34, 0x01, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+		0xc0, 0x10, 0x00, 0x01, 0x00, 0x01,
+	}
+	if err := UnpackMessage(forwardPtr, &msg); !errors.Is(err, ErrBadDnsResponse) {
+		t.Fatalf("forward compression pointer = %v, want ErrBadDnsResponse", err)
+	}
+
+	// Reserved label type bits 0x40 / 0x80.
+	badLabel := []byte{
+		0x12, 0x34, 0x01, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+		0x40, 0x00, 0x00, 0x01, 0x00, 0x01,
+	}
+	if err := UnpackMessage(badLabel, &msg); !errors.Is(err, ErrBadDnsResponse) {
+		t.Fatalf("invalid label bits = %v, want ErrBadDnsResponse", err)
+	}
+}
