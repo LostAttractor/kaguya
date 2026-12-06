@@ -54,7 +54,9 @@ type DomainRegistry struct {
 	domainCapacity
 	mu            sync.Mutex
 	byName        map[string]*domainRecord
+	namePeak      int
 	byIP          map[netip.Addr]*ipRecord
+	ipPeak        int
 	pairs         int
 	ipv4          int
 	kernel        domainProjection
@@ -171,6 +173,7 @@ func (g *DomainRegistry) observeDNS(observations []domainObservation, at time.Ti
 			if r == nil {
 				r = &domainRecord{name: observation.name, bitmap: slices.Clone(bitmap), addresses: make(map[netip.Addr]*domainPair)}
 				g.byName[observation.name] = r
+				g.namePeak = max(g.namePeak, len(g.byName))
 				g.memoryUsed += domainNameMemory(r.name, r.bitmap)
 			}
 			pair := &domainPair{retainUntil: deadline, lastSeen: at}
@@ -224,6 +227,7 @@ func (g *DomainRegistry) indexIPPair(r *domainRecord, ip netip.Addr, pair *domai
 	if s == nil {
 		s = new(ipRecord)
 		g.byIP[ip] = s
+		g.ipPeak = max(g.ipPeak, len(g.byIP))
 		g.memoryUsed += domainIPMemory
 		if ip.Is4() {
 			g.ipv4++
@@ -432,6 +436,11 @@ func (g *DomainRegistry) gc(now time.Time) map[netip.Addr]struct{} {
 		if s := g.byIP[ip]; s != nil && cap(s.pairs) > 8 && len(s.pairs) <= cap(s.pairs)/4 {
 			s.pairs = slices.Clone(s.pairs)
 		}
+	}
+	g.byName = trimDomainIndex(g.byName, &g.namePeak)
+	g.byIP = trimDomainIndex(g.byIP, &g.ipPeak)
+	if cap(g.due) > 64 && len(g.due) <= cap(g.due)/4 {
+		g.due = slices.Clone(g.due)
 	}
 	return changed
 }

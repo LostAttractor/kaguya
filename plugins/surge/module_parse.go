@@ -317,7 +317,8 @@ func parseScriptParameters(source string) (map[string]string, error) {
 		if !closed {
 			return nil, fmt.Errorf("unterminated quoted script parameter %q", key)
 		}
-		value := strings.TrimSpace(rest[:end])
+		trimmed := strings.TrimSpace(rest[:end])
+		value := trimmed
 		if quoted {
 			if len(value) < 2 || value[len(value)-1] != value[0] {
 				return nil, fmt.Errorf("invalid quoted script parameter %q", key)
@@ -325,7 +326,7 @@ func parseScriptParameters(source string) (map[string]string, error) {
 			value = value[1 : len(value)-1]
 			// Standard escaped strings are also accepted. The raw nested-quote JSON
 			// form remains unchanged when it is not a valid quoted Go/JSON string.
-			if unquoted, err := strconv.Unquote(rest[:end]); err == nil {
+			if unquoted, err := strconv.Unquote(trimmed); err == nil {
 				value = unquoted
 			}
 		}

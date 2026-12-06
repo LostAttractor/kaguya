@@ -16,7 +16,7 @@ import (
 func (h *Host) track(conn io.Closer) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if h.forceContext.Err() != nil {
+	if h.closed || h.forceContext.Err() != nil {
 		return net.ErrClosed
 	}
 	h.connections[conn] = func(context.Context) error { return conn.Close() }

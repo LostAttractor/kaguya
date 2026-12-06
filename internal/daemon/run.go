@@ -236,7 +236,7 @@ func Run(conf *config.Config, geoDirs []string, definitions map[string]plugin.De
 	}
 	if err := app.publishPlane(candidate, false); err != nil {
 		local.Close()
-		return errors.Join(err, datapath.Close(), candidate.plane.Close())
+		return err
 	}
 	app.localAPI, app.inputs = local, inputs
 	plane, management := app.plane, app.managementAPI

@@ -40,6 +40,7 @@ type httpUploadBody struct {
 	mu          sync.Mutex
 	conn        context.Context
 	stop        func() bool
+	closed      bool
 	requestBody *http1RequestBody
 	done        chan struct{}
 	closeOnce   sync.Once
@@ -48,7 +49,7 @@ type httpUploadBody struct {
 func (b *httpUploadBody) Read(p []byte) (int, error) {
 	b.mu.Lock()
 	conn := b.conn
-	if b.stop == nil && conn != nil {
+	if !b.closed && b.stop == nil && conn != nil {
 		b.stop = context.AfterFunc(conn, func() { _ = b.Close() })
 	}
 	b.mu.Unlock()
@@ -67,10 +68,13 @@ func (b *httpUploadBody) Close() error {
 	// Release the writer before the underlying Close can wait for its Read.
 	b.closeOnce.Do(func() { close(b.done) })
 	b.mu.Lock()
-	if b.stop != nil {
-		b.stop()
-	}
+	b.closed = true
+	stop := b.stop
+	b.stop = nil
 	b.mu.Unlock()
+	if stop != nil {
+		stop()
+	}
 	return b.ReadCloser.Close()
 }
 
