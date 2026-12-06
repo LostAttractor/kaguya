@@ -49,28 +49,33 @@ observability {
 # 启动交互式终端流量面板（支持 L4 流、L7 报文、DNS 与多维排行切换）：
 sudo kaguya observe ui
 
-# 使用 Kaguya 规则表达式或维度参数实时追踪连接：
+# 使用 Kaguya 规则表达式、插件筛选或维度参数实时追踪连接、DNS 与七层报文：
 sudo kaguya observe flows -f -e 'domain(suffix: github.com) && l4proto(tcp)'
-sudo kaguya observe dns -f --qname example.com
-sudo kaguya observe l7 -f --host api.example.com --mutated
+sudo kaguya observe dns -f --qname example.com --plugin dns-router --mutated
+sudo kaguya observe l7 -f --host api.example.com --plugin surge --mutated
 
 # 导出连接记录或七层抓包（支持 JSONL / CSV / HAR）：
 sudo kaguya observe export flows --format csv -o flows.csv
 sudo kaguya observe export l7 --format har --include-bodies -o capture.har
 ```
 
-在 Web 面板中打开 **Observe**（`#observe/topology` 查看实时拓扑与流日志，`#observe/traffic` 查看多维统计与 2D/3D 全球流量地球仪）；搜索栏同时支持结构化标签（如 `outbound:proxy`、`-country:CN`）和完整 Kaguya 匹配表达式。
+在 Web 面板中打开 **Observe**（`#observe/topology` 查看实时拓扑与流日志，`#observe/traffic` 查看多维统计与 2D/3D 全球流量地球仪）；流搜索栏支持结构化标签（如 `outbound:proxy`、`-country:CN`）和完整 Kaguya 匹配表达式，L7 与 DNS 子筛选栏则提供独立的 Plugin 输入框与 Mutated 开关（在交互式终端 `observe ui` 中，快捷搜索同样支持 `plugin:surge` 与 `mutated` 标签）。
+
+七层报文（`L7PluginStep`）与 DNS 记录（`DNSPluginStep`、`plugin_mutated`）均会携带插件通过 `TraceRecorder` 记录的结构化执行步骤（命中规则 `rule`、原因 `reason`、结果 `outcome`、自动脱敏的有界属性 `attributes` 及带相对耗时的事件 `events`），即使未开启正文抓包也会保留。
 
 ## 动态七层抓包（`observe inspect`）
 
-无需改动配置文件，在运行期按域名按需开启 HTTPS/HTTP/2/HTTP/3 报文头与正文捕获（前提是已开启 `mitm.enabled: true` 且目标设备已信任根 CA）：
+无需改动配置文件，在运行期按域名或直接按指定插件声明的 HTTP 作用域按需开启 HTTPS/HTTP/2/HTTP/3 报文头与正文捕获（前提是已开启 `mitm.enabled: true` 且目标设备已信任根 CA）：
 
 ```sh
 sudo kaguya observe inspect enable --host '*.example.com' --capture-body --max-body-bytes 65536
+sudo kaguya observe inspect enable --plugin surge --capture-body
 sudo kaguya observe inspect status
 sudo kaguya observe inspect show <EXCHANGE-ID> --body
 sudo kaguya observe inspect disable
 ```
+
+用实例 ID 选择插件，每个实例按自身声明的 HTTP 域名、端口和排除规则匹配。单独使用 `--plugin` 或 `--host` 会替换原抓包目标，同时指定两者则捕获命中任一范围的流量。用 `--add-host` 可追加域名。Web 抓包面板会显示所选插件，重置会同时清除手动规则和插件选择。
 
 默认自动脱敏 `Authorization`、`Cookie`、`Set-Cookie`、`Proxy-Authorization` 与 `X-Api-Key` 等敏感请求头（除非显式传入 `--no-redact-headers`）。
 

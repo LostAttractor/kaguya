@@ -49,28 +49,33 @@ observability {
 # Interactive terminal UI (flows, L7 exchanges, DNS, stats):
 sudo kaguya observe ui
 
-# Stream live flows matching a Kaguya predicate or structured filter:
+# Stream live flows, DNS queries, or L7 exchanges with plugin attribution filters:
 sudo kaguya observe flows -f -e 'domain(suffix: github.com) && l4proto(tcp)'
-sudo kaguya observe dns -f --qname example.com
-sudo kaguya observe l7 -f --host api.example.com --mutated
+sudo kaguya observe dns -f --qname example.com --plugin dns-router --mutated
+sudo kaguya observe l7 -f --host api.example.com --plugin surge --mutated
 
 # Export captured flows or HTTP exchanges (JSONL / CSV / HAR):
 sudo kaguya observe export flows --format csv -o flows.csv
 sudo kaguya observe export l7 --format har --include-bodies -o capture.har
 ```
 
-In the Web UI, open **Observe** (`#observe/topology` for Live Topology & Traffic Log, `#observe/traffic` for Traffic Rankings & 2D/3D World Globe). Filter inputs accept both structured tokens (`outbound:proxy`, `-country:CN`) and Kaguya rule predicates (`domain(suffix:example.com) && dport(443)`).
+In the Web UI, open **Observe** (`#observe/topology` for Live Topology & Traffic Log, `#observe/traffic` for Traffic Rankings & 2D/3D World Globe). Flow filter inputs accept structured tokens (`outbound:proxy`, `-country:CN`) and Kaguya rule predicates (`domain(suffix:example.com) && dport(443)`), while the L7 and DNS sub-filter strips provide dedicated Plugin inputs and Mutated toggles (in the interactive TUI `observe ui`, quick-filter search also accepts `plugin:surge` and `mutated` tokens).
+
+Both L7 exchanges (`L7PluginStep`) and DNS records (`DNSPluginStep`, `plugin_mutated`) carry structured per-plugin trace steps recorded through `TraceRecorder` (`rule`, `reason`, `outcome`, bounded auto-redacted `attributes`, and timed `events`), preserved even when body capture is off.
 
 ## Dynamic L7 Inspection (`observe inspect`)
 
-Inspect encrypted HTTPS/HTTP/2/HTTP/3 headers and bodies for specific hosts on demand without editing `config.kaguya` (requires `mitm.enabled: true` and client CA trust):
+Inspect encrypted HTTPS/HTTP/2/HTTP/3 headers and bodies for specific hosts — or directly for a plugin's declared HTTP scope patterns — on demand without editing `config.kaguya` (requires `mitm.enabled: true` and client CA trust):
 
 ```sh
 sudo kaguya observe inspect enable --host '*.example.com' --capture-body --max-body-bytes 65536
+sudo kaguya observe inspect enable --plugin surge --capture-body
 sudo kaguya observe inspect status
 sudo kaguya observe inspect show <EXCHANGE-ID> --body
 sudo kaguya observe inspect disable
 ```
+
+Select a plugin by instance ID. Each selected instance keeps its own HTTP host, port and exclusion rules. Using `--plugin` or `--host` alone replaces the previous targets. Give both flags to capture traffic matching either selection. Use `--add-host` to extend the current host list. The Web capture panel lists selected plugins and clears both selections on Reset.
 
 Sensitive headers (`Authorization`, `Cookie`, `Set-Cookie`, `Proxy-Authorization`, `X-Api-Key`) are redacted by default unless `--no-redact-headers` is set explicitly.
 

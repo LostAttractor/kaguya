@@ -68,5 +68,6 @@ plugins {
 
 ## Inspecting Plugins & Authoring Custom Go Plugins
 
-- Check compiled and active plugin instances via `kaguya plugins status -v` (or `kaguya-client plugins status -v`) and static request matching via `kaguya explain plugins https://example.com/path --resolve`.
-- To write and compile custom Go HTTP/gRPC/DNS plugins, see [`component/plugin/README.md`](../../../component/plugin/README.md) and [External Plugins](../user-guide/build-by-yourself.md#external-plugins).
+- Check compiled and active plugin instances via `kaguya plugins status -v` (or `kaguya-client plugins status -v`), which reports declared capabilities, health and worker state, automatic invocation/operation stats, declared scopes, and plugin-specific details.
+- Verify static request matching with `kaguya explain plugins https://example.com/path --resolve`, or capture live traffic for a plugin's declared HTTP hosts with `kaguya observe inspect enable --plugin <id>` (see [Moon Observability](./observability.md)).
+- To write, test (`component/plugin/plugintest`), and compile custom Go HTTP/gRPC/DNS plugins, see [`component/plugin/README.md`](../../../component/plugin/README.md) and [External Plugins](../user-guide/build-by-yourself.md#external-plugins).

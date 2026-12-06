@@ -39,7 +39,17 @@ scrape_configs:
 
 ## 插件指标（`kaguya_plugin_*`）
 
-所有插件指标统一携带 `plugin_type` 与 `plugin_instance` 标签，并自动注册 `kaguya_plugin_instance_start_time_seconds`：
+所有插件指标统一携带 `plugin_type` 与 `plugin_instance` 标签。宿主会自动为每个运行中的插件实例导出以下统一指标（与 `kaguya plugins status` 共享同一套底层计数器）：
+
+| 指标名称 | 类型 | 说明 |
+| --- | --- | --- |
+| `kaguya_plugin_instance_start_time_seconds` | Gauge | 插件实例构建时的 Unix 时间戳 |
+| `kaguya_plugin_invocations_total` | Counter | 按 `stage`（`http`、`dns`、`dns_cache`、`dns_observer`、`dns_resolver`、`action`）与 `outcome` 统计的调用总数 |
+| `kaguya_plugin_duration_seconds` | Histogram | 按 `stage` 统计的插件执行耗时分布 |
+| `kaguya_plugin_worker_up` | Gauge | 实例后台工作协程运行状态（`1` 运行中，`0` 未运行或异常退出） |
+| `kaguya_plugin_operations_total` | Counter | 插件通过 `OutcomeRecorder` 上报的业务操作结果计数（`operation`、`outcome`） |
+
+官方插件额外导出的业务指标：
 
 - **`dns-cache`**：`kaguya_plugin_dns_cache_lookups_total{result}`、`..._entries`、`..._capacity_entries`、`..._memory_bytes`、`..._memory_limit_bytes`、`..._evictions_total{reason}`——详见 [`plugins/dns-cache/README.md`](../../../plugins/dns-cache/README.md#prometheus-metrics)。
 - **`dns-router`**：`kaguya_plugin_dns_router_requests_total`、`..._request_duration_seconds`、`..._upstream_attempts_total`、`..._upstream_attempt_duration_seconds`、`..._policy_decisions_total`、`..._family_suppressions_total`——详见 [`plugins/dns-router/README.md`](../../../plugins/dns-router/README.md#prometheus-metrics)。

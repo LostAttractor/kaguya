@@ -68,5 +68,6 @@ plugins {
 
 ## 状态查看与自定义 Go 插件开发
 
-- 使用 `kaguya plugins status -v` 查看所有实例状态，使用 `kaguya explain plugins https://example.com/path --resolve` 静态验证请求命中的插件步骤。
-- 编写自定义 Go HTTP/gRPC/DNS 插件的完整接口契约与示例见 [`component/plugin/README.md`](../../../component/plugin/README.md) 及 [编译外部插件](../user-guide/build-by-yourself.md#external-plugins)。
+- 使用 `kaguya plugins status -v`（或 `kaguya-client plugins status -v`）查看所有实例的声明能力、健康状态、后台工作协程状态、自动调用与业务操作统计、作用域及插件详情。
+- 使用 `kaguya explain plugins https://example.com/path --resolve` 静态验证请求命中的插件步骤，或用 `kaguya observe inspect enable --plugin <id>` 直接按插件声明的 HTTP 作用域开启实时抓包（详见 [Moon 可观测性](./observability.md)）。
+- 编写、单元测试（`component/plugin/plugintest`）并编译自定义 Go HTTP/gRPC/DNS 插件的完整接口契约与示例见 [`component/plugin/README.md`](../../../component/plugin/README.md) 及 [编译外部插件](../user-guide/build-by-yourself.md#external-plugins)。

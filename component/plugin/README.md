@@ -12,13 +12,13 @@ func Configure(spec plugin.Spec) (plugin.Configured, error) {
     if err != nil {
         return plugin.Configured{}, err
     }
-    return plugin.Configured{
+    return plugin.Static(plugin.StaticOptions{
         Config: conf,
         Plan:   buildPlan(conf),
-        Build: func(ctx context.Context, services plugin.RuntimeServices) (plugin.Plugin, error) {
+        Build: func(ctx context.Context, services plugin.RuntimeServices) (*plugin.Instance, error) {
             return newInstance(ctx, conf, services)
         },
-    }, nil
+    }), nil
 }
 ```
 
@@ -28,12 +28,13 @@ The plugin contract is split into small, dependency-light leaf packages enforced
 
 | Package | Responsibility | Allowed `kaguya` imports |
 | --- | --- | --- |
-| `component/plugin` | Lifecycle, settings decoding, HTTP/DNS/action/diagnostic contracts, and typed host services | `api`, `client/plugincli`, `pkg/config_parser`, `pkg/dnswire`, `pkg/membuffer` |
+| `component/plugin` | Lifecycle, explicit `*Instance` capabilities, settings decoding, HTTP/DNS/action/diagnostic/observability contracts, and typed host services | `api`, `client/plugincli`, `pkg/config_parser`, `pkg/dnswire`, `pkg/membuffer` |
 | `component/plugin/codec` | Opt-in memory-budgeted HTTP and gRPC frame codecs | `common/fileio`, `pkg/membuffer` |
+| `component/plugin/plugintest` | Daemon-free unit-testing harness (memory storage, budgeted exchanges, trace capture) | `component/plugin`, `pkg/membuffer` |
 | `client/plugincli` | Daemon-free CLI registration, status decoding, and action helpers shared by `kaguya` and `kaguya-client` | `api`, `client/progress`, `pkg/clitable`, `pkg/terminaltext` |
 | `pkg/dnswire` | Strict DNS wire sizing, unpacking, and response correlation | None (stdlib + `github.com/miekg/dns` only) |
 
-Host packages depend only on `component/plugin` (never on concrete plugins), and `plugins/` packages may not import `internal/daemon` or `internal/compiledplugins`. Standalone CLI packages (`client/`, `api/`) must not import `component/` (verified by `make client-test`).
+Host packages depend only on `component/plugin` (never on concrete plugins), and `plugins/` packages may not import `internal/daemon`, `internal/compiledplugins`, or `internal/pluginctx`. Standalone CLI packages (`client/`, `api/`) must not import `component/` (verified by `make client-test`).
 
 ## Decoding settings and registration
 
@@ -46,7 +47,7 @@ Host packages depend only on `component/plugin` (never on concrete plugins), and
   - `DecodeSettingsFields` accepts scalar pointers, nested section callbacks (`func(*config_parser.Section) error`), repeatable section callbacks (`RepeatSection`), parameter callbacks (`func(*config_parser.Param) error`), `*[]string` list sections, and a `"_"` `*[]*config_parser.RoutingRule` entry. Set defaults before calling `DecodeSettingsFields`.
   - `DecodeStringList` parses a section of optionally keyed strings.
   - All decoders reject duplicate keys (except `RepeatSection`) and unknown keys. Never include raw configuration values (which may contain credentials) in decoder or validation errors.
-- **Identifiers & registration**: `ValidID` validates instance identifiers (`[a-zA-Z0-9_][a-zA-Z0-9_-]*`, safe single path component). `ValidType` validates compiled type names (`[a-z][a-z0-9_-]*`, excluding `IsReservedCommandName`: `status` and `help`). Copy [plugins.cfg.example](../../plugins.cfg.example) to a local `plugins.cfg` (uncommenting optional first-party entries or adding `type:Go/import/path`), then run `make`. Local `plugins.cfg` and `internal/compiledplugins/plugins_generated.go` are ignored by Git. See the [build guide](../../docs/en/user-guide/build-by-yourself.md#external-plugins) for external module workspaces.
+- **Identifiers & registration**: `ValidID` validates instance identifiers (`[a-zA-Z0-9_][a-zA-Z0-9_-]*`, safe single path component, rejecting reserved internal IDs `state`, `mitm-test`, and `kaguya-mitm-test`; `ValidInternalID` permits internal host-adopted IDs). `ValidType` validates compiled type names (`[a-z][a-z0-9_-]*`, excluding `IsReservedCommandName`: `status` and `help`). Copy [plugins.cfg.example](../../plugins.cfg.example) to a local `plugins.cfg` (uncommenting optional first-party entries or adding `type:Go/import/path`), then run `make`. Local `plugins.cfg` and `internal/compiledplugins/plugins_generated.go` are ignored by Git. See the [build guide](../../docs/en/user-guide/build-by-yourself.md#external-plugins) for external module workspaces.
 
 ## Configuration, preflight, and preparation
 
@@ -54,34 +55,48 @@ Host packages depend only on `component/plugin` (never on concrete plugins), and
 
 `Configured.Preflight(ctx)` optionally probes local runtime dependencies with a cancelable context. It runs after validating all enabled instances and before kernel setup or resource downloads (on reload, before refreshing resources; suspension reuses the active runtime). Probes must release all temporary resources and leave persistent state untouched.
 
-### Static vs. resource-loading plugins
+### Static vs. resource-loading plugins and `*plugin.Instance`
 
-`type Plugin any` carries no mandatory methods; optional capabilities (`HTTPPlugin`, `DNSPlugin`, `DNSUpstreamCache`, `DNSObserver`, `DNSResolver`, `DNSAddressPolicy`, `Worker`, `Reporter`, `ActionHandler`, `HTTPExplainer`, `DNSExplainer`, `DNSCacheExplainer`, `io.Closer`) are discovered by interface assertion.
+Every `Build` returns an explicit `*plugin.Instance` capability struct (unused fields remain `nil`):
 
-Every `Configured` value must select **exactly one** mode so the host knows the full static `Plan` before constructing any live instance or VM:
+| Field | Role |
+| --- | --- |
+| `HTTP` / `BindHTTP` | `HTTPMiddleware` or per-authority `func(Flow) HTTPMiddleware` (mutually exclusive; prefer `HTTP` unless pre-binding per authority avoids per-request rule scans) |
+| `DNS`, `DNSCache`, `DNSObserver`, `DNSResolver`, `DNSAddressPolicy` | DNS middleware, raw upstream cache, final-response observer, cross-plugin explicit resolver, and proxied-dial address policy |
+| `Worker` | `func(context.Context) error` background worker started once after activation |
+| `Actions` | `ActionHandler` (`func(context.Context, ActionRequest) (ActionResult, error)`) for admin RPCs |
+| `Report` / `Health` | `func() any` JSON status details; `func() HealthStatus` (`HealthHealthy` / `HealthDegraded` / `HealthFailed`) |
+| `ExplainHTTP` / `ExplainDNS` / `ExplainDNSCache` | Pure, no-I/O diagnostic callbacks |
+| `Metrics` | Optional `prometheus.Collector` auto-registered on the instance's prefixed registry |
+| `Close` | `func() error` cleanup hook called after worker exit and protocol-host drain |
+| `State` | Optional plugin-private handle (retrieved with `plugin.InstanceState[T](inst)` in `Prepared.Commit`; never inspected by the host) |
 
-| Mode | Required fields | Forbidden fields | When to use |
-| --- | --- | --- | --- |
-| **Static** | `Build` (plus optional `Plan`) | `Prepare` must be `nil` | Plugins whose `Plan` depends only on parsed config (no remote/external resource loading) |
-| **Resource-loading** | `Prepare` | `Build` must be `nil` and `Plan.IsZero()` must be `true` | Plugins that load external inputs (modules, scripts, geodata) in `Prepare` and return `Prepared{Key, Plan, Build, Commit}` |
+`Instance.Capabilities()` returns the sorted canonical list of enabled capability names, and `Instance.Validate(plan)` enforces consistency at build time (e.g., non-empty `Plan.HTTP` requires `HTTP` or `BindHTTP`; non-empty `Plan.DNS` requires at least one DNS capability).
 
-Common `Configured` and `Prepared` fields:
+Construct `Configured` with one of two explicit mode constructors so the host knows the full static `Plan` before constructing any live instance or VM:
+
+| Constructor | Options | When to use |
+| --- | --- | --- |
+| `plugin.Static(StaticOptions{...})` | `Config`, `Equal`, `Preflight`, `Plan`, `Build` (`BuildFunc`) | Plugins whose `Plan` depends only on parsed config (no external resource loading) |
+| `plugin.WithResources(ResourceOptions{...})` | `Config`, `Equal`, `Preflight`, `Prepare` (`PrepareFunc`) | Plugins that load external inputs (modules, scripts, geodata) in `Prepare` and return `Prepared{Key, Plan, Build, Commit}` |
+
+Common options and `Prepared` fields:
 
 | Field | Contract |
 | --- | --- |
-| `Configured.Config` | Parsed, defaulted immutable config value compared across reloads for instance reuse (if both `Config` and `Equal` are `nil`, the host compares `Spec.Config`). |
-| `Configured.Equal` | Optional `func(other any) bool` comparing against the previous generation's `Config`; defaults to `reflect.DeepEqual`. |
+| `Config` | Parsed, defaulted immutable config value compared across reloads for instance reuse (if both `Config` and `Equal` are `nil`, the host compares `Spec.Config`). |
+| `Equal` | Optional `func(other any) bool` comparing against the previous generation's `Config`; defaults to `reflect.DeepEqual`. |
 | `Prepared.Key` | Identity of all validated external contents affecting the instance or `Plan`, including dependencies. |
 | `Prepared.Plan` | Complete immutable `Plan` declaring all static host effects before `Build` runs. |
-| `Prepared.Build` | `func(ctx context.Context, services RuntimeServices) (Plugin, error)` capturing prepared data in its closure (no type assertions from untyped `any`). |
-| `Prepared.Commit` | Optional `func(target Plugin)` invoked after the candidate is accepted — including when `Key` is unchanged and `target` is reused — to publish candidate-local metadata (such as refresh timestamps). Must be concurrency-safe with requests/reports and perform no I/O. |
+| `Prepared.Build` | `func(ctx context.Context, services RuntimeServices) (*Instance, error)` capturing prepared data in its closure. |
+| `Prepared.Commit` | Optional `func(target *Instance) error` invoked after the candidate is accepted — including when `Key` is unchanged and `target` is reused — to publish candidate-local metadata (such as refresh timestamps, reading plugin state via `plugin.InstanceState[T](target)`). Must be concurrency-safe with requests/reports and perform no I/O. |
 
 `Prepare` receives `ResourceServices` (`BaseDir`, `ResourceCacheDir`, `Logger`, `HTTPClient`). It must not start workers, retain closable handles or the preparation context after returning, or publish storage/metrics changes. Release temporary helpers on error. Refresh errors reject the candidate unless a complete validated cache fallback exists.
 
 ### Two-phase build pipeline
 
-1. **Prepare**: `Configuration.LoadResources(ctx, ResourceServices)` runs `Configured.Prepare` concurrently for resource-loading plugins and wraps static plugins directly, producing immutable process-local `*pluginhost.PreparedResources` (holding neither context nor services). `PreparedResources.Plan()` merges declarations in order without live instances. `mitm.PreparePlan(options, plans...)` validates hosts and applies `DisableHTTP` filtering independently of instance creation (filtering HTTP keeps DNS declarations; include diagnostic plans explicitly).
-2. **Build**: Call `PreparedResources.BuildInstances(liveCtx, RuntimeServices, previous)` or `mitm.Build(liveCtx, prepared, options, services, previousHost)` only when runtime construction is permitted. Equal `(type, ID, config, Key, host services)` reuses the existing instance; only replacements invoke `Build` (in declaration order) with the caller's live context and formal scoped `Logger`, `DataDir`, `Storage`, `Metrics`, and `SharedStates`. `Build` must return a non-nil `Plugin` and clean up partial resources on error. `Configuration.Prepare` and `mitm.Load` combine both phases. Candidate metadata publishes via `PreparedInstance.CommitResources()` (calling `Prepared.Commit`) only after acceptance (including reused instances); the daemon owns worker activation and cleanup.
+1. **Prepare**: `Configuration.LoadResources(ctx, ResourceServices)` runs `Prepare` concurrently for resource-loading plugins and wraps static plugins directly, producing immutable process-local `*pluginhost.PreparedResources` (holding neither context nor services). `PreparedResources.Plan()` merges declarations in order without live instances. `mitm.PreparePlan(options, plans...)` validates hosts and applies `DisableHTTP` filtering independently of instance creation (filtering HTTP keeps DNS declarations; include diagnostic plans explicitly).
+2. **Build**: Call `PreparedResources.BuildInstances(liveCtx, RuntimeServices, previous)` or `mitm.Build(liveCtx, prepared, options, services, previousHost)` only when runtime construction is permitted. Equal `(type, ID, config, Key, host services)` reuses the existing instance (including `TLSKeyLog` changes in the reuse check); only replacements invoke `Build` (in declaration order) with the caller's live context and formal scoped `Logger`, `DataDir`, `Storage` (preserving any caller-injected store), `Metrics`, `Outcomes`, `TLSKeyLog`, and `SharedStates`. `Build` must return a valid `*Instance` passing `Validate(plan)` and clean up partial resources on error. `Configuration.Prepare` and `mitm.Load` combine both phases. Candidate metadata publishes via `PreparedInstance.CommitResources()` (calling `Prepared.Commit`) only after acceptance (including reused instances); the daemon owns worker activation and cleanup.
 
 ### Process replacement input recording
 
@@ -93,30 +108,37 @@ During process replacement, the target ELF runs `Configure`, `Preflight`, and `L
 
 ## DNS contract
 
-`DNSPlugin` adds `WrapDNS(DNSHandler) DNSHandler`. A DNS-only plugin contributes `Plan.DNS` and needs no HTTP scope, CA, or client MITM switch. Captured TCP/UDP port-53 flows enter the DNS chain; DNS scopes never expand HTTP capture. See [DNS configuration](../../docs/en/configuration/dns.md) for persistence, ordering, and first-party DNS plugins.
+Set `Instance.DNS` (`DNSMiddleware`) to intercept DNS queries:
+
+```go
+type DNSHandler func(context.Context, *DNSExchange) (*DNSResponse, error)
+type DNSMiddleware func(context.Context, *DNSExchange, DNSHandler) (*DNSResponse, error)
+```
+
+A DNS-only plugin contributes `Plan.DNS` and needs no HTTP scope, CA, or client MITM switch. Captured TCP/UDP port-53 flows enter the DNS chain; DNS scopes never expand HTTP capture. See [DNS configuration](../../docs/en/configuration/dns.md) for persistence, ordering, and first-party DNS plugins.
 
 ### Request, exchange, and packet immutability
 
-- **`DNSRequest` & `DNSExchange`**: `DNSRequest` carries `DNSPacket`, transport, source, raw ingress `SourceMAC`, host-confirmed `SourceOrigin` (`SourceLocal`, `SourceLAN`, or zero-value `SourceUnknown`), original/effective destination, interface, plugin `Chain`, `Egress`, and `Upstream`. Always verify `SourceMAC` via `RuntimeServices.Devices.Identify` before using device-scoped state. `DNSExchange` embeds `DNSRequest` and adds invocation-scoped `DialContext`, `ListenPacket`, `Client`, and encapsulated host hooks constructed via `NewDNSExchange(req, DNSExchangeOptions{...})` (hosts update chain/resolver/cache hooks via `WithHostHooks`). Call `Copy()` to isolate query/routing mutations while preserving `SourceOrigin`, `Chain`, and services; call `Resolve(ctx, servers)` / `HasResolver()` for cross-plugin explicit-server delegation, and `ValidateResponse(resp, allowEmptyQuestion)` to correlate replies without copying immutable packets.
+- **`DNSRequest` & `DNSExchange`**: `DNSRequest` carries `DNSPacket`, transport, source, raw ingress `SourceMAC`, host-confirmed `SourceOrigin` (`SourceLocal`, `SourceLAN`, or zero-value `SourceUnknown`), original/effective destination, interface, plugin `Chain`, `Egress`, and `Upstream`. Always verify `SourceMAC` via `RuntimeServices.Devices.Identify` before using device-scoped state. `DNSExchange` embeds `DNSRequest` and adds invocation-scoped `DialContext`, `ListenPacket`, `Client`, `ClientID()` (MAC → source IP fallback), `Logger()` (pre-bound with `plugin_instance`), `Trace()` / `Tracing()` (`*TraceRecorder`), and encapsulated host hooks constructed via `NewDNSExchange(req, DNSExchangeOptions{...})` (hosts update hooks and per-step logger/trace via `WithHostHooks` and `WithStep`). Call `Copy()` to isolate query/routing mutations while preserving `SourceOrigin`, `Chain`, and services; call `Resolve(ctx, servers)` / `HasResolver()` for cross-plugin explicit-server delegation, and `ValidateResponse(resp, allowEmptyQuestion)` to correlate replies without copying immutable packets.
 - **Plugin `Chain`**: Ordered plugin instances assigned by the host (never contains client IP/port). Unchanged chains keep the same identity across reload; reordering or replacing instances creates a new one. Plugin-derived caches (such as Surge script caches) isolate by `Chain`; preserve it in derived queries.
 - **`DNSPacket` & `pkg/dnswire`**: `DNSPacket` is immutable and safe to share across copies. `DNSWire(bytes)` copies exact received bytes and parses via `dnswire.UnpackMessage` (malformed/opaque packets remain forwardable with no parsed message); `DNSMessage(msg)` copies a local message. Call `MessageCopy()` to edit (returns `nil` if strict decoding fails), then publish edits by assigning `exchange.DNSPacket = plugin.DNSMessage(m)`. `Wire()` returns read-only bytes or an encoding error; `IsWire()` detects exact wire packets; `DNSPacket.ValidateResponse(resp, allowEmptyQuestion)` delegates to `pkg/dnswire`. The core compresses unsigned local replies and truncates to the client's UDP limit as needed, while preserving compression and avoiding post-sign truncation for TSIG/SIG(0) replies (use `DNSWire` to preserve received signed packets verbatim).
 
 ### Upstream routing, caching, and diagnostics
 
 - **Single candidate (`exchange.ExchangeUpstream(ctx, upstream, transport)`)**: Called by resolver transports after request policy and before response policy. Pass concrete network, address, trusted hostname, and resolver identity in `Endpoint` (`dns://host:port` for plain UDP/TCP DNS, otherwise full URL with path/query). Before cache lookup, the core checks access, routes the candidate, sets `Egress` to the selected node's physical path (member paths for per-connection groups, or direct + effective mark — groups themselves never enter `Egress`), sets `DNSRequest.Upstream`, and binds dial callbacks. Dial accounting runs only on cache misses.
-- **Multi-candidate queries (`exchange.UpstreamQuery()`)**: Call `Prepare(ctx, upstream)` per candidate to obtain a `PreparedDNSExchange` (re-prepare after network I/O so intervening policy/node changes apply). `Exchange(ctx, transport)` replays a cached answer or executes the attempt and offers the raw answer to caches; `Lookup()` replays only. `Finish(response)` records at most one outcome per consulted cache for the whole query (a replay counts as a hit in its cache and a miss in earlier consulted caches).
-- **Upstream cache (`DNSUpstreamCache`)**: Caches raw upstream answers only (local answers and response policy stay outside). `DNSRequest.UpstreamKey()` combines `Egress` with `Endpoint` independently of resolved IP or plain-DNS transport; empty `Egress` must not be cached. Reloads that keep a node retain its cached answers.
-- **Typed diagnostics (`DNSExplainer` / `DNSCacheExplainer`)**: Implement `ExplainDNS(ctx, DNSExplainRequest) DNSExplanation` for DNS middleware and `ExplainDNSCache(ctx, DNSCacheExplainRequest) DNSCacheExplanation` for upstream caches (a plugin may implement both). `DNSExplainRequest` carries typed `Query`, `Flow`, optional `DNS` response assumptions, `Context`, and `*DiagnosticSamples` (`DNSCacheExplainRequest` carries `Query`, `Context`, and `*DiagnosticSamples`; use `NewDiagnosticSamples` and `(*DiagnosticSamples).Sample[T](key, read)` to memoize non-mutating observations across comparisons). Diagnostics run without I/O, LRU mutation, or counter increments; divergent egresses, scripts, unresolved endpoints, and unknown response policies stay explicitly uncertain.
+- **Multi-candidate queries (`exchange.UpstreamQuery()`)**: Call `Prepare(ctx, upstream)` per candidate to obtain a `PreparedDNSExchange` (re-prepare after network I/O so intervening policy/node changes apply). `Exchange(ctx, transport)` replays a cached answer or executes the attempt and offers the raw answer to caches; `Lookup()` replays only. `Finish(response)` records at most one outcome per consulted cache for the whole query (a replay counts as a hit in its cache and a miss in earlier consulted caches). `DNSUpstreamQuery` exposes `Logger()`, `Trace()`, and `Tracing()` for cache/resolver attribution.
+- **Upstream cache (`Instance.DNSCache` / `DNSUpstreamCache`)**: Caches raw upstream answers only (local answers and response policy stay outside). `DNSRequest.UpstreamKey()` combines `Egress` with `Endpoint` independently of resolved IP or plain-DNS transport; empty `Egress` must not be cached. Reloads that keep a node retain its cached answers.
+- **Typed diagnostics (`Instance.ExplainDNS` / `Instance.ExplainDNSCache`)**: Set `ExplainDNS` (`func(context.Context, DNSExplainRequest) DNSExplanation`) for DNS middleware and `ExplainDNSCache` (`func(context.Context, DNSCacheExplainRequest) DNSCacheExplanation`) for upstream caches (a plugin may provide both). `DNSExplainRequest` carries typed `Query`, `Flow`, optional `DNS` response assumptions, `Context`, and `*DiagnosticSamples` (`DNSCacheExplainRequest` carries `Query`, `Context`, and `*DiagnosticSamples`; use `NewDiagnosticSamples` and `(*DiagnosticSamples).Sample[T](key, read)` to memoize non-mutating observations across comparisons). Diagnostics run without I/O, LRU mutation, or counter increments; divergent egresses, scripts, unresolved endpoints, and unknown response policies stay explicitly uncertain.
 
 ### Dial callbacks, auxiliary HTTP, and middleware order
 
 - **Exchange-bound dialing**: Use `DialContext(ctx, network, address, hostname)` / `ListenPacket(ctx, address, hostname)` for literal `IP:port` targets (passing trusted upstream endpoint hostname, or empty for literal IP — never the client's question name). They preserve client identity, marks, accounting, and lifetimes; close all owned connections before returning. Use the system resolver to bootstrap upstream hostnames.
 - **Auxiliary queries (`exchange.Fork()`) & `DNSExchange.Client`**: `Fork()` marks `IsIndependent() == true`, giving probes a separate TCP lifetime without sending unsolicited frames to the client (bound their context within the invocation deadline). `DNSExchange.Client` runs auxiliary HTTP with the original client's policy and isolated per-invocation pools; close response bodies before returning and never retain it for background workers (use `RuntimeServices.HTTPClient` instead).
 - **Execution order & observers**: Middleware runs requests `A → B → relay` and responses `B → A` synchronously. Set `ReceivedAt` once; cache hits set `Cached` and keep original `ReceivedAt`. Successful delivery (including replay) refreshes `DomainRegistry` retention using final TTL and the sliding window. Errors never implicitly retry or switch resolvers; pass unsupported operations through unchanged.
-- **Optional DNS interfaces**:
-  - `DNSObserver`: Receives isolated copies of final correlated responses (including local answers) while host admission is still held. Filtered by `Plan.DNS` when non-empty.
-  - `DNSResolver`: Supplies an optional cross-plugin explicit-server service (`ServerAssigned` marks a preceding plugin's authoritative server choice). At most one `DNSResolver` may be active per host.
-  - `DNSAddressPolicy`: Decides whether proxied connections dial their DNS IP instead of sending the sniffed name (never expands capture; direct connections always dial the client's address). `UseDNSAddress(host)` returns `(use, applicable)` — first applicable instance wins even when `use` is `false`.
+- **Optional DNS capabilities on `Instance`**:
+  - `DNSObserver` (`func(context.Context, *DNSExchange, *DNSResponse)`): Receives isolated copies of final correlated responses (including local answers) while host admission is still held. Filtered by `Plan.DNS` when non-empty.
+  - `DNSResolver` (`func(context.Context, *DNSExchange, []string) (*DNSResponse, error)`): Supplies an optional cross-plugin explicit-server service (`ServerAssigned` marks a preceding plugin's authoritative server choice). At most one `DNSResolver` may be active per host.
+  - `DNSAddressPolicy` (`func(host string) (use, applicable bool)`): Decides whether proxied connections dial their DNS IP instead of sending the sniffed name (never expands capture; direct connections always dial the client's address). First applicable instance wins even when `use` is `false`.
 
 ## HTTP contract
 
@@ -143,30 +165,33 @@ plan := plugin.Plan{
 
 ### Middleware, authorities, TLS, and HTTP/3
 
-`HTTPPlugin` adds `Wrap(flow, next)`, building per-connection and per-admitted-H2/H3-authority middleware (`requests A → B → upstream`, `responses B → A`, synchronous `next`):
+Set `Instance.HTTP` (`HTTPMiddleware`), or `Instance.BindHTTP` (`func(Flow) HTTPMiddleware`) when pre-binding per connection / admitted H2/H3 authority avoids repeated per-request matching (`requests A → B → upstream`, `responses B → A`, synchronous `next`):
 
 ```go
-type Handler func(*Exchange) (*Response, error)
+type HTTPHandler func(context.Context, *HTTPExchange) (*HTTPResponse, error)
+type HTTPMiddleware func(context.Context, *HTTPExchange, HTTPHandler) (*HTTPResponse, error)
 ```
 
-- **Response ownership & errors**: Success returns a non-nil managed `Response` (non-nil `Head.Header` and private body — use `http.NoBody` for empty) and transfers body ownership. Close any previously owned response before replacing it or returning `nil, err`. The host links `Response.Head.Request` to `Exchange.Request.Head`. `HTTPError{Status, Err}` maps plugin failures to an HTTP error status (`400`–`599`; invalid statuses fall back to `502`, and `Error()` handles `nil` `Err` safely).
-- **Auxiliary HTTP policies & correlation IDs**: Use `WithHTTPPolicy(ctx, policy)` / `HTTPPolicy(ctx)` or `PolicyRoundTripper(base, policy)` (which routes through `PolicyTransport` and fails with `errors.ErrUnsupported` if `base` does not support explicit policies) to select a named outbound for `Exchange.Client` requests. Read host-assigned correlation IDs with `IDs(ctx)` (tests set them with `WithIDs(ctx, connection, request)`).
-- **Typed HTTP diagnostics (`HTTPExplainer`)**: Implement `ExplainHTTP(ctx, HTTPExplainRequest) HTTPExplanation` to explain declarative HTTP scopes, header/URL rewrites, Map Local, and script match boundaries without network I/O, script execution, or state mutation.
+- **`HTTPExchange` helpers**: Exposes `Request`, `Client`, `Flow`, `ConnectionID`, `RequestID`, and `MatchedScope` directly without context-key boilerplate. Call `ex.ClientID()` (MAC → unmapped source IP → `RemoteAddr` fallback), `ex.Logger()` (pre-bound with `plugin_instance`, `connection_id`, `request_id`), `ex.Trace()` / `ex.Tracing()` (`*TraceRecorder`), `ex.SetRequestContext(ctx)` (safely updates `Request.Head` context in place), and `ex.Respond(status, header, body)` (creates a synthetic response).
+- **Response ownership & errors**: Success returns a non-nil managed `*HTTPResponse` (non-nil `Head.Header` and private body — use `http.NoBody` for empty) and transfers body ownership. Close any previously owned response before replacing it or returning `nil, err`. The host links `HTTPResponse.Head.Request` to `HTTPExchange.Request.Head`. `HTTPError{Status, Message, Err}` maps plugin failures to an HTTP error status (`400`–`599`; invalid statuses fall back to `502`, optional safe client-facing `Message`, and `Error()` handles `nil` `Err` safely).
+- **Auxiliary HTTP policies & isolated clients**: Use `WithHTTPPolicy(ctx, policy)` / `HTTPPolicy(ctx)` or `PolicyRoundTripper(base, policy)` (which routes through `PolicyTransport` and fails with `errors.ErrUnsupported` if `base` does not support explicit policies) to select a named outbound for `HTTPExchange.Client` requests. Call `services.IsolatedHTTPClient()` for a shallow copy of `RuntimeServices.HTTPClient` with `Jar = nil` and `CheckRedirect = http.ErrUseLastResponse` when background or side-channel fetches must not share cookies or follow redirects automatically.
+- **Typed HTTP diagnostics (`Instance.ExplainHTTP`)**: Set `ExplainHTTP` (`func(context.Context, HTTPExplainRequest) HTTPExplanation`) to explain declarative HTTP scopes, header/URL rewrites, Map Local, and script match boundaries without network I/O, script execution, or state mutation.
 - **Multi-authority H2/H3 & scheme checks**: Admitted HTTPS/H2 or HTTPS/H3 connections may carry additional authorities on the same ingress port. Out-of-scope requests bypass all plugin middleware (including response hooks) and forward normally (including `Alt-Svc`). Middleware is selected on the incoming authority before rewrites (`Flow.Host` holds this authority; `Flow.Source`/`Flow.Destination` remain the captured tuple). The original chain is kept plus an LRU cache of the 32 most recent additional authority chains per connection (building one authority does not block others). Plugin-scoped coalesced authorities reuse the original upstream connection only when covered by the original SNI's CA-verified upstream certificate SANs; uncovered or unobserved authorities (like explicit URL scheme/host/port rewrites) route and verify TLS independently for their target authority instead of returning 421. Explicit scheme mismatches (`:scheme=http` over TLS is not normalized), invalid authorities, port changes, and cross-host HTTP/1 requests return **421** (HTTP/1 origin-form derives scheme from ingress; h2c is unsupported; see the [HTTP/2 adapter](../../internal/http2/README.md)).
 - **Local certificates**: The host mints a local single-host leaf per intercepted TLS/QUIC ingress (256-entry LRU cache, max 24 h validity capped by local CA; no upstream probe or SAN mirroring; downstream session tickets and 0-RTT disabled). Upstream forwarding verifies normal TLS against the actual ingress or rewritten target — `Flow.Host` is not independent proof of service identity. See [certificate design and tradeoffs](../../docs/en/design/mitm-http.md).
-- **HTTP/3**: Shares the same plugin contract and CA (`ServePacketConn` serves a fixed UDP association; `DialPacketContext` dials upstream via the planned outbound). Only QUIC ClientHellos advertising `h3` enter MITM; 0-RTT is disabled; multiple QUIC connection IDs on the same tuple are supported, but cross-tuple migration is not. HTTP/3 stays on HTTP/3 upstream; `Exchange.Client` uses HTTP/1 or HTTP/2 over a separate TCP route plan.
-- **Upstream planning & safe retries**: Unrewritten forwarding binds the transport URL to the original ingress while keeping the business `Host` and URL visible to plugins. Original plans resolve lazily once per downstream connection (local responses pick no upstream); `Exchange.Client` and explicit URL rewrites resolve via the system resolver. Pools are isolated per client connection and keyed by full dial plan (pinned plans verify policy lifetime before reuse). Before forwarding, the host enables safe transport retries via complete snapshots or up to **64 KiB** of budget-bound streaming recording (released as soon as `RoundTrip` returns). Host entry points require an `UpstreamPlanner`.
+- **HTTP/3**: Shares the same plugin contract and CA (`ServePacketConn` serves a fixed UDP association; `DialPacketContext` dials upstream via the planned outbound). Only QUIC ClientHellos advertising `h3` enter MITM; 0-RTT is disabled; multiple QUIC connection IDs on the same tuple are supported, but cross-tuple migration is not. HTTP/3 stays on HTTP/3 upstream; `HTTPExchange.Client` uses HTTP/1 or HTTP/2 over a separate TCP route plan.
+- **Upstream planning & safe retries**: Unrewritten forwarding binds the transport URL to the original ingress while keeping the business `Host` and URL visible to plugins. Original plans resolve lazily once per downstream connection (local responses pick no upstream); `HTTPExchange.Client` and explicit URL rewrites resolve via the system resolver. Pools are isolated per client connection and keyed by full dial plan (pinned plans verify policy lifetime before reuse). Before forwarding, the host enables safe transport retries via complete snapshots or up to **64 KiB** of budget-bound streaming recording (released as soon as `RoundTrip` returns). Host entry points require an `UpstreamPlanner`.
 
 ### Messages, bodies, and ownership
 
-`Request.Head` and `Response.Head` reuse standard-library metadata: never replace the `Head` pointer or mutate `Head.Body`/`Head.GetBody`. Use `(*Request).WithContext(ctx)` to update request context in place while preserving `Head` identity and body ownership. `Head.ContentLength` is the sole source of logical length; access bodies exclusively through `Body()`. `(*Request).SetReadDeadline` bounds request reads when supported by the host (reset automatically before the next layer).
+`HTTPRequest.Head` and `HTTPResponse.Head` reuse standard-library metadata: never replace the `Head` pointer or mutate `Head.Body`/`Head.GetBody`. Use `(*HTTPExchange).SetRequestContext(ctx)` (or `(*HTTPRequest).WithContext(ctx)`) to update request context in place while preserving `Head` identity and body ownership. `Head.ContentLength` is the sole source of logical length; access bodies exclusively through `Body()`. `(*HTTPRequest).SetReadDeadline` bounds request reads when supported by the host (reset automatically before the next layer).
 
 - **Constructors & transfer**:
-  - `NewHostRequest(raw, RequestOptions{Budget, SetReadDeadline, OnSnapshot})` is the host constructor, returning `(*Request, forwardFn)` where `forwardFn` seals the request and lends an upload cursor.
-  - `NewRequest(raw, budget)` constructs a managed `Request` for tests and standalone callers.
-  - `Exchange.NewResponse(raw)` owns a local or explicitly forwarded auxiliary response, inheriting the exchange's budget and snapshot observer.
-  - `NewResponse(raw, budget)` owns an independent auxiliary response (no automatic exchange association). After transfer, never read or close `raw`'s body.
-  - `TakeHTTPResponse(r *Response)` seals and consumes the final response for host transmission, normalizing forbidden bodies/framing after all plugin edits (closes bodies and strips trailers/transfer framing for `HEAD`, `204`, `205`, `304`, and non-upgrade `1xx`; `205` sets `Content-Length: 0`, `204`/`1xx` omit it, `304` preserves its header unchanged, `101` keeps its duplex body). After sealing, body installation and committed metadata edits return an error, while reading `Head` and stopping observations remain allowed.
+  - `NewHostHTTPRequest(raw, HTTPRequestOptions{Budget, SetReadDeadline, OnSnapshot})` is the host constructor, returning `(*HTTPRequest, forwardFn)` where `forwardFn` seals the request and lends an upload cursor.
+  - `NewHTTPRequest(raw, budget)` constructs a managed `*HTTPRequest` for tests and standalone callers.
+  - `HTTPExchange.Respond(status, header, body) (*HTTPResponse, error)` creates a synthetic local response. It copies a non-empty body under the exchange budget and returns an error when the budget is unavailable or exhausted. Empty bodies require no reservation.
+  - `HTTPExchange.NewResponse(raw)` owns a local or explicitly forwarded auxiliary response, inheriting the exchange's budget and snapshot observer.
+  - `NewHTTPResponse(raw, budget)` owns an independent auxiliary response (no automatic exchange association). After transfer, never read or close `raw`'s body.
+  - `TakeHTTPResponse(r *HTTPResponse)` seals and consumes the final response for host transmission, normalizing forbidden bodies/framing after all plugin edits (closes bodies and strips trailers/transfer framing for `HEAD`, `204`, `205`, `304`, and non-upgrade `1xx`; `205` sets `Content-Length: 0`, `204`/`1xx` omit it, `304` preserves its header unchanged, `101` keeps its duplex body). After sealing, body installation and committed metadata edits return an error, while reading `Head` and stopping observations remain allowed.
 - **Shared memory budget (`pkg/membuffer`)**: Bound once at message construction and injected into `RuntimeServices.BodyMemory` (embedders pass a runtime-owned budget in `mitm.Options.BodyMemory`). Protocol codec workspaces share this budget; arbitrary Go heap and JS interpreter heaps do not. [`pkg/membuffer`](../../pkg/membuffer) owns reservation-before-allocation (`Read`, `Copy`, `Buffer.Write`, `Buffer.Grow`, `ReadExact`) and shared immutable views (`View.Clone`, `View.Open`) — every owner must explicitly `Close()` (reclamation never relies on GC).
 
 | Operation | Signature & failure semantics | Representation and delivery |
@@ -174,26 +199,28 @@ type Handler func(*Exchange) (*Response, error)
 | `Observe` | `Observe(limit, complete) (func(), error)` — no read-ahead; returns an error if sealed/closed; limit overrun, budget exhaustion, or incomplete read only suppresses the callback | Preserves bytes, original `n`/`err`, length, and delivery policy |
 | `Snapshot` | `Snapshot(ctx, limit) (*membuffer.View, error)` — eager read honoring `ctx` cancellation; lends an immutable `membuffer.View` on success, restores prefix, tail, and actual error on failure | Replaces read backing only, not representation |
 | `Replace` | `Replace(view) error` — acquires an independent ref before closing old body (caller still closes `view`). Returns an error on nil view, sealed/closed body, or `101`/`206` responses unchanged | Updates framing, clears stale representation headers, restores `DeliveryDefault` |
+| `ReplaceBytes` | `ReplaceBytes(data []byte) error` — copies `data` into the body's budget and installs it via `Replace` (no manual `membuffer.Copy`/`View.Close` boilerplate) | Same as `Replace` |
 | `Transform` | `Transform(install) error` — `install` must not read/close input or start background work; failure leaves message unchanged, success transfers input ownership to output | Unknown length, clears stale representation headers, restores `DeliveryDefault` |
 
 Key operational rules:
 
 - **`Observe`**: Completes once positive `Content-Length` is fully read (or at `EOF` for non-positive length). Callback runs at most once with a borrowed read-only slice (never retain, do I/O, or re-enter `stop`/`Close`). `stop()` is idempotent and synchronizes with an active callback without blocking on source `Read` or closing uploads. Invalid limits, nil callbacks, or `101` upgrades install no observer and return a no-op `stop, nil`.
 - **`Snapshot`**: May share an unconsumed snapshot without bypassing pending observers. `membuffer.ErrBudgetExhausted` fails immediately without waiting. Canceling `ctx` interrupts a blocked read via `SetReadDeadline` (when supported) and closes the body, releasing buffers without publishing a replay cursor. Serialize body installations and eager reads (only `Close` and observation `stop` may run concurrently).
-- **`Replace` / `Transform` & streaming delivery**: Reject `101` (upgrade) and `206` (partial range). Both clear `Content-Encoding`, length, transfer framing, digests, validators, and range headers while preserving valid protocol trailers (responses publish final `Trailer` after transformer completion and before returning `EOF`, never on `Close`/read errors). Call `Response.SetDelivery(plugin.DeliveryStreaming)` (checking its error return) to flush promptly regardless of length (re-declare after `Replace`/`Transform`, which reset to `DeliveryDefault`).
-- **Lifetime**: Returning from `next` does not mean the upload finished; response bodies may continue streaming after `Handler` returns and must not retain the whole `Exchange`.
+- **Transactional rollback (`(*HTTPResponse).Checkpoint`)**: Call `cp, err := resp.Checkpoint(ctx, limit)` (and `defer cp.Close()`) before attempting speculative response mutations; if downstream validation fails, call `cp.Restore(resp)` to restore original status, headers, trailers, delivery policy, and raw wire body atomically.
+- **`Replace` / `ReplaceBytes` / `Transform` & streaming delivery**: Reject `101` (upgrade) and `206` (partial range). All clear `Content-Encoding`, length, transfer framing, digests, validators, and range headers while preserving valid protocol trailers (responses publish final `Trailer` after transformer completion and before returning `EOF`, never on `Close`/read errors). Call `HTTPResponse.SetDelivery(plugin.DeliveryStreaming)` (checking its error return) to flush promptly regardless of length (re-declare after `Replace`/`Transform`, which reset to `DeliveryDefault`).
+- **Lifetime**: Returning from `next` does not mean the upload finished; response bodies may continue streaming after `HTTPMiddleware` returns and must not retain the whole `HTTPExchange`.
 
 ### Opt-in HTTP and gRPC codecs
 
 The host does not automatically decompress HTTP bodies or parse gRPC; [`component/plugin/codec`](codec) provides opt-in helpers bound once to the exchange context, budget, and limits via `codec.New(ctx, budget, codec.Limits{Wire: ..., Decoded: ...})`:
 
-- **HTTP decoding (`HTTPView` / `HTTPReader`)**: Supports `identity`, `gzip`, `deflate` (zlib with 6-byte probe fallback to raw deflate), and `br` (standard up to 24-bit window; Large Window rejected). Join multiple headers with `strings.Join(head.Header.Values("Content-Encoding"), ",")`. Stacked encodings decode in reverse order with at most **4** non-identity layers; streaming readers reserve at most **40 MiB** of workspace (exceeding either returns `ErrUnsupported`). `HTTPView` consumes and closes its input View (even on error; must share budget; releases each layer's workspace before the next). `HTTPReader` does no read-ahead on install and propagates errors directly once delivery starts. Each layer reads at most 1 extra byte to detect overruns and drains within bounds to actual `EOF` so trailers publish.
-- **gRPC decoding & framing (`GRPCDecoder` / `GRPCFrame` / `GRPCTransform`)**: `GRPCDecoder.Next()` returns an owned `Message` (`Wire()` raw frame, `Payload()` decompressed read-only bytes — call `Message.Close()` explicitly; `Decoder.Close()` does not close returned messages). `flag=1` supports only explicitly declared `gzip`. `GRPCFrame(parts...)` admits the full frame upfront and returns a caller-owned `flag=0` View. `GRPCTransform` accepts only `identity` outer HTTP encoding (does not set `DeliveryStreaming`); its rewrite callback borrows `Message` (return `nil, nil` to keep the original frame, or a same-budget payload View to re-encode — empty View encodes an empty message, not deletion; retain `Grpc-Encoding` for mixed streams).
+- **HTTP decoding & encoding (`HTTPView` / `HTTPReader` / `DecodeHTTPBytes` / `EncodeHTTPBytes`)**: Decoding supports `identity`, `gzip`, `deflate` (zlib with 6-byte probe fallback to raw deflate), and `br` (standard up to 24-bit window; Large Window rejected). Join multiple headers with `strings.Join(head.Header.Values("Content-Encoding"), ",")`. Stacked encodings decode in reverse order with at most **4** non-identity layers; streaming readers reserve at most **40 MiB** of workspace (exceeding either returns `ErrUnsupported`). `HTTPView` consumes and closes its input View (even on error; must share budget; releases each layer's workspace before the next) and returns a caller-owned View. `DecodeHTTPBytes(raw, encoding)` decodes a borrowed byte slice without retaining `raw`, returning a caller-owned View. `EncodeHTTPBytes(raw, encoding)` compresses `raw` using `""`, `"identity"`, `"gzip"`, or `"br"` under budgeted workspace and `limits.Wire`, returning a caller-owned View. `HTTPReader` does no read-ahead on install and propagates errors directly once delivery starts. Each layer reads at most 1 extra byte to detect overruns and drains within bounds to actual `EOF` so trailers publish.
+- **gRPC decoding & framing (`GRPCDecoder` / `GRPCFrame` / `GRPCTransform`)**: `GRPCDecoder.Next()` returns an owned `Message` (`Wire()` raw frame, `Payload()` decompressed read-only bytes — call `Message.Close()` explicitly; `Decoder.Close()` does not close returned messages). `flag=1` supports only explicitly declared `gzip`. `GRPCFrame(parts...)` admits the full frame upfront and returns a caller-owned `flag=0` View. `GRPCTransform(source, httpEncoding, grpcEncoding, rewrite, opts...)` accepts only `identity` outer HTTP encoding (does not set `DeliveryStreaming`); its rewrite callback borrows `Message` (return `nil, nil` to keep the original frame, or a same-budget payload View to re-encode — empty View encodes an empty message, not deletion; retain `Grpc-Encoding` for mixed streams). Pass `codec.GRPCTransformOptions{OnBypass: func(reason string, err error) { ... }}` to observe raw-passthrough fallbacks (decode, limit, budget, unsupported encoding, or callback errors) via logs, `TraceRecorder`, or `OutcomeRecorder`.
 - **Limits & concurrency**: For HTTP, `Wire` caps total input and `Decoded` caps each layer's output; for gRPC, `Wire` caps one frame (including 5-byte header) and `Decoded` caps one payload. All simultaneously retained buffers and workspaces share the budget. Constructors leave `source` unowned on error and own closure on success. Serialize `Read`/`Next` calls; `Close` closes the underlying input before waiting for the read lock so blocked reads unblock promptly, and cancellation hooks bind lazily on first read.
 
 #### Snapshot and unary: commit after full validation
 
-Use this pattern when your plugin has identified a target unary RPC and enforces a strict HTTP `200` + final `grpc-status: 0` policy. Snapshot first to preserve the original body, decode completely, verify exactly one message, and read the **current** `Head.Trailer` after actual `EOF` (never cache an early `Trailer` map; whether missing status is allowed is a plugin policy decision, such as `bilijump`'s compatibility mode):
+Use this pattern when your plugin has identified a target unary RPC and enforces a strict HTTP `200` + final `grpc-status: 0` policy. Snapshot first to preserve the original body, decode completely, verify exactly one message, and read the **current** `Head.Trailer` after actual `EOF` (never cache an early `Trailer` map; whether missing status is allowed is a plugin policy decision):
 
 ```go
 package example
@@ -210,7 +237,7 @@ import (
     "github.com/LostAttractor/kaguya/pkg/membuffer"
 )
 
-func rewriteUnary(ctx context.Context, r *plugin.Response, limits codec.Limits,
+func rewriteUnary(ctx context.Context, r *plugin.HTTPResponse, limits codec.Limits,
     rewrite func(*codec.Message) (*membuffer.View, error)) error {
     snapshot, err := r.Body().Snapshot(ctx, limits.Wire)
     if err != nil {
@@ -275,7 +302,7 @@ Keep `rewrite` free of side effects and commit business mutations only after val
 
 #### Transform and streaming: commit per message
 
-Use the host-injected `RuntimeServices.BodyMemory` budget. This helper installs a lazy transformer without reading any messages and explicitly enables `DeliveryStreaming` after installation. Capture only required state in `rewrite`, never the full `Exchange`:
+Use the host-injected `RuntimeServices.BodyMemory` budget. This helper installs a lazy transformer without reading any messages and explicitly enables `DeliveryStreaming` after installation. Capture only required state in `rewrite`, never the full `HTTPExchange`:
 
 ```go
 package example
@@ -290,8 +317,9 @@ import (
     "github.com/LostAttractor/kaguya/pkg/membuffer"
 )
 
-func installGRPCStream(ctx context.Context, r *plugin.Response, budget *membuffer.Budget,
-    limits codec.Limits, rewrite func(*codec.Message) (*membuffer.View, error)) error {
+func installGRPCStream(ctx context.Context, r *plugin.HTTPResponse, budget *membuffer.Budget,
+    limits codec.Limits, rewrite func(*codec.Message) (*membuffer.View, error),
+    onBypass func(reason string, err error)) error {
     c, err := codec.New(ctx, budget, limits)
     if err != nil {
         return err
@@ -299,7 +327,9 @@ func installGRPCStream(ctx context.Context, r *plugin.Response, budget *membuffe
     httpEncoding := strings.Join(r.Head.Header.Values("Content-Encoding"), ",")
     grpcEncoding := r.Head.Header.Get("Grpc-Encoding")
     if err := r.Body().Transform(func(source io.ReadCloser) (io.ReadCloser, error) {
-        return c.GRPCTransform(source, httpEncoding, grpcEncoding, rewrite)
+        return c.GRPCTransform(source, httpEncoding, grpcEncoding, rewrite, codec.GRPCTransformOptions{
+            OnBypass: onBypass,
+        })
     }); err != nil {
         return err
     }
@@ -308,16 +338,18 @@ func installGRPCStream(ctx context.Context, r *plugin.Response, budget *membuffe
 ```
 
 - Installation failure leaves body, `Head`, and delivery unchanged; a callback panic releases the borrowed `Message` and re-panics.
-- Each validated message commits immediately without waiting for the next frame or `EOF`. Unsupported encoding, decode/callback errors, limit overruns, or budget exhaustion fall back to passing the current undelivered message and remaining stream through verbatim (already-delivered frames cannot be retracted). Real source errors, cancellation, and truncation propagate as errors.
+- Each validated message commits immediately without waiting for the next frame or `EOF`. Unsupported encoding, decode/callback errors, limit overruns, or budget exhaustion invoke `OnBypass` (if set) and fall back to passing the current undelivered message and remaining stream through verbatim (already-delivered frames cannot be retracted). Real source errors, cancellation, and truncation propagate as errors.
 - A nonzero final `grpc-status` may arrive after earlier frames have been delivered and still reaches the client — do not use streaming commit for RPCs that require whole-RPC atomicity. A subsequent `Body.Replace` closes the transformer and resets `DeliveryDefault`.
 
 ## Lifecycle
 
-`Build(ctx, RuntimeServices)` constructs a non-nil `Plugin` using its scoped logger, `DataDir`, `HTTPClient`, `BodyMemory`, `Storage`, `SharedStates`, `Interfaces`, `Devices`, and `Metrics` (cleaning up partial resources on error). Optional lifecycle interfaces:
+`Build(ctx, RuntimeServices)` constructs a `*plugin.Instance` using its scoped logger, `DataDir`, `HTTPClient`, `BodyMemory`, `Storage`, `SharedStates`, `Interfaces`, `Devices`, `TLSKeyLog`, `Metrics`, and `Outcomes` (cleaning up partial resources on error). Optional lifecycle hooks on `*plugin.Instance`:
 
-- **`Worker` (`Run(ctx context.Context) error`)**: Background worker started once after activation (honoring the parent context passed to `Instance.Activate(parent)` / `Host.Start(parent)`). Set per-request deadlines, honor cancellation, and join goroutines before returning; errors are logged. Use `RuntimeServices.HTTPClient` for background HTTP, which selects current daemon routing per request.
-- **`io.Closer` (`Close() error`)**: Releases resources after worker exit and protocol-host drain, or during setup rollback.
-- **`Reporter` (`Report() any`)**: Concurrent, JSON-serializable snapshot exposed in the status API's `details` (exclude config credentials; explicit script outputs such as Surge notifications are documented by the plugin and gated by admin status auth). Marshaling errors are logged by the host.
+- **`Worker` (`func(context.Context) error`)**: Background worker started once after activation (honoring the parent context passed to `Instance.Activate(parent)` / `Host.Start(parent)`). Set per-request deadlines, honor cancellation, and join goroutines before returning. The host tracks worker state (`none`, `running`, `stopped`, `failed`), projects `kaguya_plugin_worker_up`, catches panics, and surfaces worker errors on `PluginInstanceStatus` (`WorkerState`, `WorkerError`, and `Health: failed`). Use `RuntimeServices.HTTPClient` for background HTTP, which selects current daemon routing per request.
+- **`Close` (`func() error`)**: Releases resources after worker exit and protocol-host drain, or during setup rollback.
+- **`Report` (`func() any`)**: Concurrent, JSON-serializable snapshot exposed in the status API's `details` (exclude config credentials; explicit script outputs such as Surge notifications are documented by the plugin and gated by admin status auth). Marshaling errors are logged by the host.
+- **`Health` (`func() HealthStatus`)**: Optional health probe returning `plugin.Healthy()`, `plugin.Degraded(reason)`, or `plugin.Failed(reason)` (when `nil`, the host reports `healthy`, or `failed` if the worker failed).
+- **`TLSKeyLog` (`RuntimeServices.TLSKeyLog`)**: Optional `TLSKeyLogService` providing `KeyLogWriter(leg string) io.Writer` (or `NewTLSKeyLogFunc`) so plugins establishing their own upstream TLS connections (such as `dns-router`) can participate in Moon `observe keylog` without importing internal observability packages.
 
 ### Concurrency, admission, and retirement
 
@@ -410,49 +442,88 @@ When `services.SharedStates` is `nil` (such as standalone tests), `AcquireShared
 - Because preparation can overlap the active old generation, `Build` must never write state, and failed/abandoned preparations must not flush on `Close`. Restore mutable runtime state after activation so the old generation's final flush is visible.
 - When replacing an instance, the daemon waits for all old protocol hosts to release it and complete `Close()` before starting the successor (reused instances keep running without re-restoring). Direct embedders should retire old hosts, call `old.DrainFor(next, abort)` (`abort` skips request drain, not final cleanup), and invoke the returned release function after starting or abandoning the successor.
 
-## Prometheus metrics
+## Prometheus metrics and observability
 
-### Built-in host timing metrics
+### Built-in host timing and plugin instance metrics
 
-The host records wall-clock durations in `kaguya_mitm_http_stage_duration_seconds{stage}` (no debug mode required; intervals overlap and do not sum to CPU time; auxiliary requests are not attributed to the downstream exchange):
+The host records HTTP pipeline stage latencies in `kaguya_mitm_http_stage_duration_seconds{stage}` (`upstream`, `response_ready`, `request`, `snapshot`; no debug mode required; intervals overlap and do not sum to CPU time; auxiliary requests are not attributed to the downstream exchange).
 
-- `upstream`: `transport.RoundTrip` call
-- `response_ready`: request entry through plugin chain return (including errors)
-- `request`: full handler lifetime
-- `snapshot`: shared `Snapshot` operation
+In addition, `component/pluginhost` automatically instruments every built plugin instance on its scoped Prometheus registry (all labeled with `plugin_type` and `plugin_instance`, and backed by the same atomic counters surfaced in `api.PluginInstanceStatus.Stats` and `Operations`):
+
+| Metric | Type | Labels / Purpose |
+| --- | --- | --- |
+| `kaguya_plugin_instance_start_time_seconds` | Gauge | Unix timestamp when the instance was built |
+| `kaguya_plugin_invocations_total` | Counter | Total invocations by `stage` (`http`, `dns`, `dns_cache`, `dns_observer`, `dns_resolver`, `action`) and `outcome` (`ok`, `error`, `mutated`, `local_response`, `hit`, `miss`, `bypass`, `panic`, etc.) |
+| `kaguya_plugin_duration_seconds` | Histogram | Execution latency distribution by `stage` |
+| `kaguya_plugin_worker_up` | Gauge | `1` while `Instance.Worker` is running, `0` otherwise |
+| `kaguya_plugin_operations_total` | Counter | Domain-specific operation counts recorded via `RuntimeServices.Outcomes.Record(operation, outcome)` |
 
 Trace logs record first body `Read`, first data, first `Write`/`Flush`, and completion (a returned `Write`/`Flush` does not prove client receipt). Plugins observe their own protocol auth/transform work without conflating `Transform` installation with body processing or double-counting `Snapshot`.
 
-### Plugin-scoped metrics (`RuntimeServices.Metrics`)
+### Operation outcomes (`RuntimeServices.Outcomes`) and custom collectors (`Instance.Metrics`)
 
-`RuntimeServices.Metrics` is an instance-scoped `prometheus.Registerer` (non-nil in `BuildInstances` regardless of TCP API listener; may be `nil` for direct `Build` callers). The host automatically prepends `kaguya_plugin_` and attaches constant `plugin_type` and `plugin_instance` labels (reserve these labels and `instance_start_time_seconds`, which the host exports as `kaguya_plugin_instance_start_time_seconds`):
+- **`RuntimeServices.Outcomes` (`*plugin.OutcomeRecorder`)**: Call `services.Outcomes.Record(operation, outcome)` (bounded low-cardinality strings) for business/protocol outcomes. The host auto-registers `Outcomes` onto the instance's registry as `kaguya_plugin_operations_total{operation,outcome}` and projects the exact same atomic counts into `api.PluginInstanceStatus.Operations` — no duplicate counters required.
+- **`Instance.Metrics` & `RuntimeServices.Metrics`**: Return a domain-specific `prometheus.Collector` on `Instance.Metrics` for automatic registration onto the instance's prefixed registry, or register collectors explicitly via `RuntimeServices.Metrics` (non-nil in `BuildInstances` regardless of TCP API listener; may be `nil` for direct `Build` callers). The host automatically prepends `kaguya_plugin_` and attaches constant `plugin_type` and `plugin_instance` labels (reserve these labels and the host-exported metric names above):
 
 ```go
 requests := prometheus.NewCounter(prometheus.CounterOpts{
     Name: "example_requests_total",
     Help: "Requests processed by this example instance.",
 })
-if services.Metrics != nil {
-    if err := services.Metrics.Register(requests); err != nil {
-        return nil, err
-    }
-}
+return &plugin.Instance{
+    HTTP:    myHandler,
+    Metrics: requests, // auto-registered under kaguya_plugin_example_requests_total
+}, nil
 ```
 
-- Register collectors in `Build`, return registration errors, and keep handles on the instance. Each generation owns a private registry: `Build` registers, `Start` publishes, `Close` unregisters and joins in-flight scrapes before releasing resources (failed preparation leaves active metrics intact; reconstruction/reload resets counters and histograms, while listener-only changes preserve them).
+- Register collectors in `Build` (or return via `Instance.Metrics`), return registration errors, and keep handles on the instance. Each generation owns a private registry: `Build` registers, `Start` publishes, `Close` unregisters and joins in-flight scrapes before releasing resources (failed preparation leaves active metrics intact; reconstruction/reload resets counters and histograms, while listener-only changes preserve them).
 - Custom collectors must expose a fixed schema, support concurrent scrapes, do no I/O, and copy state under lock before sending metrics. Metric help, types, and label names must match across instances; keep label cardinality bounded (never use query names, URLs, client IPs, or raw error strings).
 - Embedders pass a process-owned `*mitm.Metrics` in `mitm.Options.Metrics` (the daemon aggregates it on its metrics listener). See [metrics and PromQL examples](../../docs/en/configuration/metrics.md).
 
-## Actions and commands
+### Per-exchange trace recording (`TraceRecorder`)
 
-### Admin actions (`ActionHandler`)
-
-Plugins expose admin-gated runtime RPCs by implementing `ActionHandler`:
+`HTTPExchange.Trace()`, `DNSExchange.Trace()`, and `DNSUpstreamQuery.Trace()` return a `*plugin.TraceRecorder` that is nil-safe and zero-allocation when Moon observation/inspection is inactive (`ex.Tracing() == false`). When active, plugins record structured attribution without allocating on the idle path:
 
 ```go
-type ActionHandler interface {
-    HandleAction(ctx context.Context, req ActionRequest) (ActionResult, error)
+if ex.Tracing() {
+    tr := ex.Trace()
+    tr.SetRule("rewrite-api")
+    tr.SetOutcome("mutated")
+    tr.SetReason("matched path /v1/feed")
+    tr.SetAttr("format", "protobuf")
+    tr.Event("rewrite_applied", plugin.TraceAttr{Key: "fields", Value: "3"})
 }
+```
+
+- **Bounds & automatic redaction**: `SetAttr` caps at 16 attributes (truncating long keys/values) and automatically redacts sensitive key names (such as `authorization`, `cookie`, `token`, `secret`, `password`, `api_key`, `session`, `credential`, `private_key`, `jwt`, `bearer`). `Event` caps at 16 timed entries with relative `OffsetMs`.
+- **Moon integration**: Captured snapshots populate `api.L7PluginStep` (preserved even in metadata-only capture) and `api.DNSPluginStep`, filterable via `kaguya observe l7 --plugin <id> --mutated` and `kaguya observe dns --plugin <id> --mutated`.
+
+## Unit testing (`component/plugin/plugintest`)
+
+[`component/plugin/plugintest`](plugintest) provides daemon-free helpers for testing HTTP and DNS plugins in isolation, including trace assertions:
+
+```go
+services := plugintest.NewServices(t) // temp DataDir, 16 MiB BodyMemory, MemoryStorage, Outcomes, Registry
+inst, err := buildMyPlugin(t.Context(), services)
+require.NoError(t, err)
+
+req, _ := http.NewRequest(http.MethodGet, "https://api.example.com/v1/feed", http.NoBody)
+ex := plugintest.NewHTTPExchange(req, services.BodyMemory)
+res, err := plugintest.RunHTTP(t.Context(), inst, ex, nil)
+require.NoError(t, err)
+// Inspect res.StatusCode, res.Header, res.Body, res.Delivery, and res.Trace (TraceSnapshot).
+```
+
+Use `plugintest.NewMemoryStorage()` for standalone storage tests and `plugintest.NewDNSExchange(qname, qtype)` / `plugintest.RunDNS(ctx, inst, ex, upstream)` for DNS plugins.
+
+## Actions and commands
+
+### Admin actions (`Instance.Actions`)
+
+Plugins expose admin-gated runtime RPCs by setting `Instance.Actions` (`ActionHandler`):
+
+```go
+type ActionHandler func(context.Context, ActionRequest) (ActionResult, error)
 ```
 
 - **HTTP routing**: Admin clients call `POST /api/plugins/{instance}/actions/{action...}` (requiring administrator authorization and `X-Kaguya-API: 1`). The host passes `ActionRequest{Name: action, Body: rawJSON}` to the active instance (for example, Surge handles `scripts/run` and `store/migrate`).
@@ -463,7 +534,7 @@ type ActionHandler interface {
 
 `Definition.Commands` has type `plugincli.CommandBuilder` (`func(plugincli.Services) []*cobra.Command`), mounted under `kaguya plugins <type>` with a shared `--instance <ID>` flag. Do not load config, start workers, query the daemon, or fetch remote resources while building commands — do all work inside `RunE` using Cobra's context and I/O streams. Callbacks on `plugincli.Services` (`BaseDir`, `Status`, `Action`) may be `nil` when running offline or in a restricted client; report unavailability instead of panicking.
 
-- **Typed status commands (`plugincli.NewStatusCommand[Report]`)**: The host transports `Reporter.Report()` as opaque JSON in `api.PluginInstanceStatus.Details`; each plugin owns its report schema and decoding. `NewStatusCommand[Report]` handles `--json`, `--color`, nil-source checks, terminal wait feedback, and decoding `Details` into `[]plugincli.DecodedInstance[Report]` before invoking your renderer. Plugins with a verbose view register `-v`/`--verbose` on the returned `*cobra.Command` themselves; non-verbose plugins leave it unregistered. Plugins without a custom `status` subcommand automatically receive a generic fallback renderer. `kaguya plugins status -v` queries the daemon once and runs each active type's `status` command against the same snapshot, forwarding `--verbose` only to subcommands that declare it (`--json` always prints raw JSON).
+- **Protocol-neutral status & typed reports (`plugincli.NewStatusCommand[Report]`)**: `api.PluginInstanceStatus` exposes `Capabilities`, `Health`, `HealthReason`, `WorkerState`, `WorkerError`, `HTTPScopes`, `HTTPScopePatterns`, `DNSScopes`, `DestinationRules`, `Routes`, `Stats`, and `Operations` uniformly for every plugin, plus admin-gated `Details` transporting `Instance.Report()` as opaque JSON. `NewStatusCommand[Report]` handles `--json`, `--color`, nil-source checks, terminal wait feedback, and decoding `Details` into `[]plugincli.DecodedInstance[Report]` before invoking your renderer. Plugins with a verbose view register `-v`/`--verbose` on the returned `*cobra.Command` themselves; non-verbose plugins leave it unregistered. Plugins without a custom `status` subcommand automatically receive a generic fallback renderer. `kaguya plugins status -v` queries the daemon once and runs each active type's `status` command against the same snapshot, forwarding `--verbose` only to subcommands that declare it (`--json` always prints raw JSON).
 - **Action commands**: Invoke plugin RPCs via `services.Action(ctx, instance, action, req, &resp)` (backed by `api/client`'s `InvokePluginAction`).
 - **Standalone clients**: Keep report types in `<plugin>/api` and CLI commands (`func Commands(plugincli.Services) []*cobra.Command`) in `<plugin>/client` with zero `component/` or runtime imports (see Surge's [`api`](../../plugins/surge/api) and [`client`](../../plugins/surge/client) packages). Both `Definition.Commands` (for `kaguya`) and `cmd/kaguya-client` register the same `CommandBuilder` directly.
 
@@ -480,4 +551,4 @@ writer.AppendRows(clitable.AlignRows(rows)) // 47/89296 and "8 /402  "
 ```
 
 - **Diagnostics**: Place errors and warnings outside tables (one blank line before each section), formatted as `instance/module: detail` one per line without extra blank lines or indentation; keep full data in JSON output.
-- **Runtime logs**: Use `RuntimeServices.Logger` (or `ResourceServices.Logger` during `Prepare`), which already attaches `plugin_instance` (do not repeat the plugin name prefix in messages).
+- **Runtime logs**: Inside HTTP/DNS middleware, prefer `ex.Logger()` (already bound with `plugin_instance`, plus `connection_id` and `request_id` on HTTP exchanges); in `Build`/workers/helpers, use `RuntimeServices.Logger` (or `ResourceServices.Logger` during `Prepare`), which already attaches `plugin_instance` (do not repeat the plugin name prefix in messages).

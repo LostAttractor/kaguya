@@ -12,7 +12,7 @@ Moon aggregates four correlated telemetry streams inside fixed-capacity in-memor
 </picture>
 
 - **Active & historical flow table**: Tracks active userspace flows (and optional eBPF direct-flow lifecycle events when `kernel_flow_events` is enabled) plus a ring of `observability.flow_history_size` completed flows.
-- **DNS & L7 rings**: Correlates DNS exchanges (`qname`, answers, upstream, cache status) and opt-in MITM HTTP/1.1, HTTP/2, HTTP/3 exchanges (`flow_id`, request/response headers, optional bounded body snapshots, and plugin mutation summaries).
+- **DNS & L7 rings**: Correlates DNS exchanges (`qname`, answers, upstream, cache status, per-plugin `DNSPluginStep` traces) and opt-in MITM HTTP/1.1, HTTP/2, HTTP/3 exchanges (`flow_id`, request/response headers, optional bounded body snapshots, and structured `L7PluginStep` traces recorded via `TraceRecorder`).
 - **In-memory TLS keylog ring**: Retains NSS `SSLKEYLOGFILE` secrets indexed by `flow_id`, `conn_id`, and `client_random` within `keylog.max_entries` and `keylog.retention`, supporting backfill + live tailing (`observe keylog pull`).
 
 ## Reload Survival & Privacy Boundaries

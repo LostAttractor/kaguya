@@ -39,7 +39,17 @@ scrape_configs:
 
 ## Plugin Metrics (`kaguya_plugin_*`)
 
-All plugin collectors carry `plugin_type` and `plugin_instance`, plus `kaguya_plugin_instance_start_time_seconds`:
+All plugin collectors carry `plugin_type` and `plugin_instance`. The host automatically exports these per-instance metrics (backed by the same counters surfaced in `kaguya plugins status`):
+
+| Metric | Type | Labels / Purpose |
+| --- | --- | --- |
+| `kaguya_plugin_instance_start_time_seconds` | Gauge | Unix timestamp when the plugin instance was built |
+| `kaguya_plugin_invocations_total` | Counter | Invocations by `stage` (`http`, `dns`, `dns_cache`, `dns_observer`, `dns_resolver`, `action`) and `outcome` |
+| `kaguya_plugin_duration_seconds` | Histogram | Execution latency distribution by `stage` |
+| `kaguya_plugin_worker_up` | Gauge | `1` when the instance's background worker is running, `0` otherwise |
+| `kaguya_plugin_operations_total` | Counter | Plugin-recorded operation outcomes by `operation` and `outcome` |
+
+First-party plugin custom series:
 
 - **`dns-cache`**: `kaguya_plugin_dns_cache_lookups_total{result}`, `..._entries`, `..._capacity_entries`, `..._memory_bytes`, `..._memory_limit_bytes`, `..._evictions_total{reason}` — see [`plugins/dns-cache/README.md`](../../../plugins/dns-cache/README.md#prometheus-metrics).
 - **`dns-router`**: `kaguya_plugin_dns_router_requests_total`, `..._request_duration_seconds`, `..._upstream_attempts_total`, `..._upstream_attempt_duration_seconds`, `..._policy_decisions_total`, `..._family_suppressions_total` — see [`plugins/dns-router/README.md`](../../../plugins/dns-router/README.md#prometheus-metrics).
