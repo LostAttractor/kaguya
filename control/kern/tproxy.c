@@ -2986,7 +2986,7 @@ static __always_inline void fill_route_metadata(struct routing_result *result,
 
 static __always_inline int do_tproxy_first_fragment(
 	struct __sk_buff *skb, struct ingress_scratch *scratch,
-	bool is_wan, int parse_ret)
+	bool is_wan, int parse_ret, struct pid_pname *pid_pname)
 {
 	struct parsed_pkt *pkt = scratch_pkt(scratch);
 	__u8 l4proto = pkt->l4proto;
@@ -3005,10 +3005,6 @@ static __always_inline int do_tproxy_first_fragment(
 	__u16 matched_rule = ROUTE_RULE_NONE;
 	bool new_decision = false;
 
-	struct pid_pname *pid_pname = NULL;
-
-	if (is_wan && pid_is_control_plane(skb, &pid_pname))
-		return TCX_NEXT;
 	struct device_route_state *device = device_route(pkt->ethh.h_source);
 	__u64 route_epoch = device ? device->epoch : 0;
 
@@ -3236,7 +3232,8 @@ static __noinline int handle_inbound_udp_reply(struct __sk_buff *skb,
 // Routing and redirect the packet back.
 static __always_inline int do_tproxy_unfragmented(
 	struct __sk_buff *skb, struct ingress_scratch *scratch,
-	bool is_wan, u32 link_h_len, bool mac_in_headroom, int parse_ret)
+	bool is_wan, u32 link_h_len, bool mac_in_headroom, int parse_ret,
+	struct pid_pname *pid_pname)
 {
 	struct parsed_pkt *pkt = scratch_pkt(scratch);
 	__u8 l4proto = pkt->l4proto;
@@ -3251,12 +3248,6 @@ static __always_inline int do_tproxy_unfragmented(
 	// Preserve these scalars before helpers can invalidate the verifier's skb knowledge.
 	u16 protocol = skb->protocol;
 	u32 ifindex = skb->ifindex;
-	struct pid_pname *pid_pname = NULL;
-
-	if (is_wan && pid_is_control_plane(skb, &pid_pname)) {
-		// From control plane. Direct.
-		return TCX_NEXT;
-	}
 
 	/* Observe the actual LAN ingress before direct TCP's established-flow
 	 * shortcut. This keeps HTTP keep-alive requests fresh without depending
@@ -3497,7 +3488,9 @@ direct:
 	__u64 now = 0;
 	__u64 flow_id = 0;
 	__u8 flags = (is_wan ? FLOW_EVENT_FLAG_WAN : 0) |
-		     (protocol == bpf_htons(ETH_P_IPV6) ? FLOW_EVENT_FLAG_IPV6 : 0);
+		     (protocol == bpf_htons(ETH_P_IPV6) ? FLOW_EVENT_FLAG_IPV6 : 0) |
+		     (new_decision && debug_reason != ROUTE_DEBUG_POLICY ?
+		      FLOW_EVENT_FLAG_FALLBACK : 0);
 
 	if (want_log || want_flow) {
 		now = bpf_ktime_get_ns();
@@ -3606,12 +3599,16 @@ static __always_inline int do_tproxy(struct __sk_buff *skb, bool is_wan,
 		       TCX_NEXT : TCX_DROP;
 	}
 	__u64 *gate = NULL;
+	struct pid_pname *pid_pname = NULL;
 	bool tcp = !ret && pkt->l4proto == IPPROTO_TCP;
+	bool udp_pkt = !ret && pkt->l4proto == IPPROTO_UDP;
 
+	if (is_wan && (tcp || udp_pkt) && pid_is_control_plane(skb, &pid_pname))
+		return TCX_NEXT;
 	if (tcp && pkt->l4h.tcph.syn &&
 	    (pkt->l4h.tcph.rst || pkt->l4h.tcph.fin))
 		return TCX_DROP;
-	if (tcp || (!ret && pkt->l4proto == IPPROTO_UDP))
+	if (tcp || udp_pkt)
 		get_tuples(skb, &scratch->tuples, &pkt->l3h, &pkt->l4h, pkt->l4proto);
 	if (tcp && (pkt->l4h.tcph.syn || pkt->l4h.tcph.rst)) {
 		gate = tcp_handshake_gate(&scratch->tuples.five);
@@ -3619,10 +3616,10 @@ static __always_inline int do_tproxy(struct __sk_buff *skb, bool is_wan,
 			return TCX_DROP;
 	}
 	if (pkt->fragment_state == FRAGMENT_FIRST)
-		ret = do_tproxy_first_fragment(skb, scratch, is_wan, ret);
+		ret = do_tproxy_first_fragment(skb, scratch, is_wan, ret, pid_pname);
 	else
 		ret = do_tproxy_unfragmented(skb, scratch, is_wan, link_h_len,
-					     mac_in_headroom, ret);
+					     mac_in_headroom, ret, pid_pname);
 	if (gate)
 		tcp_handshake_release(gate);
 	return ret;
@@ -3672,11 +3669,16 @@ static __always_inline int do_reply_path(struct __sk_buff *skb, u32 link_h_len,
 			struct tcp_flow_state *flow = bpf_map_lookup_elem(&tcp_flow_map, &reversed);
 
 			/* WAN ingress also sees forwarded downloads; count those only on LAN egress. */
-			if (flow && flow->traffic_origin == (wan ? SOURCE_LOCAL : SOURCE_LAN)) {
+			if (!flow) {
+				if (check_inbound)
+					observe_inbound_tcp_ingress(skb, &pkt, &tuples.five,
+								    &reversed, wan);
+			} else if (flow->traffic_origin == (wan ? SOURCE_LOCAL : SOURCE_LAN)) {
 				if (payload_bytes) {
-					record_direct_traffic(skb->protocol, pkt.l4proto, true,
-							      payload_bytes);
-					if (flow_accounting_active(flow->flow_id, flow->start_ns))
+					record_direct_traffic(skb->protocol, pkt.l4proto,
+							      true, payload_bytes);
+					if (flow_accounting_active(flow->flow_id,
+								   flow->start_ns))
 						__sync_fetch_and_add(&flow->download_bytes,
 								     payload_bytes);
 				}
@@ -3686,9 +3688,6 @@ static __always_inline int do_reply_path(struct __sk_buff *skb, u32 link_h_len,
 							      TCP_CLOSE_FLAG_RST : 0) |
 							     (pkt.l4h.tcph.fin ?
 							      TCP_CLOSE_FLAG_FIN : 0));
-			} else if (check_inbound) {
-				observe_inbound_tcp_ingress(skb, &pkt, &tuples.five,
-							    &reversed, wan);
 			}
 		}
 	}
@@ -3699,13 +3698,6 @@ static __always_inline int do_reply_path(struct __sk_buff *skb, u32 link_h_len,
 
 		get_tuples(skb, &tuples, &pkt.l3h, &pkt.l4h, pkt.l4proto);
 		copy_reversed_tuples(&tuples.five, &reversed_tuples_key);
-		struct udp_routing_cache_key source = {
-			.sip = tuples.five.dip,
-			.sport = tuples.five.dport,
-		};
-		/* Replies renew only current-generation caches, releasing retired timer programs. */
-		read_udp_route(&source, NULL, NULL);
-
 		/* A packet without state may start an inbound flow, whose replies
 		 * leave directly; its state waits for the answer. On WAN ingress,
 		 * only a local socket can answer: NAT and forwarded flows get their
@@ -3721,6 +3713,15 @@ static __always_inline int do_reply_path(struct __sk_buff *skb, u32 link_h_len,
 			skb->cb[0] = 0;
 		}
 		struct udp_conn_state *state = touch_udp_conn_state(&reversed_tuples_key);
+
+		if (relayed || (state && !state->is_wan_ingress_direction)) {
+			struct udp_routing_cache_key source = {
+				.sip = tuples.five.dip,
+				.sport = tuples.five.dport,
+			};
+			/* Replies renew only current-generation caches, releasing retired timer programs. */
+			read_udp_route(&source, NULL, NULL);
+		}
 
 		__u8 origin = wan ? SOURCE_LOCAL : SOURCE_LAN;
 		__u32 bytes = 0;
@@ -4222,8 +4223,15 @@ int handle_exit(struct trace_event_raw_sched_process_template *ctx)
 	__u64 id = bpf_get_current_pid_tgid();
 	__u32 pid = id >> 32;
 	__u32 tid = id;
+	bool group_dead = pid == tid;
 
-	if (pid == tid)
+	if (PARAM.has_bpf_get_current_task) {
+		struct task_struct *task = (void *)bpf_get_current_task();
+
+		if (task)
+			group_dead = BPF_CORE_READ(task, signal, live.counter) == 0;
+	}
+	if (group_dead)
 		record_daemon_exit(pid);
 	return 0;
 }

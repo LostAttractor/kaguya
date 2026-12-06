@@ -753,8 +753,14 @@ func exchangeUnpooledDNS(session, operation context.Context, request *plugin.DNS
 
 func (c *ControlPlane) serveDNSTCP(conn net.Conn, src, dst netip.AddrPort, identity routingResult) error {
 	r := c.dnsRelay
-	if r == nil || r.admit() != nil {
+	if r == nil {
 		return net.ErrClosed
+	}
+	if err := r.admit(); err != nil {
+		if errors.Is(err, errDNSCapacity) {
+			dropDNSAdmission.Add(1)
+		}
+		return err
 	}
 	defer r.finish()
 	ctx, cancel := context.WithCancel(r.ctx)
@@ -915,8 +921,14 @@ func (c *ControlPlane) serveDNSTCP(conn net.Conn, src, dst netip.AddrPort, ident
 		case <-ctx.Done():
 			return ctx.Err()
 		}
-		if r.admit() != nil {
-			return errDNSCapacity
+		if err := r.admit(); err != nil {
+			<-concurrency
+			if errors.Is(err, errDNSCapacity) {
+				dropDNSAdmission.Add(1)
+				// Drain already-admitted pipelined queries instead of aborting them.
+				workers.Wait()
+			}
+			return err
 		}
 		request := template.Copy()
 		request.DNSPacket = plugin.DNSWire(wire)

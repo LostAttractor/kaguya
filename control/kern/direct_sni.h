@@ -63,9 +63,9 @@ static __always_inline void discard_direct_sni(struct tcp_flow_state *flow)
 		return;
 	__u64 cookie = flow->flow_id;
 
-	flow->sni_pending = 0;
 	bpf_map_delete_elem(&sni_partials, &cookie);
 	bpf_map_delete_elem(&sni_admissions, &cookie);
+	flow->sni_pending = 0;
 }
 
 static __noinline void arm_direct_sni(struct tuples_key *key, __be32 syn_seq, __u64 cookie)
@@ -307,8 +307,6 @@ __noinline int sample_direct_sni(struct __sk_buff *skb __arg_ctx, struct tuples_
 	if (__sync_val_compare_and_swap(&admitted->busy, 0, 1) != 0)
 		return 0;
 	bool partial = flow->sni_pending == 2;
-
-	flow->sni_pending = 0;
 	__u32 generation = admitted->generation;
 
 	if (!(observe_flags & OBSERVE_FLOW_EVENTS) || admitted->opened_ns < observe_flow_since_ns ||
@@ -358,8 +356,14 @@ done:
 	if (partial)
 		bpf_map_delete_elem(&sni_partials, &cookie);
 	bpf_map_delete_elem(&sni_admissions, &cookie);
+	flow->sni_pending = 0;
 	return 0;
 more:
+	if (!bpf_map_lookup_elem(&sni_admissions, &cookie)) {
+		bpf_map_delete_elem(&sni_partials, &cookie);
+		flow->sni_pending = 0;
+		return 0;
+	}
 	flow->sni_pending = 2;
 	__sync_val_compare_and_swap(&admitted->busy, 1, 0);
 	return 0;

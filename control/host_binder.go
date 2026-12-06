@@ -82,6 +82,7 @@ func (c *hostBinder) resetHostTCXLinks() {
 	}
 	links := c.hostTCXLinks
 	c.hostTCXLinks = nil
+	c.kernelLinks.syncWanIfindexMapLocked()
 	c.kernelLinks.mu.Unlock()
 	for i := len(links) - 1; i >= 0; i-- {
 		if err := c.detachHostTCXLink(links[i]); err != nil {
@@ -124,6 +125,7 @@ func (c *hostBinder) reconcileThawedLinks(lan []string) error {
 			return err
 		}
 		k.hostTCXLinks = slices.Delete(k.hostTCXLinks, i, i+1)
+		k.syncWanIfindexMapLocked()
 		if err := owned.close(); err != nil {
 			return err
 		}

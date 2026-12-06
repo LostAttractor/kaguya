@@ -321,6 +321,29 @@ static __noinline void record_tcp_flow_close(const struct tuples_key *key,
 	bpf_ringbuf_submit(event, 0);
 }
 
+static __always_inline __u8 tcp_close_transition(__u64 *start_ns, __u32 flags)
+{
+	if (flags & TCP_CLOSE_FLAG_RST) {
+		__u64 prev = atomic_or_u64(start_ns, TCP_FLOW_CLOSE_EMITTED);
+
+		return (prev & TCP_FLOW_CLOSE_EMITTED) ? 0 : FLOW_CLOSE_RST;
+	}
+	if (!(flags & TCP_CLOSE_FLAG_FIN))
+		return 0;
+	bool tx = flags & TCP_CLOSE_FLAG_TX;
+	__u64 self_bit = tx ? TCP_FLOW_FIN_TX : TCP_FLOW_FIN_RX;
+	__u64 peer_bit = tx ? TCP_FLOW_FIN_RX : TCP_FLOW_FIN_TX;
+	__u64 prev = atomic_or_u64(start_ns, self_bit);
+
+	if ((prev & peer_bit) && !(prev & TCP_FLOW_CLOSE_EMITTED)) {
+		__u64 emitted = atomic_or_u64(start_ns, TCP_FLOW_CLOSE_EMITTED);
+
+		if (!(emitted & TCP_FLOW_CLOSE_EMITTED))
+			return FLOW_CLOSE_FIN;
+	}
+	return 0;
+}
+
 static __noinline void maybe_emit_tcp_close(const struct tuples_key *key,
 					    struct tcp_flow_state *flow,
 					    __u32 flags)
@@ -329,26 +352,10 @@ static __noinline void maybe_emit_tcp_close(const struct tuples_key *key,
 		return;
 	if (flags & (TCP_CLOSE_FLAG_RST | TCP_CLOSE_FLAG_TX))
 		discard_direct_sni(flow);
-	if (flags & TCP_CLOSE_FLAG_RST) {
-		__u64 prev = atomic_or_u64(&flow->start_ns, TCP_FLOW_CLOSE_EMITTED);
+	__u8 reason = tcp_close_transition(&flow->start_ns, flags);
 
-		if (!(prev & TCP_FLOW_CLOSE_EMITTED))
-			record_tcp_flow_close(key, flow, FLOW_CLOSE_RST);
-		return;
-	}
-	if (!(flags & TCP_CLOSE_FLAG_FIN))
-		return;
-	bool tx = flags & TCP_CLOSE_FLAG_TX;
-	__u64 self_bit = tx ? TCP_FLOW_FIN_TX : TCP_FLOW_FIN_RX;
-	__u64 peer_bit = tx ? TCP_FLOW_FIN_RX : TCP_FLOW_FIN_TX;
-	__u64 prev = atomic_or_u64(&flow->start_ns, self_bit);
-
-	if ((prev & peer_bit) && !(prev & TCP_FLOW_CLOSE_EMITTED)) {
-		__u64 emitted = atomic_or_u64(&flow->start_ns, TCP_FLOW_CLOSE_EMITTED);
-
-		if (!(emitted & TCP_FLOW_CLOSE_EMITTED))
-			record_tcp_flow_close(key, flow, FLOW_CLOSE_FIN);
-	}
+	if (reason)
+		record_tcp_flow_close(key, flow, reason);
 }
 
 static __noinline void record_inbound_tcp_flow_close(const struct tuples_key *reply_key,
@@ -381,27 +388,10 @@ static __noinline void maybe_emit_inbound_tcp_close(const struct tuples_key *rep
 						    __u32 flags)
 {
 	bool publish = flow_accounting_active(flow->flow_id, flow->start_ns);
+	__u8 reason = tcp_close_transition(&flow->start_ns, flags);
 
-	if (flags & TCP_CLOSE_FLAG_RST) {
-		__u64 prev = atomic_or_u64(&flow->start_ns, TCP_FLOW_CLOSE_EMITTED);
-
-		if (publish && !(prev & TCP_FLOW_CLOSE_EMITTED))
-			record_inbound_tcp_flow_close(reply_key, flow, FLOW_CLOSE_RST);
-		return;
-	}
-	if (!(flags & TCP_CLOSE_FLAG_FIN))
-		return;
-	bool tx = flags & TCP_CLOSE_FLAG_TX;
-	__u64 self_bit = tx ? TCP_FLOW_FIN_TX : TCP_FLOW_FIN_RX;
-	__u64 peer_bit = tx ? TCP_FLOW_FIN_RX : TCP_FLOW_FIN_TX;
-	__u64 prev = atomic_or_u64(&flow->start_ns, self_bit);
-
-	if ((prev & peer_bit) && !(prev & TCP_FLOW_CLOSE_EMITTED)) {
-		__u64 emitted = atomic_or_u64(&flow->start_ns, TCP_FLOW_CLOSE_EMITTED);
-
-		if (publish && !(emitted & TCP_FLOW_CLOSE_EMITTED))
-			record_inbound_tcp_flow_close(reply_key, flow, FLOW_CLOSE_FIN);
-	}
+	if (publish && reason)
+		record_inbound_tcp_flow_close(reply_key, flow, reason);
 }
 
 static __always_inline void account_udp_payload(struct udp_conn_state *state, __u8 origin,
