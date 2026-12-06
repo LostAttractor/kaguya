@@ -1799,7 +1799,7 @@ new_udp_conn_state(struct tuples_key *key, bool is_wan_ingress_direction)
 	return state;
 }
 
-static __always_inline struct udp_conn_state *
+static __noinline struct udp_conn_state *
 track_udp_conn_state(struct tuples_key *key, bool is_wan_ingress_direction)
 {
 	struct udp_conn_state *state = touch_udp_conn_state(key);
@@ -3211,6 +3211,28 @@ static __noinline void observe_direct_domain(const void *ip)
 	bpf_ringbuf_submit(event, 0);
 }
 
+static __noinline int handle_inbound_udp_reply(struct __sk_buff *skb,
+					       struct ingress_scratch *scratch,
+					       bool is_wan)
+{
+	struct parsed_pkt *pkt = scratch_pkt(scratch);
+	struct tuples_key *five = &scratch->tuples.five;
+	struct udp_conn_state *in_udp = touch_udp_conn_state(five);
+
+	if (!in_udp && answers_inbound_udp(skb, is_wan, five)) {
+		in_udp = new_udp_conn_state(five, true);
+		if (!in_udp)
+			return -1;
+	}
+	if (in_udp && in_udp->is_wan_ingress_direction) {
+		/* Reply (outbound) of an inbound flow -> direct. */
+		if (observe_flags & (OBSERVE_FLOW_EVENTS | OBSERVE_DRAIN_FLOWS))
+			observe_inbound_udp_egress(skb, pkt, five, in_udp, is_wan);
+		return 1;
+	}
+	return 0;
+}
+
 // Routing and redirect the packet back.
 static __always_inline int do_tproxy_unfragmented(
 	struct __sk_buff *skb, struct ingress_scratch *scratch,
@@ -3289,21 +3311,12 @@ static __always_inline int do_tproxy_unfragmented(
 	bool crashed = l4proto == IPPROTO_UDP && daemon_status() == DAEMON_OFFLINE;
 
 	if (l4proto == IPPROTO_UDP) {
-		struct tuples_key *five = &tuples->five;
+		int reply = handle_inbound_udp_reply(skb, scratch, is_wan);
 
-		udp = touch_udp_conn_state(five);
-
-		if (!udp && answers_inbound_udp(skb, is_wan, five)) {
-			udp = new_udp_conn_state(five, true);
-			if (!udp)
-				return TCX_DROP;
-		}
-		if (udp && udp->is_wan_ingress_direction) {
-			/* Reply (outbound) of an inbound flow -> direct. */
-			if (observe_flags & (OBSERVE_FLOW_EVENTS | OBSERVE_DRAIN_FLOWS))
-				observe_inbound_udp_egress(skb, pkt, five, udp, is_wan);
+		if (reply < 0)
+			return TCX_DROP;
+		if (reply > 0)
 			return TCX_NEXT;
-		}
 	}
 
 	struct routing_result *routing_result = &scratch->route.result;
@@ -3453,8 +3466,8 @@ selected:
 	}
 
 control_plane:
-	if (l4proto == IPPROTO_UDP && !udp) {
-		udp = new_udp_conn_state(&tuples->five, false);
+	if (l4proto == IPPROTO_UDP) {
+		udp = track_udp_conn_state(&tuples->five, false);
 		if (!udp)
 			return TCX_DROP;
 	}
@@ -3468,8 +3481,8 @@ control_plane:
 	return bpf_redirect(PARAM.kaguya0_ifindex, 0);
 
 direct:
-	if (l4proto == IPPROTO_UDP && !udp) {
-		udp = new_udp_conn_state(&tuples->five, false);
+	if (l4proto == IPPROTO_UDP) {
+		udp = track_udp_conn_state(&tuples->five, false);
 		if (!udp)
 			return TCX_DROP;
 	}
