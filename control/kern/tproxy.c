@@ -2882,7 +2882,20 @@ tcp_packet_action(struct __sk_buff *skb, struct tuples_key *key,
 	}
 	if (tcp_handoff_live(key, 0, 0, false) || tcp_proxy_socket_live(skb, key))
 		return TCP_PACKET_PROXY;
-	return stopping() ? -1 : TCP_PACKET_NATIVE;
+	__u8 status = daemon_status();
+
+	if (status == DAEMON_STOPPING)
+		return -1;
+	if (status == DAEMON_OFFLINE && unexpected_exit_behavior != OUTBOUND_DIRECT) {
+		int direction = attached_ct_direction(skb);
+
+		/* Native inbound replies never acquired an outbound route. */
+		if (direction == CT_UNKNOWN)
+			direction = lookup_ct_direction_proto(skb, key, IPPROTO_TCP);
+		if (direction != CT_REPLY)
+			return -1;
+	}
+	return TCP_PACKET_NATIVE;
 }
 
 static __noinline int publish_handoff(struct tuples_key *key,
@@ -3280,11 +3293,12 @@ static __always_inline int do_tproxy_unfragmented(
 
 		udp = touch_udp_conn_state(five);
 
-		if (!udp)
-			udp = new_udp_conn_state(five, answers_inbound_udp(skb, is_wan, five));
-		if (!udp)
-			return TCX_DROP;
-		if (udp->is_wan_ingress_direction) {
+		if (!udp && answers_inbound_udp(skb, is_wan, five)) {
+			udp = new_udp_conn_state(five, true);
+			if (!udp)
+				return TCX_DROP;
+		}
+		if (udp && udp->is_wan_ingress_direction) {
 			/* Reply (outbound) of an inbound flow -> direct. */
 			if (observe_flags & (OBSERVE_FLOW_EVENTS | OBSERVE_DRAIN_FLOWS))
 				observe_inbound_udp_egress(skb, pkt, five, udp, is_wan);
@@ -3439,6 +3453,11 @@ selected:
 	}
 
 control_plane:
+	if (l4proto == IPPROTO_UDP && !udp) {
+		udp = new_udp_conn_state(&tuples->five, false);
+		if (!udp)
+			return TCX_DROP;
+	}
 	// Assign to control plane.
 	if (prep_redirect_to_control_plane_scratch(skb, is_wan,
 						   mac_in_headroom ? 0 : link_h_len,
@@ -3449,6 +3468,11 @@ control_plane:
 	return bpf_redirect(PARAM.kaguya0_ifindex, 0);
 
 direct:
+	if (l4proto == IPPROTO_UDP && !udp) {
+		udp = new_udp_conn_state(&tuples->five, false);
+		if (!udp)
+			return TCX_DROP;
+	}
 	skb->mark = routing_result->mark;
 	__u32 payload_bytes = traffic_origin ?
 		direct_payload_size(skb, &pkt->l4h, l4proto, pkt->offset, pkt->packet_end) : 0;
@@ -3561,8 +3585,13 @@ static __always_inline int do_tproxy(struct __sk_buff *skb, bool is_wan,
 		if (device && device->updating)
 			return TCX_DROP;
 	}
-	if (pkt->fragment_state == FRAGMENT_NONFIRST)
-		return daemon_offline() ? TCX_DROP : TCX_NEXT;
+	if (pkt->fragment_state == FRAGMENT_NONFIRST) {
+		__u8 status = daemon_status();
+
+		return status == DAEMON_ONLINE ||
+		       (status == DAEMON_OFFLINE && unexpected_exit_behavior == OUTBOUND_DIRECT) ?
+		       TCX_NEXT : TCX_DROP;
+	}
 	__u64 *gate = NULL;
 	bool tcp = !ret && pkt->l4proto == IPPROTO_TCP;
 

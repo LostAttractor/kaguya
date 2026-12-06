@@ -18,11 +18,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/cilium/ebpf"
-	"github.com/cilium/ebpf/link"
 	"github.com/LostAttractor/kaguya/api"
 	"github.com/LostAttractor/kaguya/common"
 	"github.com/LostAttractor/kaguya/common/consts"
+	"github.com/cilium/ebpf"
+	"github.com/cilium/ebpf/link"
 	"github.com/vishvananda/netlink"
 	"github.com/vishvananda/netns"
 	"golang.org/x/sys/unix"
@@ -34,13 +34,13 @@ func TestTCPInboundNativeNATKernel(t *testing.T) {
 	if os.Geteuid() != 0 {
 		t.Skip("BPF and network namespace privileges required")
 	}
-	nft, err := exec.LookPath("nft")
-	if err != nil {
-		t.Skip("nft is required for isolated DNAT tests")
-	}
+	nft, _ := exec.LookPath("nft")
 	for _, ipv6 := range []bool{false, true} {
 		for _, mode := range []string{"local", "local-dnat", "forwarded-dnat", "bootstrap"} {
 			t.Run(fmt.Sprintf("%s/ipv6=%t", mode, ipv6), func(t *testing.T) {
+				if nft == "" && (mode == "local-dnat" || mode == "forwarded-dnat") {
+					t.Skip("nft is required for isolated DNAT tests")
+				}
 				testTCPInboundNativeNAT(t, nft, ipv6, mode)
 			})
 		}
@@ -88,6 +88,9 @@ func testTCPInboundNativeNAT(t *testing.T, nft string, ipv6 bool, mode string) {
 	serverNS := router
 	forwarded := mode == "forwarded-dnat" || mode == "outbound-forwarded"
 	outbound := strings.HasPrefix(mode, "outbound-")
+	if !outbound && mode != "bootstrap" {
+		defer enableConntrackForTest(t, router)()
+	}
 	if forwarded {
 		serverNS, err = netns.New()
 		must(err)

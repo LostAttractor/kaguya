@@ -409,3 +409,56 @@ func TestStoppingRelayOnlyAllowsReset(t *testing.T) {
 		}
 	}
 }
+
+func TestOfflineCrashFallbackAndBlockedUDPState(t *testing.T) {
+	obj, err := loadTestObjects(t, "TproxyWanEgressL2", "TestpktgenMacMatch", "TestpktgenUdpRouteCacheMiss")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const drop = 2
+
+	// Blocked unfragmented UDP must not allocate a 300s udp_conn_state_map slot.
+	_, udpPkt, udpCtx, err := runBpfProgram(obj.TestpktgenUdpRouteCacheMiss, make([]byte, 3520), make([]byte, 256))
+	if err != nil {
+		t.Fatal(err)
+	}
+	installRoutingFlow(t, obj, []bpftestMatchSet{
+		{Type: uint8(consts.MatchType_Fallback), Outbound: uint8(routingabi.OUTBOUND_BLOCK)},
+	})
+	if got, _, _, err := runBpfProgram(obj.TproxyWanEgressL2, udpPkt, udpCtx); err != nil || got != drop {
+		t.Fatalf("blocked UDP verdict=%d, want %d: %v", got, drop, err)
+	}
+	src := netip.AddrPortFrom(netip.AddrFrom4([4]byte(udpPkt[26:30])), binary.BigEndian.Uint16(udpPkt[34:36]))
+	dst := netip.AddrPortFrom(netip.AddrFrom4([4]byte(udpPkt[30:34])), binary.BigEndian.Uint16(udpPkt[36:38]))
+	if _, ok := udpConnState(t, obj, src, dst); ok {
+		t.Fatal("blocked UDP allocated udp_conn_state_map entry")
+	}
+
+	// Fail-closed crash must drop unmatched non-SYN TCP packets (e.g. established proxied flows).
+	tcpPkt, tcpCtx, key := routingFlowPacket(t, obj)
+	_ = obj.TcpFlowMap.Delete(key)
+	ack := append([]byte(nil), tcpPkt...)
+	ack[14+20+13] = 0x10
+	if err := obj.ExitedMap.Update(uint32(0), uint8(routingabi.DAEMON_OFFLINE), ebpf.UpdateAny); err != nil {
+		t.Fatal(err)
+	}
+	if err := obj.UnexpectedExitBehavior.Set(uint32(routingabi.OUTBOUND_BLOCK)); err != nil {
+		t.Fatal(err)
+	}
+	if got, _, _, err := runBpfProgram(obj.TproxyWanEgressL2, ack, tcpCtx); err != nil || got != drop {
+		t.Fatalf("fail-closed offline non-SYN TCP verdict=%d, want %d: %v", got, drop, err)
+	}
+
+	// Non-first IPv4 fragments must pass under fail-open crash and drop under fail-closed crash.
+	nonFirst := append([]byte(nil), tcpPkt...)
+	binary.BigEndian.PutUint16(nonFirst[14+6:14+8], 1) // fragment offset = 8 bytes
+	if got, _, _, err := runBpfProgram(obj.TproxyWanEgressL2, nonFirst, tcpCtx); err != nil || got != drop {
+		t.Fatalf("fail-closed offline non-first fragment verdict=%d, want %d: %v", got, drop, err)
+	}
+	if err := obj.UnexpectedExitBehavior.Set(uint32(routingabi.OUTBOUND_DIRECT)); err != nil {
+		t.Fatal(err)
+	}
+	if got, _, _, err := runBpfProgram(obj.TproxyWanEgressL2, nonFirst, tcpCtx); err != nil || got != tcxNext {
+		t.Fatalf("fail-open offline non-first fragment verdict=%d, want %d: %v", got, tcxNext, err)
+	}
+}
