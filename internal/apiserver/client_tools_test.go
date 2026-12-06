@@ -82,7 +82,7 @@ func TestClientCertificateProofAndProfile(t *testing.T) {
 
 func TestCPUProfileDoesNotBlockPlaneReload(t *testing.T) {
 	handler := NewHandler(Options{Pprof: true})
-	server := &Server{handler: handler}
+	server := &Server{active: &activeHandler{handler: handler}}
 	started := make(chan struct{})
 	recorder := &signalWriter{ResponseRecorder: httptest.NewRecorder(), started: started}
 	request := httptest.NewRequest("GET", "http://unix/debug/pprof/profile?seconds=1", nil)

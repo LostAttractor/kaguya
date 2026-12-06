@@ -93,6 +93,13 @@ func (h webHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.Handler.ServeHTTP(w, r)
 		return
 	}
+	if !localAPISocket(r) && !localIPHost(r) {
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("Content-Security-Policy", "default-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
+		http.Error(w, "use the API listener IP address and port", http.StatusForbidden)
+		return
+	}
 	h.web.ServeHTTP(w, r)
 }
 

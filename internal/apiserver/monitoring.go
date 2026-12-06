@@ -3,11 +3,14 @@
 package apiserver
 
 import (
+	"context"
 	"net/http"
 	"net/http/pprof"
 	"runtime"
+	"strconv"
 	"strings"
 	"sync"
+	"time"
 )
 
 // Recording every blocking and contention event costs a few percent of CPU,
@@ -51,8 +54,21 @@ var profiles = func() http.Handler {
 	mux.HandleFunc("GET /debug/pprof/trace", pprof.Trace)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// Cancellation or server shutdown ends the capture; snapshots do not sample.
-		if profile := contentionProfiles[r.URL.Path]; profile != nil && r.FormValue("seconds") != "" {
-			defer profile.open()()
+		if profile := contentionProfiles[r.URL.Path]; profile != nil && r.Method == http.MethodGet {
+			if raw := r.URL.Query().Get("seconds"); raw != "" {
+				sec, err := strconv.Atoi(raw)
+				if err != nil || sec <= 0 {
+					http.Error(w, "invalid seconds parameter", http.StatusBadRequest)
+					return
+				}
+				defer profile.open()()
+			}
+		}
+		if rc := http.NewResponseController(w); rc != nil {
+			_ = rc.SetWriteDeadline(time.Time{})
+		}
+		if r.Context().Value(http.ServerContextKey) != nil {
+			r = r.WithContext(context.WithValue(r.Context(), http.ServerContextKey, new(http.Server)))
 		}
 		mux.ServeHTTP(w, r)
 	})

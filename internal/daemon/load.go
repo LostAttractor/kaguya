@@ -173,6 +173,7 @@ func sameControlConfig(previous, next *config.Config) bool {
 		value.Observability = config.Observability{}
 		value.API = config.API{Listen: conf.API.Listen, MITMTestIPv4: conf.API.MITMTestIPv4, MITMTestIPv6: conf.API.MITMTestIPv6}
 		value.MITM.BufferMemoryLimit = 0
+		value.MITM.Inspect = config.MITMInspect{}
 		value.Global = value.Global.ControlPlaneConfig()
 		return value
 	}

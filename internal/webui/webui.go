@@ -74,7 +74,6 @@ func apiConnectSource(files fs.FS) (string, error) {
 
 // Handler serves an external public directory, or the embedded bundle when empty.
 func Handler(directory string, testTargets ...netip.AddrPort) http.Handler {
-	embeddedHandler := http.FileServerFS(assets)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
@@ -86,11 +85,10 @@ func Handler(directory string, testTargets ...netip.AddrPort) http.Handler {
 			return
 		}
 		var files fs.FS = assets
-		handler := embeddedHandler
 		if directory != "" {
 			// Reopen for each request so replacing the bundle directory takes
-			// effect immediately. Root also confines sidecars and directory
-			// listings, including symlink resolution during concurrent edits.
+			// effect immediately. Root also confines sidecars and symlink
+			// resolution during concurrent edits.
 			root, err := os.OpenRoot(directory)
 			if err != nil {
 				http.Error(w, "Web assets unavailable", http.StatusServiceUnavailable)
@@ -98,7 +96,6 @@ func Handler(directory string, testTargets ...netip.AddrPort) http.Handler {
 			}
 			defer root.Close()
 			files = root.FS()
-			handler = http.FileServerFS(files)
 		}
 		apiSource, err := apiConnectSource(files)
 		if err != nil {
@@ -127,9 +124,9 @@ func Handler(directory string, testTargets ...netip.AddrPort) http.Handler {
 				connect += " https://" + address + path
 			}
 		}
-		w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; connect-src "+connect+"; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
-		if !serveAsset(files, w, r) {
-			handler.ServeHTTP(w, r)
+		appCSP := "default-src 'none'; script-src 'self'; style-src 'self'; connect-src " + connect + "; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
+		if !serveAsset(files, w, r, appCSP) {
+			http.NotFound(w, r)
 		}
 	})
 }

@@ -265,3 +265,22 @@ func TestExternalBundleDirectoryReplacement(t *testing.T) {
 		t.Fatalf("missing external root: status %d", w.Code)
 	}
 }
+
+func TestNoDirectoryListingAndStrictMissingCSP(t *testing.T) {
+	handler := Handler("")
+	for _, target := range []string{"/assets/", "/missing-file"} {
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, httptest.NewRequest("GET", target, nil))
+		if w.Code != http.StatusNotFound {
+			t.Fatalf("%s status = %d, want 404", target, w.Code)
+		}
+		if strings.Contains(w.Header().Get("Content-Security-Policy"), "script-src") {
+			t.Fatalf("%s leaked relaxed CSP: %s", target, w.Header().Get("Content-Security-Policy"))
+		}
+	}
+	w := httptest.NewRecorder()
+	handler.ServeHTTP(w, httptest.NewRequest("GET", "/index.html", nil))
+	if w.Code != http.StatusMovedPermanently || w.Header().Get("Location") != "/" {
+		t.Fatalf("/index.html redirect = %d %q", w.Code, w.Header().Get("Location"))
+	}
+}

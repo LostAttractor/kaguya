@@ -136,7 +136,7 @@ func TestPreflightDoesNotAuthorizeCredentiallessRequests(t *testing.T) {
 func TestMonitoringDoesNotHoldControlPlaneDrain(t *testing.T) {
 	started, release, done := make(chan struct{}), make(chan struct{}), make(chan struct{})
 	h := NewHandler(Options{AllowLANAnonymous: true, ResolveClient: verifiedTestLAN, Metrics: http.HandlerFunc(func(http.ResponseWriter, *http.Request) { close(started); <-release })})
-	server := &Server{handler: h, tls: new(apiTLSIdentity)}
+	server := &Server{active: &activeHandler{handler: h}, tls: new(apiTLSIdentity)}
 	connection := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		generation := &tlsConnectionGeneration{identity: server.tls}
 		server.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), tlsGenerationKey{}, generation)))

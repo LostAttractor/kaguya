@@ -45,8 +45,8 @@ type Server struct {
 	planeRequests  *semaphore.Weighted
 	configMu       sync.Mutex
 	mu             sync.RWMutex
-	handler        http.Handler
 	active         *activeHandler
+	detached       sync.WaitGroup
 	tls            *apiTLSIdentity
 	daemonMu       sync.RWMutex
 	daemonHandler  *Handler
@@ -256,7 +256,6 @@ func (s *Server) SetHandler(handler http.Handler) {
 	s.mu.Lock()
 	prev := s.active
 	if prev != nil {
-		s.handler = nil
 		s.active = nil
 	}
 	s.mu.Unlock()
@@ -266,7 +265,6 @@ func (s *Server) SetHandler(handler http.Handler) {
 	if handler != nil {
 		next := &activeHandler{handler: handler}
 		s.mu.Lock()
-		s.handler = handler
 		s.active = next
 		s.updateStreamPolicy(handler, false)
 		s.mu.Unlock()
@@ -326,7 +324,6 @@ func (s *Server) Configure(handler http.Handler, authority *localca.Authority, d
 	s.mu.Lock()
 	prev := s.active
 	if prev != nil {
-		s.handler = nil
 		s.active = nil
 	}
 	s.mu.Unlock()
@@ -338,7 +335,6 @@ func (s *Server) Configure(handler http.Handler, authority *localca.Authority, d
 		next = &activeHandler{handler: handler}
 	}
 	s.mu.Lock()
-	s.handler = handler
 	s.active = next
 	oldTLS := s.tls
 	if authority == nil {
@@ -352,7 +348,7 @@ func (s *Server) Configure(handler http.Handler, authority *localca.Authority, d
 	s.mu.Unlock()
 }
 
-func serveMonitoringLocked(unlock func(), handler any, w http.ResponseWriter, r *http.Request) bool {
+func (s *Server) serveMonitoringLocked(unlock func(), handler any, w http.ResponseWriter, r *http.Request) bool {
 	monitoring, ok := handler.(interface {
 		PrepareMonitoring(http.ResponseWriter, *http.Request) (http.Handler, bool)
 	})
@@ -362,6 +358,10 @@ func serveMonitoringLocked(unlock func(), handler any, w http.ResponseWriter, r 
 	target, matched := monitoring.PrepareMonitoring(w, r)
 	if !matched {
 		return false
+	}
+	if target != nil {
+		s.detached.Add(1)
+		defer s.detached.Done()
 	}
 	unlock()
 	if target != nil {
@@ -380,6 +380,10 @@ func (s *Server) serveStreamLocked(unlock func(), handler any, w http.ResponseWr
 	target, matched := streaming.PrepareStream(w, r)
 	if !matched {
 		return false
+	}
+	if target != nil {
+		s.detached.Add(1)
+		defer s.detached.Done()
 	}
 	if target != nil && !localAPISocket(r) && s.streamPolicy != nil {
 		ctx, cancel := context.WithCancel(r.Context())
@@ -401,12 +405,15 @@ func (s *Server) serveStreamLocked(unlock func(), handler any, w http.ResponseWr
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if localAPISocket(r) && localServicePath(r.URL.Path) {
 		s.daemonMu.RLock()
-		if s.daemonHandler != nil {
-			if serveMonitoringLocked(s.daemonMu.RUnlock, s.daemonHandler, w, r) {
+		daemonHandler := s.daemonHandler
+		if daemonHandler != nil {
+			if s.serveMonitoringLocked(s.daemonMu.RUnlock, daemonHandler, w, r) {
 				return
 			}
-			defer s.daemonMu.RUnlock()
-			s.daemonHandler.ServeHTTP(w, r)
+			s.detached.Add(1)
+			s.daemonMu.RUnlock()
+			defer s.detached.Done()
+			daemonHandler.ServeHTTP(w, r)
 			return
 		}
 		s.daemonMu.RUnlock()
@@ -432,32 +439,28 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	active := s.active
-	currentHandler := s.handler
+	var currentHandler http.Handler
 	if active != nil {
 		currentHandler = active.handler
 	}
-	if serveMonitoringLocked(release, currentHandler, w, r) {
+	if s.serveMonitoringLocked(release, currentHandler, w, r) {
 		return
 	}
 	if s.serveStreamLocked(release, currentHandler, w, r) {
 		return
 	}
-	if currentHandler == nil {
+	if active == nil {
 		release()
 		unavailable(w)
 		return
 	}
-	if active != nil {
-		active.wg.Add(1)
-	}
+	active.wg.Add(1)
 	tlsIdentity := s.tls
 	// Release s.mu before running REST I/O so reloads waiting to swap handlers
 	// cannot head-of-line block TLS handshakes, monitoring, or stream auth.
 	s.mu.RUnlock()
 	defer func() {
-		if active != nil {
-			active.wg.Done()
-		}
+		active.wg.Done()
 		gate.Release(1)
 	}()
 	currentHandler.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), tlsIdentityKey{}, tlsIdentity)))
@@ -486,7 +489,11 @@ func (s *Server) Stop() {
 }
 
 func (s *Server) Close() {
+	if s == nil {
+		return
+	}
 	s.Stop()
 	s.Configure(nil, nil, "")
 	s.SetLocalServices(LocalServices{})
+	s.detached.Wait()
 }

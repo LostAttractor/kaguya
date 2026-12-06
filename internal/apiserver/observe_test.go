@@ -923,7 +923,7 @@ func TestObserveRemoteStreamAuthorizationLifetime(t *testing.T) {
 	go func() {
 		defer close(done)
 		srv.mu.RLock()
-		srv.serveStreamLocked(srv.mu.RUnlock, srv.handler, httptest.NewRecorder(), req)
+		srv.serveStreamLocked(srv.mu.RUnlock, srv.active.handler, httptest.NewRecorder(), req)
 	}()
 	var ctx context.Context
 	select {
@@ -1267,7 +1267,7 @@ func TestObserveKeylogStreamSSEPlainReloadCapAndRevocation(t *testing.T) {
 	go func() {
 		defer close(revDone)
 		revSrv.mu.RLock()
-		revSrv.serveStreamLocked(revSrv.mu.RUnlock, revSrv.handler, httptest.NewRecorder(), observeHTTPSRequest(http.MethodPost, "/api/moon/keylog/stream", "", opts.AdminKey))
+		revSrv.serveStreamLocked(revSrv.mu.RUnlock, revSrv.active.handler, httptest.NewRecorder(), observeHTTPSRequest(http.MethodPost, "/api/moon/keylog/stream", "", opts.AdminKey))
 	}()
 	select {
 	case <-revStarted:

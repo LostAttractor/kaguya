@@ -20,11 +20,17 @@ import (
 // These names follow Vite's content-hashed JS/CSS output convention.
 var immutableAsset = regexp.MustCompile(`^assets/[^/]+-[A-Za-z0-9_-]{8}\.(js|css)$`)
 
-// serveAsset leaves directories, redirects and missing files to FileServerFS.
-func serveAsset(files fs.FS, w http.ResponseWriter, r *http.Request) bool {
-	if strings.HasSuffix(r.URL.Path, "/index.html") || (r.URL.Path != "/" && strings.HasSuffix(r.URL.Path, "/")) {
+// serveAsset serves regular files and canonical redirects; directories and
+// missing files return false so the caller replies 404 with a strict CSP.
+func serveAsset(files fs.FS, w http.ResponseWriter, r *http.Request, csp string) bool {
+	if r.URL.Path == "/index.html" {
+		http.Redirect(w, r, "/", http.StatusMovedPermanently)
+		return true
+	}
+	if strings.HasSuffix(r.URL.Path, "/index.html") {
 		return false
 	}
+	trailingSlash := r.URL.Path != "/" && strings.HasSuffix(r.URL.Path, "/")
 	name := strings.TrimPrefix(path.Clean("/"+r.URL.Path), "/")
 	if name == "" {
 		name = "index.html"
@@ -38,11 +44,16 @@ func serveAsset(files fs.FS, w http.ResponseWriter, r *http.Request) bool {
 	if err != nil || !info.Mode().IsRegular() {
 		return false
 	}
+	if trailingSlash {
+		http.Redirect(w, r, "/"+name, http.StatusMovedPermanently)
+		return true
+	}
 	content, ok := file.(io.ReadSeeker)
 	if !ok {
 		return false
 	}
 
+	w.Header().Set("Content-Security-Policy", csp)
 	w.Header().Add("Vary", "Accept-Encoding")
 	gzipQuality, identityQuality := httpencoding.Qualities(r.Header)
 	compressed := false

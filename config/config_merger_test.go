@@ -541,3 +541,21 @@ func TestRecordingPreservesConfigPermissionAndSizeChecks(t *testing.T) {
 		t.Fatalf("recording accepted oversized config: %v", err)
 	}
 }
+
+func TestMergerErrorsOnUnreadableGlobDirectory(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root bypasses directory permission checks")
+	}
+	dir := t.TempDir()
+	sub := filepath.Join(dir, "config.d")
+	writeConfigFile(t, filepath.Join(sub, "extra.kaguya"), "global { lan_interface: eth0 }\n")
+	entry := filepath.Join(dir, "config.kaguya")
+	writeConfigFile(t, entry, "include { config.d/*.kaguya }\nrouting { fallback: direct }\n")
+	if err := os.Chmod(sub, 0000); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(sub, 0700) })
+	if _, _, err := NewMerger(entry).Merge(); err == nil {
+		t.Fatal("Merge silently ignored unreadable include directory")
+	}
+}

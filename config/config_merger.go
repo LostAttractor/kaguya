@@ -276,12 +276,21 @@ func globConfigFiles(pattern string, limit int) ([]string, error) {
 			dir = "."
 		}
 		fi, err := os.Stat(dir)
-		if err != nil || !fi.IsDir() {
+		if err != nil {
+			if os.IsNotExist(err) {
+				return nil
+			}
+			return err
+		}
+		if !fi.IsDir() {
 			return nil
 		}
 		f, err := os.Open(dir)
 		if err != nil {
-			return nil
+			if os.IsNotExist(err) {
+				return nil
+			}
+			return err
 		}
 		defer f.Close()
 		for {
@@ -301,7 +310,7 @@ func globConfigFiles(pattern string, limit int) ([]string, error) {
 				break
 			}
 			if readErr != nil {
-				return nil
+				return readErr
 			}
 		}
 		return nil
