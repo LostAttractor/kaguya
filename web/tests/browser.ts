@@ -8378,7 +8378,7 @@ try {
         const rect = card.getBoundingClientRect();
         return { x: rect.x, top: rect.top, bottom: rect.bottom, last: card.querySelector('li:last-child').getBoundingClientRect().bottom };
       })`);
-      assert.equal(cards.length, 7);
+      assert.equal(cards.length, 8);
       assert.equal(new Set(cards.map(card => card.x)).size, columns);
       for (const [i, card] of cards.entries()) {
         assert.ok(card.bottom - card.last < 18, "card ends at its last entry");

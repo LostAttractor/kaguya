@@ -1547,10 +1547,12 @@ func TestServerSetHandlerDrainsPriorBeforePublishingNext(t *testing.T) {
 	var h1Done atomic.Bool
 	var overlap atomic.Bool
 
-	h1 := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		close(entered)
-		<-release
-		h1Done.Store(true)
+	h1 := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/first" {
+			close(entered)
+			<-release
+			h1Done.Store(true)
+		}
 		w.WriteHeader(http.StatusOK)
 	})
 	h2 := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -1565,7 +1567,7 @@ func TestServerSetHandlerDrainsPriorBeforePublishingNext(t *testing.T) {
 	req1Done := make(chan struct{})
 	go func() {
 		defer close(req1Done)
-		s.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/api/status", nil))
+		s.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/first", nil))
 	}()
 	<-entered
 
