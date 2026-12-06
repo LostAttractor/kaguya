@@ -51,6 +51,7 @@ import {
 } from "./inspect-helpers.ts";
 import { FlowCorrelationPanel } from "./flow-correlation-panel.tsx";
 import { decodePayloadBytes, PayloadViewer } from "./payload-viewer.tsx";
+import { PluginStepCard } from "./plugin-trace-timeline.tsx";
 import { currentObserveHistory } from "./session-history.ts";
 import { isInboundFlow } from "./types.ts";
 import type {
@@ -155,84 +156,55 @@ function MutationsTimeline({ steps, originalUrl }: { steps: L7PluginStep[]; orig
   }
   return (
     <ol className="observe-mutations-timeline grid gap-3" aria-label="Plugin mutation timeline">
-      {steps.map((step, index) => {
-        const badge = pluginActionVariant(step.action);
-        return (
-          <li
-            key={`${step.instance_id}:${index}`}
-            className="relative grid gap-2 rounded-lg bg-kumo-base p-3 ring ring-kumo-line"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="inline-flex size-5 items-center justify-center rounded-full bg-kumo-fill font-mono text-[11px] font-semibold text-kumo-default tabular-nums">
-                  {index + 1}
-                </span>
-                <span className="font-mono text-xs font-semibold text-kumo-default">{step.instance_id}</span>
-                <Badge variant="outline">{step.type}</Badge>
-                <Badge variant={badge.variant} className={badge.warningText ? "text-kumo-default" : undefined}>
-                  {step.action.replaceAll("_", " ")}
-                </Badge>
-                {step.local_status ? (
-                  <Badge variant="secondary" className="font-mono tabular-nums">
-                    HTTP {step.local_status}
-                  </Badge>
-                ) : null}
-                {step.body_action && step.body_action !== "none" && (
-                  <Badge variant="info">body {step.body_action}</Badge>
-                )}
+      {steps.map((step, index) => (
+        <PluginStepCard
+          key={`${step.instance_id}:${index}`}
+          index={index}
+          step={step}
+          actionBadge={pluginActionVariant(step.action)}
+          metaLabel="Scope"
+          metaValue={step.matched_scope}
+          extraBadges={
+            <>
+              {step.local_status ? <Badge variant="secondary" className="font-mono tabular-nums">HTTP {step.local_status}</Badge> : null}
+              {step.body_action && step.body_action !== "none" && <Badge variant="info">body {step.body_action}</Badge>}
+            </>
+          }
+        >
+          {step.rewritten_url && (
+            <div className={`grid gap-1 ${codeBlock}`}>
+              <div className="flex items-start gap-1.5 text-kumo-subtle">
+                <span className="shrink-0 font-semibold">Before:</span>
+                <span className="break-all">{originalUrl}</span>
               </div>
-              <span className="font-mono text-xs text-kumo-subtle tabular-nums">{formatMs(step.duration_ms)}</span>
+              <div className="flex items-start gap-1.5 text-kumo-default">
+                <ArrowRightIcon size={12} className="mt-0.5 shrink-0 text-kumo-info" aria-hidden />
+                <span className="break-all">{step.rewritten_url}</span>
+              </div>
             </div>
+          )}
 
-            {step.matched_scope && (
-              <p className="text-xs text-kumo-subtle">
-                Scope: <span className="font-mono text-kumo-default">{step.matched_scope}</span>
-              </p>
-            )}
-
-            {step.rewritten_url && (
-              <div className={`grid gap-1 ${codeBlock}`}>
-                <div className="flex items-start gap-1.5 text-kumo-subtle">
-                  <span className="shrink-0 font-semibold">Before:</span>
-                  <span className="break-all">{originalUrl}</span>
-                </div>
-                <div className="flex items-start gap-1.5 text-kumo-default">
-                  <ArrowRightIcon size={12} className="mt-0.5 shrink-0 text-kumo-info" aria-hidden />
-                  <span className="break-all">{step.rewritten_url}</span>
-                </div>
-              </div>
-            )}
-
-            {step.header_changes && step.header_changes.length > 0 && (
-              <div className="grid gap-1 border-t border-kumo-hairline pt-2">
-                <span className="text-[11px] font-medium text-kumo-subtle">Header changes</span>
-                <ul className="grid gap-1">
-                  {step.header_changes.map((diff, diffIdx) => {
-                    const diffVariant: BadgeVariant =
-                      diff.action === "add" ? "success" : diff.action === "remove" ? "error" : "info";
-                    const prefix = diff.action === "add" ? "+" : diff.action === "remove" ? "-" : "~";
-                    return (
-                      <li key={`${diff.side}:${diff.name}:${diffIdx}`} className="flex flex-wrap items-center gap-1.5 text-xs">
-                        <Badge variant="secondary">{diff.side}</Badge>
-                        <Badge variant={diffVariant} className="font-mono">
-                          {prefix} {diff.action}
-                        </Badge>
-                        <span className="font-mono text-kumo-default">{diff.name}</span>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            )}
-
-            {step.error && (
-              <InlineNotice tone="error" className="text-xs">
-                {step.error}
-              </InlineNotice>
-            )}
-          </li>
-        );
-      })}
+          {step.header_changes && step.header_changes.length > 0 && (
+            <div className="grid gap-1 border-t border-kumo-hairline pt-2">
+              <span className="text-[11px] font-medium text-kumo-subtle">Header changes</span>
+              <ul className="grid gap-1">
+                {step.header_changes.map((diff, diffIdx) => {
+                  const diffVariant: BadgeVariant =
+                    diff.action === "add" ? "success" : diff.action === "remove" ? "error" : "info";
+                  const prefix = diff.action === "add" ? "+" : diff.action === "remove" ? "-" : "~";
+                  return (
+                    <li key={`${diff.side}:${diff.name}:${diffIdx}`} className="flex flex-wrap items-center gap-1.5 text-xs">
+                      <Badge variant="secondary">{diff.side}</Badge>
+                      <Badge variant={diffVariant} className="font-mono">{prefix} {diff.action}</Badge>
+                      <span className="font-mono text-kumo-default">{diff.name}</span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
+        </PluginStepCard>
+      ))}
     </ol>
   );
 }
@@ -1344,7 +1316,7 @@ export function UnifiedInspectorContent({
             {activeExchange.error && (
               <StatusBanner tone="error" title="Exchange error" description={activeExchange.error} />
             )}
-            {incompleteHead && (
+            {incompleteHead && !detail?.response_headers?.length && !activeExchange.has_response_body && (
               <InlineNotice tone="info" className="text-xs">
                 Response headers and body were not captured because L7 Inspect was not active for this host.
               </InlineNotice>

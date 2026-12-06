@@ -7,9 +7,13 @@ import type {
   ObserveDrilldown,
   Page,
   PathStats,
+  PluginInstanceStats,
+  PluginInstanceStatus,
+  PluginOperationCount,
   TrafficSeriesResponse,
   TrafficWindow,
 } from "./types.ts";
+import { Badge, type BadgeVariant } from "@cloudflare/kumo/components/badge";
 import { LayerCard } from "@cloudflare/kumo/components/layer-card";
 import { Tabs } from "@cloudflare/kumo/components/tabs";
 import { ArrowRightIcon } from "@phosphor-icons/react";
@@ -23,7 +27,7 @@ import { createView } from "./react-view.ts";
 import { TimeWindowPicker } from "./time-window.tsx";
 import { bytes, share, type TrafficChartMode } from "./traffic-data.ts";
 import { TrafficPanel } from "./traffic.tsx";
-import { cardTitle, framedList, groupLabel, inset } from "./ui.ts";
+import { cardTitle, codeBlock, framedList, groupLabel, inset } from "./ui.ts";
 import {
   decodeOverviewParams,
   defaultOverviewTopCategory,
@@ -407,6 +411,143 @@ function GroupEntry({
   );
 }
 
+function pluginHealthBadge(plugin: PluginInstanceStatus): { label: string; variant: BadgeVariant; warningText?: boolean } {
+  const health = plugin.health?.toLowerCase();
+  if (!plugin.enabled && !health) return { label: "Disabled", variant: "secondary" };
+  if (health === "failed" || plugin.worker_state === "failed") return { label: "Failed", variant: "error" };
+  if (health === "degraded") return { label: "Degraded", variant: "warning", warningText: true };
+  if (health === "healthy") return { label: "Healthy", variant: "success" };
+  return { label: plugin.state || (plugin.enabled ? "Active" : "Disabled"), variant: "secondary" };
+}
+
+function formatPluginScopeParts(plugin: PluginInstanceStatus): string[] {
+  const parts: string[] = [];
+  const scopesLabel = (n: number) => `${n} ${n === 1 ? "scope" : "scopes"}`;
+  if (plugin.http_active || (plugin.http_scopes ?? 0) > 0 || plugin.http_scope_patterns?.length || plugin.capabilities?.includes("http")) {
+    const n = plugin.http_scopes ?? 0;
+    const reason = plugin.http_reason && plugin.http_reason !== "no_scopes" ? plugin.http_reason : "";
+    parts.push(
+      plugin.http_active
+        ? `HTTP: active (${scopesLabel(n)})`
+        : !plugin.enabled
+          ? n > 0 ? `HTTP: disabled (${n} scopes)` : "HTTP: disabled"
+          : reason ? `HTTP: ${reason} (${n} scopes)` : `HTTP: ${n} scopes`,
+    );
+  }
+  if (plugin.dns_scopes) parts.push(`DNS: ${scopesLabel(plugin.dns_scopes)}`);
+  if (plugin.routes) parts.push(`Routes: ${plugin.routes}`);
+  if (plugin.destination_rules) parts.push(`DNAT: ${plugin.destination_rules}`);
+  return parts;
+}
+
+function formatPluginStatsParts(stats?: PluginInstanceStats): string[] {
+  if (!stats) return [];
+  const parts: string[] = [];
+  const addProto = (label: string, req = 0, mut = 0, err = 0, avg = 0) => {
+    if (!req && !mut && !err) return;
+    const sub = [`${req.toLocaleString()} req`];
+    if (mut) sub.push(`${mut.toLocaleString()} mut`);
+    if (err) sub.push(`${err.toLocaleString()} err`);
+    if (avg) sub.push(`${avg.toFixed(1)} ms avg`);
+    parts.push(`${label} ${sub.join(", ")}`);
+  };
+  addProto("HTTP", stats.http_invocations, stats.http_mutations, stats.http_errors, stats.http_avg_ms);
+  addProto("DNS", stats.dns_invocations, stats.dns_mutations, stats.dns_errors, stats.dns_avg_ms);
+  if (stats.action_calls || stats.action_errors) {
+    parts.push(`Actions ${(stats.action_calls ?? 0).toLocaleString()} calls${stats.action_errors ? `, ${stats.action_errors.toLocaleString()} err` : ""}`);
+  }
+  if (stats.active) parts.push(`${stats.active.toLocaleString()} active`);
+  return parts;
+}
+
+function groupPluginOperations(ops?: PluginOperationCount[]): Array<{ operation: string; outcomes: string }> {
+  if (!ops?.length) return [];
+  const byOp = new Map<string, PluginOperationCount[]>();
+  for (const op of ops) {
+    if (!op.operation || !op.outcome) continue;
+    (byOp.get(op.operation) ?? byOp.set(op.operation, []).get(op.operation)!).push(op);
+  }
+  return [...byOp.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([operation, list]) => ({
+      operation,
+      outcomes: list.toSorted((a, b) => a.outcome.localeCompare(b.outcome)).map(e => `${e.outcome}=${e.count.toLocaleString()}`).join(", "),
+    }));
+}
+
+function PluginEntry({ plugin }: { plugin: PluginInstanceStatus }) {
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const healthMeta = pluginHealthBadge(plugin);
+  const scopeParts = formatPluginScopeParts(plugin);
+  const statsParts = formatPluginStatsParts(plugin.stats);
+  const operationRows = groupPluginOperations(plugin.operations);
+  const workerState = plugin.worker_state && plugin.worker_state !== "none" ? plugin.worker_state : "";
+  const issueText = [
+    plugin.health_reason && `Health: ${plugin.health_reason}`,
+    plugin.worker_error && `Worker: ${plugin.worker_error}`,
+  ].filter(Boolean).join(" · ");
+
+  return (
+    <div className="plugin-entry grid gap-2 px-4 py-3 text-xs" data-plugin-id={plugin.id}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+          <span className="text-sm font-medium text-kumo-default">{plugin.id}</span>
+          <span className="font-mono text-kumo-subtle">{plugin.type}</span>
+          <Badge variant={healthMeta.variant} className={healthMeta.warningText ? "text-kumo-default" : undefined}>
+            {healthMeta.label}
+          </Badge>
+          {workerState && (
+            <Badge variant={workerState === "failed" ? "error" : workerState === "running" ? "secondary" : "outline"} className="font-mono">
+              worker: {workerState}
+            </Badge>
+          )}
+        </div>
+        {!!plugin.capabilities?.length && (
+          <div className="flex flex-wrap items-center gap-1">
+            {plugin.capabilities.map(cap => (
+              <Badge key={cap} variant="outline" className="font-mono text-[10.5px]">{cap}</Badge>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-kumo-subtle tabular-nums">
+        <span>{plugin.enabled ? "Enabled" : "Disabled"} · lifecycle: {plugin.state}</span>
+        {scopeParts.map(part => <span key={part}>{part}</span>)}
+      </div>
+
+      {issueText && (
+        <InlineNotice tone={plugin.health === "failed" || plugin.worker_state === "failed" ? "error" : "warning"} className="text-xs">
+          {issueText}
+        </InlineNotice>
+      )}
+
+      {!!statsParts.length && <p className="font-mono text-[11px] text-kumo-subtle tabular-nums">{statsParts.join(" · ")}</p>}
+
+      {!!operationRows.length && (
+        <div className="flex flex-wrap gap-1.5">
+          {operationRows.map(op => (
+            <span key={op.operation} className="inline-flex items-center gap-1 rounded bg-kumo-recessed px-2 py-0.5 font-mono text-[11px] text-kumo-default ring ring-kumo-hairline tabular-nums">
+              <span className="font-semibold">{op.operation}:</span>
+              <span className="text-kumo-subtle">{op.outcomes}</span>
+            </span>
+          ))}
+        </div>
+      )}
+
+      {plugin.details != null && (
+        <Disclosure nested title="Details" meta="JSON" isOpen={detailsOpen} onOpenChange={setDetailsOpen}>
+          {detailsOpen && (
+            <pre className={`${codeBlock} max-h-72 overflow-auto whitespace-pre-wrap break-words text-kumo-default`}>
+              {JSON.stringify(plugin.details, null, 2)}
+            </pre>
+          )}
+        </Disclosure>
+      )}
+    </div>
+  );
+}
+
 function StatusDetails({
   snapshot,
   global,
@@ -517,22 +658,10 @@ function StatusDetails({
               <p>Compiled plugins: {snapshot.compiled_plugins.join(", ") || "none"}</p>
             </div>
             {snapshot.plugins?.length ? (
-              <div className="border-t border-kumo-hairline pt-4">
-                <Records
-                  compact
-                  entries={snapshot.plugins.map(plugin => [
-                    plugin.id,
-                    <>
-                      <span>
-                        {plugin.enabled ? "Enabled" : "Disabled"}; lifecycle: {plugin.state}
-                      </span>
-                      <span>
-                        HTTP: {plugin.http_active ? "active" : plugin.http_reason}; scopes (effective/declared): {plugin.scopes}/{plugin.declared_scopes}
-                      </span>
-                    </>,
-                    plugin.type,
-                  ])}
-                />
+              <div className={`status-plugins ${framedList}`}>
+                {snapshot.plugins.map(plugin => (
+                  <PluginEntry key={plugin.id} plugin={plugin} />
+                ))}
               </div>
             ) : (
               <p className="text-sm text-kumo-subtle">No plugins configured.</p>

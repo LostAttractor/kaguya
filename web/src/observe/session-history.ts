@@ -66,6 +66,7 @@ function persistedExchange(row: L7Exchange): L7Exchange {
     id, flow_id, started_at, duration_ms, scheme, protocol, kind, method, host, status,
     outcome, content_type, request_bytes, response_bytes, plugin_mutated, local_response, sni,
     alpn, connection_id, connection_host, coalesced, has_request_body, has_response_body,
+    ...(row.plugins?.length ? { plugins: row.plugins } : {}),
     path: urlWithoutQuery(row.path), url: urlWithoutQuery(row.url),
     client: client && { hostname: client.hostname, ifindex: client.ifindex, mac: client.mac, pid: client.pid,
       process_name: client.process_name, source_ip: client.source_ip, source_port: client.source_port },

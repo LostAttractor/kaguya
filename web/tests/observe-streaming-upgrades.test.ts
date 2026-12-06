@@ -68,6 +68,46 @@ test("ObserveHistory caches streamed l7_detail in memory only and never persists
   history.close();
 });
 
+test("ObserveHistory persists and restores L7Exchange.plugins across sessionStorage reloads", () => {
+  const storage = new MemoryStorage();
+  const writer = new ObserveHistory(storage);
+  writer.receive({
+    seq: 1,
+    type: "l7",
+    timestamp: "2026-05-01T12:00:00Z",
+    l7: {
+      id: "ex-plugins-1",
+      flow_id: "101",
+      started_at: "2026-05-01T12:00:00Z",
+      duration_ms: 12,
+      scheme: "https",
+      protocol: "HTTP/2.0",
+      kind: "http",
+      method: "GET",
+      url: "https://api.example/v1?secret=1",
+      host: "api.example",
+      path: "/v1?secret=1",
+      status: 200,
+      outcome: "ok",
+      request_bytes: 0,
+      response_bytes: 64,
+      plugins: ["my-surge", "youtube"],
+      plugin_mutated: true,
+    },
+  });
+  writer.flush();
+  writer.close();
+
+  const reader = new ObserveHistory(storage);
+  reader.restoreGroup("l7");
+  const restored = [...reader.rows("l7")].find(row => row.id === "ex-plugins-1");
+  assert.ok(restored, "expected L7 exchange to restore from sessionStorage");
+  assert.deepEqual(restored.plugins, ["my-surge", "youtube"]);
+  assert.equal(restored.plugin_mutated, true);
+  assert.equal(restored.url, "https://api.example/v1");
+  reader.close();
+});
+
 test("ObserveHistory.synthesizeFlowDetail correlates local L7, DNS, related flows, and dial_target", () => {
   const history = new ObserveHistory();
   const flow: FlowRecord = {

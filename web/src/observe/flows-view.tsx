@@ -61,6 +61,7 @@ import {
   formatProtocolLabel,
   matchesL7Exchange,
   METHOD_ITEMS,
+  parseHostsInput,
   PROTOCOL_ITEMS,
   STATUS_CLASS_ITEMS,
   statusClassFromFilter,
@@ -81,6 +82,150 @@ import type {
   ObserveStore,
 } from "./types.ts";
 import { dnsRcodeBadgeMeta, formatClock, formatTimeMs, VERDICT_BADGE_META } from "./ui-shared.ts";
+import { DNSPluginStepsTimeline } from "./plugin-trace-timeline.tsx";
+
+function parsePluginListInput(raw: string): string[] | undefined {
+  const list = parseHostsInput(raw);
+  return list.length ? list : undefined;
+}
+
+function useDebouncedDraft(synced: string, normalize: (val: string) => string, onCommit: (val: string) => void) {
+  const [draft, setDraft] = useState(synced);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const syncedRef = useRef(synced);
+  const lastCommittedRef = useRef<string | null>(null);
+  const cancel = () => {
+    if (timerRef.current !== null) {
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+  };
+  const commit = (val: string) => {
+    const normalized = normalize(val);
+    lastCommittedRef.current = normalized === syncedRef.current ? null : normalized;
+    onCommit(val);
+  };
+  useEffect(() => {
+    syncedRef.current = synced;
+    if (lastCommittedRef.current === synced) {
+      lastCommittedRef.current = null;
+      return;
+    }
+    lastCommittedRef.current = null;
+    cancel();
+    setDraft(synced);
+  }, [synced]);
+  useEffect(() => cancel, []);
+  return {
+    draft,
+    onChange: (val: string) => {
+      setDraft(val);
+      cancel();
+      timerRef.current = setTimeout(() => { timerRef.current = null; commit(val); }, 250);
+    },
+    onSubmit: (event: FormEvent) => {
+      event.preventDefault();
+      cancel();
+      commit(draft);
+    },
+    onClear: () => {
+      cancel();
+      setDraft("");
+      commit("");
+    },
+  };
+}
+
+function DebouncedFilterInput({
+  id, ariaLabel, clearLabel, placeholder, className, icon, state,
+}: {
+  id: string;
+  ariaLabel: string;
+  clearLabel: string;
+  placeholder: string;
+  className: string;
+  icon: ReactNode;
+  state: ReturnType<typeof useDebouncedDraft>;
+}) {
+  return (
+    <form className={className} onSubmit={state.onSubmit}>
+      <InputGroup size="sm" className="h-7 w-full overflow-hidden rounded-md">
+        <InputGroup.Addon>{icon}</InputGroup.Addon>
+        <InputGroup.Input
+          id={id}
+          aria-label={ariaLabel}
+          placeholder={placeholder}
+          value={state.draft}
+          onChange={e => state.onChange(e.target.value)}
+          spellCheck={false}
+          autoCapitalize="none"
+          className="h-full text-xs"
+        />
+        {state.draft && (
+          <InputGroup.Addon align="end" className="h-full pr-0.5">
+            <InputGroup.Button
+              type="button"
+              variant="ghost"
+              aria-label={clearLabel}
+              className="h-6 rounded-sm px-1 text-kumo-subtle hover:text-kumo-default"
+              onClick={state.onClear}
+            >
+              <XIcon size={11} aria-hidden />
+            </InputGroup.Button>
+          </InputGroup.Addon>
+        )}
+      </InputGroup>
+    </form>
+  );
+}
+
+function PluginTags({
+  plugins,
+  mutated,
+  local,
+  pill = false,
+}: {
+  plugins?: string[];
+  mutated?: boolean;
+  local?: boolean;
+  pill?: boolean;
+}) {
+  const list = plugins ?? [];
+  if (pill) {
+    return (
+      <>
+        {list.slice(0, 2).map(id => (
+          <span
+            key={id}
+            className={`shrink-0 rounded px-1 py-0 font-mono text-[9.5px] font-semibold ${
+              mutated ? "bg-kumo-info-tint text-kumo-info" : "bg-kumo-recessed text-kumo-subtle ring-1 ring-inset ring-kumo-hairline"
+            }`}
+          >
+            {id}
+          </span>
+        ))}
+        {list.length > 2 && <span className="shrink-0 font-mono text-[9.5px] text-kumo-subtle">+{list.length - 2}</span>}
+        {!list.length && mutated && (
+          <span className="shrink-0 rounded bg-kumo-info-tint px-1 py-0 font-mono text-[9.5px] font-semibold text-kumo-info">plugin</span>
+        )}
+      </>
+    );
+  }
+  if (!list.length && !local && !mutated) return <span className="text-kumo-subtle">—</span>;
+  const variant = local ? "warning" : mutated ? "info" : "outline";
+  return (
+    <div className="flex items-center gap-1 overflow-hidden">
+      {list.slice(0, 2).map(id => (
+        <Badge key={id} variant={variant} className={`max-w-full truncate font-mono text-[10px] ${local ? "text-kumo-default" : ""}`}>
+          {id}
+        </Badge>
+      ))}
+      {list.length > 2 && <span className="shrink-0 font-mono text-[10px] text-kumo-subtle">+{list.length - 2}</span>}
+      {!list.length && local && <Badge variant="warning" className="text-kumo-default">Local</Badge>}
+      {!list.length && !local && mutated && <Badge variant="info">Mutated</Badge>}
+    </div>
+  );
+}
 
 export type TrafficLogMode = "all" | "l7" | "dns" | "mitm" | "block" | "kernel" | "userspace";
 
@@ -669,26 +814,11 @@ export function FlowsView({
     </span>
   );
 
-  // L7 and DNS sub-filter search drafts (debounced to server, instant client filter).
-  const [l7SearchDraft, setL7SearchDraft] = useState(state.l7Filter.search ?? "");
-  const [dnsSearchDraft, setDnsSearchDraft] = useState(state.dnsFilter.search ?? "");
-  const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const dnsSearchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(() => {
-    setL7SearchDraft(state.l7Filter.search ?? "");
-  }, [state.l7Filter.search]);
-
-  useEffect(() => {
-    setDnsSearchDraft(state.dnsFilter.search ?? "");
-  }, [state.dnsFilter.search]);
-
-  useEffect(() => {
-    return () => {
-      if (searchDebounceRef.current !== null) clearTimeout(searchDebounceRef.current);
-      if (dnsSearchDebounceRef.current !== null) clearTimeout(dnsSearchDebounceRef.current);
-    };
-  }, []);
+  // L7 and DNS sub-filter search & plugin drafts (debounced to server, instant client filter).
+  const l7Search = useDebouncedDraft(state.l7Filter.search ?? "", val => val.trim(), val => store.patchL7Filter({ search: val.trim() || undefined }));
+  const l7Plugin = useDebouncedDraft(state.l7Filter.plugins?.join(", ") ?? "", val => parsePluginListInput(val)?.join(", ") ?? "", val => store.patchL7Filter({ plugins: parsePluginListInput(val) }));
+  const dnsSearch = useDebouncedDraft(state.dnsFilter.search ?? "", val => val.trim(), val => store.patchDNSFilter({ search: val.trim() || undefined }));
+  const dnsPlugin = useDebouncedDraft(state.dnsFilter.plugins?.join(", ") ?? "", val => parsePluginListInput(val)?.join(", ") ?? "", val => store.patchDNSFilter({ plugins: parsePluginListInput(val) }));
 
   const currentFilterKey = useMemo(() => filterKey(state.filter), [state.filter]);
   const isL7Mode = logMode === "l7";
@@ -1047,9 +1177,10 @@ export function FlowsView({
   const effectiveL7Filter = useMemo<L7Filter>(
     () => ({
       ...state.l7Filter,
-      search: l7SearchDraft.trim() || undefined,
+      search: l7Search.draft.trim() || undefined,
+      plugins: parsePluginListInput(l7Plugin.draft),
     }),
-    [state.l7Filter, l7SearchDraft],
+    [state.l7Filter, l7Search.draft, l7Plugin.draft],
   );
 
   const deviceAddressMatches = useMemo(() => createDeviceAddressMatcher(state.filter), [state.filter]);
@@ -1066,9 +1197,10 @@ export function FlowsView({
   const effectiveDNSFilter = useMemo<DNSFilter>(
     () => ({
       ...state.dnsFilter,
-      search: dnsSearchDraft.trim() || undefined,
+      search: dnsSearch.draft.trim() || undefined,
+      plugins: parsePluginListInput(dnsPlugin.draft),
     }),
-    [state.dnsFilter, dnsSearchDraft],
+    [state.dnsFilter, dnsSearch.draft, dnsPlugin.draft],
   );
 
   const visibleDNS = useMemo(() => {
@@ -1253,42 +1385,6 @@ export function FlowsView({
     } finally {
       setLoading(null);
     }
-  }
-
-  function handleL7SearchChange(val: string) {
-    setL7SearchDraft(val);
-    if (searchDebounceRef.current !== null) clearTimeout(searchDebounceRef.current);
-    searchDebounceRef.current = setTimeout(() => {
-      searchDebounceRef.current = null;
-      store.patchL7Filter({ search: val.trim() || undefined });
-    }, 250);
-  }
-
-  function applyL7SearchSubmit(event: FormEvent) {
-    event.preventDefault();
-    if (searchDebounceRef.current !== null) {
-      clearTimeout(searchDebounceRef.current);
-      searchDebounceRef.current = null;
-    }
-    store.patchL7Filter({ search: l7SearchDraft.trim() || undefined });
-  }
-
-  function handleDNSSearchChange(val: string) {
-    setDnsSearchDraft(val);
-    if (dnsSearchDebounceRef.current !== null) clearTimeout(dnsSearchDebounceRef.current);
-    dnsSearchDebounceRef.current = setTimeout(() => {
-      dnsSearchDebounceRef.current = null;
-      store.patchDNSFilter({ search: val.trim() || undefined });
-    }, 250);
-  }
-
-  function applyDNSSearchSubmit(event: FormEvent) {
-    event.preventDefault();
-    if (dnsSearchDebounceRef.current !== null) {
-      clearTimeout(dnsSearchDebounceRef.current);
-      dnsSearchDebounceRef.current = null;
-    }
-    store.patchDNSFilter({ search: dnsSearchDraft.trim() || undefined });
   }
 
   const activeMethod = state.l7Filter.methods?.[0] ?? "all";
@@ -1622,43 +1718,15 @@ export function FlowsView({
       {/* Inline L7 Sub-Filter Strip when in L7 Mode */}
       {isL7Mode && (
         <div className="observe-l7-subfilters flex flex-wrap items-center gap-1.5 border-b border-kumo-hairline bg-kumo-recessed/35 px-2.5 py-2">
-          <form className="min-w-0 flex-[1_1_10rem]" onSubmit={applyL7SearchSubmit}>
-            <InputGroup size="sm" className="h-7 w-full overflow-hidden rounded-md">
-              <InputGroup.Addon>
-                <MagnifyingGlassIcon size={13} className="text-kumo-subtle" aria-hidden />
-              </InputGroup.Addon>
-              <InputGroup.Input
-                id="observe-l7-search"
-                aria-label="Search L7 host, path, or URL"
-                placeholder="Host, path, content-type…"
-                value={l7SearchDraft}
-                onChange={e => handleL7SearchChange(e.target.value)}
-                spellCheck={false}
-                autoCapitalize="none"
-                className="h-full text-xs"
-              />
-              {l7SearchDraft && (
-                <InputGroup.Addon align="end" className="h-full pr-0.5">
-                  <InputGroup.Button
-                    type="button"
-                    variant="ghost"
-                    aria-label="Clear L7 search"
-                    className="h-6 rounded-sm px-1 text-kumo-subtle hover:text-kumo-default"
-                    onClick={() => {
-                      if (searchDebounceRef.current !== null) {
-                        clearTimeout(searchDebounceRef.current);
-                        searchDebounceRef.current = null;
-                      }
-                      setL7SearchDraft("");
-                      store.patchL7Filter({ search: undefined });
-                    }}
-                  >
-                    <XIcon size={11} aria-hidden />
-                  </InputGroup.Button>
-                </InputGroup.Addon>
-              )}
-            </InputGroup>
-          </form>
+          <DebouncedFilterInput
+            id="observe-l7-search"
+            ariaLabel="Search L7 host, path, or URL"
+            clearLabel="Clear L7 search"
+            placeholder="Host, path, content-type…"
+            className="min-w-0 flex-[1_1_10rem]"
+            icon={<MagnifyingGlassIcon size={13} className="text-kumo-subtle" aria-hidden />}
+            state={l7Search}
+          />
 
           <div className="w-28">
             <Select
@@ -1708,6 +1776,16 @@ export function FlowsView({
             />
           </div>
 
+          <DebouncedFilterInput
+            id="observe-l7-plugin"
+            ariaLabel="Filter L7 exchanges by plugin instance"
+            clearLabel="Clear L7 plugin filter"
+            placeholder="Plugin…"
+            className="w-36"
+            icon={<FunnelIcon size={12} className="text-kumo-subtle" aria-hidden />}
+            state={l7Plugin}
+          />
+
           <Button
             id="observe-l7-mutated-only"
             type="button"
@@ -1738,43 +1816,15 @@ export function FlowsView({
       {/* Inline DNS Sub-Filter Strip when in DNS Mode */}
       {isDNSMode && (
         <div className="observe-dns-subfilters flex flex-wrap items-center gap-1.5 border-b border-kumo-hairline bg-kumo-recessed/35 px-2.5 py-2">
-          <form className="min-w-0 flex-[1_1_10rem]" onSubmit={applyDNSSearchSubmit}>
-            <InputGroup size="sm" className="h-7 w-full overflow-hidden rounded-md">
-              <InputGroup.Addon>
-                <MagnifyingGlassIcon size={13} className="text-kumo-subtle" aria-hidden />
-              </InputGroup.Addon>
-              <InputGroup.Input
-                id="observe-dns-search"
-                aria-label="Search DNS domain, answer IP, CNAME, or upstream"
-                placeholder="Domain, IP, CNAME, upstream…"
-                value={dnsSearchDraft}
-                onChange={e => handleDNSSearchChange(e.target.value)}
-                spellCheck={false}
-                autoCapitalize="none"
-                className="h-full text-xs"
-              />
-              {dnsSearchDraft && (
-                <InputGroup.Addon align="end" className="h-full pr-0.5">
-                  <InputGroup.Button
-                    type="button"
-                    variant="ghost"
-                    aria-label="Clear DNS search"
-                    className="h-6 rounded-sm px-1 text-kumo-subtle hover:text-kumo-default"
-                    onClick={() => {
-                      if (dnsSearchDebounceRef.current !== null) {
-                        clearTimeout(dnsSearchDebounceRef.current);
-                        dnsSearchDebounceRef.current = null;
-                      }
-                      setDnsSearchDraft("");
-                      store.patchDNSFilter({ search: undefined });
-                    }}
-                  >
-                    <XIcon size={11} aria-hidden />
-                  </InputGroup.Button>
-                </InputGroup.Addon>
-              )}
-            </InputGroup>
-          </form>
+          <DebouncedFilterInput
+            id="observe-dns-search"
+            ariaLabel="Search DNS domain, answer IP, CNAME, or upstream"
+            clearLabel="Clear DNS search"
+            placeholder="Domain, IP, CNAME, upstream…"
+            className="min-w-0 flex-[1_1_10rem]"
+            icon={<MagnifyingGlassIcon size={13} className="text-kumo-subtle" aria-hidden />}
+            state={dnsSearch}
+          />
 
           <div className="w-28">
             <Select
@@ -1805,6 +1855,27 @@ export function FlowsView({
               render={<button type="button" id="observe-dns-rcode" />}
             />
           </div>
+
+          <DebouncedFilterInput
+            id="observe-dns-plugin"
+            ariaLabel="Filter DNS queries by plugin instance"
+            clearLabel="Clear DNS plugin filter"
+            placeholder="Plugin…"
+            className="w-36"
+            icon={<FunnelIcon size={12} className="text-kumo-subtle" aria-hidden />}
+            state={dnsPlugin}
+          />
+
+          <Button
+            id="observe-dns-mutated-only"
+            type="button"
+            size="sm"
+            variant={state.dnsFilter.mutated_only ? "primary" : "secondary"}
+            className="h-7 rounded-md px-2 text-xs"
+            onClick={() => store.patchDNSFilter({ mutated_only: !state.dnsFilter.mutated_only || undefined })}
+          >
+            Mutated
+          </Button>
         </div>
       )}
 
@@ -1959,6 +2030,7 @@ export function FlowsView({
                                 cache
                               </span>
                             )}
+                            <PluginTags plugins={q.plugins} mutated={q.plugin_mutated} pill />
                           </div>
                           <div className="mt-0.5 truncate font-mono text-[10.5px] text-kumo-subtle">
                             {q.cnames?.length ? `→ ${q.cnames[q.cnames.length - 1]}` : ""}
@@ -2021,7 +2093,7 @@ export function FlowsView({
                   <col className="w-[4.25rem]" />
                   <col />
                   <col className="w-[4.5rem]" />
-                  <col className="w-[5rem]" />
+                  <col className="w-[8.5rem]" />
                   <col className="w-[8rem]" />
                   <col className="w-[5rem]" />
                 </colgroup>
@@ -2102,14 +2174,8 @@ export function FlowsView({
                         </Badge>
                       </Table.Cell>
                       {!useCompactColumns && (
-                        <Table.Cell className="whitespace-nowrap">
-                          {ex.local_response ? (
-                            <Badge variant="warning" className="text-kumo-default">Local</Badge>
-                          ) : ex.plugin_mutated ? (
-                            <Badge variant="info">Mutated</Badge>
-                          ) : (
-                            <span className="text-kumo-subtle">—</span>
-                          )}
+                        <Table.Cell className="truncate" title={ex.plugins?.join(", ") || undefined}>
+                          <PluginTags plugins={ex.plugins} mutated={ex.plugin_mutated} local={ex.local_response} />
                         </Table.Cell>
                       )}
                       {!useCompactColumns && (
@@ -2349,6 +2415,12 @@ export function FlowsView({
                     {selectedDNS.rcode}
                   </Badge>
                   {selectedDNS.cache_hit && <Badge variant="info">Cache hit</Badge>}
+                  {selectedDNS.plugin_mutated && <Badge variant="info">Mutated</Badge>}
+                  {(selectedDNS.plugins ?? []).map(pluginId => (
+                    <Badge key={pluginId} variant="outline" className="font-mono text-[10.5px]">
+                      {pluginId}
+                    </Badge>
+                  ))}
                 </div>
                 <button
                   type="button"
@@ -2378,6 +2450,17 @@ export function FlowsView({
                       <span className="text-[10px] text-kumo-subtle tabular-nums">TTL {ans.ttl}s</span>
                     </span>
                   ))}
+                </div>
+              )}
+
+              {selectedDNS.plugin_steps && selectedDNS.plugin_steps.length > 0 && (
+                <div className="grid gap-1 border-t border-kumo-hairline pt-2">
+                  <span className="text-[11px] font-medium text-kumo-subtle">
+                    Plugin Steps ({selectedDNS.plugin_steps.length})
+                  </span>
+                  <div className="max-h-56 overflow-y-auto pr-0.5">
+                    <DNSPluginStepsTimeline steps={selectedDNS.plugin_steps} compact />
+                  </div>
                 </div>
               )}
 

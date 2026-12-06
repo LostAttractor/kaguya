@@ -6041,9 +6041,9 @@ try {
     fixture.mode = "lan";
     fixture.compiled_plugins = ["http", "unused"];
     fixture.plugins = [
-      { id: "paused", type: "http", enabled: true, state: "active", scopes: 0, declared_scopes: 2, destination_rules: 1, http_active: false, http_reason: "mitm_disabled" },
-      { id: "future", type: "not-compiled", enabled: false, state: "disabled", scopes: 0, declared_scopes: 0, destination_rules: 0, http_active: false, http_reason: "disabled" },
-      { id: "live", type: "http", enabled: true, state: "active", scopes: 1, declared_scopes: 1, destination_rules: 0, http_active: true, http_reason: "" },
+      { id: "paused", type: "http", enabled: true, state: "active", capabilities: ["http"], health: "degraded", health_reason: "mitm disabled", http_scopes: 2, destination_rules: 1, http_active: false, http_reason: "mitm_disabled" },
+      { id: "future", type: "not-compiled", enabled: false, state: "disabled", http_scopes: 0, destination_rules: 0, http_active: false, http_reason: "disabled" },
+      { id: "live", type: "http", enabled: true, state: "active", capabilities: ["http"], health: "healthy", http_scopes: 1, destination_rules: 0, http_active: true, http_reason: "", stats: { http_invocations: 5, http_mutations: 2 }, operations: [{ operation: "rewrite", outcome: "ok", count: 2 }] },
     ];
     const read = { started: deferred(), release: deferred() };
     fixture.nextSessionRead = read;
@@ -6060,7 +6060,7 @@ try {
     await until('document.querySelector("#global-status").checkVisibility()');
     await setDisclosure("#global-traffic .plugins-section");
     const text = await js<string>('document.querySelector("#global-traffic .plugins-section").textContent');
-    for (const expected of ["Compiled plugins: http, unused", "Enabled; lifecycle: active", "Disabled; lifecycle: disabled", "HTTP: mitm_disabled; scopes (effective/declared): 0/2", "HTTP: active; scopes (effective/declared): 1/1", "future", "not-compiled"]) assert.ok(text.includes(expected), expected);
+    for (const expected of ["Compiled plugins: http, unused", "Enabled · lifecycle: active", "Disabled · lifecycle: disabled", "HTTP: mitm_disabled (2 scopes)", "HTTP: active (1 scope)", "Degraded", "Healthy", "rewrite:", "future", "not-compiled"]) assert.ok(text.includes(expected), expected);
     fixture.plugins = [];
     await js('document.querySelector("#refresh").click()');
     await ready();
@@ -6269,7 +6269,7 @@ try {
     fixture.groups = statusGroups(fixture.stats);
     fixture.tables = [{ name: "domain-kernel", scope: "kernel", on_full: "omit", used: 128, limit: 4096, candidates: 130, pending: 1 }];
     fixture.compiled_plugins = ["http"];
-    fixture.plugins = [{ id: "request_rules", type: "http", enabled: true, state: "active", scopes: 1, declared_scopes: 1, destination_rules: 0, http_active: true, http_reason: "" }];
+    fixture.plugins = [{ id: "request_rules", type: "http", enabled: true, state: "active", capabilities: ["http"], health: "healthy", http_scopes: 1, destination_rules: 0, http_active: true, http_reason: "" }];
     fixture.certificate = { name: "Test CA", fingerprint: "12:34:56:78:".repeat(7) + "12:34:56:78", mitm_test_generation: "layout" };
     fixture.device.mitm = { enabled: false, override: null, default: false, ca_fingerprint: fixture.certificate.fingerprint };
     fixture.selectors[0].name = "Long outbound group name · " + "subscription ".repeat(6);
@@ -9144,6 +9144,24 @@ try {
     await until(`${panel}?.textContent.includes("Inspect unavailable")`);
     await js('document.querySelector("#capture-inspect-toggle").click()');
     await until(`${panel}.textContent.includes("L7 inspection paused.") && !${panel}.textContent.includes("Inspect unavailable")`);
+  });
+
+  await test("Capture preserves selected HTTP plugins on save and clears them on reset", async () => {
+    await page("#observe/topology", () => {
+      observeMock.inspect.active = false;
+      observeMock.inspect.config = { enabled: false, hosts: [], plugins: ["surge"], capture_body: false };
+    });
+    await until('!!document.querySelector("#capture-settings-trigger")');
+    await js('document.querySelector("#capture-settings-trigger").click()');
+    const panel = 'document.querySelector(".observe-capture-popover")';
+    await until(`${panel}?.textContent.includes("Selected HTTP plugins: surge")`);
+    await js('document.querySelector("#inspect-save-button").click()');
+    await until(`${panel}.textContent.includes("L7 inspection saved")`);
+    assert.deepEqual(observeMock.inspect.config.plugins, ["surge"]);
+    await js('document.querySelector("#inspect-reset-button").click()');
+    await until(`${panel}.textContent.includes("reset to defaults")`);
+    assert.deepEqual(observeMock.inspect.config.plugins, []);
+    assert.ok(!await js(`${panel}.textContent.includes("Selected HTTP plugins:")`));
   });
 
   await test("Observe regressions keep capture scope during a quick toggle with a late read", async () => {

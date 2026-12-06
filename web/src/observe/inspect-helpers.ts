@@ -4,6 +4,7 @@ import type { components } from "../api.generated.ts";
 type ExplainRequest = components["schemas"]["ExplainRequest"];
 import { canMatchL7Locally, compileDomainMatcher, formatDuration, normalizeL7HostPattern, windowDurationMs } from "./filter.ts";
 import type {
+  DNSPluginStep,
   FlowRecord,
   KeylogStatus,
   L7Exchange,
@@ -250,9 +251,17 @@ export function matchesL7Exchange(exchange: L7Exchange, filter: L7Filter, server
     if (!filter.outbounds.some(o => targets.includes(o.toLowerCase()))) return false;
   }
 
+  if (filter.plugins?.length && !(serverMatched && !canMatchL7Locally({ plugins: filter.plugins }))) {
+    const plugins = exchange.plugins;
+    if (!plugins?.length || !filter.plugins.some(want => {
+      const needle = want.toLowerCase();
+      return plugins.some(p => p.toLowerCase() === needle);
+    })) return false;
+  }
+
   if (filter.search?.trim()) {
     const needle = filter.search.trim().toLowerCase();
-    const fields = [exchange.id, exchange.host, exchange.url, exchange.path, exchange.method, exchange.content_type, exchange.sni, exchange.error];
+    const fields = [exchange.id, exchange.host, exchange.url, exchange.path, exchange.method, exchange.content_type, exchange.sni, exchange.error, ...(exchange.plugins ?? [])];
     if (!fields.some(value => value?.toLowerCase().includes(needle))) return false;
   }
 
@@ -382,6 +391,26 @@ export function pluginActionVariant(action: L7PluginStep["action"]): {
     case "local_response":
       return { variant: "warning", warningText: true };
     case "abort":
+    case "error":
+      return { variant: "error", warningText: false };
+    default:
+      return { variant: "secondary", warningText: false };
+  }
+}
+
+export function dnsPluginActionVariant(action: DNSPluginStep["action"]): {
+  variant: BadgeVariant;
+  warningText: boolean;
+} {
+  switch (action) {
+    case "cache_hit":
+      return { variant: "success", warningText: false };
+    case "rewrite_query":
+    case "rewrite_response":
+    case "upstream_select":
+      return { variant: "info", warningText: false };
+    case "local_response":
+      return { variant: "warning", warningText: true };
     case "error":
       return { variant: "error", warningText: false };
     default:

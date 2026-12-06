@@ -387,6 +387,9 @@ export function normalizeDNSFilter(filter: DNSFilter): DNSFilter {
   if (filter.protocol) out.protocol = filter.protocol;
   const outbound = filter.outbound?.trim();
   if (outbound) out.outbound = outbound;
+  const plugins = dedupeStrings(filter.plugins);
+  if (plugins) out.plugins = plugins;
+  if (filter.mutated_only) out.mutated_only = true;
   const search = filter.search?.trim();
   if (search) out.search = search;
   if (filter.since?.trim()) out.since = filter.since.trim();
@@ -447,6 +450,19 @@ export function matchesDNSQuery(query: DNSQueryRecord, rawFilter: DNSFilter, ser
     return false;
   }
   if (filter.outbound && query.outbound?.toLowerCase() !== filter.outbound.toLowerCase()) return false;
+  if (filter.mutated_only && !query.plugin_mutated) return false;
+  if (filter.plugins?.length) {
+    const plugins = query.plugins;
+    const steps = query.plugin_steps;
+    const matched = filter.plugins.some(want => {
+      const needle = want.toLowerCase();
+      return Boolean(
+        plugins?.some(p => p.toLowerCase() === needle) ||
+        steps?.some(s => s.instance_id.toLowerCase() === needle || s.type.toLowerCase() === needle),
+      );
+    });
+    if (!matched) return false;
+  }
   if (filter.until && compareObserveTimes(query.timestamp, filter.until) > 0) return false;
   if (filter.since) {
     if (compareObserveTimes(query.timestamp, filter.since) < 0) return false;
@@ -470,11 +486,20 @@ export function matchesDNSQuery(query: DNSQueryRecord, rawFilter: DNSFilter, ser
       query.hostname,
       query.rule_summary,
       query.error,
+      ...(query.plugins ?? []),
       ...(query.cnames ?? []),
       ...(query.answer_ips ?? []),
       ...(query.answers?.map(a => a.value) ?? []),
     ];
-    if (!hay.some(item => item && item.toLowerCase().includes(needle))) return false;
+    const matchedStep = query.plugin_steps?.some(s =>
+      s.instance_id.toLowerCase().includes(needle) ||
+      s.type.toLowerCase().includes(needle) ||
+      Boolean(s.rule?.toLowerCase().includes(needle)) ||
+      Boolean(s.reason?.toLowerCase().includes(needle)) ||
+      Boolean(s.outcome?.toLowerCase().includes(needle)) ||
+      Boolean(s.error?.toLowerCase().includes(needle)),
+    );
+    if (!matchedStep && !hay.some(item => item && item.toLowerCase().includes(needle))) return false;
   }
   return true;
 }

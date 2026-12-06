@@ -153,4 +153,13 @@ func TestObserveL7TraceBudgetAndPluginFilter(t *testing.T) {
 	if !filter.MatchAt(&in.Detail.Exchange, nil, time.Now()) {
 		t.Fatal("CompiledL7Filter did not match ex.Plugins when detail == nil")
 	}
+	for search, want := range map[string]bool{"MO-1": true, "unrelated": false} {
+		filter, err := CompileL7Filter(api.L7Filter{Search: search})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := filter.Match(&in.Detail.Exchange, nil); got != want {
+			t.Errorf("plugin ID search %q = %t, want %t", search, got, want)
+		}
+	}
 }

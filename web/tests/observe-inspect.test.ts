@@ -4,7 +4,8 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { build, type Plugin } from "esbuild";
 import { createDNSCorrelation } from "../src/observe/dns-correlation.ts";
-import type { DNSQueryRecord, FlowRecord, L7BodyPayload, L7Exchange, L7Filter, L7Header, L7Timings } from "../src/observe/types.ts";
+import { canMatchL7Locally, matchesDNSQuery, normalizeDNSFilter } from "../src/observe/filter.ts";
+import type { DNSFilter, DNSPluginStep, DNSQueryRecord, FlowRecord, L7BodyPayload, L7Exchange, L7Filter, L7Header, L7Timings } from "../src/observe/types.ts";
 
 interface JsonToken {
   type: "key" | "string" | "number" | "boolean" | "null" | "punctuation" | "whitespace";
@@ -41,7 +42,7 @@ interface InspectViewModule {
     status_max?: number;
   };
   statusClassFromFilter(filter: L7Filter): "all" | "2xx" | "3xx" | "4xx" | "5xx";
-  matchesL7Exchange(exchange: L7Exchange, filter: L7Filter): boolean;
+  matchesL7Exchange(exchange: L7Exchange, filter: L7Filter, serverMatched?: boolean): boolean;
   describeHeaderSecurity(header: L7Header): {
     redacted: boolean;
     sensitiveName: boolean;
@@ -60,6 +61,7 @@ interface InspectViewModule {
     widthPct: number;
     fillClass: string;
   }>;
+  dnsPluginActionVariant(action: DNSPluginStep["action"]): { variant: string; warningText: boolean };
 }
 
 const BROWSER_STUB_PATTERN =
@@ -368,6 +370,16 @@ test("L7 exchange filtering matches method, status class, protocol, host, mutati
   assert.equal(inspectMod.matchesL7Exchange(grpcMutated, { search: "pkg.service" }), true);
   assert.equal(inspectMod.matchesL7Exchange(h2Ok, { search: "nonexistent" }), false);
 
+  const pluginTagged = makeExchange({ id: "ex-plug", plugins: ["youtube", "surge"], plugin_mutated: true });
+  const customNamedPlugin = makeExchange({ id: "ex-custom-plug", plugins: ["my-surge"], plugin_mutated: true });
+  assert.equal(canMatchL7Locally({ plugins: ["youtube"] }), false);
+  assert.equal(inspectMod.matchesL7Exchange(pluginTagged, { plugins: ["YOUTUBE"] }), true);
+  assert.equal(inspectMod.matchesL7Exchange(pluginTagged, { plugins: ["bilijump"] }), false);
+  assert.equal(inspectMod.matchesL7Exchange(customNamedPlugin, { plugins: ["surge"] }, false), false);
+  assert.equal(inspectMod.matchesL7Exchange(customNamedPlugin, { plugins: ["surge"] }, true), true);
+  assert.equal(inspectMod.matchesL7Exchange(h2Ok, { plugins: ["youtube"] }), false);
+  assert.equal(inspectMod.matchesL7Exchange(pluginTagged, { search: "surge" }), true);
+
   assert.equal(inspectMod.classifyStatus(204).variant, "success");
   assert.equal(inspectMod.classifyStatus(302).variant, "info");
   assert.equal(inspectMod.classifyStatus(404).variant, "warning");
@@ -661,4 +673,84 @@ test("export download propagates invalidSession and dispatches access-denied on 
     if (origLocation === undefined) delete (globalThis as Record<string, unknown>).location;
     else (globalThis as Record<string, unknown>).location = origLocation;
   }
+});
+
+test("DNS plugin filter normalization, matching, and action badge variants", () => {
+  const norm = normalizeDNSFilter({ plugins: [" dns-router ", "DNS-ROUTER", "dns-cache"], mutated_only: true } as DNSFilter);
+  assert.deepEqual(norm.plugins, ["dns-router", "dns-cache"]);
+  assert.equal(norm.mutated_only, true);
+
+  const q: DNSQueryRecord = {
+    id: "dns-plug-1",
+    timestamp: "2026-11-24T12:00:00Z",
+    duration_ms: 1.5,
+    protocol: "plugin",
+    qname: "ads.example.com",
+    qtype: "A",
+    rcode: "NOERROR",
+    plugins: ["dns-cache", "dns-router"],
+    plugin_mutated: true,
+    plugin_steps: [
+      { instance_id: "dns-cache", type: "dns-cache", stage: "cache", duration_ms: 0.1, action: "cache_miss" },
+      { instance_id: "dns-router", type: "dns-router", stage: "middleware", duration_ms: 1.4, action: "local_response", rule: "adblock" },
+    ],
+  };
+  const plain: DNSQueryRecord = {
+    id: "dns-plain-1",
+    timestamp: "2026-11-24T12:00:00Z",
+    duration_ms: 2.0,
+    protocol: "udp",
+    qname: "ok.example.com",
+    qtype: "A",
+    rcode: "NOERROR",
+  };
+
+  const customDNS: DNSQueryRecord = {
+    id: "dns-custom-1",
+    timestamp: "2026-11-24T12:00:01Z",
+    duration_ms: 2.1,
+    protocol: "plugin",
+    qname: "corp.example.com",
+    qtype: "A",
+    rcode: "NOERROR",
+    plugins: ["corp-dns"],
+    plugin_mutated: true,
+    plugin_steps: [
+      {
+        instance_id: "corp-dns",
+        type: "dns-router",
+        stage: "middleware",
+        duration_ms: 2.1,
+        action: "error",
+        rule: "split-horizon-rule",
+        reason: "matched corporate zone",
+        outcome: "fallback_upstream",
+        error: "upstream dial timeout",
+      },
+    ],
+  };
+
+  assert.equal(matchesDNSQuery(q, { plugins: ["DNS-ROUTER"] }), true);
+  assert.equal(matchesDNSQuery(q, { plugins: ["surge"] }), false);
+  assert.equal(matchesDNSQuery(customDNS, { plugins: ["dns-router"] }), true);
+  assert.equal(matchesDNSQuery(customDNS, { plugins: ["CORP-DNS"] }), true);
+  assert.equal(matchesDNSQuery(customDNS, { plugins: ["surge"] }), false);
+  assert.equal(matchesDNSQuery(q, { mutated_only: true }), true);
+  assert.equal(matchesDNSQuery(plain, { mutated_only: true }), false);
+  assert.equal(matchesDNSQuery(plain, { plugins: ["dns-router"] }), false);
+  assert.equal(matchesDNSQuery(q, { search: "dns-router" }), true);
+  assert.equal(matchesDNSQuery(customDNS, { search: "corp-dns" }), true);
+  assert.equal(matchesDNSQuery(customDNS, { search: "dns-router" }), true);
+  assert.equal(matchesDNSQuery(customDNS, { search: "split-horizon" }), true);
+  assert.equal(matchesDNSQuery(customDNS, { search: "corporate zone" }), true);
+  assert.equal(matchesDNSQuery(customDNS, { search: "fallback_upstream" }), true);
+  assert.equal(matchesDNSQuery(customDNS, { search: "dial timeout" }), true);
+  assert.equal(matchesDNSQuery(customDNS, { search: "nonexistent-trace" }), false);
+
+  assert.equal(inspectMod.dnsPluginActionVariant("cache_hit").variant, "success");
+  assert.equal(inspectMod.dnsPluginActionVariant("rewrite_response").variant, "info");
+  assert.equal(inspectMod.dnsPluginActionVariant("local_response").variant, "warning");
+  assert.equal(inspectMod.dnsPluginActionVariant("local_response").warningText, true);
+  assert.equal(inspectMod.dnsPluginActionVariant("error").variant, "error");
+  assert.equal(inspectMod.dnsPluginActionVariant("cache_miss").variant, "secondary");
 });

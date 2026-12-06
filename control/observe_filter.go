@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/netip"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -1977,14 +1978,8 @@ func (f *CompiledL7Filter) MatchAt(ex *api.L7Exchange, detail *api.L7ExchangeDet
 	}
 	if f.search != "" {
 		fields := []string{ex.ID, ex.Host, ex.URL, ex.Path, ex.Method, ex.ContentType, ex.SNI, ex.Error}
-		found := false
-		for _, field := range fields {
-			if field != "" && strings.Contains(strings.ToLower(field), f.search) {
-				found = true
-				break
-			}
-		}
-		if !found {
+		containsSearch := func(field string) bool { return strings.Contains(strings.ToLower(field), f.search) }
+		if !slices.ContainsFunc(fields, containsSearch) && !slices.ContainsFunc(ex.Plugins, containsSearch) {
 			return false
 		}
 	}

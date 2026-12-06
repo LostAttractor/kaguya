@@ -26,6 +26,7 @@ import type {
   FlowRecord,
 } from "./types.ts";
 import { dnsRcodeBadgeMeta, formatClock, VERDICT_BADGE_META } from "./ui-shared.ts";
+import { DNSPluginStepsTimeline } from "./plugin-trace-timeline.tsx";
 
 export interface FlowCorrelationPanelProps {
   flow: FlowRecord | null;
@@ -449,6 +450,12 @@ function CorrelatedDNSCard({
               {query.rcode}
             </Badge>
             {query.cache_hit && <Badge variant="info">Cache hit</Badge>}
+            {query.plugin_mutated && <Badge variant="info">Mutated</Badge>}
+            {(query.plugins ?? []).map(pluginId => (
+              <Badge key={pluginId} variant="outline" className="font-mono text-[10px]">
+                {pluginId}
+              </Badge>
+            ))}
           </div>
           <p className="mt-1 font-mono text-[10.5px] text-kumo-subtle tabular-nums">
             {formatClock(query.timestamp)} · {query.protocol.toUpperCase()}
@@ -520,6 +527,12 @@ function CorrelatedDNSCard({
 
       {query.rule_summary && (
         <p className="font-mono text-[10.5px] text-kumo-subtle">Rule: {query.rule_summary}</p>
+      )}
+      {query.plugin_steps && query.plugin_steps.length > 0 && (
+        <div className="grid gap-1">
+          <span className="text-[10.5px] font-medium text-kumo-subtle">Plugin Steps</span>
+          <DNSPluginStepsTimeline steps={query.plugin_steps} compact />
+        </div>
       )}
       {query.error && (
         <InlineNotice tone="error" className="text-xs">

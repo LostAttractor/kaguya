@@ -258,6 +258,7 @@ export function CaptureControls({ store }: CaptureControlsProps) {
     const ports = cfg.ports?.length ? cfg.ports : [80, 443];
     return !cfg.enabled &&
       !(cfg.hosts?.length) &&
+      !(cfg.plugins?.length) &&
       ports.length === 2 &&
       ports[0] === 80 &&
       ports[1] === 443 &&
@@ -375,6 +376,7 @@ export function CaptureControls({ store }: CaptureControlsProps) {
       const updated = await request<InspectStatus>("/api/moon/inspect", "PUT", {
         enabled: false,
         hosts: [],
+        plugins: [],
         ports: [80, 443],
         capture_body: false,
         max_body_bytes: 65536,
@@ -744,7 +746,11 @@ export function CaptureControls({ store }: CaptureControlsProps) {
                       </div>
                     </div>
 
-                    <p className="text-xs text-kumo-subtle">Add an allow rule before enabling inspection. An empty list matches no hosts.</p>
+                    <p className="text-xs text-kumo-subtle">
+                      {inspectStatus?.config.plugins?.length
+                        ? `Selected HTTP plugins: ${inspectStatus.config.plugins.join(", ")}.`
+                        : "Add a host rule or select a plugin with observe inspect enable --plugin."}
+                    </p>
                     <p className="text-xs text-kumo-subtle">Existing UDP sockets use the new targets after their cached routes refresh.</p>
                     {(inspectStatus?.omitted_candidates ?? 0) > 0 && (
                       <InlineNotice tone="warning">

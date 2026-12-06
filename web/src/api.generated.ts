@@ -2000,7 +2000,9 @@ export interface components {
         DNSFilter: {
             ip?: string;
             mac?: string;
+            mutated_only?: boolean;
             outbound?: string;
+            plugins?: string[];
             /** @enum {string} */
             protocol?: "udp" | "tcp" | "doh" | "dot" | "doq" | "plugin";
             qname?: string;
@@ -2014,6 +2016,25 @@ export interface components {
             upstream?: string;
             /** @enum {string} */
             window?: "1m" | "15m" | "1h" | "24h" | "all";
+        };
+        DNSPluginStep: {
+            /** @enum {string} */
+            action: "pass" | "rewrite_query" | "rewrite_response" | "local_response" | "upstream_select" | "cache_hit" | "cache_miss" | "observe" | "error";
+            attributes?: {
+                [key: string]: string;
+            };
+            /** Format: double */
+            duration_ms: number;
+            error?: string;
+            events?: components["schemas"]["PluginTraceEvent"][];
+            instance_id: string;
+            outcome?: string;
+            reason?: string;
+            rule?: string;
+            /** @enum {string} */
+            stage: "middleware" | "cache" | "resolver" | "observer";
+            type: string;
+            upstream?: string;
         };
         DNSQueryRecord: {
             answer_ips?: string[];
@@ -2034,6 +2055,9 @@ export interface components {
             hostname?: string;
             id: string;
             outbound?: string;
+            plugin_mutated?: boolean;
+            plugin_steps?: components["schemas"]["DNSPluginStep"][];
+            plugins?: string[];
             /** @enum {string} */
             protocol: "udp" | "tcp" | "doh" | "dot" | "doq" | "plugin";
             qname: string;
@@ -2557,6 +2581,8 @@ export interface components {
             hosts?: string[];
             /** Format: int64 */
             max_body_bytes?: number;
+            /** @description Plugin instance IDs whose active HTTP scopes are included in capture. */
+            plugins?: string[];
             ports?: number[];
             redact_headers?: boolean;
         };
@@ -2583,6 +2609,8 @@ export interface components {
             hosts?: string[];
             /** Format: int64 */
             max_body_bytes?: number;
+            /** @description Replace selected plugin instance IDs. Omit to preserve the selection or send an empty array to clear it. */
+            plugins?: string[];
             ports?: number[];
             redact_headers?: boolean;
             remove_hosts?: string[];
@@ -2706,6 +2734,7 @@ export interface components {
             outcome: "ok" | "error" | "aborted" | "local_response" | "upgraded";
             path: string;
             plugin_mutated?: boolean;
+            plugins?: string[];
             protocol: string;
             request_authority?: string;
             /** Format: int64 */
@@ -2799,16 +2828,23 @@ export interface components {
         L7PluginStep: {
             /** @enum {string} */
             action: "pass" | "rewrite" | "local_response" | "abort" | "error";
+            attributes?: {
+                [key: string]: string;
+            };
             /** @enum {string} */
             body_action?: "none" | "replaced" | "transformed";
             /** Format: double */
             duration_ms: number;
             error?: string;
+            events?: components["schemas"]["PluginTraceEvent"][];
             header_changes?: components["schemas"]["L7HeaderDiff"][];
             instance_id: string;
             local_status?: number;
             matched_scope?: string;
+            outcome?: string;
+            reason?: string;
             rewritten_url?: string;
+            rule?: string;
             type: string;
         };
         L7QueryRequest: {
@@ -3308,30 +3344,84 @@ export interface components {
             /** @description Unsigned 64-bit count; JavaScript clients must account for integer precision above 2^53-1. */
             upload_bytes: number;
         };
-        PluginInstanceStatus: {
-            /**
-             * Format: int64
-             * @description Number of HTTP scopes declared by the instantiated plugin. Disabled instances do not evaluate Plan and report zero.
-             */
-            declared_scopes: number;
+        PluginInstanceStats: {
+            /** Format: uint64 */
+            action_calls?: number;
+            /** Format: uint64 */
+            action_errors?: number;
             /** Format: int64 */
-            destination_rules: number;
+            active?: number;
+            /** Format: double */
+            dns_avg_ms?: number;
+            /** Format: uint64 */
+            dns_errors?: number;
+            /** Format: uint64 */
+            dns_invocations?: number;
+            /** Format: uint64 */
+            dns_mutations?: number;
+            /** Format: double */
+            http_avg_ms?: number;
+            /** Format: uint64 */
+            http_errors?: number;
+            /** Format: uint64 */
+            http_invocations?: number;
+            /** Format: uint64 */
+            http_mutations?: number;
+        };
+        PluginInstanceStatus: {
+            capabilities?: string[];
+            /** Format: int64 */
+            destination_rules?: number;
             /** @description Administrator-only plugin-defined JSON report, omitted for user and anonymous LAN access. Its schema belongs to the plugin; reports exclude configuration credentials but can contain private script output. */
             details?: unknown;
-            /** @description Enabled flag from the accepted configuration. Disabled instances are not instantiated and do not prepare resources. */
-            enabled: boolean;
-            /** @description Effective scopes can participate in HTTP processing. This does not guarantee that a device is intercepted or that background tasks are healthy. */
-            http_active: boolean;
-            /** @description Empty when HTTP processing is active; otherwise disabled, no_scopes, mitm_disabled, prepared, draining, or unavailable. */
-            http_reason: string;
-            id: string;
             /**
              * Format: int64
-             * @description Number of effective HTTP scopes after applying the host-wide HTTP enablement setting.
+             * @description Number of declared DNS scopes on this plugin instance.
              */
-            scopes: number;
+            dns_scopes?: number;
+            /** @description Enabled flag from the accepted configuration. Disabled instances are not instantiated and do not prepare resources. */
+            enabled: boolean;
+            /** @enum {string} */
+            health?: "healthy" | "degraded" | "failed";
+            health_reason?: string;
+            /** @description Effective scopes can participate in HTTP processing. This does not guarantee that a device is intercepted or that background tasks are healthy. */
+            http_active?: boolean;
+            /** @description Empty when HTTP processing is active; otherwise disabled, no_scopes, mitm_disabled, prepared, draining, or unavailable. */
+            http_reason?: string;
+            /** @description Display summary of declared HTTP host and port rules. Select the plugin instance ID for capture to preserve its independent scopes. */
+            http_scope_patterns?: string[];
+            /**
+             * Format: int64
+             * @description Number of declared HTTP scopes on this plugin instance.
+             */
+            http_scopes?: number;
+            id: string;
+            operations?: components["schemas"]["PluginOperationCount"][];
+            /**
+             * Format: int64
+             * @description Number of declared early and regular routing rules.
+             */
+            routes?: number;
             state: string;
+            stats?: components["schemas"]["PluginInstanceStats"];
             type: string;
+            worker_error?: string;
+            /** @enum {string} */
+            worker_state?: "none" | "pending" | "running" | "stopped" | "failed";
+        };
+        PluginOperationCount: {
+            /** Format: uint64 */
+            count: number;
+            operation: string;
+            outcome: string;
+        };
+        PluginTraceEvent: {
+            attributes?: {
+                [key: string]: string;
+            };
+            name: string;
+            /** Format: double */
+            offset_ms?: number;
         };
         ProbeRequest: {
             /** @description Path ID within that outbound. Empty or omitted probes every path once. */
