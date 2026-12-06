@@ -408,11 +408,19 @@ func (o *requestObservation) metadataEvent(r *http.Request, end time.Time, statu
 		alpn = "h3"
 		tlsVersion = "TLS 1.3"
 	}
+	host := r.Host
+	if host == "" {
+		host = o.flow.Host
+	}
+	path := r.URL.Path
+	if path == "" {
+		path = "/"
+	}
 	return &HTTPExchangeEvent{
 		MetadataSession: o.metadataSession, ID: id, FlowID: o.ingress.FlowID, ConnectionID: o.connectionID, RequestID: o.requestID,
 		StartedAt: o.started, FinishedAt: end, Duration: end.Sub(o.started), Scheme: o.scheme,
 		Protocol: normalizeHTTPProtocol(r.Proto, r.ProtoMajor), Kind: kind, ALPN: alpn, SNI: sni, ConnectionHost: o.flow.Host,
-		RequestAuthority: o.requestAuthority, Coalesced: o.coalesced, Method: r.Method, Host: r.Host, Path: r.URL.Path,
+		RequestAuthority: o.requestAuthority, Coalesced: o.coalesced, Method: r.Method, Host: host, Path: path,
 		Status: status, Outcome: outcome, ContentType: contentType, RequestBytes: received, ResponseBytes: written,
 		TLSVersion: tlsVersion, TLSCipher: tlsCipher,
 		Client:  ClientObservation{Source: o.flow.Source, Destination: o.flow.Destination, MAC: o.flow.SourceMAC, SourceOrigin: o.flow.SourceOrigin},

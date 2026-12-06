@@ -250,16 +250,69 @@ export function CaptureControls({ store }: CaptureControlsProps) {
     }
   }
 
+  const inspectFormDisabled = !inspectStatus || inspectLoading || inspectSaving;
+
+  const isInspectRouterDefault = useMemo(() => {
+    if (!inspectStatus) return true;
+    const cfg = inspectStatus.config;
+    const ports = cfg.ports?.length ? cfg.ports : [80, 443];
+    return !cfg.enabled &&
+      !(cfg.hosts?.length) &&
+      ports.length === 2 &&
+      ports[0] === 80 &&
+      ports[1] === 443 &&
+      !cfg.capture_body &&
+      (cfg.max_body_bytes ?? 65536) === 65536 &&
+      (cfg.redact_headers ?? true);
+  }, [inspectStatus]);
+
+  const isInspectDraftDefault =
+    draftHosts.trim() === "" &&
+    (draftPorts.trim() === "" || draftPorts.trim() === "80, 443") &&
+    !draftCaptureBody &&
+    draftMaxBodyBytes === "65536" &&
+    draftRedactHeaders;
+
+  const canResetInspect = Boolean(inspectStatus && (!isInspectRouterDefault || !isInspectDraftDefault));
+
+  function buildInspectDraftPayload(): { payload?: InspectUpdateRequest; error?: string } {
+    const parsedPorts = parsePortsInput(draftPorts);
+    if (parsedPorts.error) return { error: parsedPorts.error };
+    const hosts = parseHostsInput(draftHosts);
+    const maxBodyBytes = Number(draftMaxBodyBytes);
+    return {
+      payload: {
+        capture_body: draftCaptureBody,
+        redact_headers: draftRedactHeaders,
+        hosts,
+        ports: parsedPorts.ports,
+        ...(Number.isInteger(maxBodyBytes) && maxBodyBytes >= 1 ? { max_body_bytes: maxBodyBytes } : {}),
+      },
+    };
+  }
+
   async function quickToggleInspect() {
     if (inspectSaving) return;
     const nextEnabled = !inspectActive;
+    let payload: InspectUpdateRequest = { enabled: nextEnabled };
+    const applyingDraft = nextEnabled && draftDirty.current && !inspectFormDisabled;
+    if (applyingDraft) {
+      const built = buildInspectDraftPayload();
+      if (built.error) {
+        setInspectActionError(built.error);
+        setPopoverOpen(true);
+        return;
+      }
+      payload = { ...built.payload, enabled: true };
+    }
     inspectRead.current = null;
     setInspectLoading(false);
     setInspectSaving(true);
     setInspectActionError(null);
     try {
-      const updated = await request<InspectStatus>("/api/moon/inspect", "PUT", { enabled: nextEnabled });
+      const updated = await request<InspectStatus>("/api/moon/inspect", "PUT", payload);
       if (!mountedRef.current) return;
+      if (applyingDraft) draftDirty.current = false;
       receiveInspect(updated);
       setInspectFeedback(updated.active ? "L7 inspection enabled." : "L7 inspection paused.");
       void store.refreshCapabilities({ mitm_enabled: updated.mitm_enabled, inspect_enabled: updated.active });
@@ -273,39 +326,65 @@ export function CaptureControls({ store }: CaptureControlsProps) {
     }
   }
 
-  const inspectFormDisabled = !inspectStatus || inspectLoading || inspectSaving;
-
   async function handleSaveInspect(event: FormEvent) {
     event.preventDefault();
     if (inspectFormDisabled) return;
     setInspectActionError(null);
     setInspectFeedback(null);
 
-    const parsedPorts = parsePortsInput(draftPorts);
-    if (parsedPorts.error) {
-      setInspectActionError(parsedPorts.error);
+    const built = buildInspectDraftPayload();
+    if (built.error || !built.payload) {
+      setInspectActionError(built.error ?? "Invalid L7 inspection settings.");
       return;
     }
-
-    const hosts = parseHostsInput(draftHosts);
-    const maxBodyBytes = Number(draftMaxBodyBytes);
-    const payload: InspectUpdateRequest = {
-      capture_body: draftCaptureBody,
-      redact_headers: draftRedactHeaders,
-      hosts,
-      ports: parsedPorts.ports,
-      ...(Number.isInteger(maxBodyBytes) && maxBodyBytes >= 1 ? { max_body_bytes: maxBodyBytes } : {}),
-    };
 
     inspectRead.current = null;
     setInspectLoading(false);
     setInspectSaving(true);
     try {
-      const updated = await request<InspectStatus>("/api/moon/inspect", "PUT", payload);
+      const updated = await request<InspectStatus>("/api/moon/inspect", "PUT", built.payload);
       if (!mountedRef.current) return;
       draftDirty.current = false;
       receiveInspect(updated);
-      setInspectFeedback(updated.active ? "L7 inspection settings applied." : "L7 inspection saved (inactive).");
+      setInspectFeedback(
+        updated.active
+          ? "L7 inspection settings applied."
+          : "L7 inspection saved (paused). Click Start L7 to capture headers and bodies.",
+      );
+      void store.refreshCapabilities({ mitm_enabled: updated.mitm_enabled, inspect_enabled: updated.active });
+    } catch (err) {
+      if (mountedRef.current) setInspectActionError(errorMessage(err));
+    } finally {
+      if (mountedRef.current) setInspectSaving(false);
+    }
+  }
+
+  async function handleResetInspect() {
+    if (!inspectStatus || inspectSaving || !canResetInspect) return;
+    setInspectActionError(null);
+    setInspectFeedback(null);
+    if (isInspectRouterDefault) {
+      syncInspectDraft(inspectStatus);
+      setInspectFeedback("Reverted L7 inspection edits.");
+      return;
+    }
+    inspectRead.current = null;
+    setInspectLoading(false);
+    setInspectSaving(true);
+    try {
+      const updated = await request<InspectStatus>("/api/moon/inspect", "PUT", {
+        enabled: false,
+        hosts: [],
+        ports: [80, 443],
+        capture_body: false,
+        max_body_bytes: 65536,
+        redact_headers: true,
+      });
+      if (!mountedRef.current) return;
+      draftDirty.current = false;
+      receiveInspect(updated);
+      syncInspectDraft(updated);
+      setInspectFeedback("L7 inspection settings reset to defaults.");
       void store.refreshCapabilities({ mitm_enabled: updated.mitm_enabled, inspect_enabled: updated.active });
     } catch (err) {
       if (mountedRef.current) setInspectActionError(errorMessage(err));
@@ -697,15 +776,13 @@ export function CaptureControls({ store }: CaptureControlsProps) {
                       <div className="flex items-center gap-1.5">
                         {inspectStatus && (
                           <Button
+                            id="inspect-reset-button"
                             type="button"
                             size="sm"
                             variant="ghost"
-                            disabled={inspectSaving}
-                            onClick={() => {
-                              syncInspectDraft(inspectStatus);
-                              setInspectActionError(null);
-                              setInspectFeedback(null);
-                            }}
+                            disabled={inspectSaving || !canResetInspect}
+                            title="Reset L7 inspection settings to defaults"
+                            onClick={() => void handleResetInspect()}
                           >
                             Reset
                           </Button>

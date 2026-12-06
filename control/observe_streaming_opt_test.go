@@ -124,6 +124,36 @@ func TestObserveZeroRetentionInlineL7DetailAndDialTarget(t *testing.T) {
 	case <-time.After(2 * time.Second):
 		t.Fatal("timed out waiting for summary-only L7 event")
 	}
+
+	// Verify metadata-only exchanges streamed in zero-retention mode propagate RequestHeadIncomplete.
+	hub.RecordL7Exchange(ObserveL7RecordInput{
+		metadataOnly: true,
+		Detail: api.L7ExchangeDetail{
+			Exchange: api.L7Exchange{
+				FlowID:    flowID,
+				StartedAt: time.Now(),
+				Scheme:    "https",
+				Protocol:  "HTTP/2.0",
+				Kind:      "http",
+				Method:    "GET",
+				Host:      "meta.example.com",
+				Path:      "/ping",
+				Status:    200,
+				Outcome:   "ok",
+			},
+		},
+	})
+	select {
+	case ev := <-withDetailCh:
+		if ev.Type != "l7" || ev.L7Detail == nil {
+			t.Fatalf("expected inline l7_detail for metadata-only exchange, got %+v", ev)
+		}
+		if !ev.L7Detail.RequestHeadIncomplete {
+			t.Fatalf("expected RequestHeadIncomplete=true for streamed metadata-only exchange, got %+v", ev.L7Detail)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("timed out waiting for streamed metadata-only L7 event")
+	}
 }
 
 func TestObserveZeroRetentionRollingDNSStats(t *testing.T) {

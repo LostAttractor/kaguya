@@ -712,7 +712,7 @@ func (h *ObserveHub) recordL7Exchange(in ObserveL7RecordInput) {
 		in.Detail.Exchange.Client = &cl
 	}
 	retain := h.histCapAtomic.Load() > 0 || diagnostic
-	ex := h.L7Store.record(in, retain)
+	ex := h.L7Store.record(&in, retain)
 	if ex.FlowID != 0 {
 		var updatedFlow *api.FlowRecord
 		var evidence []flowL7Evidence

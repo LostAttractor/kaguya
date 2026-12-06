@@ -1277,7 +1277,32 @@ export function UnifiedInspectorContent({
                 Include captured bodies
               </label>
             </div>
-            {incompleteHead && <p className="text-xs text-kumo-subtle">The full request target and headers were not retained for replay.</p>}
+            {incompleteHead && (
+              <InlineNotice tone="info" className="text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span>
+                    The full request target and headers were not retained for replay. Enable L7 Inspect for this host in Capture settings to record headers, bodies, timings, and plugin traces.
+                  </span>
+                  {filterDomain && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      disabled={inspectHostBusy}
+                      onClick={() => void handleInspectHost()}
+                    >
+                      <EyeIcon size={12} aria-hidden />
+                      {inspectHostBusy ? "Adding…" : `Inspect ${filterDomain}`}
+                    </Button>
+                  )}
+                </div>
+              </InlineNotice>
+            )}
+            {inspectHostFeedback && (
+              <InlineNotice tone={inspectHostFeedback.tone} className="text-xs">
+                {inspectHostFeedback.text}
+              </InlineNotice>
+            )}
             {decodedGrpcRequest && <p className="text-xs text-kumo-subtle">Request replay requires the original gRPC frames. This capture provides decoded messages only.</p>}
             {detailReq.pending && !detail && <p className="text-xs text-kumo-subtle">Loading exchange details…</p>}
             {detailReq.error && (
@@ -1305,6 +1330,11 @@ export function UnifiedInspectorContent({
           <div className="grid gap-4">
             {activeExchange.error && (
               <StatusBanner tone="error" title="Exchange error" description={activeExchange.error} />
+            )}
+            {incompleteHead && (
+              <InlineNotice tone="info" className="text-xs">
+                Response headers and body were not captured because L7 Inspect was not active for this host.
+              </InlineNotice>
             )}
             <HeaderTable
               title="Response Headers"

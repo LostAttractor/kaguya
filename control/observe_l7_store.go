@@ -212,10 +212,10 @@ func NewObserveL7Store(cfg ObserveL7StoreConfig) *ObserveL7Store {
 // MaxExchanges and MaxBodyBudget. It returns the persisted L7Exchange summary
 // (including any generated ID and body availability flags).
 func (s *ObserveL7Store) Record(in ObserveL7RecordInput) api.L7Exchange {
-	return s.record(in, true)
+	return s.record(&in, true)
 }
 
-func (s *ObserveL7Store) record(in ObserveL7RecordInput, retain bool) api.L7Exchange {
+func (s *ObserveL7Store) record(in *ObserveL7RecordInput, retain bool) api.L7Exchange {
 	if s == nil {
 		return cloneL7Exchange(in.Detail.Exchange)
 	}
