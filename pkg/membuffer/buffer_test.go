@@ -5,6 +5,7 @@ package membuffer
 
 import (
 	"errors"
+	"io"
 	"sync"
 	"testing"
 )
@@ -85,4 +86,29 @@ func TestBufferFailedGrowthPreservesPreviousOutput(t *testing.T) {
 	if budget.Status().Used != 0 {
 		t.Fatal("writer leaked")
 	}
+}
+
+type panicReader struct{}
+
+func (panicReader) Read([]byte) (int, error) { panic("boom") }
+
+func TestCopyRequiresBudgetAndReadReleasesOnPanic(t *testing.T) {
+	if _, err := Copy([]byte("x"), nil); !errors.Is(err, ErrBudgetRequired) {
+		t.Fatalf("Copy(nil budget) = %v, want ErrBudgetRequired", err)
+	}
+	budget := NewBudget(4096)
+	for _, fn := range []func(){
+		func() { _, _ = Read(panicReader{}, 1024, budget) },
+		func() { _, _ = ReadComplete(panicReader{}, 1024, budget) },
+		func() { _, _ = ReadExact(panicReader{}, 128, budget) },
+	} {
+		func() {
+			defer func() { _ = recover() }()
+			fn()
+		}()
+		if budget.Status().Used != 0 {
+			t.Fatalf("budget leaked after reader panic: %+v", budget.Status())
+		}
+	}
+	var _ io.Reader = panicReader{}
 }

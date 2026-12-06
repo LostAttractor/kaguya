@@ -202,6 +202,8 @@ func (s *Sniffer) readConnOnce(conn net.Conn, buf []byte) error {
 }
 
 func (s *Sniffer) SniffTcp() (d string, err error) {
+	s.readMu.Lock()
+	defer s.readMu.Unlock()
 	if s.sniffed != "" {
 		return s.sniffed, nil
 	}
@@ -210,8 +212,6 @@ func (s *Sniffer) SniffTcp() (d string, err error) {
 			s.sniffed = d
 		}
 	}()
-	s.readMu.Lock()
-	defer s.readMu.Unlock()
 	defer s.closeDataReadyLocked()
 
 	var conn net.Conn
@@ -269,11 +269,11 @@ func (s *Sniffer) SniffTcp() (d string, err error) {
 }
 
 func (s *Sniffer) SniffUdp() (d string, isQuic bool, err error) {
+	s.readMu.Lock()
+	defer s.readMu.Unlock()
 	if s.sniffed != "" {
 		return s.sniffed, s.quicNextRead != 0, nil
 	}
-	s.readMu.Lock()
-	defer s.readMu.Unlock()
 
 	s.closeDataReadyLocked()
 
@@ -319,20 +319,24 @@ func (s *Sniffer) Read(p []byte) (n int, err error) {
 	<-s.dataReady
 
 	s.readMu.Lock()
-	defer s.readMu.Unlock()
-	if s.pending != nil {
-		read := <-s.pending
-		s.pending = nil
-		if len(read.data) > 0 {
-			s.buf.Write(read.data)
+	if pending := s.pending; pending != nil {
+		s.readMu.Unlock()
+		read := <-pending
+		s.readMu.Lock()
+		if s.pending == pending {
+			s.pending = nil
+			if len(read.data) > 0 && s.buf != nil {
+				s.buf.Write(read.data)
+			}
+			s.dataError = read.err
 		}
-		s.dataError = read.err
 	}
 
 	if s.buf != nil {
 		if s.buf.Len() > 0 {
 			n, _ = s.buf.Read(p)
 			if s.buf.Len() > 0 {
+				s.readMu.Unlock()
 				return n, nil
 			}
 		}
@@ -343,29 +347,42 @@ func (s *Sniffer) Read(p []byte) (n int, err error) {
 			s.buf = nil
 		}
 		if n > 0 {
-			return n, s.dataError
+			err = s.dataError
+			s.readMu.Unlock()
+			return n, err
 		}
 	}
 	if s.dataError != nil {
-		return 0, s.dataError
+		err = s.dataError
+		s.readMu.Unlock()
+		return 0, err
 	}
 	if !s.stream {
+		s.readMu.Unlock()
 		return 0, io.EOF
 	}
-	return s.r.Read(p)
+	r := s.r
+	s.readMu.Unlock()
+	return r.Read(p)
 }
 
 func (s *Sniffer) Close() error {
 	if s.cancel != nil {
 		s.cancel()
 	}
+	sniffing := false
+	select {
+	case <-s.dataReady:
+	default:
+		sniffing = true
+	}
 	conn, isConn := s.r.(net.Conn)
-	if isConn {
+	if isConn && sniffing {
 		_ = conn.SetReadDeadline(time.Now())
 	}
 	s.readMu.Lock()
 	defer s.readMu.Unlock()
-	if isConn {
+	if isConn && sniffing {
 		_ = conn.SetReadDeadline(time.Time{})
 	}
 	// Packet replay only aliases buf; QUIC keys and reassembly are private to the sniffer.
@@ -375,7 +392,7 @@ func (s *Sniffer) Close() error {
 	}
 	quicutils.ReleaseCryptoReassembler(s.quicCryptos)
 	s.quicCryptos = nil
-	if s.pending == nil && s.buf != nil && s.buf.Len() == 0 {
+	if s.pending == nil && s.buf != nil && (s.stream || s.buf.Len() == 0) {
 		pool.PutBytesBuffer(s.buf)
 		s.buf = nil
 	}

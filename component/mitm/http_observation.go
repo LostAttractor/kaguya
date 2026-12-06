@@ -505,7 +505,7 @@ func (o *requestObservation) buildExchangeEvent(r *http.Request, failure any, fi
 		respCT = o.response.Header.Get("Content-Type")
 		respEncoding = o.response.Header.Get("Content-Encoding")
 		respGRPCEncoding = o.response.Header.Get("Grpc-Encoding")
-		if len(o.response.Trailer) > 0 {
+		if (o.body == nil || o.body.eof) && len(o.response.Trailer) > 0 {
 			respTrailers = captureHeaders(o.response.Trailer, o.redactHeaders)
 		}
 	}
@@ -546,11 +546,15 @@ func (o *requestObservation) buildExchangeEvent(r *http.Request, failure any, fi
 			if enc := o.response.Header.Get("Grpc-Encoding"); enc != "" {
 				grpcEncoding = enc
 			}
-			grpcStatus = o.response.Trailer.Get("Grpc-Status")
+			if o.body == nil || o.body.eof {
+				grpcStatus = o.response.Trailer.Get("Grpc-Status")
+			}
 			if grpcStatus == "" {
 				grpcStatus = o.response.Header.Get("Grpc-Status")
 			}
-			grpcMessage = decodeGRPCMessage(o.response.Trailer.Get("Grpc-Message"))
+			if o.body == nil || o.body.eof {
+				grpcMessage = decodeGRPCMessage(o.response.Trailer.Get("Grpc-Message"))
+			}
 			if grpcMessage == "" {
 				grpcMessage = decodeGRPCMessage(o.response.Header.Get("Grpc-Message"))
 			}

@@ -117,7 +117,7 @@ func (h *Host) handlerForFlow(scheme string, flow plugin.Flow, transport http.Ro
 					}
 				}
 				if rebind {
-					bindUpstreamRequest(wire, scheme, incoming, originalAuthority)
+					bindUpstreamRequest(wire, originalAuthority)
 				}
 			}
 			response, err := h.roundTrip(transport, wire)

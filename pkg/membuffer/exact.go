@@ -25,6 +25,12 @@ func ReadExactWithPrefix(r io.Reader, size int64, prefix []byte, budget *Budget)
 	if err != nil {
 		return nil, err
 	}
+	committed := false
+	defer func() {
+		if !committed {
+			memory.Close()
+		}
+	}()
 	data := make([]byte, int(size))
 	used := copy(data, prefix)
 	for used < len(data) {
@@ -37,8 +43,10 @@ func ReadExactWithPrefix(r io.Reader, size int64, prefix []byte, budget *Budget)
 					err = io.ErrUnexpectedEOF
 				}
 			}
+			committed = true
 			return newView(data[:used], memory, budget), err
 		}
 	}
+	committed = true
 	return newView(data, memory, budget), nil
 }

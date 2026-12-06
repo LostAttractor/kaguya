@@ -273,3 +273,28 @@ func TestReplayEarlyResponseBeforeUpload(t *testing.T) {
 		t.Fatalf("cleanup interrupted upload: body=%q read=%v write=%v", got, err, writeErr)
 	}
 }
+
+func TestReplayStaleAttemptCannotRaceOrCloseHandoff(t *testing.T) {
+	budget := membuffer.NewBudget(4096)
+	r := &http.Request{Body: &replayCountedBody{Reader: strings.NewReader("payload")}, ContentLength: 7}
+	release := prepareRequestReplay(r, budget)
+	defer release()
+	stale := r.Body
+	retry, err := r.GetBody()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := stale.Read(make([]byte, 4)); !errors.Is(err, io.ErrClosedPipe) {
+		t.Fatalf("stale attempt read succeeded: %v", err)
+	}
+	if err := stale.Close(); err != nil {
+		t.Fatal(err)
+	}
+	got, err := io.ReadAll(retry)
+	if err != nil || string(got) != "payload" {
+		t.Fatalf("retry body after stale close: %q %v", got, err)
+	}
+	if err := retry.Close(); err != nil {
+		t.Fatal(err)
+	}
+}

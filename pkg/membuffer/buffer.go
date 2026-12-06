@@ -12,6 +12,9 @@ import (
 // Copy creates immutable storage from borrowed bytes. Admission happens before
 // allocation; the returned view owns exactly len(data) bytes of the budget.
 func Copy(data []byte, budget *Budget) (*View, error) {
+	if budget == nil {
+		return nil, ErrBudgetRequired
+	}
 	memory, err := budget.Reserve(int64(len(data)))
 	if err != nil {
 		return nil, err
@@ -124,6 +127,7 @@ func read(r io.Reader, limit int64, budget *Budget, replay bool) (*View, error) 
 		capacityLimit++
 	}
 	b := Buffer{Budget: budget, Limit: capacityLimit}
+	defer b.Close()
 	fail := func(err error) (*View, error) {
 		if replay {
 			return b.View(), err

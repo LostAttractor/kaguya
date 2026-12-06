@@ -51,9 +51,10 @@ func httpEncodings(encoding string) ([]string, error) {
 	return layers, nil
 }
 
-func (c *Codec) HTTPView(view *membuffer.View, encoding string) (_ *membuffer.View, err error) {
+func (c *Codec) HTTPView(view *membuffer.View, encoding string) (*membuffer.View, error) {
+	committed := false
 	defer func() {
-		if err != nil {
+		if !committed {
 			view.Close()
 		}
 	}()
@@ -93,6 +94,7 @@ func (c *Codec) HTTPView(view *membuffer.View, encoding string) (_ *membuffer.Vi
 	if err := c.ctx.Err(); err != nil {
 		return nil, err
 	}
+	committed = true
 	return view, nil
 }
 

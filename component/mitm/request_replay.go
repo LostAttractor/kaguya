@@ -37,7 +37,9 @@ func prepareRequestReplay(r *http.Request, budget *membuffer.Budget) func() {
 		return func() {}
 	}
 	replay := &requestReplay{buffer: membuffer.Buffer{Budget: budget, Limit: requestReplayLimit, WipeOnRelease: true}, source: r.Body, readers: 1}
-	r.Body = &recordingRequestBody{replay: replay}
+	body := &recordingRequestBody{replay: replay}
+	replay.owner = body
+	r.Body = body
 	r.GetBody = replay.open
 	return replay.release
 }
@@ -51,6 +53,7 @@ type requestReplay struct {
 	view    *membuffer.View
 	err     error
 	source  io.ReadCloser
+	owner   *recordingRequestBody
 	readers int
 }
 
@@ -85,8 +88,10 @@ func (r *requestReplay) open() (io.ReadCloser, error) {
 	}
 	// The previous attempt never read the source. An unusable connection may
 	// be replaced without buffering or waiting for any request data.
+	body := &recordingRequestBody{replay: r}
+	r.owner = body
 	r.readers++
-	return &recordingRequestBody{replay: r}, nil
+	return body, nil
 }
 
 func (r *requestReplay) release() {
@@ -113,7 +118,7 @@ type recordingRequestBody struct {
 func (b *recordingRequestBody) Read(p []byte) (int, error) {
 	r := b.replay
 	r.mu.Lock()
-	if b.closed {
+	if b.closed || r.owner != b || r.source == nil {
 		r.mu.Unlock()
 		return 0, io.ErrClosedPipe
 	}
@@ -135,7 +140,7 @@ func (b *recordingRequestBody) Close() error {
 	if !b.closed {
 		b.closed = true
 		r.readers--
-		if b.started || r.err == io.ErrClosedPipe && r.readers == 0 {
+		if (b.started && r.owner == b) || (r.err == io.ErrClosedPipe && r.readers == 0) {
 			source, r.source = r.source, nil
 		}
 	}
