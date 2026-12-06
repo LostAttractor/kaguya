@@ -310,7 +310,7 @@ try {
     await call("Page.navigate", { url: `${server!.origin}/#observe/topology` });
     let ready = false;
     for (let w = 0; w < 100; w++) {
-      if (await js<boolean>(`Boolean(document.querySelector('canvas') && document.body.innerText.includes('Topology'))`)) {
+      if (await js<boolean>(`Boolean(document.querySelector('.topology-canvas-wrap [data-node-id]'))`)) {
         ready = true;
         break;
       }
