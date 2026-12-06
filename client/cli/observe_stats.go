@@ -5,7 +5,6 @@ package cli
 
 import (
 	"cmp"
-	"errors"
 	"fmt"
 	"io"
 	"maps"
@@ -24,7 +23,7 @@ import (
 func newObserveStatsCommand(connection *Connection, raw *bool, colorMode *string) *cobra.Command {
 	var by string
 	var topK int
-	var follow bool
+	var follow, reconnect bool
 	var verdicts, outbounds, countries, domains, macs, processes []string
 	var directions, ingressIfaces, bridgePorts, egressIfaces []string
 	var expr string
@@ -74,43 +73,27 @@ func newObserveStatsCommand(connection *Connection, raw *bool, colorMode *string
 			filter.Exclude = nonEmptyFlowFilterExclude(ex)
 
 			if follow {
-				ctx, stopSig := withInterruptContext(cmd.Context())
-				defer stopSig()
-				stream, err := remote.StreamObserve(ctx, api.ObserveStreamRequest{
+				return connection.wrapError(followObserveEvents(cmd, remote, api.ObserveStreamRequest{
 					Channels: []string{"stats"},
 					Filter:   filter,
 					Window:   window,
 					TopK:     topK,
 					Snapshot: true,
-				})
-				if err != nil {
-					return connection.wrapError(err)
-				}
-				defer stream.Close()
-				for {
-					ev, err := stream.Next()
-					if errors.Is(err, io.EOF) || ctx.Err() != nil {
+				}, reconnect, nil, func(ev api.ObserveStreamEvent) error {
+					if ev.Stats == nil {
 						return nil
 					}
-					if err != nil {
-						return connection.wrapError(err)
-					}
-					if ev.Stats == nil {
-						continue
-					}
+					w := cmd.OutOrStdout()
 					if *raw {
-						if err := WriteJSON(cmd.OutOrStdout(), ev.Stats); err != nil {
-							return err
-						}
-						continue
+						return WriteJSON(w, ev.Stats)
 					}
 					if theme.Color && theme.Width > 0 {
-						_, _ = io.WriteString(cmd.OutOrStdout(), "\x1b[2J\x1b[H")
+						if _, err := io.WriteString(w, "\x1b[2J\x1b[H"); err != nil {
+							return err
+						}
 					}
-					if err := printObserveStats(cmd.OutOrStdout(), ev.Stats, by, theme); err != nil {
-						return err
-					}
-				}
+					return printObserveStats(w, ev.Stats, by, theme)
+				}))
 			}
 
 			resp, err := WithProgress(cmd, "Fetching observability stats...", func() (*api.ObserveStatsResponse, error) {
@@ -130,6 +113,7 @@ func newObserveStatsCommand(connection *Connection, raw *bool, colorMode *string
 		},
 	}
 	cmd.Flags().BoolVarP(&follow, "follow", "f", false, "Stream live traffic statistics via SSE")
+	cmd.Flags().BoolVar(&reconnect, "reconnect", true, "Automatically reconnect --follow stream on transient errors")
 	timeRange.bind(cmd.Flags(), "15m", "Aggregation window: 1m, 15m, 1h, 24h, or all")
 	cmd.Flags().StringVar(&by, "by", "", "Focus breakdown: country, node, device, domain, outbound, process, rule, or dns")
 	cmd.Flags().IntVar(&topK, "top", 10, "Maximum entries per top-K breakdown")
@@ -160,6 +144,9 @@ func newObserveTopologyCommand(connection *Connection, raw *bool, colorMode *str
 		Args:         cobra.NoArgs,
 		SilenceUsage: true,
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			if maxNodes < 0 {
+				return fmt.Errorf("--max-nodes must be >= 0")
+			}
 			window, since, until, err := timeRange.parse("1m")
 			if err != nil {
 				return err
@@ -393,6 +380,9 @@ func newObserveExportCommand(connection *Connection, _ *string) *cobra.Command {
 		Args:         cobra.NoArgs,
 		SilenceUsage: true,
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			if l7Limit < 0 {
+				return fmt.Errorf("--limit must be >= 0")
+			}
 			format := strings.ToLower(strings.TrimSpace(l7Format))
 			if format != "jsonl" && format != "har" {
 				return fmt.Errorf("invalid --format %q (expected har or jsonl)", l7Format)

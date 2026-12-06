@@ -1168,7 +1168,7 @@ func TestObserveCLICombos22(t *testing.T) {
 		cmd := NewObserveCommand()
 		cmd.SetOut(&out)
 		cmd.SetErr(&bytes.Buffer{})
-		cmd.SetArgs([]string{"stats", "-f", "--top", "20", "--by", "domain", "--api", server.URL, "--color", "never"})
+		cmd.SetArgs([]string{"stats", "-f", "--reconnect=false", "--top", "20", "--by", "domain", "--api", server.URL, "--color", "never"})
 		if err := cmd.Execute(); err != nil {
 			t.Fatal(err)
 		}

@@ -6,6 +6,7 @@ package cli
 import (
 	"fmt"
 	"io"
+	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -52,7 +53,7 @@ func parseRelativeDuration(s string) (time.Duration, bool) {
 	}
 	if daysStr, ok := strings.CutSuffix(s, "d"); ok {
 		days, err := strconv.ParseFloat(daysStr, 64)
-		if err != nil || days <= 0 {
+		if err != nil || math.IsNaN(days) || math.IsInf(days, 0) || days <= 0 || days > float64(math.MaxInt64)/float64(24*time.Hour) {
 			return 0, false
 		}
 		return time.Duration(days * float64(24*time.Hour)), true

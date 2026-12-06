@@ -437,6 +437,7 @@ func isKeylogTextLine(s string) bool {
 type keylogDedup struct {
 	limit int
 	order []string
+	head  int
 	seen  map[string]struct{}
 }
 
@@ -455,12 +456,16 @@ func (d *keylogDedup) Add(line string) bool {
 	if _, exists := d.seen[key]; exists {
 		return false
 	}
-	if len(d.order) >= d.limit {
-		evict := d.order[0]
-		d.order = d.order[1:]
-		delete(d.seen, evict)
+	if d.limit <= 0 {
+		return true
 	}
-	d.order = append(d.order, key)
+	if len(d.order) < d.limit {
+		d.order = append(d.order, key)
+	} else {
+		delete(d.seen, d.order[d.head])
+		d.order[d.head] = key
+		d.head = (d.head + 1) % d.limit
+	}
 	d.seen[key] = struct{}{}
 	return true
 }
