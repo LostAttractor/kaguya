@@ -680,6 +680,7 @@ func TestObserveCLIFlowsDNSKeylogReconnectSequence(t *testing.T) {
 		{name: "flows", path: "/api/moon/stream", args: []string{"flows", "-f", "--no-initial", "--color", "never"}, want: "reconnected.example"},
 		{name: "l7", path: "/api/moon/stream", args: []string{"l7", "-f", "--color", "never"}, want: "reconnected.l7.example"},
 		{name: "dns", path: "/api/moon/stream", args: []string{"dns", "-f", "--color", "never"}, want: "reconnected.dns.example"},
+		{name: "stats", path: "/api/moon/stream", args: []string{"stats", "-f", "--by", "domain", "--color", "never"}, want: "reconnected.stats.example"},
 		{name: "keylog", path: "/api/moon/keylog/stream", args: []string{"keylog", "pull", "--stdout", "-q"}, want: "CLIENT_RANDOM " + strings.Repeat("ee", 32)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -711,6 +712,15 @@ func TestObserveCLIFlowsDNSKeylogReconnectSequence(t *testing.T) {
 						b, _ := json.Marshal(api.ObserveStreamEvent{
 							Seq: 1, Type: "dns", Timestamp: now,
 							DNS: &api.DNSQueryRecord{ID: "d1", Timestamp: now, QName: "first.dns.example", QType: "A", RCode: "NOERROR"},
+						})
+						_, _ = io.WriteString(w, "id: 1\ndata: "+string(b)+"\n\n")
+					case "stats":
+						b, _ := json.Marshal(api.ObserveStreamEvent{
+							Seq: 1, Type: "stats", Timestamp: now,
+							Stats: &api.ObserveStatsResponse{
+								Schema: api.ObserveSchemaVersion, Window: "15m", ObservedAt: now,
+								TopDomains: []api.ObserveTopEntry{{Key: "first.stats.example", Label: "first.stats.example", Flows: 1}},
+							},
 						})
 						_, _ = io.WriteString(w, "id: 1\ndata: "+string(b)+"\n\n")
 					case "keylog":
@@ -748,6 +758,15 @@ func TestObserveCLIFlowsDNSKeylogReconnectSequence(t *testing.T) {
 						b, _ := json.Marshal(api.ObserveStreamEvent{
 							Seq: 2, Type: "dns", Timestamp: now,
 							DNS: &api.DNSQueryRecord{ID: "d2", Timestamp: now, QName: "reconnected.dns.example", QType: "A", RCode: "NOERROR"},
+						})
+						_, _ = io.WriteString(w, "id: 2\ndata: "+string(b)+"\n\n")
+					case "stats":
+						b, _ := json.Marshal(api.ObserveStreamEvent{
+							Seq: 2, Type: "stats", Timestamp: now,
+							Stats: &api.ObserveStatsResponse{
+								Schema: api.ObserveSchemaVersion, Window: "15m", ObservedAt: now,
+								TopDomains: []api.ObserveTopEntry{{Key: "reconnected.stats.example", Label: "reconnected.stats.example", Flows: 2}},
+							},
 						})
 						_, _ = io.WriteString(w, "id: 2\ndata: "+string(b)+"\n\n")
 					case "keylog":

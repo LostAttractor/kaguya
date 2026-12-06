@@ -149,4 +149,6 @@ test("refreshKnownDevices deduplicates, normalizes, and gracefully falls back on
   const fallback = await refreshKnownDevices(failingRequest);
   assert.deepEqual(fallback, []);
   clearKnownDevicesCache();
+  // After clearKnownDevicesCache, refresh without an explicit request resolves to empty without leaking prior admin data.
+  assert.deepEqual(await refreshKnownDevices(), []);
 });
