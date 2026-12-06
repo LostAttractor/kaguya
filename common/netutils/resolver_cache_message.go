@@ -44,11 +44,10 @@ func (x *resolverCacheExchange) lookup(wire []byte, datagram bool) []byte {
 		return nil
 	}
 	x.query, x.key = query, dnscache.Key{Namespace: x.scope, Query: key}
-	response, expires, hit := x.cache.Get(x.key, time.Now())
+	response, expires, hit := x.cache.GetForQuery(x.key, query, time.Now())
 	if !hit {
 		return nil
 	}
-	dnscache.Replay(response, query)
 	response.Compress = true
 	reply, err := response.Pack()
 	limit := 65535
@@ -75,7 +74,6 @@ func (x *resolverCacheExchange) observe(wire []byte, datagram bool) bool {
 	}
 	var expires time.Time
 	if internalCacheEDNS(response) {
-		dnscache.StripOPT(response)
 		expires = x.cache.Put(x.key, x.query.Question[0].Qtype, response, time.Now())
 	}
 	// net.Resolver retries a truncated datagram over TCP, which settles the answer.

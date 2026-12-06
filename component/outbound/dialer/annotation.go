@@ -18,8 +18,8 @@ import (
 )
 
 var (
-	reDefaultPriority     = regexp.MustCompile(`^\s*(\d+)\s*`)
-	reConditionalPriority = regexp.MustCompile(`(\d+)\(([^,]*),([^,]*)\)`)
+	reDefaultPriority     = regexp.MustCompile(`^\s*(\d+)\s*$`)
+	reConditionalPriority = regexp.MustCompile(`^\s*(\d+)\(([^,]*),([^,]*)\)\s*$`)
 )
 
 const (
@@ -65,7 +65,8 @@ func NewAnnotation(annotation []*config_parser.Param) (*Annotation, error) {
 			anno.AddLatency = latency
 		case AnnotationKey_Priority:
 			// <default priority>; <priority>(<latency_low>,<latency_high>); <more...>
-			defaultMatch := reDefaultPriority.FindStringSubmatch(param.Val)
+			parts := strings.Split(param.Val, ";")
+			defaultMatch := reDefaultPriority.FindStringSubmatch(parts[0])
 			if defaultMatch == nil {
 				return nil, fmt.Errorf("incorrect priority format: %v", param.Val)
 			}
@@ -74,8 +75,14 @@ func NewAnnotation(annotation []*config_parser.Param) (*Annotation, error) {
 				return nil, fmt.Errorf("incorrect priority number: %w", err)
 			}
 			anno.Priority = priority
-			conditionalMatches := reConditionalPriority.FindAllStringSubmatch(param.Val, -1)
-			for _, conditionalMatch := range conditionalMatches {
+			for _, part := range parts[1:] {
+				if strings.TrimSpace(part) == "" {
+					continue
+				}
+				conditionalMatch := reConditionalPriority.FindStringSubmatch(part)
+				if conditionalMatch == nil {
+					return nil, fmt.Errorf("incorrect conditional priority format: %q", strings.TrimSpace(part))
+				}
 				pri, err := strconv.Atoi(conditionalMatch[1])
 				if err != nil {
 					return nil, fmt.Errorf("incorrect priority number: %w", err)

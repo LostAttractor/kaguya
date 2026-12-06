@@ -497,10 +497,12 @@ func (a *App) cacheL7Detail(detail *api.L7ExchangeDetail) {
 	if _, exists := a.l7Details[id]; !exists {
 		if len(a.l7DetailOrder) >= maxCachedL7Details {
 			evict := a.l7DetailOrder[0]
-			a.l7DetailOrder = a.l7DetailOrder[1:]
+			copy(a.l7DetailOrder, a.l7DetailOrder[1:])
+			a.l7DetailOrder[len(a.l7DetailOrder)-1] = id
 			delete(a.l7Details, evict)
+		} else {
+			a.l7DetailOrder = append(a.l7DetailOrder, id)
 		}
-		a.l7DetailOrder = append(a.l7DetailOrder, id)
 	}
 	cp := *detail
 	a.l7Details[id] = &cp
