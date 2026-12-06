@@ -118,7 +118,7 @@ jobs:
       - name: Install host LLVM
         uses: ./.github/actions/setup-llvm
       - name: Install ELF tools and target emulators
-        run: sudo apt-get install -y binutils qemu-user
+        run: sudo apt-get install -y --no-install-recommends binutils qemu-user
       - name: Set up musl cross-compiler
         uses: ./.github/actions/setup-musl
       - name: Download Go dependencies

@@ -182,7 +182,8 @@ jobs:
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ needs.prepare.outputs.commit }}
             org.opencontainers.image.version=${{ needs.prepare.outputs.version }}
-          no-cache: true
+          no-cache: ${{ matrix.platform == 'linux/amd64' }}
+          cache-from: ${{ matrix.platform != 'linux/amd64' && format('type=gha,scope=container-{0}', matrix.id) || '' }}
           # Run-specific attestations are kept on published images.
           provenance: false
           outputs: type=oci,dest=${{ runner.temp }}/kaguya.tar,rewrite-timestamp=true

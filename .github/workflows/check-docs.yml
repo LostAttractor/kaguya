@@ -23,7 +23,7 @@ jobs:
           cache-dependency-path: pnpm-lock.yaml
       - name: Install dependencies
         run: |
-          pnpm install --frozen-lockfile
+          pnpm install --frozen-lockfile --filter . --ignore-scripts
       - name: Test documentation tools
         run: pnpm run test-doc-tools
       - name: Lint Markdown files (markdownlint)

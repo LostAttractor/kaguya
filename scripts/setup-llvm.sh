@@ -20,10 +20,13 @@ if [[ "$ID:$VERSION_ID" != ubuntu:24.04 || "$EUID" != 0 ]]; then
 fi
 packages=("clang-$version" "llvm-$version" "lld-$version")
 if ! dpkg-query -W -f='${db:Status-Status}\n' "${packages[@]}" 2>/dev/null | awk '$0 != "installed" { exit 1 }'; then
+    export DEBIAN_FRONTEND=noninteractive
     apt=(apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20)
-    "${apt[@]}" update -y
-    "${apt[@]}" install -y ca-certificates curl gnupg
     if (( version >= 17 )); then
+        if ! command -v curl >/dev/null 2>&1 || ! command -v gpg >/dev/null 2>&1 || [[ ! -r /etc/ssl/certs/ca-certificates.crt ]]; then
+            "${apt[@]}" update -y
+            "${apt[@]}" install -y --no-install-recommends ca-certificates curl gnupg
+        fi
         key=$(mktemp)
         trap 'rm -f "$key"' EXIT
         curl --fail --show-error --location --connect-timeout 15 --max-time 30 --retry 3 --retry-max-time 60 \
@@ -37,9 +40,9 @@ if ! dpkg-query -W -f='${db:Status-Status}\n' "${packages[@]}" 2>/dev/null | awk
         suite="llvm-toolchain-noble-$version"
         printf 'deb [signed-by=/usr/share/keyrings/kaguya-llvm.asc] https://apt.llvm.org/noble/ %s main\n' "$suite" \
             > /etc/apt/sources.list.d/kaguya-llvm.list
-        "${apt[@]}" update -y
     fi
-    "${apt[@]}" install -y "${packages[@]}"
+    "${apt[@]}" update -y
+    "${apt[@]}" install -y --no-install-recommends "${packages[@]}"
 fi
 "clang-$version" --version
 "llvm-strip-$version" --version

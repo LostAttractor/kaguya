@@ -40,7 +40,8 @@ RUN cc=$(GOARCH="$TARGETARCH" GOARM="${TARGETVARIANT#v}" scripts/setup-musl.sh /
 COPY . .
 ARG VERSION=unstable-0.nogit
 ARG SOURCE_DATE_EPOCH
-RUN export GOARCH="$TARGETARCH" GOARM="${TARGETVARIANT#v}" \
+RUN --mount=type=cache,id=kaguya-go-build-${TARGETARCH}${TARGETVARIANT},target=/root/.cache/go-build \
+    export GOARCH="$TARGETARCH" GOARM="${TARGETVARIANT#v}" \
     && GOWORK=off make TARGET=bpfel OUTPUT=kaguya VERSION="$VERSION" GOFLAGS="-buildvcs=false" STATIC=y PLUGINS_CONFIG=plugins.cfg.example \
     && scripts/check-static.sh kaguya
 

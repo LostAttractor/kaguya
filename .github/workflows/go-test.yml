@@ -65,8 +65,17 @@ jobs:
       - uses: actions/setup-go@v6
         with:
           go-version: '1.27.2'
+          cache: false
+      - name: Cache ANTLR generator
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/tools
+          key: antlr-${{ hashFiles('scripts/generate-config-parser.py') }}
       - name: Install parser generation runtime
-        run: sudo apt-get update && sudo apt-get install -y default-jre-headless
+        run: |
+          if ! command -v java >/dev/null 2>&1; then
+            sudo apt-get update && sudo apt-get install -y --no-install-recommends default-jre-headless
+          fi
       - name: Verify generated parser
         run: make config-parser-check
 
@@ -126,6 +135,7 @@ jobs:
             go.sum
             third_party/quic-go/go.sum
       - name: Verify pinned HTTP/2 sources
+        if: matrix.go == '1.27.2'
         shell: bash
         run: |
           source_version=$(python3 -c 'import json; print(json.load(open("internal/http2/upstream.json"))["version"])')
@@ -149,10 +159,9 @@ jobs:
           submodules: recursive
       - uses: actions/setup-go@v6
         with:
-          cache-dependency-path: |
-            go.mod
-            go.sum
           go-version: '>=1.27.2'
+          # Avoid saving a client-only module subset under the shared Go cache key.
+          cache: false
       - name: Test standalone API clients
         run: make client-test
       - name: Test API server without daemon dependencies
