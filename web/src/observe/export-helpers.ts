@@ -1,4 +1,4 @@
-import { apiOrigin, HTTPError, loginAvailable, request } from "../api.ts";
+import { apiOrigin, HTTPError, loginAvailable, readErrorDetail, request } from "../api.ts";
 import type {
   FlowRecord,
   InspectStatus,
@@ -43,9 +43,7 @@ async function postExportDownload(path: string, body: unknown, filename: string)
       signal: controller.signal,
     });
     if (!response.ok) {
-      const detail = response.headers.get("Content-Type")?.startsWith("application/json")
-        ? (await response.json()).error
-        : await response.text();
+      const detail = await readErrorDetail(response);
       const invalidSession = response.status === 401 && response.headers.get("X-Kaguya-Session-Invalid") === "1";
       if (response.status === 401 || response.status === 403) {
         globalThis.window?.dispatchEvent(new Event("kaguya-observe-access-denied"));

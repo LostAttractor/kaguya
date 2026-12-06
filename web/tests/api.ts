@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { runInNewContext } from "node:vm";
 import { transpile } from "./transpile.ts";
+import { readErrorDetail } from "../src/http-error.ts";
 import type { Fixture } from "./fixtures.ts";
 
 const source = await transpile("api", "cjs");
@@ -12,7 +13,11 @@ function boundary(page = "https://panel.example", target = "") {
   const module = { exports: {} };
   runInNewContext(source, {
     module, URL, AbortSignal, location: new URL(page),
-    require(name: string) { assert.equal(name, "./api-origin.ts"); return { origin: target || new URL(page).origin }; },
+    require(name: string) {
+      if (name === "./http-error.ts") return { readErrorDetail };
+      assert.equal(name, "./api-origin.ts");
+      return { origin: target || new URL(page).origin };
+    },
     // Accessing either browser storage is a regression.
     get localStorage() { throw new Error("Unexpected localStorage access"); },
     get sessionStorage() { throw new Error("Unexpected sessionStorage access"); },
@@ -92,6 +97,23 @@ test("proofs omit cookies and headers, refuse redirects, and enforce exact chall
     assert.throws(() => api.challengeRequest(url, ["https://test.example"]), /Invalid MITM/);
   }
   assert.equal(calls.length, 3);
+});
+
+test("readErrorDetail extracts JSON error and falls back cleanly on malformed JSON", async () => {
+  const { api } = boundary("https://panel.example");
+  const readErrorDetail = (api as unknown as { readErrorDetail(res: Response): Promise<string> }).readErrorDetail;
+  assert.equal(
+    await readErrorDetail(new Response(JSON.stringify({ error: "bad host rule" }), { status: 400, headers: { "Content-Type": "application/json" } })),
+    "bad host rule",
+  );
+  assert.equal(
+    await readErrorDetail(new Response("<html>502 Bad Gateway</html>", { status: 502, headers: { "Content-Type": "application/json; charset=utf-8" } })),
+    "<html>502 Bad Gateway</html>",
+  );
+  assert.equal(
+    await readErrorDetail(new Response("", { status: 500, headers: { "Content-Type": "application/json" } })),
+    "",
+  );
 });
 
 const certificateSource = await transpile("certificate", "cjs");

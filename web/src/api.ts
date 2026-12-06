@@ -1,6 +1,9 @@
 // HTTP boundary shared by browser clients. All paths are relative to the API origin.
 import type { MITMTestProof, CertificateTest } from "./types.ts";
 import { origin } from "./api-origin.ts";
+import { readErrorDetail } from "./http-error.ts";
+
+export { readErrorDetail };
 
 export const apiOrigin = () => origin;
 export const loginAvailable = location.protocol === "https:" && new URL(origin).protocol === "https:";
@@ -40,8 +43,7 @@ export async function request<T = unknown>(path: string, method: HTTPMethod = "G
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   if (!response.ok) {
-    const detail = response.headers.get("Content-Type")?.startsWith("application/json")
-      ? (await response.json()).error : await response.text();
+    const detail = await readErrorDetail(response);
     const invalidSession = response.status === 401 && response.headers.get("X-Kaguya-Session-Invalid") === "1";
     throw new HTTPError(detail || `Request failed (${response.status}).`, response.status, invalidSession);
   }

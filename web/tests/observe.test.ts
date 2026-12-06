@@ -1717,7 +1717,11 @@ test("first-class filter exclusion: normalization, union matching, -/! tokens, c
   assert.deepEqual(parseQuickFilterToken("-process:mosdns"), { exclude: { processes: ["mosdns"] } });
   assert.deepEqual(parseQuickFilterToken("-kernel"), { exclude: { datapaths: ["kernel"] } });
   assert.deepEqual(parseQuickFilterToken("-blocked"), { exclude: { verdicts: ["block"] } });
-  assert.deepEqual(parseQuickFilterToken("-mitm"), { exclude: { verdicts: ["mitm"], datapaths: ["mitm"] } });
+  assert.deepEqual(parseQuickFilterToken("-mitm"), { exclude: { mitm_only: true } });
+  assert.deepEqual(parseQuickFilterToken("-mitm:true"), { exclude: { mitm_only: true } });
+  assert.deepEqual(parseQuickFilterToken("mitm:false"), { exclude: { mitm_only: true } });
+  assert.throws(() => parseQuickFilterToken("active:false"), /Only active:true/);
+  assert.throws(() => parseQuickFilterToken("-active:true"), /Only active:true/);
 
   // Union-of-exclusions semantics: rejects if ANY populated exclude field matches.
   const nasFlow = makeFlow({ id: "nas", mac: "02:00:00:00:00:aa", outbound: "proxy_jp", dest_geo: { country_code: "US" } });

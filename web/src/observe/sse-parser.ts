@@ -1,3 +1,4 @@
+import { readErrorDetail } from "../http-error.ts";
 import type { ObserveStreamEvent, ObserveStreamRequest, StreamStatus } from "./types.ts";
 
 export interface SSEFrame {
@@ -290,14 +291,7 @@ export class ObserveStreamClient {
       if (!response.ok) {
         let detail = `Stream request failed (${response.status}).`;
         try {
-          const contentType = response.headers.get("Content-Type") || "";
-          if (contentType.startsWith("application/json")) {
-            const parsed = (await response.json()) as { error?: unknown } | null;
-            if (parsed && typeof parsed.error === "string" && parsed.error) detail = parsed.error;
-          } else {
-            const text = (await response.text()).trim();
-            if (text) detail = text;
-          }
+          detail = await readErrorDetail(response) || detail;
         } catch {
           // Keep default status detail.
         }

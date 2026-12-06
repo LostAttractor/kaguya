@@ -1495,13 +1495,18 @@ export function parseQuickFilterToken(raw: string): Partial<FlowFilter> {
         if (/^(?:as)?\d+$/i.test(val) && asn <= 0xffffffff) return wrap({ asns: [asn] });
         throw new Error("Enter an ASN from 0 to 4294967295.");
       }
-      case "active":
+      case "active": {
+        if (!/^(?:true|false|0|1)$/i.test(val)) throw new Error(`Use true or false for ${key}.`);
+        const enabled = val.toLowerCase() === "true" || val === "1";
+        if (!isNegated && enabled) return { active_only: true };
+        throw new Error("Only active:true is supported.");
+      }
       case "mitm": {
         if (!/^(?:true|false|0|1)$/i.test(val)) throw new Error(`Use true or false for ${key}.`);
         const enabled = val.toLowerCase() === "true" || val === "1";
-        if (!isNegated) return key === "active" ? { active_only: enabled } : { mitm_only: enabled };
-        if (key === "mitm" && enabled) return { exclude: { verdicts: ["mitm"], datapaths: ["mitm"] } };
-        throw new Error(`Use ${key}:true or ${key}:false without a negation prefix.`);
+        if (!isNegated) return enabled ? { mitm_only: true } : { exclude: { mitm_only: true } };
+        if (enabled) return { exclude: { mitm_only: true } };
+        throw new Error("Use mitm:true or mitm:false without a negation prefix.");
       }
       case "error":
       case "has_error": {
@@ -1523,7 +1528,7 @@ export function parseQuickFilterToken(raw: string): Partial<FlowFilter> {
     if (kw === "kernel" || kw === "userspace") return { exclude: { datapaths: [kw] } };
     if (kw === "blocked" || kw === "block") return { exclude: { verdicts: ["block"] } };
     if (kw === "direct" || kw === "proxy") return { exclude: { verdicts: [kw] } };
-    if (kw === "mitm") return { exclude: { verdicts: ["mitm"], datapaths: ["mitm"] } };
+    if (kw === "mitm") return { exclude: { mitm_only: true } };
     if (kw === "error" || kw === "errors") return { exclude: { has_error: true } };
     if (kw === "keylog") return { exclude: { has_keylog: true } };
     if (kw === "inbound" || kw === "outbound") return { exclude: { directions: [kw] } };
