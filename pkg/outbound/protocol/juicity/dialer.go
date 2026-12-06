@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"math"
 	"net"
 	"time"
 
@@ -38,17 +37,7 @@ func NewDialer(nextDialer netproxy.Dialer, header protocol.Header) (*Dialer, err
 	if err != nil {
 		return nil, fmt.Errorf("parse UUID: %w", err)
 	}
-	// ensure server's incoming stream can handle correctly, increase to 1.1x
-	maxOpenIncomingStreams := int64(100)
-	quicMaxOpenIncomingStreams := int64(maxOpenIncomingStreams)
-	quicMaxOpenIncomingStreams = quicMaxOpenIncomingStreams + int64(math.Ceil(float64(quicMaxOpenIncomingStreams)/10.0))
-	reservedStreamsCapability := maxOpenIncomingStreams / 5
-	if reservedStreamsCapability < 1 {
-		reservedStreamsCapability = 1
-	}
-	if reservedStreamsCapability > 5 {
-		reservedStreamsCapability = 5
-	}
+	const reservedStreamsCapability = 5
 	return &Dialer{
 		clientRing: newClientRing(func(credit *common.StreamCredit) *clientImpl {
 			ctx, cancel := context.WithCancel(context.Background())

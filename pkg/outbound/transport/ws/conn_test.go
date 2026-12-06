@@ -400,3 +400,48 @@ func TestControlWriteRestoresLatestConcurrentWriteDeadline(t *testing.T) {
 		t.Fatalf("restored stale write deadline %s, want %s", actual, latest)
 	}
 }
+
+func TestControlFramesAfterWriteTimeoutDoNotLoop(t *testing.T) {
+	t.Run("ping", func(t *testing.T) {
+		client, peer := net.Pipe()
+		defer peer.Close()
+		c := newConn(client, bufio.NewReader(client), nil)
+		defer c.Close()
+
+		// Past write deadline fails Pong control write with os.ErrDeadlineExceeded.
+		_ = c.SetWriteDeadline(time.Now().Add(-time.Second))
+		go func() {
+			_, _ = peer.Write([]byte{0x89, 1, 'p', 0x82, 2, 'o', 'k'})
+		}()
+		buf := make([]byte, 2)
+		if _, err := c.Read(buf); !errors.Is(err, os.ErrDeadlineExceeded) {
+			t.Fatalf("first Read on Ping = %v, want write deadline error", err)
+		}
+		_ = c.SetWriteDeadline(time.Time{})
+		n, err := c.Read(buf)
+		if err != nil || string(buf[:n]) != "ok" {
+			t.Fatalf("second Read after Ping = %q, %v; want \"ok\", nil", buf[:n], err)
+		}
+	})
+
+	t.Run("close", func(t *testing.T) {
+		client, peer := net.Pipe()
+		defer peer.Close()
+		c := newConn(client, bufio.NewReader(client), nil)
+		defer c.Close()
+
+		_ = c.SetWriteDeadline(time.Now().Add(-time.Second))
+		go func() {
+			_, _ = peer.Write([]byte{0x88, 2, 0x03, 0xe8})
+		}()
+		buf := make([]byte, 2)
+		_, firstErr := c.Read(buf)
+		if !errors.Is(firstErr, os.ErrDeadlineExceeded) {
+			t.Fatalf("first Read on Close = %v, want joined deadline error", firstErr)
+		}
+		_ = c.SetWriteDeadline(time.Time{})
+		if _, secondErr := c.Read(buf); secondErr != firstErr {
+			t.Fatalf("second Read after Close = %v, want sticky %v", secondErr, firstErr)
+		}
+	})
+}

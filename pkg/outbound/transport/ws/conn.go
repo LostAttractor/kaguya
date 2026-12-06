@@ -233,10 +233,10 @@ func (c *conn) readHeader() error {
 		control := payload[:length]
 
 		if opcode == websocket.PingMessage {
+			_, _ = c.reader.Discard(headerLength + int(length))
 			if err := c.writeControl(websocket.PongMessage, control); err != nil {
 				return err
 			}
-			_, _ = c.reader.Discard(headerLength + int(length))
 			return nil
 		}
 		if opcode == websocket.CloseMessage {
@@ -251,11 +251,12 @@ func (c *conn) readHeader() error {
 					return badFrame("websocket: invalid close status or text")
 				}
 			}
+			_, _ = c.reader.Discard(headerLength + int(length))
 			peerError := netproxy.WrapFailure(&websocket.CloseError{Code: code, Text: text}, netproxy.Failure{Layer: netproxy.LayerProxy, Scope: netproxy.ScopeStream, Origin: netproxy.OriginPeer, Reason: netproxy.ReasonClosed, Code: strconv.Itoa(code)})
 			if err := c.writeControl(websocket.CloseMessage, control); err != nil {
-				return errors.Join(peerError, err)
+				c.readErr = errors.Join(peerError, err)
+				return c.readErr
 			}
-			_, _ = c.reader.Discard(headerLength + int(length))
 			if code == websocket.CloseNormalClosure {
 				return io.EOF
 			}

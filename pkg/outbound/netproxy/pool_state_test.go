@@ -118,3 +118,25 @@ func TestPoolCapacityAcceptsNonComparableErrors(t *testing.T) {
 		t.Fatal("protocol cause was discarded")
 	}
 }
+
+func TestPoolDesiredCapacityBoundedAndDecaysOnCleanRemoval(t *testing.T) {
+	p := NewPoolState(LayerH2)
+	refs := make([]ResourceRef, 0, MaxPoolDesiredCapacity+2)
+	for range MaxPoolDesiredCapacity + 2 {
+		p.RequestCapacity(nil)
+		if p.Snapshot().UsableCapacity < MaxPoolDesiredCapacity {
+			ref := p.NewResource()
+			p.Ready(ref)
+			refs = append(refs, ref)
+		}
+	}
+	p.RequestCapacity(nil)
+	if s := p.Snapshot(); s.UsableCapacity != MaxPoolDesiredCapacity || s.RecoveryRequired {
+		t.Fatalf("pool grew beyond cap %d: %+v", MaxPoolDesiredCapacity, s)
+	}
+	// Cleanly retiring an idle usable member shrinks desired capacity instead of demanding permanent redial.
+	p.Remove(refs[len(refs)-1])
+	if s := p.Snapshot(); s.UsableCapacity != MaxPoolDesiredCapacity-1 || s.RecoveryRequired {
+		t.Fatalf("clean idle removal kept recovery demanded: %+v", s)
+	}
+}

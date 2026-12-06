@@ -410,3 +410,58 @@ func TestSessionCloseWaitIsBounded(t *testing.T) {
 		}
 	})
 }
+
+func TestSessionHeartRequestDoesNotDeadlockReadLoopUnderWriteBackpressure(t *testing.T) {
+	client, server := net.Pipe()
+	defer server.Close()
+	s := newSession(client, nil, nil)
+	defer s.Close()
+	s.sendPadding = false
+
+	// Hold writeGate to simulate a blocked stream writer under TCP backpressure.
+	<-s.writeGate
+
+	go s.run()
+
+	// Peer sends cmdHeartRequest followed by cmdPSH; reader must keep draining
+	// without blocking on writeGate.
+	stream := newStream(s, 7)
+	s.streamLock.Lock()
+	s.streams[7] = stream
+	s.streamLock.Unlock()
+
+	var frame []byte
+	frame = append(frame, cmdHeartRequest, 0, 0, 0, 1, 0, 0)
+	frame = append(frame, cmdPSH, 0, 0, 0, 7, 0, 2, 'o', 'k')
+	writeDone := make(chan error, 1)
+	go func() {
+		_, err := server.Write(frame)
+		writeDone <- err
+	}()
+	buf := make([]byte, 2)
+	readDone := make(chan error, 1)
+	go func() {
+		_, err := io.ReadFull(stream, buf)
+		readDone <- err
+	}()
+	select {
+	case err := <-readDone:
+		if err != nil || string(buf) != "ok" {
+			t.Fatalf("stream read = %q, %v", buf, err)
+		}
+	case <-time.After(time.Second):
+		s.writeGate <- struct{}{}
+		t.Fatal("cmdHeartRequest blocked session read loop under write backpressure")
+	}
+	if err := <-writeDone; err != nil {
+		t.Fatal(err)
+	}
+	s.writeGate <- struct{}{}
+	var reply [headerOverHeadSize]byte
+	if _, err := io.ReadFull(server, reply[:]); err != nil {
+		t.Fatalf("read heartbeat response: %v", err)
+	}
+	if reply[0] != cmdHeartResponse || binary.BigEndian.Uint32(reply[1:]) != 1 {
+		t.Fatalf("unexpected heartbeat response: %x", reply)
+	}
+}

@@ -114,18 +114,18 @@ func NewReality(s string, d netproxy.Dialer) (*Reality, error) {
 
 	query := u.Query()
 	x.serverName = query.Get("sni")
-	_, err = hex.Decode(x.shortId[:], []byte(query.Get("sid")))
-	if err != nil {
+	rawShortID, err := hex.DecodeString(query.Get("sid"))
+	if err != nil || len(rawShortID) > len(x.shortId) {
 		return nil, fmt.Errorf("invalid reality sid")
 	}
+	copy(x.shortId[:], rawShortID)
 	_publicKey := query.Get("pbk")
 	const x25519ScalarSize = 32
-	var publicKey [x25519ScalarSize]byte
-	_, err = base64.RawURLEncoding.Decode(publicKey[:], []byte(_publicKey))
-	if err != nil {
+	rawPublicKey, err := base64.RawURLEncoding.DecodeString(_publicKey)
+	if err != nil || len(rawPublicKey) != x25519ScalarSize {
 		return nil, fmt.Errorf("invalid reality pbk")
 	}
-	x.publicKey, err = ecdh.X25519().NewPublicKey(publicKey[:])
+	x.publicKey, err = ecdh.X25519().NewPublicKey(rawPublicKey)
 	if err != nil {
 		return nil, fmt.Errorf("REALITY: publicKey == nil: %w", err)
 	}

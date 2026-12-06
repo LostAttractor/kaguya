@@ -17,14 +17,19 @@ import (
 	"github.com/LostAttractor/kaguya/pkg/outbound/protocol/infra/socks"
 )
 
+type controlFrame struct {
+	command byte
+	id      uint32
+}
+
 type session struct {
-	lease      *netproxy.Lease
-	failureMu  sync.Mutex
-	rootCause  error
-	conn       net.Conn
-	writeGate  chan struct{}
-	pendingFIN chan uint32
-	// finsWritten is closed once flushFIN reached the marker Close queues
+	lease          *netproxy.Lease
+	failureMu      sync.Mutex
+	rootCause      error
+	conn           net.Conn
+	writeGate      chan struct{}
+	pendingControl chan controlFrame
+	// finsWritten is closed once flushControl reached the marker Close queues
 	// behind the FINs of streams closed before it.
 	finsWritten chan struct{}
 
@@ -49,7 +54,7 @@ type session struct {
 func newSession(conn net.Conn, onIdle func(*session), dependency *netproxy.Lease) *session {
 	s := &session{
 		lease: netproxy.NewLease(netproxy.NewResourceRef(), dependency),
-		conn:  conn, writeGate: make(chan struct{}, 1), pendingFIN: make(chan uint32, 256), finsWritten: make(chan struct{}),
+		conn:  conn, writeGate: make(chan struct{}, 1), pendingControl: make(chan controlFrame, 256), finsWritten: make(chan struct{}),
 		streams:     map[uint32]*stream{},
 		draining:    map[*stream]struct{}{},
 		onIdle:      onIdle,
@@ -58,7 +63,7 @@ func newSession(conn net.Conn, onIdle func(*session), dependency *netproxy.Lease
 	s.padding = new(atomic.Pointer[paddingFactory])
 	s.padding.Store(defaultPadding)
 	s.writeGate <- struct{}{}
-	go s.flushFIN()
+	go s.flushControl()
 	return s
 }
 
@@ -167,9 +172,7 @@ func (s *session) readFrame(header *[headerOverHeadSize]byte, body *bytes.Buffer
 			_ = stream.remoteClose()
 		}
 		if command == cmdHeartRequest {
-			if _, err := s.writeFrame(cmdHeartResponse, id, nil, nil, nil); err != nil {
-				return err
-			}
+			s.scheduleControl(cmdHeartResponse, id)
 		}
 	case cmdSYNACK:
 		if length != 0 && stream != nil {
@@ -377,7 +380,7 @@ func (s *session) writeFINs() {
 		}
 	}
 	select {
-	case s.pendingFIN <- 0:
+	case s.pendingControl <- controlFrame{}:
 	case <-s.lease.Done():
 		return
 	case <-timer.C:
@@ -390,34 +393,40 @@ func (s *session) writeFINs() {
 	}
 }
 
-// A single bounded control queue prevents closed streams from leaving one
-// goroutine each waiting behind a blocked shared write. A closing session
-// still queues FINs until Close invalidates its lease.
+// A single bounded control queue prevents closed streams and heartbeat replies
+// from blocking the reader goroutine or spawning unbounded writers behind a
+// blocked shared write. A closing session still queues FINs until Close
+// invalidates its lease.
 func (s *session) scheduleFIN(id uint32) {
+	s.scheduleControl(cmdFIN, id)
+}
+
+func (s *session) scheduleControl(command byte, id uint32) {
 	if !s.lease.Valid() {
 		return
 	}
 	select {
-	case s.pendingFIN <- id:
+	case s.pendingControl <- controlFrame{command: command, id: id}:
 		return
 	case <-s.lease.Done():
 		return
 	default:
 	}
-	_ = s.fail(netproxy.WrapFailure(errors.New("AnyTLS close-frame queue exhausted"), netproxy.Failure{Scope: netproxy.ScopeSharedResource, Layer: netproxy.LayerAnyTLS, Origin: netproxy.OriginLocalProtocol, Reason: netproxy.ReasonCapacity}), netproxy.OpClose)
+	_ = s.fail(netproxy.WrapFailure(errors.New("AnyTLS control-frame queue exhausted"), netproxy.Failure{Scope: netproxy.ScopeSharedResource, Layer: netproxy.LayerAnyTLS, Origin: netproxy.OriginLocalProtocol, Reason: netproxy.ReasonCapacity}), netproxy.OpClose)
 	_ = s.Close()
 }
-func (s *session) flushFIN() {
+
+func (s *session) flushControl() {
 	for {
 		select {
 		case <-s.lease.Done():
 			return
-		case id := <-s.pendingFIN:
-			if id == 0 { // Close's marker: the FINs queued before it are written
+		case frame := <-s.pendingControl:
+			if frame.command == 0 { // Close's marker: the FINs queued before it are written
 				close(s.finsWritten)
 				return
 			}
-			if _, err := s.writeFrame(cmdFIN, id, nil, s.lease.Done(), nil); err != nil {
+			if _, err := s.writeFrame(frame.command, frame.id, nil, s.lease.Done(), nil); err != nil {
 				return
 			}
 		}

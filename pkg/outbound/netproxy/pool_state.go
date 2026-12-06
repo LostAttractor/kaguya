@@ -139,6 +139,10 @@ func (p *PoolState) IsReady(ref ResourceRef) bool {
 	return !p.closed && p.members[ref]
 }
 
+// MaxPoolDesiredCapacity bounds concurrent shared carriers requested on bursts
+// so transient traffic spikes do not hold unbounded idle sessions indefinitely.
+const MaxPoolDesiredCapacity = 16
+
 // RequestCapacity coalesces simultaneous admission failures into one extra
 // member request. It never starts a timer or bypasses the background executor.
 func (p *PoolState) RequestCapacity(cause error) {
@@ -148,10 +152,10 @@ func (p *PoolState) RequestCapacity(cause error) {
 		return
 	}
 	ready := p.ready()
-	if p.desired > ready {
+	if p.desired > ready || ready >= MaxPoolDesiredCapacity {
 		return
 	}
-	p.desired = ready + 1
+	p.desired = min(ready+1, MaxPoolDesiredCapacity)
 	if cause != nil {
 		p.cause = cause
 		p.publishPhase("capacity_wait")
@@ -190,6 +194,7 @@ func (p *PoolState) Remove(ref ResourceRef) {
 	usable := p.members[ref]
 	delete(p.members, ref)
 	if usable && !p.closed {
+		p.desired = max(1, min(p.desired, p.ready()))
 		p.publish()
 	}
 }

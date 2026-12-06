@@ -302,8 +302,8 @@ func (d *Dialer) getSession(ctx context.Context) (*session, error) {
 		return nil, netproxy.ErrNotConnected
 	}
 	// Existing AnyTLS sessions multiplex concurrent streams. Busy pools request
-	// one extra ready session, while this operation uses current healthy capacity.
-	d.desired = max(d.desired, capacity+1)
+	// one extra ready session (bounded), while this operation uses current healthy capacity.
+	d.desired = min(max(d.desired, capacity+1), netproxy.MaxPoolDesiredCapacity)
 	d.publishStateLocked(nil)
 	return best, nil
 }
@@ -382,8 +382,12 @@ func (d *Dialer) sessionClosed(s *session, cause error) {
 			}
 		}
 	}
+	_, wasIdle := d.idleSessions[s]
 	delete(d.idleSessions, s)
 	delete(d.sessions, s)
+	if wasIdle {
+		d.desired = max(1, min(d.desired, len(d.sessions)))
+	}
 	if d.ctx.Err() == nil {
 		d.publishStateLocked(cause)
 	}

@@ -233,3 +233,17 @@ func TestRealityKeepsDecodedSpiderPath(t *testing.T) {
 		t.Fatalf("spider path %q; want %q", x.spiderX, want)
 	}
 }
+
+func TestRealityRejectsOversizedSidAndInvalidPbkWithoutPanic(t *testing.T) {
+	validPbk := base64.RawURLEncoding.EncodeToString(make([]byte, 32))
+	for _, raw := range []string{
+		"vless://id@127.0.0.1:443?security=reality&pbk=" + validPbk + "&sid=010203040506070809",
+		"vless://id@127.0.0.1:443?security=reality&pbk=" + validPbk + "AAAA&sid=0102",
+		"vless://id@127.0.0.1:443?security=reality&pbk=short&sid=0102",
+		"vless://id@127.0.0.1:443?security=reality&pbk=&sid=0102",
+	} {
+		if _, err := NewReality(raw, nil); err == nil {
+			t.Fatalf("NewReality(%q) unexpectedly succeeded", raw)
+		}
+	}
+}
