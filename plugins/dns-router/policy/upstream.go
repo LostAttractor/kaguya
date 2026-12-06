@@ -167,7 +167,14 @@ func (u *Upstream) Addresses(ctx context.Context) iter.Seq2[netip.Addr, error] {
 // KnownAddresses lists the latest recorded addresses, IPv6 first.
 func (u *Upstream) KnownAddresses() []netip.Addr {
 	if u.Ip46 != nil {
-		return []netip.Addr{u.Ip6, u.Ip4}
+		addrs := make([]netip.Addr, 0, 2)
+		if u.Ip6.IsValid() {
+			addrs = append(addrs, u.Ip6)
+		}
+		if u.Ip4.IsValid() {
+			addrs = append(addrs, u.Ip4)
+		}
+		return addrs
 	}
 	u.mu.Lock()
 	defer u.mu.Unlock()

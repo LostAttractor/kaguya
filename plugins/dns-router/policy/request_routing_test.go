@@ -228,3 +228,48 @@ func TestRequestMatcherConcurrentIfindexUpdate(t *testing.T) {
 	close(start)
 	wg.Wait()
 }
+
+func TestRequestMatcherInvalidAddrReturnsError(t *testing.T) {
+	matcher := &RequestMatcher{}
+	if _, err := matcher.Match("example.com", 1, 0, netip.Addr{}, netip.MustParseAddr("192.0.2.1")); err == nil {
+		t.Fatal("invalid dip did not return an error")
+	}
+	if _, err := matcher.Match("example.com", 1, 0, netip.MustParseAddr("192.0.2.1"), netip.Addr{}); err == nil {
+		t.Fatal("invalid sip did not return an error")
+	}
+}
+
+func TestResponseMatcherUpstreamUsesRequestUpstreams(t *testing.T) {
+	upstreams := map[string]uint8{"cf": 0}
+	fallback := &config_parser.Function{Name: "accept"}
+
+	rule := func(src string) []*config_parser.RoutingRule {
+		return []*config_parser.RoutingRule{{
+			AndFunctions: []*config_parser.Function{{
+				Name:   consts.Function_Upstream,
+				Params: []*config_parser.Param{{Val: src}},
+			}},
+			Outbound: config_parser.Function{Name: "reject"},
+		}}
+	}
+
+	b, err := NewResponseMatcherBuilder(rule("asis"), upstreams, fallback)
+	if err != nil {
+		t.Fatalf("upstream(asis) failed: %v", err)
+	}
+	m, err := b.Build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := m.Match("example.com", 1, nil, DnsRequestOutboundIndex_AsIs); err != nil || got != DnsResponseOutboundIndex_Reject {
+		t.Fatalf("upstream(asis) match = %v, %v; want reject", got, err)
+	}
+	if got, err := m.Match("example.com", 1, nil, 0); err != nil || got != DnsResponseOutboundIndex_Accept {
+		t.Fatalf("non-asis match = %v, %v; want accept", got, err)
+	}
+	for _, forbidden := range []string{"accept", "reject", "<OR>", "<AND>"} {
+		if _, err := NewResponseMatcherBuilder(rule(forbidden), upstreams, fallback); err == nil {
+			t.Fatalf("upstream(%s) unexpectedly succeeded", forbidden)
+		}
+	}
+}

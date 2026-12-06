@@ -461,3 +461,30 @@ func TestInstanceActivateDrainForHandoffAndCallbackCleanup(t *testing.T) {
 		})
 	})
 }
+
+func TestConfigureRejectsReservedStatePluginID(t *testing.T) {
+	def := plugin.Definition{
+		Configure: func(plugin.Spec) (plugin.Configured, error) {
+			return plugin.Configured{
+				Prepare: func(context.Context, plugin.ResourceServices) (plugin.Prepared, error) {
+					return plugin.Prepared{
+						Build: func(context.Context, plugin.RuntimeServices) (plugin.Plugin, error) {
+							return new(interfaceSourcePlugin), nil
+						},
+					}, nil
+				},
+			}, nil
+		},
+	}
+	cfg, err := Configure(map[string]plugin.Definition{"fixture": def}, []plugin.Spec{{ID: "state", Type: "fixture"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	prepared, err := cfg.LoadResources(t.Context(), plugin.ResourceServices{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := prepared.BuildInstances(t.Context(), plugin.RuntimeServices{BaseDir: t.TempDir()}, nil); err == nil {
+		t.Fatal("reserved plugin ID \"state\" was accepted")
+	}
+}

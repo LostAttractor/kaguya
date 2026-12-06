@@ -155,3 +155,16 @@ func TestUpstreamRecordsEachCompleteFamily(t *testing.T) {
 		}
 	}
 }
+
+func TestUpstreamLiteralKnownAddressesOmitsZeroFamily(t *testing.T) {
+	raw, _ := url.Parse("udp://1.1.1.1:53")
+	u, err := NewUpstream(t.Context(), raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := u.KnownAddresses()
+	want := []netip.Addr{netip.MustParseAddr("1.1.1.1")}
+	if !slices.Equal(got, want) {
+		t.Fatalf("KnownAddresses() = %v, want %v", got, want)
+	}
+}

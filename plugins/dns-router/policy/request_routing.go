@@ -136,13 +136,12 @@ func (m *RequestMatcher) Match(
 	dip netip.Addr,
 	sip netip.Addr,
 ) (upstreamIndex DnsRequestOutboundIndex, err error) {
+	if !dip.IsValid() || !sip.IsValid() {
+		return 0, fmt.Errorf("invalid dip or sip: dip=%v, sip=%v", dip, sip)
+	}
 	var domainMatchBitmap []uint32
 	if qName != "" {
 		domainMatchBitmap = m.domainMatcher.MatchDomainBitmap(qName)
-	}
-
-	if !dip.IsValid() || !sip.IsValid() {
-		panic(fmt.Errorf("invalid dip or sip: dip=%v, sip=%v", dip, sip))
 	}
 	dipBin := addrToBin128(dip)
 	sipBin := addrToBin128(sip)

@@ -150,6 +150,7 @@ type runtimeStore struct {
 
 	activeMu     sync.Mutex
 	active       map[[6]byte]int
+	migrating    map[[6]byte]bool
 	generation   atomic.Uint64 // Increment only on migration publication; ordinary writes preserve DNS TTLs.
 	syncDir      func(string) error
 	readSnapshot func(string) (map[string]map[string]string, os.FileInfo, error)
@@ -613,51 +614,80 @@ func (s *runtimeStore) migrate(ctx context.Context, from, to [6]byte) (int, erro
 		}
 		defer lock.Close()
 	}
-	if err := s.rw.wlock(ctx); err != nil {
+	if err := s.rw.rlock(ctx); err != nil {
 		return 0, err
 	}
 	if err := ctx.Err(); err != nil {
-		s.rw.wunlock()
+		s.rw.runlock()
 		return 0, err
 	}
 	s.activeMu.Lock()
 	busy := s.active[from] != 0 || s.active[to] != 0
+	if !busy {
+		if s.migrating == nil {
+			s.migrating = make(map[[6]byte]bool)
+		}
+		s.migrating[from] = true
+		s.migrating[to] = true
+	}
 	s.activeMu.Unlock()
 	if busy {
-		s.rw.wunlock()
+		s.rw.runlock()
 		return 0, ErrScriptStoreBusy
 	}
+	defer func() {
+		s.activeMu.Lock()
+		delete(s.migrating, from)
+		delete(s.migrating, to)
+		s.activeMu.Unlock()
+	}()
+	baseValues := s.values
+	cachedInfo := s.info
+	s.rw.runlock()
+
 	if s.path != "" {
-		if err := s.refreshFromDiskLocked(); err != nil {
-			s.rw.wunlock()
-			return 0, err
+		stat, statErr := os.Stat(s.path)
+		if statErr != nil && !errors.Is(statErr, os.ErrNotExist) {
+			return 0, fmt.Errorf("stat script persistent store: %w", statErr)
+		}
+		if !snapshotMatchesInfo(cachedInfo, stat, statErr) {
+			if errors.Is(statErr, os.ErrNotExist) {
+				baseValues = make(map[string]map[string]string)
+			} else {
+				loaded, _, err := s.readSnapshot(s.path)
+				if err != nil {
+					return 0, err
+				}
+				baseValues = loaded
+			}
 		}
 	}
 	oldKey, newKey := net.HardwareAddr(from[:]).String(), net.HardwareAddr(to[:]).String()
-	entries, ok := s.values[oldKey]
-	_, exists := s.values[newKey]
+	entries, ok := baseValues[oldKey]
+	_, exists := baseValues[newKey]
 	if !ok {
-		s.rw.wunlock()
 		return 0, ErrScriptStoreNotFound
 	}
 	if exists {
-		s.rw.wunlock()
 		return 0, ErrScriptStoreConflict
 	}
-	next := maps.Clone(s.values)
+	next := maps.Clone(baseValues)
 	next[newKey] = entries
 	delete(next, oldKey)
 	if s.path != "" {
 		info, err := s.commitPersistedFiles(ctx, next)
 		if err != nil {
-			s.rw.wunlock()
 			return 0, err
 		}
+		_ = s.rw.wlock(context.Background())
 		s.dirSyncPending = true
 		s.info, s.values = info, next
 		s.generation.Add(1)
 		s.rw.wunlock()
 		return len(entries), s.flushDirSync()
+	}
+	if err := s.rw.wlock(ctx); err != nil {
+		return 0, err
 	}
 	s.values = next
 	s.generation.Add(1)
@@ -675,6 +705,9 @@ func (s *runtimeStore) beginExecution(ctx context.Context, mac [6]byte) error {
 	}
 	s.activeMu.Lock()
 	defer s.activeMu.Unlock()
+	if s.migrating[mac] {
+		return ErrScriptStoreBusy
+	}
 	if s.active == nil {
 		s.active = make(map[[6]byte]int)
 	}

@@ -160,7 +160,7 @@ func runtimeServices(services plugin.RuntimeServices, spec plugin.Spec) (plugin.
 	}
 	services.Logger = services.Logger.WithField("plugin_instance", spec.ID)
 	if services.BaseDir != "" {
-		if !plugin.ValidID(spec.ID) {
+		if !plugin.ValidID(spec.ID) || spec.ID == "state" {
 			return plugin.RuntimeServices{}, fmt.Errorf("plugins.%s: invalid plugin ID", spec.ID)
 		}
 		absBase, err := filepath.Abs(services.BaseDir)

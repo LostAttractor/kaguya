@@ -164,8 +164,14 @@ function takeBinReply(dst) {
   const src = lastBinReply;
   lastBinReply = null;
   if (src && src.length > 0) {
-    Buffer.from(bufferOf(dst), offsetOf(dst), lengthOf(dst)).set(src);
+    try {
+      Buffer.from(bufferOf(dst), offsetOf(dst), lengthOf(dst)).set(src);
+    } catch (_) {
+      hostErr = "Node host bridge failed";
+      return false;
+    }
   }
+  return true;
 }
 Object.setPrototypeOf(takeBinReply, null);
 
@@ -173,8 +179,14 @@ function takeInputBody(which, dst) {
   const src = which === 0 ? pendingReqBody : pendingRespBody;
   if (which === 0) pendingReqBody = null; else pendingRespBody = null;
   if (src && src.length > 0) {
-    Buffer.from(bufferOf(dst), offsetOf(dst), lengthOf(dst)).set(src);
+    try {
+      Buffer.from(bufferOf(dst), offsetOf(dst), lengthOf(dst)).set(src);
+    } catch (_) {
+      hostErr = "Node host bridge failed";
+      return false;
+    }
   }
+  return true;
 }
 Object.setPrototypeOf(takeInputBody, null);
 
@@ -286,21 +298,23 @@ const prelude = new vm.Script(`
   delete globalThis.__kaguyaReqLen;
   delete globalThis.__kaguyaRespLen;
   const parse = JSON.parse;
+  const U8 = Uint8Array;
+  const TypeErr = TypeError;
   globalThis.__kaguyaHost = (...args) => {
     const n = args.length;
-    if (n > 5) throw new TypeError("host callback accepts at most 5 string arguments");
+    if (n > 5) throw new TypeErr("host callback accepts at most 5 string arguments");
     const value = call(n, args[0], args[1], args[2], args[3], args[4]);
-    if (value === undefined) throw new TypeError(getErr());
+    if (value === undefined) throw new TypeErr(getErr());
     return value;
   };
   globalThis.__kaguyaHostBin = (bin, ...args) => {
     const n = args.length;
-    if (n > 5) throw new TypeError("host callback accepts at most 5 string arguments");
+    if (n > 5) throw new TypeErr("host callback accepts at most 5 string arguments");
     const value = callBin(bin, n, args[0], args[1], args[2], args[3], args[4]);
-    if (value === undefined) throw new TypeError(getErr());
+    if (value === undefined) throw new TypeErr(getErr());
     if (typeof value === "number") {
-      const out = new Uint8Array(value);
-      takeBin(out);
+      const out = new U8(value);
+      if (!takeBin(out)) throw new TypeErr(getErr());
       return out;
     }
     return value;
@@ -308,28 +322,28 @@ const prelude = new vm.Script(`
   globalThis.__kaguyaLoad = name => loadFeature(name);
   globalThis.__kaguyaInput = parse(input);
   if (reqLen > 0) {
-    const buf = new Uint8Array(reqLen);
-    fillBody(0, buf);
+    const buf = new U8(reqLen);
+    if (!fillBody(0, buf)) throw new TypeErr(getErr());
     globalThis.__kaguyaRequestBody = buf;
   }
   if (respLen > 0) {
-    const buf = new Uint8Array(respLen);
-    fillBody(1, buf);
+    const buf = new U8(respLen);
+    if (!fillBody(1, buf)) throw new TypeErr(getErr());
     globalThis.__kaguyaResponseBody = buf;
   }
-  if (!Uint8Array.prototype.toBase64) Object.defineProperty(Uint8Array.prototype, "toBase64", {
+  if (!U8.prototype.toBase64) Object.defineProperty(U8.prototype, "toBase64", {
     configurable: true, writable: true,
     value: function () {
-      if (!(this instanceof Uint8Array)) throw new TypeError("Expected Uint8Array");
+      if (!(this instanceof U8)) throw new TypeErr("Expected Uint8Array");
       const value = codec("encode", this);
-      if (value === null) throw new TypeError("Invalid bytes");
+      if (value === null) throw new TypeErr("Invalid bytes");
       return value;
     }
   });
-  if (!Uint8Array.fromBase64) Uint8Array.fromBase64 = text => {
+  if (!U8.fromBase64) U8.fromBase64 = text => {
     const raw = codec("decode", String(text));
-    if (raw === null) throw new TypeError("Invalid base64");
-    const bytes = new Uint8Array(raw.length);
+    if (raw === null) throw new TypeErr("Invalid base64");
+    const bytes = new U8(raw.length);
     for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
     return bytes;
   };

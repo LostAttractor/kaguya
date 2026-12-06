@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 
 	"github.com/LostAttractor/kaguya/common/fileio"
 	"github.com/LostAttractor/kaguya/common/persist"
@@ -26,6 +27,7 @@ var errStorageTooLarge = fmt.Errorf("plugin storage value exceeds 8 MiB: %w", fs
 type fileStorage struct {
 	base      string
 	namespace string
+	dirSynced atomic.Bool
 }
 
 // newPluginStorage only selects the namespace; preparation must not create files.
@@ -84,24 +86,31 @@ func (s *fileStorage) open(key string, create bool) (*os.Root, error) {
 	if err != nil {
 		return nil, err
 	}
+	syncExisting := create && !s.dirSynced.Load()
 	for _, name := range []string{"plugins", "state", s.namespace} {
-		next, err := openStorageDir(root, name, create)
+		next, err := openStorageDir(root, name, create, syncExisting)
 		root.Close()
 		if err != nil {
 			return nil, err
 		}
 		root = next
 	}
+	if create && syncExisting {
+		s.dirSynced.Store(true)
+	}
 	return root, nil
 }
 
-func openStorageDir(parent *os.Root, name string, create bool) (*os.Root, error) {
+func openStorageDir(parent *os.Root, name string, create, syncExisting bool) (*os.Root, error) {
 	if create {
-		if err := parent.Mkdir(name, 0700); err != nil && !errors.Is(err, fs.ErrExist) {
+		err := parent.Mkdir(name, 0700)
+		if err != nil && !errors.Is(err, fs.ErrExist) {
 			return nil, err
 		}
-		if err := syncStorageDir(parent); err != nil {
-			return nil, err
+		if err == nil || syncExisting {
+			if err := syncStorageDir(parent); err != nil {
+				return nil, err
+			}
 		}
 	}
 	info, err := parent.Lstat(name)

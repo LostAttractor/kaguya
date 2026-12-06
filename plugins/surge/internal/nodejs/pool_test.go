@@ -735,3 +735,24 @@ func TestPoolWriteBufCappedAfterLargePayload(t *testing.T) {
 			baseline.HeapAlloc, after.HeapAlloc, int64(after.HeapAlloc)-int64(baseline.HeapAlloc))
 	}
 }
+
+func TestPoolUint8ArrayTamperingCannotEscapeHostBridge(t *testing.T) {
+	p := testPool(t, 64<<20)
+	vm := acquire(t, p)
+	_ = vm.SetBinaryHostFunc(func([]string, []byte) (any, error) {
+		return []byte{1, 2, 3, 4}, nil
+	})
+	if err := vm.Run(RunOptions{
+		InputJSON: []byte(`{}`),
+		Source: `
+globalThis.Uint8Array = function () { return {}; };
+globalThis.TypeError = function () { return {}; };
+const out = __kaguyaHostBin(null, "probe");
+if (out.length !== 4 || out[0] !== 1 || out[3] !== 4) {
+  throw Error("tampered Uint8Array broke host binary bridge");
+}
+`,
+	}); err != nil {
+		t.Fatalf("Uint8Array tampering test failed: %v", err)
+	}
+}

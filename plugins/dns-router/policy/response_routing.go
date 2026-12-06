@@ -60,15 +60,26 @@ func (b *ResponseMatcherBuilder) addIp(f *config_parser.Function, cidrs []netip.
 	return b.addIpSet(f, cidrs, upstream, consts.MatchType_IpSet)
 }
 
+func (b *ResponseMatcherBuilder) requestUpstreamToId(upstream string) (uint16, error) {
+	if upstream == DnsRequestOutboundIndex_AsIs.String() {
+		return uint16(DnsRequestOutboundIndex_AsIs), nil
+	}
+	id, ok := b.upstreamName2Id[upstream]
+	if !ok {
+		return 0, fmt.Errorf("upstream %v not found; please define it in \"dns.upstream\"", strconv.Quote(upstream))
+	}
+	return uint16(id), nil
+}
+
 func (b *ResponseMatcherBuilder) addUpstream(f *config_parser.Function, values []string, upstream *routing.Outbound) (err error) {
 	return upstream.ForEachLogicalOr(values, b.upstreamToId, func(value string, upstreamId DnsResponseOutboundIndex) error {
-		lastUpstreamId, err := b.upstreamToId(value)
+		lastUpstreamId, err := b.requestUpstreamToId(value)
 		if err != nil {
 			return err
 		}
 		b.rules = append(b.rules, responseMatchSet{
 			Type:     consts.MatchType_Upstream,
-			Value:    uint16(lastUpstreamId),
+			Value:    lastUpstreamId,
 			Not:      f.Not,
 			Upstream: uint8(upstreamId),
 		})
