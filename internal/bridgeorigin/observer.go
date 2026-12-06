@@ -72,6 +72,7 @@ func closeLinks(links []link.Link) (err error) {
 }
 
 func (o *Observer) Close() error {
+	detachErr := errors.Join(o.Receive.Close(), closeLinks(o.xdpCopy), o.Exit.Close(), o.ListExit.Close())
 	// The runtime can reuse this map when another LAN bridge appears.
 	var clearErr error
 	if cpus, err := ebpf.PossibleCPU(); err != nil {
@@ -79,6 +80,5 @@ func (o *Observer) Close() error {
 	} else {
 		clearErr = o.samples.Put(uint32(0), make([]bpfBridgeRxSample, cpus))
 	}
-	return errors.Join(o.Receive.Close(), closeLinks(o.xdpCopy), o.Exit.Close(), o.ListExit.Close(),
-		clearErr, o.samples.Close())
+	return errors.Join(detachErr, clearErr, o.samples.Close())
 }

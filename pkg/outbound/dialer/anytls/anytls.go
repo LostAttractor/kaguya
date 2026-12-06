@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"crypto/tls"
 	"fmt"
+	"net"
 	"net/url"
 	"strconv"
 	"strings"
@@ -50,11 +51,12 @@ func parseAnytlsURL(link string) (*Anytls, string, error) {
 	if err != nil {
 		return nil, "", fmt.Errorf("parse AnyTLS proxy URL: %w", err.(*url.Error).Err)
 	}
-	if u.Hostname() == "" || u.Port() == "" {
+	host, portStr, err := net.SplitHostPort(u.Host)
+	if err != nil || host == "" || portStr == "" {
 		return nil, "", fmt.Errorf("parse AnyTLS proxy URL: missing host or port")
 	}
-	if port, err := strconv.ParseUint(u.Port(), 10, 16); err != nil || port == 0 {
-		return nil, "", fmt.Errorf("parse AnyTLS proxy URL: invalid port %q", u.Port())
+	if port, err := strconv.ParseUint(portStr, 10, 16); err != nil || port == 0 {
+		return nil, "", fmt.Errorf("parse AnyTLS proxy URL: invalid port %q", portStr)
 	}
 	auth := u.User.Username()
 	if pass, ok := u.User.Password(); ok {
@@ -66,7 +68,7 @@ func parseAnytlsURL(link string) (*Anytls, string, error) {
 		link:     link,
 		Auth:     auth,
 		Host:     u.Host,
-		Sni:      cmp.Or(q.Get("sni"), u.Hostname()),
+		Sni:      cmp.Or(q.Get("sni"), host),
 		Insecure: insecure,
 	}
 	return antls, u.Fragment, nil

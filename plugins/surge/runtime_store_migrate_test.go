@@ -258,3 +258,50 @@ func TestEngineMigrateScriptStore(t *testing.T) {
 		}
 	}
 }
+
+func TestRuntimeStoreInMemoryConcurrentWriteAndMigrate(t *testing.T) {
+	store, err := openRuntimeStore("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	macA := [6]byte{2, 0, 0, 0, 0, 1}
+	macB := [6]byte{2, 0, 0, 0, 0, 2}
+	otherMAC := [6]byte{2, 0, 0, 0, 0, 3}
+	if !store.write(t.Context(), testMACScope(macA), "cookie", "moved", false) {
+		t.Fatal("seed")
+	}
+
+	const iterations = 100
+	var wg sync.WaitGroup
+	wg.Go(func() {
+		for i := range iterations {
+			if !store.write(t.Context(), testMACScope(otherMAC), fmt.Sprintf("k%d", i), "v", false) {
+				t.Errorf("write k%d failed", i)
+				return
+			}
+		}
+	})
+	wg.Go(func() {
+		from, to := macA, macB
+		for range iterations {
+			moved, err := store.migrate(t.Context(), from, to)
+			if err != nil || moved != 1 {
+				t.Errorf("migrate %v->%v: moved=%d err=%v", from, to, moved, err)
+				return
+			}
+			from, to = to, from
+		}
+	})
+	wg.Wait()
+
+	for i := range iterations {
+		got, err := store.read(t.Context(), testMACScope(otherMAC), fmt.Sprintf("k%d", i))
+		if err != nil || got != "v" {
+			t.Fatalf("other device key k%d lost: got=%q err=%v", i, got, err)
+		}
+	}
+	got, err := store.read(t.Context(), testMACScope(macA), "cookie")
+	if err != nil || got != "moved" {
+		t.Fatalf("migrated key mismatch: got=%q err=%v", got, err)
+	}
+}

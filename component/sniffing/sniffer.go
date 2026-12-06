@@ -152,6 +152,12 @@ func (s *Sniffer) readStreamOnce(conn net.Conn, buf []byte) error {
 	if conn != nil {
 		return s.readConnOnce(conn, buf)
 	}
+	if err := s.ctx.Err(); err != nil {
+		return fmt.Errorf("%w: %w", ErrNotApplicable, context.DeadlineExceeded)
+	}
+	if s.buf == nil {
+		return ErrNotApplicable
+	}
 
 	if s.pending == nil {
 		result := make(chan streamReadResult, 1)
@@ -165,7 +171,7 @@ func (s *Sniffer) readStreamOnce(conn net.Conn, buf []byte) error {
 	select {
 	case read := <-s.pending:
 		s.pending = nil
-		if len(read.data) > 0 {
+		if len(read.data) > 0 && s.buf != nil {
 			s.buf.Write(read.data)
 		}
 		s.dataError = read.err
@@ -248,7 +254,7 @@ func (s *Sniffer) SniffTcp() (d string, err error) {
 			}
 		}
 
-		if s.buf.Len() == 0 {
+		if s.buf == nil || s.buf.Len() == 0 {
 			return "", ErrNotApplicable
 		}
 

@@ -4,7 +4,9 @@
 package sniffing
 
 import (
+	"io"
 	"net"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -48,5 +50,37 @@ func TestStreamSnifferCloseDoesNotAbortLiveConnRead(t *testing.T) {
 	}
 	if err := <-readDone; err != nil {
 		t.Fatalf("live Read aborted by Close: %v", err)
+	}
+}
+
+func TestStreamSnifferConcurrentCloseNoPanic(t *testing.T) {
+	// Post-Close SniffTls and non-net.Conn SniffTcp must not panic on nil s.buf.
+	closed := NewStreamSniffer(strings.NewReader("GET / HTTP/1.1\r\nHost: example.com\r\n\r\n"), time.Second)
+	if err := closed.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+	if _, err := closed.SniffTls(); err != ErrNotApplicable {
+		t.Fatalf("closed SniffTls = %v, want ErrNotApplicable", err)
+	}
+	if _, err := closed.SniffTcp(); err == nil {
+		t.Fatal("closed SniffTcp unexpectedly succeeded")
+	}
+
+	// Concurrent Close racing SniffTls and non-net.Conn SniffTcp.
+	for range 64 {
+		pr, pw := io.Pipe()
+		s := NewStreamSniffer(pr, time.Second)
+		var wg sync.WaitGroup
+		wg.Go(func() {
+			_, _ = s.SniffTls()
+		})
+		wg.Go(func() {
+			_, _ = s.SniffTcp()
+		})
+		wg.Go(func() {
+			_ = s.Close()
+			_ = pw.Close()
+		})
+		wg.Wait()
 	}
 }

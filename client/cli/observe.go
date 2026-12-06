@@ -53,10 +53,14 @@ func parseRelativeDuration(s string) (time.Duration, bool) {
 	}
 	if daysStr, ok := strings.CutSuffix(s, "d"); ok {
 		days, err := strconv.ParseFloat(daysStr, 64)
-		if err != nil || math.IsNaN(days) || math.IsInf(days, 0) || days <= 0 || days > float64(math.MaxInt64)/float64(24*time.Hour) {
+		if err != nil || math.IsNaN(days) || math.IsInf(days, 0) || days <= 0 || days >= float64(math.MaxInt64)/float64(24*time.Hour) {
 			return 0, false
 		}
-		return time.Duration(days * float64(24*time.Hour)), true
+		d := time.Duration(days * float64(24*time.Hour))
+		if d <= 0 {
+			return 0, false
+		}
+		return d, true
 	}
 	d, err := time.ParseDuration(s)
 	if err != nil || d <= 0 {

@@ -52,15 +52,19 @@ func (h *Host) connectionTransportWithKeyLog(scheme string, flow plugin.Flow, pl
 			return selectPlan(r)
 		}
 		mu.Lock()
-		defer mu.Unlock()
+		locked := true
+		defer func() {
+			if locked {
+				mu.Unlock()
+			}
+		}()
 		if err := r.Context().Err(); err != nil {
 			return UpstreamPlan{}, err
 		}
 		if stateful.Load() {
+			locked = false
 			mu.Unlock()
-			plan, err := selectPlan(r)
-			mu.Lock()
-			return plan, err
+			return selectPlan(r)
 		}
 		if original.Key == "" {
 			selected, err := selectPlan(r)

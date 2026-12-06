@@ -603,17 +603,18 @@ func (s *runtimeStore) migrate(ctx context.Context, from, to [6]byte) (int, erro
 	if !macaddr.ValidClient(from) || !macaddr.ValidClient(to) || from == to {
 		return 0, ErrScriptStoreInvalid
 	}
+	if s.path == "" {
+		return s.migrateInMemory(ctx, from, to)
+	}
 	if err := s.lockWrite(ctx); err != nil {
 		return 0, err
 	}
 	defer s.unlockWrite()
-	if s.path != "" {
-		lock, err := lockRuntimeStore(ctx, s.path)
-		if err != nil {
-			return 0, err
-		}
-		defer lock.Close()
+	lock, err := lockRuntimeStore(ctx, s.path)
+	if err != nil {
+		return 0, err
 	}
+	defer lock.Close()
 	if err := s.rw.rlock(ctx); err != nil {
 		return 0, err
 	}
@@ -645,21 +646,19 @@ func (s *runtimeStore) migrate(ctx context.Context, from, to [6]byte) (int, erro
 	cachedInfo := s.info
 	s.rw.runlock()
 
-	if s.path != "" {
-		stat, statErr := os.Stat(s.path)
-		if statErr != nil && !errors.Is(statErr, os.ErrNotExist) {
-			return 0, fmt.Errorf("stat script persistent store: %w", statErr)
-		}
-		if !snapshotMatchesInfo(cachedInfo, stat, statErr) {
-			if errors.Is(statErr, os.ErrNotExist) {
-				baseValues = make(map[string]map[string]string)
-			} else {
-				loaded, _, err := s.readSnapshot(s.path)
-				if err != nil {
-					return 0, err
-				}
-				baseValues = loaded
+	stat, statErr := os.Stat(s.path)
+	if statErr != nil && !errors.Is(statErr, os.ErrNotExist) {
+		return 0, fmt.Errorf("stat script persistent store: %w", statErr)
+	}
+	if !snapshotMatchesInfo(cachedInfo, stat, statErr) {
+		if errors.Is(statErr, os.ErrNotExist) {
+			baseValues = make(map[string]map[string]string)
+		} else {
+			loaded, _, err := s.readSnapshot(s.path)
+			if err != nil {
+				return 0, err
 			}
+			baseValues = loaded
 		}
 	}
 	oldKey, newKey := net.HardwareAddr(from[:]).String(), net.HardwareAddr(to[:]).String()
@@ -674,24 +673,44 @@ func (s *runtimeStore) migrate(ctx context.Context, from, to [6]byte) (int, erro
 	next := maps.Clone(baseValues)
 	next[newKey] = entries
 	delete(next, oldKey)
-	if s.path != "" {
-		info, err := s.commitPersistedFiles(ctx, next)
-		if err != nil {
-			return 0, err
-		}
-		_ = s.rw.wlock(context.Background())
-		s.dirSyncPending = true
-		s.info, s.values = info, next
-		s.generation.Add(1)
-		s.rw.wunlock()
-		return len(entries), s.flushDirSync()
+	info, err := s.commitPersistedFiles(ctx, next)
+	if err != nil {
+		return 0, err
 	}
+	_ = s.rw.wlock(context.Background())
+	s.dirSyncPending = true
+	s.info, s.values = info, next
+	s.generation.Add(1)
+	s.rw.wunlock()
+	return len(entries), s.flushDirSync()
+}
+
+func (s *runtimeStore) migrateInMemory(ctx context.Context, from, to [6]byte) (int, error) {
 	if err := s.rw.wlock(ctx); err != nil {
 		return 0, err
 	}
-	s.values = next
+	defer s.rw.wunlock()
+	if err := ctx.Err(); err != nil {
+		return 0, err
+	}
+	s.activeMu.Lock()
+	busy := s.active[from] != 0 || s.active[to] != 0
+	s.activeMu.Unlock()
+	if busy {
+		return 0, ErrScriptStoreBusy
+	}
+	oldKey, newKey := net.HardwareAddr(from[:]).String(), net.HardwareAddr(to[:]).String()
+	entries, ok := s.values[oldKey]
+	_, exists := s.values[newKey]
+	if !ok {
+		return 0, ErrScriptStoreNotFound
+	}
+	if exists {
+		return 0, ErrScriptStoreConflict
+	}
+	s.values[newKey] = entries
+	delete(s.values, oldKey)
 	s.generation.Add(1)
-	s.rw.wunlock()
 	return len(entries), nil
 }
 

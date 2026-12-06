@@ -40,6 +40,9 @@ func (s *Sniffer) SniffTls() (d string, err error) {
 }
 
 func (s *Sniffer) sniffTlsLocked() (d string, err error) {
+	if s.buf == nil || s.buf.Len() == 0 {
+		return "", ErrNotApplicable
+	}
 	// TCP reads and TLS records may both split a ClientHello. Keep the raw
 	// bytes for relay; allocate a joined handshake only when records split it.
 	records := s.buf.Bytes()

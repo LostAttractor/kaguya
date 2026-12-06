@@ -1338,7 +1338,7 @@ func TestObserveCLIInterfaceZoningAndInboundMonitoring(t *testing.T) {
 }
 
 func TestObserveCLIDurationBoundsAndKeylogDedupRing(t *testing.T) {
-	for _, bad := range []string{"Infd", "NaNd", "1e10d", "-1d", "0d"} {
+	for _, bad := range []string{"Infd", "NaNd", "1e10d", "106751.99116730064d", "-1d", "0d"} {
 		if _, ok := parseRelativeDuration(bad); ok {
 			t.Errorf("parseRelativeDuration(%q) unexpectedly succeeded", bad)
 		}
