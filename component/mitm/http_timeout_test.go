@@ -30,8 +30,10 @@ func TestMITMSlowHTTPExchange(t *testing.T) {
 					synctest.Test(t, func(t *testing.T) {
 						authority, roots := http3TestAuthority(t)
 						p := &testPlugin{plan: plugin.Plan{HTTP: []plugin.HTTPScope{{Scope: testScope("example.com"), PreserveRoute: true}}},
-							wrap: func(_ plugin.Flow, next plugin.Handler) plugin.Handler { return next }}
-						host := testHost(t, Options{Authority: authority, UpstreamTLSConfig: &tls.Config{RootCAs: roots}}, Instance{Plugin: p})
+							http: func(ctx context.Context, e *plugin.HTTPExchange, next plugin.HTTPHandler) (*plugin.HTTPResponse, error) {
+								return next(ctx, e)
+							}}
+						host := testHost(t, Options{Authority: authority, UpstreamTLSConfig: &tls.Config{RootCAs: roots}}, Instance{Plugin: p.instance()})
 						upstream := func(context.Context, string, string) (net.Conn, error) {
 							client, peer := net.Pipe()
 							listener := &singleConnListener{Conn: peer, done: make(chan struct{}), finished: make(chan struct{})}

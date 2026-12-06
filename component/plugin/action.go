@@ -54,8 +54,6 @@ type ActionResult struct {
 	Body   any
 }
 
-// ActionHandler is an optional capability for admin-gated instance RPCs.
+// ActionHandler handles admin-gated instance RPCs assigned to Instance.Actions.
 // Admission, instance retention, and drain cancellation are managed by the host.
-type ActionHandler interface {
-	HandleAction(ctx context.Context, req ActionRequest) (ActionResult, error)
-}
+type ActionHandler func(ctx context.Context, req ActionRequest) (ActionResult, error)

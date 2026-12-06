@@ -18,14 +18,15 @@ import (
 )
 
 func newObserveDNSCommand(connection *Connection, raw *bool, colorMode *string) *cobra.Command {
-	var follow, reconnect bool
+	var follow, reconnect, mutated bool
 	var qname, ip, mac, rcode, qtype, upstream, protocol, outbound, search, output string
+	var plugins []string
 	var limit int
 	var timeRange observeTimeFlags
 	cmd := &cobra.Command{
 		Use:          "dns",
 		Short:        "Query or stream observed DNS queries and answers.",
-		Example:      "  observe dns --window 15m --limit 50\n  observe dns --qname github.com --rcode NOERROR\n  observe dns -f --mac aa:bb:cc:dd:ee:ff",
+		Example:      "  observe dns --window 15m --limit 50\n  observe dns --qname github.com --rcode NOERROR\n  observe dns --plugin dns-router --mutated -o dict\n  observe dns -f --mac aa:bb:cc:dd:ee:ff",
 		Args:         cobra.NoArgs,
 		SilenceUsage: true,
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -51,18 +52,20 @@ func newObserveDNSCommand(connection *Connection, raw *bool, colorMode *string) 
 			defer remote.Close()
 
 			filter := api.DNSFilter{
-				QName:    qname,
-				IP:       ip,
-				MAC:      mac,
-				RCode:    rcode,
-				QType:    qtype,
-				Upstream: upstream,
-				Protocol: protocol,
-				Outbound: outbound,
-				Search:   search,
-				Window:   window,
-				Since:    since,
-				Until:    until,
+				QName:       qname,
+				IP:          ip,
+				MAC:         mac,
+				RCode:       rcode,
+				QType:       qtype,
+				Upstream:    upstream,
+				Protocol:    protocol,
+				Outbound:    outbound,
+				Plugins:     plugins,
+				MutatedOnly: mutated,
+				Search:      search,
+				Window:      window,
+				Since:       since,
+				Until:       until,
 			}
 			if follow {
 				return connection.wrapError(followObserveMetadata(cmd, remote, api.ObserveStreamRequest{
@@ -109,6 +112,8 @@ func newObserveDNSCommand(connection *Connection, raw *bool, colorMode *string) 
 	cmd.Flags().StringVar(&upstream, "upstream", "", "Filter by upstream resolver substring")
 	cmd.Flags().StringVar(&protocol, "protocol", "", "Filter by DNS protocol (udp, tcp, doh, dot, doq, plugin)")
 	cmd.Flags().StringVar(&outbound, "outbound", "", "Filter by outbound name")
+	cmd.Flags().StringSliceVar(&plugins, "plugin", nil, "Filter by plugin instance ID")
+	cmd.Flags().BoolVar(&mutated, "mutated", false, "Show only DNS queries mutated or answered by plugins")
 	cmd.Flags().StringVar(&search, "search", "", "Substring search across query, answers, client, and upstream")
 	timeRange.bind(cmd.Flags(), "", "Rolling time window: 1m, 15m, 1h, 24h, or all")
 	cmd.Flags().IntVar(&limit, "limit", 50, "Maximum number of DNS queries to return")
@@ -126,7 +131,7 @@ func printDNSTable(w io.Writer, resp *api.DNSQueryResponse, theme clitable.Theme
 	}
 	var out strings.Builder
 	fmt.Fprintf(&out, "%d DNS queries\n", resp.Total)
-	fmt.Fprintln(&out, theme.Table(table.Row{"TIME", "CLIENT", "QNAME", "TYPE", "RCODE", "ANSWERS", "UPSTREAM", "DUR"}, rows))
+	fmt.Fprintln(&out, theme.Table(table.Row{"TIME", "CLIENT", "QNAME", "TYPE", "RCODE", "ANSWERS", "UPSTREAM", "PLUGINS", "DUR"}, rows))
 	_, err := io.WriteString(w, out.String())
 	return err
 }
@@ -150,6 +155,7 @@ func printDNSDict(w io.Writer, resp *api.DNSQueryResponse, theme clitable.Theme)
 }
 
 func printDNSDictItem(w io.Writer, q api.DNSQueryRecord, theme clitable.Theme) error {
+	var out strings.Builder
 	pairs := [][2]string{
 		{"TIMESTAMP", q.Timestamp.Format(time.RFC3339)},
 		{"CLIENT", terminaltext.Compact(cmp.Or(q.Hostname, q.ClientIP, q.ClientMAC, "-"))},
@@ -157,7 +163,36 @@ func printDNSDictItem(w io.Writer, q api.DNSQueryRecord, theme clitable.Theme) e
 		{"ANSWERS", terminaltext.Compact(cmp.Or(strings.Join(q.AnswerIPs, ", "), q.Error, "-"))},
 		{"UPSTREAM", fmt.Sprintf("%s (%s · cache=%v)", cmp.Or(terminaltext.Compact(q.Upstream), "-"), terminaltext.Compact(q.Protocol), q.CacheHit)},
 	}
-	_, err := fmt.Fprintln(w, theme.KV(pairs))
+	if q.RuleSummary != "" {
+		pairs = append(pairs, [2]string{"RULE", terminaltext.Compact(q.RuleSummary)})
+	}
+	if len(q.Plugins) > 0 || q.PluginMutated {
+		pairs = append(pairs, [2]string{"PLUGINS", formatCompactPlugins(q.Plugins, q.PluginMutated, false)})
+	}
+	fmt.Fprintln(&out, theme.KV(pairs))
+	if len(q.PluginSteps) > 0 {
+		fmt.Fprintf(&out, "%s\n", theme.Section("Plugin Steps"))
+		for _, step := range q.PluginSteps {
+			kind := step.Stage
+			if step.Type != "" {
+				if kind != "" {
+					kind = step.Type + "/" + kind
+				} else {
+					kind = step.Type
+				}
+			}
+			var extras []string
+			if step.Upstream != "" {
+				extras = append(extras, "upstream="+terminaltext.Compact(step.Upstream))
+			}
+			writePluginTraceStep(&out, cliPluginStep{
+				InstanceID: step.InstanceID, Kind: kind, Action: step.Action, DurationMS: step.DurationMS,
+				Outcome: step.Outcome, Rule: step.Rule, Reason: step.Reason, Error: step.Error,
+				Extras: extras, Attributes: step.Attributes, Events: step.Events,
+			})
+		}
+	}
+	_, err := io.WriteString(w, out.String())
 	return err
 }
 
@@ -186,6 +221,7 @@ func dnsTableRow(q api.DNSQueryRecord) table.Row {
 		terminaltext.Compact(q.RCode),
 		terminaltext.Compact(ans),
 		terminaltext.Compact(up),
+		formatCompactPlugins(q.Plugins, q.PluginMutated, false),
 		fmt.Sprintf("%.1fms", q.DurationMS),
 	}
 }

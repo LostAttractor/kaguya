@@ -234,26 +234,26 @@ job=type=cron,cronexp="0 0 31 2 *",script-path=job.js`)
 	}
 	e := cronTestEngine(t, module, sources, 2)
 	// Warm regexp2's process-wide real-time clock outside synctest.
-	chain := e.Wrap(plugin.Flow{Host: "notify.test", Port: 443, SourceOrigin: plugin.SourceLAN, SourceMAC: testDeviceMAC}, func(exchange *plugin.Exchange) (*plugin.Response, error) {
+	mw := e.BindHTTP(plugin.Flow{Host: "notify.test", Port: 443, SourceOrigin: plugin.SourceLAN, SourceMAC: testDeviceMAC})
+	response, err := mw(t.Context(), &plugin.HTTPExchange{Request: plugin.NewHTTPRequest(httptest.NewRequestWithContext(t.Context(), "GET", "https://notify.test/", nil), e.options.BodyMemory)}, func(_ context.Context, exchange *plugin.HTTPExchange) (*plugin.HTTPResponse, error) {
 		return exchange.NewResponse(&http.Response{StatusCode: 200, Request: exchange.Request.Head, Header: make(http.Header), Body: http.NoBody}), nil
 	})
-	response, err := chain(&plugin.Exchange{Request: plugin.NewRequest(httptest.NewRequestWithContext(t.Context(), "GET", "https://notify.test/", nil), e.options.BodyMemory)})
 	if err != nil {
 		t.Fatal(err)
 	}
 	response.Close()
 	query := new(dns.Msg).SetQuestion("notify.test.", dns.TypeA)
-	_, err = e.WrapDNS(func(context.Context, *plugin.DNSExchange) (*plugin.DNSResponse, error) {
+	_, err = e.HandleDNS(t.Context(), &plugin.DNSExchange{DNSRequest: plugin.DNSRequest{DNSPacket: plugin.DNSMessage(query), SourceOrigin: plugin.SourceLAN, SourceMAC: testDeviceMAC}}, func(context.Context, *plugin.DNSExchange) (*plugin.DNSResponse, error) {
 		t.Fatal("DNS script unexpectedly fell through")
 		return nil, nil
-	})(t.Context(), &plugin.DNSExchange{DNSRequest: plugin.DNSRequest{DNSPacket: plugin.DNSMessage(query), SourceOrigin: plugin.SourceLAN, SourceMAC: testDeviceMAC}})
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	runtimeFakeClockTest(t, func(t *testing.T) {
 		e.options.InstanceID = "personal"
 		e.options.HTTPClient = http.DefaultClient
-		host, err := mitm.New(mitm.Options{Authority: &localca.Authority{}}, mitm.Instance{ID: "personal", Type: "surge", Plugin: e, Plan: modulePlan(e.options.HTTPPolicies, e.options.Modules)})
+		host, err := mitm.New(mitm.Options{Authority: &localca.Authority{}}, mitm.Instance{ID: "personal", Type: "surge", Plugin: e.Instance(), Plan: modulePlan(e.options.HTTPPolicies, e.options.Modules)})
 		if err != nil {
 			t.Fatal(err)
 		}

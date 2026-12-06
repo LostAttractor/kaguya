@@ -81,7 +81,7 @@ func TestReloadRetainsDiagnosticAndDNSCache(t *testing.T) {
 	if !cached || !first.SameRuntime(next) {
 		t.Fatal("HTTP-only diagnostic replacement changed DNS cache and host identity")
 	}
-	service := first.Instances()[0].Plugin.(*verify.Service)
+	service, _ := plugin.InstanceState[*verify.Service](first.Instances()[0].Plugin)
 	generation := service.Generation()
 	next.Close()
 	if service.Generation() != generation || !lookup(first) {

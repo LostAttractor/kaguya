@@ -19,6 +19,7 @@ import (
 
 	"github.com/LostAttractor/kaguya/api"
 	localca "github.com/LostAttractor/kaguya/component/ca"
+	"github.com/LostAttractor/kaguya/component/plugin"
 	"github.com/LostAttractor/kaguya/config"
 	"github.com/LostAttractor/kaguya/internal/apiserver"
 	"github.com/LostAttractor/kaguya/pkg/config_parser"
@@ -35,7 +36,7 @@ func TestPluginConfigurationStatusWithoutHost(t *testing.T) {
 		t.Fatalf("lost accepted configuration: %+v", status)
 	}
 	p := status.Plugins[0]
-	if p.ID != "future" || p.Type != "not-compiled" || p.Enabled || p.State != "disabled" || p.HTTPActive || p.HTTPReason != "disabled" || p.DeclaredScopes != 0 || p.Scopes != 0 || len(p.Details) != 0 {
+	if p.ID != "future" || p.Type != "not-compiled" || p.Enabled || p.State != "disabled" || p.HTTPActive || p.HTTPReason != "disabled" || p.HTTPScopes != 0 || p.DNSScopes != 0 || len(p.Details) != 0 {
 		t.Fatalf("disabled status: %+v", p)
 	}
 	wire, err := jsonv2.Marshal(status)
@@ -172,7 +173,7 @@ func TestAPIPluginsFollowPublishedPlane(t *testing.T) {
 		if err := jsonv2.Unmarshal(status.Details, &details); err != nil {
 			t.Fatal(err)
 		}
-		if status.ID != "test" || status.Type != "test" || status.State != "prepared" || status.Scopes != 1 || details["generation"] != test.generation {
+		if status.ID != "test" || status.Type != "test" || status.State != "prepared" || status.HTTPScopes != 1 || details["generation"] != test.generation {
 			t.Fatalf("status retained another plane's plugin: %+v details=%v", status, details)
 		}
 	}
@@ -214,4 +215,10 @@ func (p *blockingReportPlugin) Report() any {
 	p.once.Do(func() { close(p.entered) })
 	<-p.release
 	return nil
+}
+
+func (p *blockingReportPlugin) instance() *plugin.Instance {
+	inst := p.controlTestPlugin.instance()
+	inst.Report = p.Report
+	return inst
 }

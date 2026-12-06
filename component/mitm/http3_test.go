@@ -87,11 +87,11 @@ func TestHTTP3MITMPluginsAndTrailers(t *testing.T) {
 		w.Header().Set("Grpc-Status", "0")
 	}))
 	bodyMemory := NewBodyMemoryBudget()
-	p := &testPlugin{plan: plugin.Plan{HTTP: []plugin.HTTPScope{{Scope: testScope("example.com")}}}, wrap: func(flow plugin.Flow, next plugin.Handler) plugin.Handler {
+	p := &testPlugin{plan: plugin.Plan{HTTP: []plugin.HTTPScope{{Scope: testScope("example.com")}}}, bind: func(flow plugin.Flow) plugin.HTTPMiddleware {
 		if !flow.Source.IsValid() || !flow.Destination.IsValid() {
 			t.Errorf("missing original flow addresses: %+v", flow)
 		}
-		return func(e *plugin.Exchange) (*plugin.Response, error) {
+		return func(ctx context.Context, e *plugin.HTTPExchange, next plugin.HTTPHandler) (*plugin.HTTPResponse, error) {
 			connection, request := plugin.IDs(e.Request.Head.Context())
 			if connection == "" || request == "" {
 				t.Error("HTTP/3 plugin request has no IDs")
@@ -110,7 +110,7 @@ func TestHTTP3MITMPluginsAndTrailers(t *testing.T) {
 			e.Request.Body().Replace(view)
 			view.Close()
 			e.Request.Head.Header.Set("X-Plugin", "request")
-			r, err := next(e)
+			r, err := next(ctx, e)
 			if err != nil {
 				return nil, err
 			}
@@ -130,7 +130,7 @@ func TestHTTP3MITMPluginsAndTrailers(t *testing.T) {
 			return r, nil
 		}
 	}}
-	host := testHost(t, Options{Authority: authority, UpstreamTLSConfig: &tls.Config{RootCAs: roots}, BodyMemory: bodyMemory}, Instance{Plugin: p})
+	host := testHost(t, Options{Authority: authority, UpstreamTLSConfig: &tls.Config{RootCAs: roots}, BodyMemory: bodyMemory}, Instance{Plugin: p.instance()})
 	client, served, tcpDials := http3TestClient(t, host, roots, "example.com", upstream)
 	var requests sync.WaitGroup
 	for range 4 {
@@ -204,10 +204,10 @@ func TestHTTP3MITMTLSIdentity(t *testing.T) {
 	for _, name := range []string{"example.com", "127.0.0.1"} {
 		t.Run(name, func(t *testing.T) {
 			authority, roots := http3TestAuthority(t)
-			p := &testPlugin{plan: plugin.Plan{HTTP: []plugin.HTTPScope{{Scope: testScope(name)}}}, wrap: func(plugin.Flow, plugin.Handler) plugin.Handler {
-				return func(e *plugin.Exchange) (*plugin.Response, error) { return e.NewResponse(response("local")), nil }
+			p := &testPlugin{plan: plugin.Plan{HTTP: []plugin.HTTPScope{{Scope: testScope(name)}}}, http: func(_ context.Context, e *plugin.HTTPExchange, _ plugin.HTTPHandler) (*plugin.HTTPResponse, error) {
+				return e.NewResponse(response("local")), nil
 			}}
-			host := testHost(t, Options{Authority: authority}, Instance{Plugin: p})
+			host := testHost(t, Options{Authority: authority}, Instance{Plugin: p.instance()})
 			client, _, _ := http3TestClient(t, host, roots, name, nil)
 			if name == "example.com" {
 				client.Transport.(*http3.Transport).TLSClientConfig.ServerName = "different.example.com"
@@ -375,14 +375,14 @@ func TestHTTP3UpstreamPreservesPacketDialerSemantics(t *testing.T) {
 func TestHTTP3MITMMultipleConnectionsOnOneAssociation(t *testing.T) {
 	authority, roots := http3TestAuthority(t)
 	var wraps atomic.Int32
-	p := &testPlugin{plan: plugin.Plan{HTTP: []plugin.HTTPScope{{Scope: testScope("example.com")}}}, wrap: func(plugin.Flow, plugin.Handler) plugin.Handler {
+	p := &testPlugin{plan: plugin.Plan{HTTP: []plugin.HTTPScope{{Scope: testScope("example.com")}}}, bind: func(plugin.Flow) plugin.HTTPMiddleware {
 		local := wraps.Add(1)
-		return func(e *plugin.Exchange) (*plugin.Response, error) {
+		return func(_ context.Context, e *plugin.HTTPExchange, _ plugin.HTTPHandler) (*plugin.HTTPResponse, error) {
 			connection, _ := plugin.IDs(e.Request.Head.Context())
 			return e.NewResponse(response(fmt.Sprintf("%d/%s", local, connection))), nil
 		}
 	}}
-	host := testHost(t, Options{Authority: authority}, Instance{Plugin: p})
+	host := testHost(t, Options{Authority: authority}, Instance{Plugin: p.instance()})
 	intercepted, clientPackets := http3TestPacketConn(t), http3TestPacketConn(t)
 	flow := plugin.Flow{
 		Host: "example.com", Port: 443,

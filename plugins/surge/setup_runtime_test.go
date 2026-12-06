@@ -82,20 +82,22 @@ DOMAIN,route.example.test,DIRECT
 		if err != nil {
 			return plugin.Configured{}, err
 		}
-		prepare := configured.Prepare
-		configured.Prepare = func(ctx context.Context, services plugin.ResourceServices) (plugin.Prepared, error) {
-			prepared, err := prepare(ctx, services)
-			if err != nil {
-				return plugin.Prepared{}, err
-			}
-			build := prepared.Build
-			prepared.Build = func(ctx context.Context, rt plugin.RuntimeServices) (plugin.Plugin, error) {
-				factories++
-				return build(ctx, rt)
-			}
-			return prepared, nil
-		}
-		return configured, nil
+		prepare := configured.PrepareFunc()
+		return plugin.WithResources(plugin.ResourceOptions{
+			Config: configured.ConfigValue(),
+			Prepare: func(ctx context.Context, services plugin.ResourceServices) (plugin.Prepared, error) {
+				prepared, err := prepare(ctx, services)
+				if err != nil {
+					return plugin.Prepared{}, err
+				}
+				build := prepared.Build
+				prepared.Build = func(ctx context.Context, rt plugin.RuntimeServices) (*plugin.Instance, error) {
+					factories++
+					return build(ctx, rt)
+				}
+				return prepared, nil
+			},
+		}), nil
 	}
 	configuration, err := pluginhost.Configure(map[string]plugin.Definition{"surge": definition}, []plugin.Spec{{ID: "test", Type: "surge", Config: sections[0]}})
 	if err != nil {
@@ -125,7 +127,7 @@ DOMAIN,route.example.test,DIRECT
 			_ = instances[0].Release()
 		}
 	})
-	engine := instances[0].Plugin.(*Engine)
+	engine, _ := plugin.InstanceState[*Engine](instances[0].Plugin)
 	livePlan := modulePlan(engine.options.HTTPPolicies, engine.options.Modules)
 	if factories != 1 || !reflect.DeepEqual(plan, livePlan) {
 		t.Fatalf("static plan differs from live engine: %+v != %+v", plan, livePlan)
@@ -155,19 +157,21 @@ func TestResourceScopeErrorPrecedesFactory(t *testing.T) {
 		if err != nil {
 			return plugin.Configured{}, err
 		}
-		prepare := configured.Prepare
-		configured.Prepare = func(ctx context.Context, services plugin.ResourceServices) (plugin.Prepared, error) {
-			prepared, err := prepare(ctx, services)
-			if err != nil {
-				return plugin.Prepared{}, err
-			}
-			prepared.Build = func(context.Context, plugin.RuntimeServices) (plugin.Plugin, error) {
-				t.Fatal("invalid module scope reached Build")
-				return nil, nil
-			}
-			return prepared, nil
-		}
-		return configured, nil
+		prepare := configured.PrepareFunc()
+		return plugin.WithResources(plugin.ResourceOptions{
+			Config: configured.ConfigValue(),
+			Prepare: func(ctx context.Context, services plugin.ResourceServices) (plugin.Prepared, error) {
+				prepared, err := prepare(ctx, services)
+				if err != nil {
+					return plugin.Prepared{}, err
+				}
+				prepared.Build = func(context.Context, plugin.RuntimeServices) (*plugin.Instance, error) {
+					t.Fatal("invalid module scope reached Build")
+					return nil, nil
+				}
+				return prepared, nil
+			},
+		}), nil
 	}
 	configuration, err := pluginhost.Configure(map[string]plugin.Definition{"surge": definition}, []plugin.Spec{{ID: "invalid", Type: "surge", Config: sections[0]}})
 	if err != nil {

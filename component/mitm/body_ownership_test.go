@@ -22,36 +22,34 @@ func TestRequestOwnershipEndsAfterUpstreamOrLocalResponse(t *testing.T) {
 		t.Run(outcome, func(t *testing.T) {
 			budget := membuffer.NewBudget(1 << 20)
 			payload := strings.Repeat("final", 32768)
-			p := &testPlugin{plan: plugin.Plan{HTTP: []plugin.HTTPScope{{Scope: testScope("example.com")}}}, wrap: func(_ plugin.Flow, next plugin.Handler) plugin.Handler {
-				return func(e *plugin.Exchange) (*plugin.Response, error) {
-					for _, text := range []string{"first", payload} {
-						view, err := membuffer.Copy([]byte(text), budget)
-						if err != nil {
-							return nil, err
-						}
-						e.Request.Body().Replace(view)
-						view.Close()
-						snapshot, err := e.Request.Body().Snapshot(e.Request.Head.Context(), int64(len(payload)))
-						snapshot.Close()
-						if err != nil {
-							return nil, err
-						}
+			p := &testPlugin{plan: plugin.Plan{HTTP: []plugin.HTTPScope{{Scope: testScope("example.com")}}}, http: func(ctx context.Context, e *plugin.HTTPExchange, next plugin.HTTPHandler) (*plugin.HTTPResponse, error) {
+				for _, text := range []string{"first", payload} {
+					view, err := membuffer.Copy([]byte(text), budget)
+					if err != nil {
+						return nil, err
 					}
-					switch outcome {
-					case "local":
-						return e.NewResponse(response("local")), nil
-					case "clear_request":
-						e.Request = nil
-						fallthrough
-					case "error":
-						return nil, errors.New("plugin failed")
-					case "abort":
-						return nil, plugin.ErrAbort
+					e.Request.Body().Replace(view)
+					view.Close()
+					snapshot, err := e.Request.Body().Snapshot(e.Request.Head.Context(), int64(len(payload)))
+					snapshot.Close()
+					if err != nil {
+						return nil, err
 					}
-					return next(e)
 				}
+				switch outcome {
+				case "local":
+					return e.NewResponse(response("local")), nil
+				case "clear_request":
+					e.Request = nil
+					fallthrough
+				case "error":
+					return nil, errors.New("plugin failed")
+				case "abort":
+					return nil, plugin.ErrAbort
+				}
+				return next(ctx, e)
 			}}
-			h := testHost(t, Options{Authority: &localca.Authority{}, BodyMemory: budget}, Instance{Plugin: p})
+			h := testHost(t, Options{Authority: &localca.Authority{}, BodyMemory: budget}, Instance{Plugin: p.instance()})
 			upstreamCalls := 0
 			transport := roundTripFunc(func(req *http.Request) (*http.Response, error) {
 				upstreamCalls++
@@ -131,37 +129,33 @@ func TestLocalResponseOwnershipAfterPluginHandoff(t *testing.T) {
 			closes := 0
 			body := &ownershipResponse{check: func() {}, close: func() { closes++ }}
 			plan := plugin.Plan{HTTP: []plugin.HTTPScope{{Scope: testScope("example.com")}}}
-			local := &testPlugin{plan: plan, wrap: func(plugin.Flow, plugin.Handler) plugin.Handler {
-				return func(e *plugin.Exchange) (*plugin.Response, error) {
-					raw := response("")
-					raw.Body = body
-					if tc.response == "incomplete" {
-						raw.Header, raw.Body = nil, nil
-					}
-					r := e.NewResponse(raw)
-					e.Request = nil
-					if tc.response == "invalid_head" {
-						r.Head = nil
-					}
-					return r, tc.pluginErr
+			local := &testPlugin{plan: plan, http: func(_ context.Context, e *plugin.HTTPExchange, _ plugin.HTTPHandler) (*plugin.HTTPResponse, error) {
+				raw := response("")
+				raw.Body = body
+				if tc.response == "incomplete" {
+					raw.Header, raw.Body = nil, nil
 				}
+				r := e.NewResponse(raw)
+				e.Request = nil
+				if tc.response == "invalid_head" {
+					r.Head = nil
+				}
+				return r, tc.pluginErr
 			}}
-			instances := []Instance{{Plugin: local}}
+			instances := []Instance{{Plugin: local.instance()}}
 			if tc.nested {
-				outer := &testPlugin{plan: plan, wrap: func(_ plugin.Flow, next plugin.Handler) plugin.Handler {
-					return func(e *plugin.Exchange) (*plugin.Response, error) {
-						request := e.Request.Head
-						r, err := next(e)
-						if err == nil && (r == nil || r.Head == nil || r.Head.Request != request) {
-							t.Fatal("local response lost its business request at the plugin boundary")
-						}
-						if err == nil && tc.response == "incomplete" {
-							err = r.Body().Transform(func(io.ReadCloser) (io.ReadCloser, error) { return body, nil })
-						}
-						return r, err
+				outer := &testPlugin{plan: plan, http: func(ctx context.Context, e *plugin.HTTPExchange, next plugin.HTTPHandler) (*plugin.HTTPResponse, error) {
+					request := e.Request.Head
+					r, err := next(ctx, e)
+					if err == nil && (r == nil || r.Head == nil || r.Head.Request != request) {
+						t.Fatal("local response lost its business request at the plugin boundary")
 					}
+					if err == nil && tc.response == "incomplete" {
+						err = r.Body().Transform(func(io.ReadCloser) (io.ReadCloser, error) { return body, nil })
+					}
+					return r, err
 				}}
-				instances = append([]Instance{{Plugin: outer}}, instances...)
+				instances = append([]Instance{{Plugin: outer.instance()}}, instances...)
 			}
 			h := testHost(t, Options{Authority: &localca.Authority{}}, instances...)
 			handler := h.handlerForFlow("https", plugin.Flow{Host: "example.com", Port: 443}, roundTripFunc(func(*http.Request) (*http.Response, error) {

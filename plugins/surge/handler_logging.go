@@ -4,6 +4,7 @@
 package surge
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -80,6 +81,7 @@ type scriptExecutionLog struct {
 	engine   *Engine
 	request  *http.Request
 	script   *Script
+	trace    *plugin.TraceRecorder
 	started  time.Time
 	executed bool
 	finished bool
@@ -88,8 +90,8 @@ type scriptExecutionLog struct {
 	scope    ScriptScope
 }
 
-func (e *Engine) traceScript(r *http.Request, s *Script) *scriptExecutionLog {
-	entry := &scriptExecutionLog{engine: e, request: r, script: s, outcome: "unchanged", started: time.Now()}
+func (e *Engine) traceScript(r *http.Request, s *Script, tr *plugin.TraceRecorder) *scriptExecutionLog {
+	entry := &scriptExecutionLog{engine: e, request: r, script: s, trace: tr, outcome: "unchanged", started: time.Now()}
 	e.traceRequest(r, "script_match", "script", s.Name, "phase", s.Type)
 	return entry
 }
@@ -120,8 +122,25 @@ func (l *scriptExecutionLog) finish(err error) {
 		}
 	}
 	l.engine.metrics.scripts.WithLabelValues(l.script.Type, l.outcome).Inc()
+	l.engine.options.Outcomes.Record("script:"+l.script.Type, l.outcome)
 	if l.outcome == "skipped" {
 		l.engine.metrics.skip(l.script.Type, l.reason)
+	}
+	if tr := l.trace; tr.Enabled() {
+		tr.SetRule("script:" + l.script.Name)
+		tr.SetAttr("script", l.script.Name)
+		tr.SetAttr("phase", l.script.Type)
+		tr.SetOutcome(l.outcome)
+		tr.SetReason(cmp.Or(l.reason, "script_"+l.outcome))
+		attrs := []plugin.TraceAttr{
+			{Key: "script", Value: l.script.Name},
+			{Key: "phase", Value: l.script.Type},
+			{Key: "outcome", Value: l.outcome},
+		}
+		if l.reason != "" {
+			attrs = append(attrs, plugin.TraceAttr{Key: "reason", Value: l.reason})
+		}
+		tr.Event("script", attrs...)
 	}
 	if !l.engine.tracing() {
 		return

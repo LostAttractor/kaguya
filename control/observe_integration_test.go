@@ -22,6 +22,7 @@ import (
 	"github.com/LostAttractor/kaguya/common/assets"
 	"github.com/LostAttractor/kaguya/common/consts"
 	"github.com/LostAttractor/kaguya/common/keylog"
+	localca "github.com/LostAttractor/kaguya/component/ca"
 	"github.com/LostAttractor/kaguya/component/mitm"
 	"github.com/LostAttractor/kaguya/component/network"
 	"github.com/LostAttractor/kaguya/component/plugin"
@@ -509,6 +510,47 @@ func TestObserveIntegrationConcurrentInspectAndSyncMITMInspect(t *testing.T) {
 	wg.Wait()
 	if host.Inspect().Enabled != plane.InspectCaptureEnabled() {
 		t.Fatalf("host.Inspect().Enabled (%v) diverged from plane.InspectCaptureEnabled() (%v)", host.Inspect().Enabled, plane.InspectCaptureEnabled())
+	}
+}
+
+func TestObserveInspectPluginSelectionUpdatesAndReload(t *testing.T) {
+	instance := mitm.Instance{ID: "selected", Type: "demo", Plan: plugin.Plan{HTTP: []plugin.HTTPScope{
+		{Scope: plugin.Scope{{Host: "plugin.example", Ports: []uint16{443}}}},
+	}}}
+	host, err := mitm.New(mitm.Options{Authority: new(localca.Authority)}, instance)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = host.Close() })
+	plane := &ControlPlane{
+		routingState: &routingState{inspectCapture: true},
+		core:         &controlPlaneCore{domainRegistry: newDomainRegistry(0, time.Hour, nil, nil)},
+	}
+	plane.mitmHost = host
+
+	update := api.InspectUpdateRequest{Enabled: new(true), Plugins: []string{"selected"}, Ports: []int{8443}}
+	state, err := plane.applyRuntimeInspectConfig(update)
+	if err != nil || !state.Active || !slices.Equal(state.Config.Plugins, update.Plugins) || plane.InspectCaptureEnabled() {
+		t.Fatalf("plugin selection did not stay on the existing route: %+v, %v", state, err)
+	}
+	if _, err := plane.applyRuntimeInspectConfig(api.InspectUpdateRequest{Plugins: []string{"missing"}}); !errors.Is(err, ErrObserveInvalid) {
+		t.Fatalf("missing plugin: %v", err)
+	}
+	state, err = plane.applyRuntimeInspectConfig(api.InspectUpdateRequest{Enabled: new(false)})
+	if err != nil || state.Active || !slices.Equal(state.Config.Plugins, update.Plugins) {
+		t.Fatalf("pause did not preserve plugin selection: %+v, %v", state, err)
+	}
+	cfg := plane.RuntimeInspectConfig()
+	cfg.Enabled = true
+	if err := plane.SyncMITMInspect(cfg); err != nil {
+		t.Fatal(err)
+	}
+	if state := plane.currentInspectStatus(); !state.Active || !slices.Equal(state.Config.Plugins, update.Plugins) {
+		t.Fatalf("reload lost selected plugin: %+v", state)
+	}
+	state, err = plane.applyRuntimeInspectConfig(api.InspectUpdateRequest{Enabled: new(false), Plugins: []string{}})
+	if err != nil || state.Active || len(state.Config.Plugins) != 0 {
+		t.Fatalf("reset did not clear plugin selection: %+v, %v", state, err)
 	}
 }
 

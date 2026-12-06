@@ -44,10 +44,10 @@ loop.test = loop.test
 	} {
 		t.Run(test.name+dns.TypeToString[test.typ], func(t *testing.T) {
 			req := hostDNSRequest(t, test.name, test.typ)
-			response, err := e.WrapDNS(func(context.Context, *plugin.DNSExchange) (*plugin.DNSResponse, error) {
+			response, err := e.HandleDNS(t.Context(), req, func(context.Context, *plugin.DNSExchange) (*plugin.DNSResponse, error) {
 				t.Fatal("static Host reached upstream")
 				return nil, nil
-			})(t.Context(), req)
+			})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -60,7 +60,7 @@ loop.test = loop.test
 			}
 		})
 	}
-	if _, err := e.WrapDNS(nil)(t.Context(), hostDNSRequest(t, "loop.test.", dns.TypeA)); err == nil {
+	if _, err := e.HandleDNS(t.Context(), hostDNSRequest(t, "loop.test.", dns.TypeA), nil); err == nil {
 		t.Fatal("alias loop accepted")
 	}
 }
@@ -92,13 +92,13 @@ func TestSurgeDNSScriptsAndServers(t *testing.T) {
 					return hostAddressResponse(base, nil, 0), nil
 				},
 			})
-			response, err := e.WrapDNS(func(_ context.Context, r *plugin.DNSExchange) (*plugin.DNSResponse, error) {
+			response, err := e.HandleDNS(t.Context(), req, func(_ context.Context, r *plugin.DNSExchange) (*plugin.DNSResponse, error) {
 				target = r.Destination.String()
 				if target == "192.0.2.54:5353" && !r.ServerAssigned {
 					t.Fatal("server priority lost")
 				}
 				return hostAddressResponse(r, nil, 0), nil
-			})(t.Context(), req)
+			})
 			if (err != nil) != test.fails {
 				t.Fatalf("script error=%v", err)
 			}

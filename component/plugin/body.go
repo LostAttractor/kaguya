@@ -4,6 +4,7 @@
 package plugin
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"io"
@@ -21,13 +22,18 @@ type Body struct {
 	mutation        string
 	reader          io.ReadCloser
 	budget          *membuffer.Budget
-	request         *Request
-	response        *Response
+	request         *HTTPRequest
+	response        *HTTPResponse
 	sealed          bool
 	mu              sync.Mutex
 	closed          bool
 	setReadDeadline func(time.Time) error
 	observeSnapshot func(time.Duration)
+}
+
+// Budget returns the host memory budget bound to this body, or nil when unbound.
+func (b *Body) Budget() *membuffer.Budget {
+	return b.budget
 }
 
 // Mutation returns the revision and kind of the last successful body edit.
@@ -156,6 +162,39 @@ func (b *Body) Replace(view *membuffer.View) error {
 	}
 	b.reader = ownBody(next)
 	b.replaceMetadata(int64(len(view.Bytes())))
+	b.mutationSeq++
+	b.mutation = "replaced"
+	return nil
+}
+
+// ReplaceBytes replaces the message body with a budgeted copy of data, clearing
+// stale representation headers and updating Content-Length.
+func (b *Body) ReplaceBytes(data []byte) error {
+	if len(data) > 0 && b.budget != nil {
+		view, err := membuffer.Copy(data, b.budget)
+		if err != nil {
+			return err
+		}
+		defer view.Close()
+		return b.Replace(view)
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if err := b.editable(); err != nil {
+		return err
+	}
+	if err := b.replaceable(); err != nil {
+		return err
+	}
+	if b.reader != nil {
+		_ = b.reader.Close()
+	}
+	if len(data) == 0 {
+		b.reader = http.NoBody
+	} else {
+		b.reader = ownBody(io.NopCloser(bytes.NewReader(bytes.Clone(data))))
+	}
+	b.replaceMetadata(int64(len(data)))
 	b.mutationSeq++
 	b.mutation = "replaced"
 	return nil

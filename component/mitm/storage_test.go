@@ -18,10 +18,10 @@ func (*storageTestPlugin) Plan() plugin.Plan { return plugin.Plan{} }
 
 func TestLoadScopesPluginStorage(t *testing.T) {
 	var prepared []*storageTestPlugin
-	definition := testDefinition(func(_ context.Context, _ plugin.Spec, services plugin.RuntimeServices) (plugin.Plugin, error) {
+	definition := testDefinition(func(_ context.Context, _ plugin.Spec, services plugin.RuntimeServices) (*plugin.Instance, error) {
 		p := &storageTestPlugin{storage: services.Storage}
 		prepared = append(prepared, p)
-		return p, nil
+		return &plugin.Instance{State: p}, nil
 	})
 	definitions := map[string]plugin.Definition{"fixture": definition, "other": definition}
 	services := plugin.RuntimeServices{BaseDir: t.TempDir()}

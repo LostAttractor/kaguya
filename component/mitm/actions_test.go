@@ -14,21 +14,13 @@ import (
 	"github.com/LostAttractor/kaguya/component/plugin"
 )
 
-type actionTestPlugin struct {
-	handle func(context.Context, plugin.ActionRequest) (plugin.ActionResult, error)
-}
-
-func (p *actionTestPlugin) HandleAction(ctx context.Context, req plugin.ActionRequest) (plugin.ActionResult, error) {
-	return p.handle(ctx, req)
-}
-
 func TestInvokeActionHostAdmissionAndErrors(t *testing.T) {
-	p := &actionTestPlugin{handle: func(_ context.Context, req plugin.ActionRequest) (plugin.ActionResult, error) {
+	p := &plugin.Instance{Actions: func(_ context.Context, req plugin.ActionRequest) (plugin.ActionResult, error) {
 		return plugin.ActionResult{Status: http.StatusAccepted, Body: map[string]string{"action": req.Name}}, nil
 	}}
 	h := testHost(t, Options{DisableHTTP: true},
 		Instance{ID: "worker", Plugin: p},
-		Instance{ID: "plain", Plugin: &testPlugin{}},
+		Instance{ID: "plain", Plugin: &plugin.Instance{}},
 	)
 	if _, err := h.InvokeAction(t.Context(), "worker", "scripts/run", nil); !errors.Is(err, ErrActionUnavailable) {
 		t.Fatalf("unstarted host accepted action: %v", err)
@@ -59,7 +51,7 @@ func TestInvokeActionCloseCancelsAndJoins(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		entered := make(chan struct{})
 		exited := make(chan struct{})
-		p := &actionTestPlugin{handle: func(ctx context.Context, _ plugin.ActionRequest) (plugin.ActionResult, error) {
+		p := &plugin.Instance{Actions: func(ctx context.Context, _ plugin.ActionRequest) (plugin.ActionResult, error) {
 			close(entered)
 			<-ctx.Done()
 			close(exited)

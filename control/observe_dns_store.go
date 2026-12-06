@@ -135,11 +135,26 @@ func canonicalIPString(s string) string {
 	return s
 }
 
+func cloneDNSPluginSteps(steps []api.DNSPluginStep) []api.DNSPluginStep {
+	if len(steps) == 0 {
+		return nil
+	}
+	out := make([]api.DNSPluginStep, len(steps))
+	for i, step := range steps {
+		step.Attributes = maps.Clone(step.Attributes)
+		step.Events = clonePluginTraceEvents(step.Events)
+		out[i] = step
+	}
+	return out
+}
+
 func cloneDNSQueryRecord(in api.DNSQueryRecord) api.DNSQueryRecord {
 	in.CNAMEs = slices.Clone(in.CNAMEs)
 	in.Answers = slices.Clone(in.Answers)
 	in.AnswerIPs = slices.Clone(in.AnswerIPs)
 	in.CorrelationTTLs = maps.Clone(in.CorrelationTTLs)
+	in.PluginSteps = cloneDNSPluginSteps(in.PluginSteps)
+	in.Plugins = slices.Clone(in.Plugins)
 	return in
 }
 
@@ -151,6 +166,8 @@ func (s *ObserveDNSStore) Record(in api.DNSQueryRecord, answerTTLs map[netip.Add
 func (s *ObserveDNSStore) record(in api.DNSQueryRecord, answerTTLs map[netip.Addr]uint32, retain bool) api.DNSQueryRecord {
 	rec := in
 	rec.CorrelationTTLs = nil
+	rec.PluginSteps = cloneDNSPluginSteps(in.PluginSteps)
+	rec.Plugins = slices.Clone(in.Plugins)
 	rec.AnswersTruncated = rec.AnswersTruncated || max(len(in.Answers), len(in.AnswerIPs), len(in.CNAMEs)) > maxDNSAnswers
 	rec.AnswerIPs = nil
 	rec.CNAMEs = slices.Clone(in.CNAMEs[:min(len(in.CNAMEs), maxDNSAnswers)])
@@ -564,6 +581,8 @@ type CompiledDNSFilter struct {
 	upstream     string
 	protocol     string
 	outbound     string
+	plugins      map[string]struct{}
+	mutatedOnly  bool
 	search       string
 	window       string
 	windowDur    time.Duration
@@ -579,15 +598,24 @@ func CompileDNSFilter(filter api.DNSFilter) (*CompiledDNSFilter, error) {
 
 func (c *filterCompiler) compileDNSFilter(filter api.DNSFilter) (*CompiledDNSFilter, error) {
 	cf := &CompiledDNSFilter{
-		mac:      normalizeMACFilter(filter.MAC),
-		rcode:    strings.ToUpper(strings.TrimSpace(filter.RCode)),
-		qtype:    strings.ToUpper(strings.TrimSpace(filter.QType)),
-		upstream: strings.ToLower(strings.TrimSpace(filter.Upstream)),
-		protocol: strings.ToLower(strings.TrimSpace(filter.Protocol)),
-		outbound: strings.ToLower(strings.TrimSpace(filter.Outbound)),
-		search:   strings.ToLower(strings.TrimSpace(filter.Search)),
-		since:    filter.Since,
-		until:    filter.Until,
+		mac:         normalizeMACFilter(filter.MAC),
+		rcode:       strings.ToUpper(strings.TrimSpace(filter.RCode)),
+		qtype:       strings.ToUpper(strings.TrimSpace(filter.QType)),
+		upstream:    strings.ToLower(strings.TrimSpace(filter.Upstream)),
+		protocol:    strings.ToLower(strings.TrimSpace(filter.Protocol)),
+		outbound:    strings.ToLower(strings.TrimSpace(filter.Outbound)),
+		mutatedOnly: filter.MutatedOnly,
+		search:      strings.ToLower(strings.TrimSpace(filter.Search)),
+		since:       filter.Since,
+		until:       filter.Until,
+	}
+	for _, raw := range filter.Plugins {
+		if p := strings.ToLower(strings.TrimSpace(raw)); p != "" {
+			if cf.plugins == nil {
+				cf.plugins = make(map[string]struct{}, len(filter.Plugins))
+			}
+			cf.plugins[p] = struct{}{}
+		}
 	}
 	if rawWin := strings.TrimSpace(filter.Window); rawWin != "" {
 		win, dur, _, all, err := api.NormalizeObserveWindow(rawWin)
@@ -618,8 +646,8 @@ func (c *filterCompiler) compileDNSFilter(filter api.DNSFilter) (*CompiledDNSFil
 	}
 	cf.empty = cf.qnameMatcher == nil && cf.qnameSubstr == "" && cf.ipPrefix == nil &&
 		cf.mac == "" && cf.rcode == "" && cf.qtype == "" && cf.upstream == "" &&
-		cf.protocol == "" && cf.outbound == "" && cf.search == "" &&
-		cf.since.IsZero() && cf.until.IsZero() && (cf.window == "" || cf.windowAll)
+		cf.protocol == "" && cf.outbound == "" && len(cf.plugins) == 0 && !cf.mutatedOnly &&
+		cf.search == "" && cf.since.IsZero() && cf.until.IsZero() && (cf.window == "" || cf.windowAll)
 	return cf, nil
 }
 
@@ -700,6 +728,33 @@ func (f *CompiledDNSFilter) MatchAt(rec *api.DNSQueryRecord, now time.Time) bool
 	if f.outbound != "" && !strings.EqualFold(rec.Outbound, f.outbound) {
 		return false
 	}
+	if f.mutatedOnly && !rec.PluginMutated {
+		return false
+	}
+	if len(f.plugins) > 0 {
+		matched := false
+		for _, id := range rec.Plugins {
+			if _, ok := f.plugins[strings.ToLower(id)]; ok {
+				matched = true
+				break
+			}
+		}
+		if !matched {
+			for _, step := range rec.PluginSteps {
+				if _, ok := f.plugins[strings.ToLower(step.InstanceID)]; ok {
+					matched = true
+					break
+				}
+				if _, ok := f.plugins[strings.ToLower(step.Type)]; ok {
+					matched = true
+					break
+				}
+			}
+		}
+		if !matched {
+			return false
+		}
+	}
 	if !f.since.IsZero() {
 		if !rec.Timestamp.IsZero() && rec.Timestamp.Before(f.since) {
 			return false
@@ -745,6 +800,18 @@ func matchDNSSearch(rec *api.DNSQueryRecord, q string) bool {
 	for _, ans := range rec.Answers {
 		if strings.Contains(strings.ToLower(ans.Value), q) {
 			return true
+		}
+	}
+	for _, id := range rec.Plugins {
+		if strings.Contains(strings.ToLower(id), q) {
+			return true
+		}
+	}
+	for _, step := range rec.PluginSteps {
+		for _, field := range []string{step.InstanceID, step.Type, step.Rule, step.Reason, step.Outcome, step.Error} {
+			if field != "" && strings.Contains(strings.ToLower(field), q) {
+				return true
+			}
 		}
 	}
 	return false

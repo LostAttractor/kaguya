@@ -64,15 +64,15 @@ func TestReplacementPreparationAppliesLogLevel(t *testing.T) {
 	stop := errors.New("stop before kernel checks")
 	definitions := map[string]plugin.Definition{"fixture": {
 		Configure: func(plugin.Spec) (plugin.Configured, error) {
-			return plugin.Configured{
+			return plugin.Static(plugin.StaticOptions{
 				Preflight: func(context.Context) error {
 					log.Debug("fixture debug message")
 					return stop
 				},
-				Build: func(context.Context, plugin.RuntimeServices) (plugin.Plugin, error) {
+				Build: func(context.Context, plugin.RuntimeServices) (*plugin.Instance, error) {
 					return nil, errors.New("unexpected plugin construction")
 				},
-			}, nil
+			}), nil
 		},
 	}}
 	if _, err := prepareReplacementInputs(t.Context(), path, preflightRequest{}, definitions); !errors.Is(err, stop) {
@@ -117,7 +117,7 @@ routing { fallback: direct }`, server.URL, server.URL)
 	}
 	definitions := map[string]plugin.Definition{"fixture": {
 		Configure: func(plugin.Spec) (plugin.Configured, error) {
-			return plugin.Configured{
+			return plugin.WithResources(plugin.ResourceOptions{
 				Prepare: func(ctx context.Context, services plugin.ResourceServices) (plugin.Prepared, error) {
 					source, err := resource.Parse(server.URL+"/module", "")
 					if err != nil {
@@ -132,13 +132,13 @@ routing { fallback: direct }`, server.URL, server.URL)
 						err = errors.New("unexpected module")
 					}
 					return plugin.Prepared{
-						Build: func(context.Context, plugin.RuntimeServices) (plugin.Plugin, error) {
+						Build: func(context.Context, plugin.RuntimeServices) (*plugin.Instance, error) {
 							t.Fatal("input preparation constructed a live plugin")
 							return nil, nil
 						},
 					}, err
 				},
-			}, nil
+			}), nil
 		},
 	}}
 	prepare := func(ctx context.Context) *controlInputs {

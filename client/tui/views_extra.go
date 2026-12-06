@@ -564,15 +564,55 @@ func (a *App) renderControlClientsPlugins(s *Screen, x, y, w, h int) {
 			fmtBytes(uint64(max(0, bm.Used))), fmtBytes(uint64(max(0, bm.Limit))), fmtBytes(uint64(max(0, bm.Peak))), bm.Denied), DefaultStyle().WithFG(ColorGray))
 		for _, p := range a.status.Plugins {
 			st := DefaultStyle()
-			if p.Enabled && p.State == "running" {
-				st = st.WithFG(ColorGreen)
-			} else if !p.Enabled {
+			switch {
+			case !p.Enabled:
 				st = st.WithFG(ColorGray)
-			} else {
+			case p.Health == "failed" || p.WorkerState == "failed":
+				st = st.WithFG(ColorHiRed)
+			case p.Health == "degraded":
+				st = st.WithFG(ColorYellow)
+			case p.State == "active" || p.State == "running":
+				st = st.WithFG(ColorGreen)
+			default:
 				st = st.WithFG(ColorYellow)
 			}
-			put(fmt.Sprintf("  %-18s type=%-10s state=%-10s http=%v scopes=%d/%d rules=%d %s",
-				p.ID, p.Type, p.State, p.HTTPActive, p.Scopes, p.DeclaredScopes, p.DestinationRules, p.HTTPReason), st)
+			var parts []string
+			if p.Health != "" {
+				h := "health=" + p.Health
+				if p.HealthReason != "" {
+					h += "(" + p.HealthReason + ")"
+				}
+				parts = append(parts, h)
+			}
+			if p.WorkerState != "" && p.WorkerState != "none" {
+				w := "worker=" + p.WorkerState
+				if p.WorkerError != "" {
+					w += "(" + p.WorkerError + ")"
+				}
+				parts = append(parts, w)
+			}
+			if len(p.Capabilities) > 0 {
+				parts = append(parts, "caps="+strings.Join(p.Capabilities, ","))
+			}
+			if p.HTTPActive || p.HTTPScopes > 0 {
+				if p.HTTPActive {
+					parts = append(parts, fmt.Sprintf("http=%d", p.HTTPScopes))
+				} else if p.HTTPReason != "" && p.HTTPReason != "no_scopes" {
+					parts = append(parts, fmt.Sprintf("http=%d(%s)", p.HTTPScopes, p.HTTPReason))
+				} else {
+					parts = append(parts, fmt.Sprintf("http=%d", p.HTTPScopes))
+				}
+			}
+			if p.DNSScopes > 0 {
+				parts = append(parts, fmt.Sprintf("dns=%d", p.DNSScopes))
+			}
+			if p.Routes > 0 {
+				parts = append(parts, fmt.Sprintf("routes=%d", p.Routes))
+			}
+			if p.DestinationRules > 0 {
+				parts = append(parts, fmt.Sprintf("dnat=%d", p.DestinationRules))
+			}
+			put(fmt.Sprintf("  %-18s type=%-10s state=%-10s %s", p.ID, p.Type, p.State, strings.Join(parts, " ")), st)
 		}
 	}
 }

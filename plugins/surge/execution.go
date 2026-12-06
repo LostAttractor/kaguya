@@ -92,7 +92,7 @@ type httpExecutionSlot struct {
 	release func()
 }
 
-func (e *Engine) beginHTTPProcessing(req *plugin.Request, kind string) (*regexBudget, func(*error), error) {
+func (e *Engine) beginHTTPProcessing(req *plugin.HTTPRequest, kind string) (*regexBudget, func(*error), error) {
 	r := req.Head
 	ctx, budget := withRegexBudgetHandle(r.Context())
 	release, err := e.acquire(ctx, kind)

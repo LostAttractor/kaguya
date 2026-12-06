@@ -89,16 +89,14 @@ func TestUpstreamFailureDiagnostics(t *testing.T) {
 }
 
 func TestLocalPluginErrorIsNotAnUpstreamFailure(t *testing.T) {
-	p := &testPlugin{plan: plugin.Plan{HTTP: []plugin.HTTPScope{{Scope: testScope("example.com")}}}, wrap: func(_ plugin.Flow, _ plugin.Handler) plugin.Handler {
-		return func(*plugin.Exchange) (*plugin.Response, error) {
-			return nil, &plugin.HTTPError{Status: 413, Err: errors.New("plugin rejected body")}
-		}
+	p := &testPlugin{plan: plugin.Plan{HTTP: []plugin.HTTPScope{{Scope: testScope("example.com")}}}, http: func(context.Context, *plugin.HTTPExchange, plugin.HTTPHandler) (*plugin.HTTPResponse, error) {
+		return nil, &plugin.HTTPError{Status: 413, Err: errors.New("plugin rejected body")}
 	}}
 	logger := log.New()
 	logger.SetOutput(io.Discard)
 	logger.SetLevel(log.DebugLevel)
 	hook := logtest.NewLocal(logger)
-	h := testHost(t, Options{Authority: &localca.Authority{}, Logger: log.NewEntry(logger)}, Instance{Plugin: p})
+	h := testHost(t, Options{Authority: &localca.Authority{}, Logger: log.NewEntry(logger)}, Instance{Plugin: p.instance()})
 	handler := h.handlerForFlow("http", plugin.Flow{Host: "example.com", Port: 80}, roundTripFunc(func(*http.Request) (*http.Response, error) {
 		t.Fatal("reached upstream after plugin error")
 		return nil, nil

@@ -15,13 +15,12 @@ import (
 
 	"github.com/LostAttractor/kaguya/common/macaddr"
 	"github.com/LostAttractor/kaguya/common/resource"
-	"github.com/LostAttractor/kaguya/component/plugin"
 	surgeapi "github.com/LostAttractor/kaguya/plugins/surge/api"
 	"github.com/robfig/cron/v3"
 	log "github.com/sirupsen/logrus"
 )
 
-var _ plugin.Worker = (*Engine)(nil)
+// Run executes scheduled and manually triggered Surge background tasks.
 
 func parseCronSchedule(expression string) (cron.Schedule, error) {
 	fields := strings.Fields(expression)

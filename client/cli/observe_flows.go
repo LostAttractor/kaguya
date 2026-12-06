@@ -607,7 +607,11 @@ func printObserveStreamEvent(w io.Writer, ev api.ObserveStreamEvent, wide bool, 
 		}
 		ex := *ev.L7
 		statusText := formatL7Status(ex.Status, ex.Outcome, theme)
-		_, err := fmt.Fprintf(w, "%s L7     %-6s %-6s %-7s %-36s %s (%.1fms)\n",
+		pluginSuffix := ""
+		if tag := formatCompactPlugins(ex.Plugins, ex.PluginMutated, ex.LocalResponse); tag != "-" {
+			pluginSuffix = " [" + tag + "]"
+		}
+		_, err := fmt.Fprintf(w, "%s L7     %-6s %-6s %-7s %-36s %s (%.1fms)%s\n",
 			ev.Timestamp.Format("15:04:05"),
 			terminaltext.Compact(ex.Method),
 			statusText,
@@ -615,6 +619,7 @@ func printObserveStreamEvent(w io.Writer, ev api.ObserveStreamEvent, wide bool, 
 			terminaltext.Compact(ex.Host+ex.Path),
 			formatBytes(uint64(max(0, ex.ResponseBytes))),
 			ex.DurationMS,
+			pluginSuffix,
 		)
 		return err
 	case "dns":
@@ -629,7 +634,11 @@ func printObserveStreamEvent(w io.Writer, ev api.ObserveStreamEvent, wide bool, 
 		if ans == "" {
 			ans = cmp.Or(q.Error, "-")
 		}
-		_, err := fmt.Fprintf(w, "%s DNS    %-18s %-28s %-6s %-8s %-22s %s (%.1fms)\n",
+		pluginSuffix := ""
+		if tag := formatCompactPlugins(q.Plugins, q.PluginMutated, false); tag != "-" {
+			pluginSuffix = " [" + tag + "]"
+		}
+		_, err := fmt.Fprintf(w, "%s DNS    %-18s %-28s %-6s %-8s %-22s %s (%.1fms)%s\n",
 			ev.Timestamp.Format("15:04:05"),
 			cmp.Or(terminaltext.Compact(q.Hostname), terminaltext.Compact(q.ClientIP), "-"),
 			terminaltext.Compact(q.QName),
@@ -638,6 +647,7 @@ func printObserveStreamEvent(w io.Writer, ev api.ObserveStreamEvent, wide bool, 
 			terminaltext.Compact(ans),
 			terminaltext.Compact(cmp.Or(q.Upstream, q.Protocol)),
 			q.DurationMS,
+			pluginSuffix,
 		)
 		return err
 	case "reload":
@@ -817,7 +827,7 @@ func printFlowDetail(w io.Writer, resp *api.FlowDetailResponse, theme clitable.T
 		for _, q := range resp.DNSQueries {
 			rows = append(rows, dnsTableRow(q))
 		}
-		fmt.Fprintln(&out, theme.Table(table.Row{"TIME", "CLIENT", "QNAME", "TYPE", "RCODE", "ANSWERS", "UPSTREAM", "DUR"}, rows))
+		fmt.Fprintln(&out, theme.Table(table.Row{"TIME", "CLIENT", "QNAME", "TYPE", "RCODE", "ANSWERS", "UPSTREAM", "PLUGINS", "DUR"}, rows))
 	}
 
 	if len(resp.DomainEvidence) > 0 {
@@ -891,12 +901,25 @@ func printFlowExplain(w io.Writer, resp *api.FlowExplainResponse, theme clitable
 		fmt.Fprintf(&out, "\n%s\n", theme.Section("L7 Plugin Steps"))
 		rows := make([]table.Row, 0, len(resp.L7PluginSteps))
 		for _, step := range resp.L7PluginSteps {
+			var detailParts []string
+			if step.Rule != "" {
+				detailParts = append(detailParts, "rule="+step.Rule)
+			}
+			if step.Reason != "" {
+				detailParts = append(detailParts, step.Reason)
+			}
+			if step.RewrittenURL != "" {
+				detailParts = append(detailParts, step.RewrittenURL)
+			}
+			if step.Error != "" {
+				detailParts = append(detailParts, "err="+step.Error)
+			}
 			rows = append(rows, table.Row{
 				terminaltext.Compact(step.InstanceID),
 				terminaltext.Compact(step.Type),
 				terminaltext.Compact(step.Action),
 				fmt.Sprintf("%.1fms", step.DurationMS),
-				terminaltext.Compact(cmp.Or(step.RewrittenURL, step.Error, "-")),
+				terminaltext.Compact(cmp.Or(strings.Join(detailParts, " · "), "-")),
 			})
 		}
 		fmt.Fprintln(&out, theme.Table(table.Row{"INSTANCE", "TYPE", "ACTION", "DUR", "DETAIL"}, rows))

@@ -3,14 +3,17 @@
 
 package control
 
-import "github.com/LostAttractor/kaguya/component/mitm/verify"
+import (
+	"github.com/LostAttractor/kaguya/component/mitm/verify"
+	"github.com/LostAttractor/kaguya/component/plugin"
+)
 
 // MITMTests belongs to the current immutable host generation. API owners
 // drain requests before replacing that host.
 func (c *planeHTTP) MITMTests() *mitmverify.Service {
 	if host := c.MITMHost(); host != nil {
 		for _, instance := range host.Instances() {
-			if tests, ok := instance.Plugin.(*mitmverify.Service); ok {
+			if tests, ok := plugin.InstanceState[*mitmverify.Service](instance.Plugin); ok {
 				return tests
 			}
 		}

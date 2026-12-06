@@ -24,8 +24,10 @@ type sharedStatePlugin struct {
 	release func() error
 }
 
-func (*sharedStatePlugin) Plan() plugin.Plan { return plugin.Plan{} }
-func (p *sharedStatePlugin) Close() error    { return p.release() }
+func (p *sharedStatePlugin) Close() error { return p.release() }
+func (p *sharedStatePlugin) instance() *plugin.Instance {
+	return &plugin.Instance{Close: p.Close, State: p}
+}
 
 func TestLoadMITMSharesRuntimeStatesAcrossGenerations(t *testing.T) {
 	t.Setenv("KAGUYA_LOCATION_CACHE", t.TempDir())
@@ -33,10 +35,10 @@ func TestLoadMITMSharesRuntimeStatesAcrossGenerations(t *testing.T) {
 	t.Cleanup(func() { _ = runtime.Close() })
 	conf := mitmConfigForTest(t, `mitm { enabled: false } plugins { fixture { type: fixture } }`)
 	definition := plugin.Definition{Configure: func(plugin.Spec) (plugin.Configured, error) {
-		return plugin.Configured{
+		return plugin.WithResources(plugin.ResourceOptions{
 			Prepare: func(context.Context, plugin.ResourceServices) (plugin.Prepared, error) {
 				return plugin.Prepared{
-					Build: func(ctx context.Context, services plugin.RuntimeServices) (plugin.Plugin, error) {
+					Build: func(ctx context.Context, services plugin.RuntimeServices) (*plugin.Instance, error) {
 						if services.SharedStates == nil {
 							t.Fatal("daemon did not supply runtime shared states")
 						}
@@ -44,11 +46,11 @@ func TestLoadMITMSharesRuntimeStatesAcrossGenerations(t *testing.T) {
 						if err != nil {
 							return nil, err
 						}
-						return &sharedStatePlugin{state, release}, nil
+						return (&sharedStatePlugin{state, release}).instance(), nil
 					},
 				}, nil
 			},
-		}, nil
+		}), nil
 	}}
 	configured, err := configurePlugins(conf, map[string]plugin.Definition{"fixture": definition})
 	if err != nil {
@@ -72,8 +74,10 @@ func TestLoadMITMSharesRuntimeStatesAcrossGenerations(t *testing.T) {
 	if oldInstance == nextInstance {
 		t.Fatal("fixture did not construct distinct plugin generations")
 	}
-	state := oldInstance.Plugin.(*sharedStatePlugin).state.(*sharedStateFixture)
-	if nextInstance.Plugin.(*sharedStatePlugin).state != state {
+	oldState, _ := plugin.InstanceState[*sharedStatePlugin](oldInstance.Plugin)
+	nextState, _ := plugin.InstanceState[*sharedStatePlugin](nextInstance.Plugin)
+	state := oldState.state.(*sharedStateFixture)
+	if nextState.state != state {
 		t.Fatal("daemon constructed independent state pools across generations")
 	}
 	if err := old.Close(); err != nil || state.closes.Load() != 0 {

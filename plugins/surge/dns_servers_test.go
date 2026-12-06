@@ -49,7 +49,7 @@ func TestHostServerRaceIsIndependentOfResolverPlugin(t *testing.T) {
 					if err != nil {
 						t.Fatal(err)
 					}
-					prepared, err := configured.Prepare(t.Context(), plugin.ResourceServices{})
+					prepared, err := configured.PrepareFunc()(t.Context(), plugin.ResourceServices{})
 					if err != nil {
 						t.Fatal(err)
 					}
@@ -57,10 +57,9 @@ func TestHostServerRaceIsIndependentOfResolverPlugin(t *testing.T) {
 					if err != nil {
 						t.Fatal(err)
 					}
-					router := instance.(*dnsrouter.Router)
-					t.Cleanup(func() { _ = router.Close() })
+					t.Cleanup(func() { _ = instance.Close() })
 					request = plugin.NewDNSExchange(request.DNSRequest, plugin.DNSExchangeOptions{
-						Resolve: router.ResolveDNS,
+						Resolve: instance.DNSResolver,
 						DialContext: func(ctx context.Context, _, target, _ string) (net.Conn, error) {
 							client, server := net.Pipe()
 							go func() {

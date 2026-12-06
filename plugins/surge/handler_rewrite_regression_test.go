@@ -26,7 +26,7 @@ func TestScriptURLRewriteAuthority(t *testing.T) {
 			engine := testProxyEngine(t, "[Script]\nrewrite = type=http-request,pattern=.,script-path=a.js", "$done("+test.result+");")
 			req, forward := newTestHostRequest(httptest.NewRequest(http.MethodGet, "https://example.com/original", nil), engine.options.BodyMemory)
 			defer req.Body().Close()
-			if response, err := engine.processRequest(&plugin.Exchange{Request: req}); err != nil || response != nil {
+			if response, err := engine.processRequest(&plugin.HTTPExchange{Request: req}); err != nil || response != nil {
 				t.Fatalf("response=%v err=%v", response, err)
 			}
 			forwarded := forward(t)
@@ -52,7 +52,7 @@ func TestScriptDecodeFailureReplaysOriginal(t *testing.T) {
 					r.Header = headers.Clone()
 					req, forward := newTestHostRequest(r, engine.options.BodyMemory)
 					defer req.Body().Close()
-					if response, err := engine.processRequest(&plugin.Exchange{Request: req}); err != nil || response != nil {
+					if response, err := engine.processRequest(&plugin.HTTPExchange{Request: req}); err != nil || response != nil {
 						t.Fatalf("response=%v err=%v", response, err)
 					}
 					r = forward(t)
@@ -60,7 +60,7 @@ func TestScriptDecodeFailureReplaysOriginal(t *testing.T) {
 				} else {
 					r := &http.Response{Request: httptest.NewRequest(http.MethodGet, "https://example.com/", nil), StatusCode: http.StatusOK,
 						Header: headers.Clone(), Body: io.NopCloser(bytes.NewReader(raw)), ContentLength: int64(len(raw))}
-					response := plugin.NewResponse(r, engine.options.BodyMemory)
+					response := plugin.NewHTTPResponse(r, engine.options.BodyMemory)
 					defer response.Close()
 					if err := testProcessResponse(engine, response, http.DefaultClient); err != nil {
 						t.Fatal(err)

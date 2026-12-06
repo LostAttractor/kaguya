@@ -42,17 +42,17 @@ var mitmTestClients = []string{"-02:00:00:00:00:02", "02:00:00:00:00:01", "10.0.
 func mitmClientTestHost(t *testing.T, authority *localca.Authority, upstreamTLS *tls.Config, observe func()) *mitm.Host {
 	t.Helper()
 	extension := mitmRoutingPlugin("example.com")
-	extension.handle = func(e *plugin.Exchange, next plugin.Handler) (*plugin.Response, error) {
+	extension.handle = func(ctx context.Context, e *plugin.HTTPExchange, next plugin.HTTPHandler) (*plugin.HTTPResponse, error) {
 		if observe != nil {
 			observe()
 		}
-		response, err := next(e)
+		response, err := next(ctx, e)
 		if err == nil {
 			response.Head.Header.Set("X-Kaguya-Mitm", "selected")
 		}
 		return response, err
 	}
-	host, err := mitm.New(mitm.Options{Authority: authority, UpstreamTLSConfig: upstreamTLS}, mitm.Instance{ID: "test", Type: "test", Plugin: extension, Plan: extension.Plan()})
+	host, err := mitm.New(mitm.Options{Authority: authority, UpstreamTLSConfig: upstreamTLS}, mitm.Instance{ID: "test", Type: "test", Plugin: extension.instance(), Plan: extension.Plan()})
 	if err != nil {
 		t.Fatal(err)
 	}

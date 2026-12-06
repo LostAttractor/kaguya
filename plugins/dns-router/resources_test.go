@@ -81,10 +81,10 @@ func TestReloadRefreshesGeodata(t *testing.T) {
 	rejects := func(instance pluginhost.PreparedInstance, domain string) bool {
 		called := false
 		query := plugin.NewDNSExchange(plugin.DNSRequest{DNSPacket: plugin.DNSMessage(new(dns.Msg).SetQuestion(domain, dns.TypeA)), Source: netip.MustParseAddrPort("192.0.2.2:10000"), OriginalDestination: netip.MustParseAddrPort("192.0.2.53:53"), Destination: netip.MustParseAddrPort("192.0.2.53:53"), Network: "udp"}, plugin.DNSExchangeOptions{})
-		_, err := instance.Plugin.(plugin.DNSPlugin).WrapDNS(func(_ context.Context, request *plugin.DNSExchange) (*plugin.DNSResponse, error) {
+		_, err := instance.Plugin.DNS(t.Context(), query, func(_ context.Context, request *plugin.DNSExchange) (*plugin.DNSResponse, error) {
 			called = true
 			return &plugin.DNSResponse{DNSPacket: plugin.DNSMessage(new(dns.Msg).SetReply(request.MessageCopy()))}, nil
-		})(t.Context(), query)
+		})
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -63,7 +63,7 @@ func TestProtocolUpgradeFinishesMatchedScriptOnce(t *testing.T) {
 	e := testProxyEngine(t, "[Script]\nresponse = type=http-response,pattern=.,script-path=response.js", `throw Error("must not execute")`)
 	registry := surgeRegistry(t, e)
 	response := &http.Response{StatusCode: http.StatusSwitchingProtocols, Header: make(http.Header), Body: http.NoBody, Request: httptest.NewRequest("GET", "http://example.test/", nil)}
-	controlledResponse := plugin.NewResponse(response, e.options.BodyMemory)
+	controlledResponse := plugin.NewHTTPResponse(response, e.options.BodyMemory)
 	t.Cleanup(func() { _ = controlledResponse.Close() })
 	if err := testProcessResponse(e, controlledResponse, http.DefaultClient); err != nil {
 		t.Fatal(err)
@@ -98,12 +98,12 @@ func TestScriptMetricsWithoutTraceAndSharedByConnections(t *testing.T) {
 			registry := surgeRegistry(t, e)
 			for _, host := range []string{"a.test", "b.test"} {
 				forwarded := false
-				handler := e.Wrap(plugin.Flow{Host: host, Port: 80}, func(ex *plugin.Exchange) (*plugin.Response, error) {
+				mw := e.BindHTTP(plugin.Flow{Host: host, Port: 80})
+				request := httptest.NewRequest("GET", "http://"+host+"/", nil)
+				response, err := mw(t.Context(), &plugin.HTTPExchange{Request: plugin.NewHTTPRequest(request, e.options.BodyMemory)}, func(_ context.Context, ex *plugin.HTTPExchange) (*plugin.HTTPResponse, error) {
 					forwarded = true
 					return ex.NewResponse(&http.Response{StatusCode: 200, Header: make(http.Header), Body: http.NoBody, Request: ex.Request.Head}), nil
 				})
-				request := httptest.NewRequest("GET", "http://"+host+"/", nil)
-				response, err := handler(&plugin.Exchange{Request: plugin.NewRequest(request, e.options.BodyMemory)})
 				if response != nil {
 					_ = response.Close()
 				}
@@ -139,7 +139,7 @@ func TestScriptMetricsDistinguishSkippedFromExecuted(t *testing.T) {
 				defer func() { _ = request.Body.Close() }()
 				controlledRequest, forward := newTestHostRequest(request, e.options.BodyMemory)
 				t.Cleanup(func() { _ = controlledRequest.Body().Close() })
-				if _, err := e.processRequest(&plugin.Exchange{Request: controlledRequest}); err != nil {
+				if _, err := e.processRequest(&plugin.HTTPExchange{Request: controlledRequest}); err != nil {
 					t.Fatal(err)
 				}
 				request = forward(t)
@@ -150,7 +150,7 @@ func TestScriptMetricsDistinguishSkippedFromExecuted(t *testing.T) {
 			} else {
 				response := bodyRewriteResponse([]byte(strings.Repeat("x", 32)), "")
 				defer func() { _ = response.Body.Close() }()
-				controlledResponse := plugin.NewResponse(response, e.options.BodyMemory)
+				controlledResponse := plugin.NewHTTPResponse(response, e.options.BodyMemory)
 				t.Cleanup(func() { _ = controlledResponse.Close() })
 				if err := testProcessResponse(e, controlledResponse, nil); err != nil {
 					t.Fatal(err)
@@ -203,7 +203,7 @@ func TestBodyRewriteDecodeFailureMetrics(t *testing.T) {
 			defer func() { _ = response.Body.Close() }()
 			// Complete the compressed snapshot first, so limits are encountered
 			// during decoding rather than while buffering the original response.
-			controlledResponse := plugin.NewResponse(response, budget)
+			controlledResponse := plugin.NewHTTPResponse(response, budget)
 			t.Cleanup(func() { _ = controlledResponse.Close() })
 			snapshot, err := controlledResponse.Body().Snapshot(t.Context(), test.bodyLimit)
 			if err != nil {
@@ -251,10 +251,10 @@ func TestDNSScriptMetricsExcludeDownstreamFailures(t *testing.T) {
 			e.options.Logger = nil
 			registry := surgeRegistry(t, e)
 			called := false
-			_, err := e.WrapDNS(func(context.Context, *plugin.DNSExchange) (*plugin.DNSResponse, error) {
+			_, err := e.HandleDNS(t.Context(), hostDNSRequest(t, "script.test.", dns.TypeA), func(context.Context, *plugin.DNSExchange) (*plugin.DNSResponse, error) {
 				called = true
 				return nil, errors.New("downstream failure")
-			})(t.Context(), hostDNSRequest(t, "script.test.", dns.TypeA))
+			})
 			if called != test.downstream || (err != nil) != test.fails {
 				t.Fatalf("downstream=%t error=%v", called, err)
 			}
@@ -276,12 +276,13 @@ func TestSurgeRuleMetricsConcurrentScopes(t *testing.T) {
 	var wg sync.WaitGroup
 	for _, host := range []string{"a.test", "b.test"} {
 		wg.Go(func() {
-			handler := e.Wrap(plugin.Flow{Host: host, Port: 80}, func(ex *plugin.Exchange) (*plugin.Response, error) {
+			mw := e.BindHTTP(plugin.Flow{Host: host, Port: 80})
+			next := func(_ context.Context, ex *plugin.HTTPExchange) (*plugin.HTTPResponse, error) {
 				return ex.NewResponse(&http.Response{StatusCode: 200, Header: make(http.Header), Body: http.NoBody, Request: ex.Request.Head}), nil
-			})
+			}
 			for range 50 {
 				request := httptest.NewRequest("GET", "http://"+host+"/", nil)
-				response, err := handler(&plugin.Exchange{Request: plugin.NewRequest(request, e.options.BodyMemory)})
+				response, err := mw(t.Context(), &plugin.HTTPExchange{Request: plugin.NewHTTPRequest(request, e.options.BodyMemory)}, next)
 				if err != nil {
 					t.Error(err)
 					return

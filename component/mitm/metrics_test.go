@@ -20,7 +20,9 @@ type metricsTestPlugin struct {
 	closed  atomic.Bool
 }
 
-func (*metricsTestPlugin) Plan() plugin.Plan { return plugin.Plan{} }
+func (p *metricsTestPlugin) instance() *plugin.Instance {
+	return &plugin.Instance{Close: p.Close, State: p}
+}
 func (p *metricsTestPlugin) Close() error    { p.closed.Store(true); return nil }
 
 func assertPluginCounters(t *testing.T, metrics *Metrics, want map[string]float64) {
@@ -58,7 +60,7 @@ func assertPluginCounters(t *testing.T, metrics *Metrics, want map[string]float6
 func TestPluginMetricsPreparationReloadAndRemoval(t *testing.T) {
 	var metrics Metrics
 	var prepared []*metricsTestPlugin
-	definitions := map[string]plugin.Definition{"fixture": testDefinition(func(_ context.Context, spec plugin.Spec, services plugin.RuntimeServices) (plugin.Plugin, error) {
+	definitions := map[string]plugin.Definition{"fixture": testDefinition(func(_ context.Context, spec plugin.Spec, services plugin.RuntimeServices) (*plugin.Instance, error) {
 		counter := prometheus.NewCounter(prometheus.CounterOpts{Name: "fixture_events_total", Help: "Fixture events."})
 		if err := services.Metrics.Register(counter); err != nil {
 			return nil, err
@@ -68,7 +70,7 @@ func TestPluginMetricsPreparationReloadAndRemoval(t *testing.T) {
 		}
 		p := &metricsTestPlugin{counter: counter}
 		prepared = append(prepared, p)
-		return p, nil
+		return p.instance(), nil
 	})}
 	load := func(ids ...string) (*Host, error) {
 		var specs []plugin.Spec
@@ -136,13 +138,13 @@ func TestPluginMetricsPreparationReloadAndRemoval(t *testing.T) {
 
 func TestPluginMetricDefinitionConflictRollsBack(t *testing.T) {
 	var first *metricsTestPlugin
-	definitions := map[string]plugin.Definition{"fixture": testDefinition(func(_ context.Context, spec plugin.Spec, services plugin.RuntimeServices) (plugin.Plugin, error) {
+	definitions := map[string]plugin.Definition{"fixture": testDefinition(func(_ context.Context, spec plugin.Spec, services plugin.RuntimeServices) (*plugin.Instance, error) {
 		p := &metricsTestPlugin{counter: prometheus.NewCounter(prometheus.CounterOpts{Name: "fixture_events_total", Help: spec.ID})}
 		if err := services.Metrics.Register(p.counter); err != nil {
 			return nil, err
 		}
 		first = p
-		return p, nil
+		return p.instance(), nil
 	})}
 	host, err := loadTestPlugins(t.Context(), definitions, []plugin.Spec{{ID: "one", Type: "fixture"}, {ID: "different-help", Type: "fixture"}}, Options{}, plugin.ResourceServices{}, plugin.RuntimeServices{})
 	if err == nil || host != nil || first == nil || !first.closed.Load() {
@@ -166,8 +168,8 @@ func (p *blockingMetricsPlugin) Collect(ch chan<- prometheus.Metric) {
 func TestPluginCloseJoinsInflightScrape(t *testing.T) {
 	var metrics Metrics
 	p := &blockingMetricsPlugin{started: make(chan struct{}), release: make(chan struct{}), desc: prometheus.NewDesc("fixture_blocking", "Blocking collector.", nil, nil)}
-	host, err := loadTestPlugins(t.Context(), map[string]plugin.Definition{"fixture": testDefinition(func(_ context.Context, _ plugin.Spec, services plugin.RuntimeServices) (plugin.Plugin, error) {
-		return p, services.Metrics.Register(p)
+	host, err := loadTestPlugins(t.Context(), map[string]plugin.Definition{"fixture": testDefinition(func(_ context.Context, _ plugin.Spec, services plugin.RuntimeServices) (*plugin.Instance, error) {
+		return p.instance(), services.Metrics.Register(p)
 	})}, []plugin.Spec{{ID: "one", Type: "fixture"}}, Options{Metrics: &metrics}, plugin.ResourceServices{}, plugin.RuntimeServices{})
 	if err != nil {
 		t.Fatal(err)

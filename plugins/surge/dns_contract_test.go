@@ -25,10 +25,13 @@ func TestDNSScriptCacheIsolatedByDevice(t *testing.T) {
 		engine := moduleScopeEngine(t, module)
 		engine.options.Devices = newTestDevices(testDeviceMAC)
 		engine.options.IsolateLAN = true
-		handler := engine.WrapDNS(func(context.Context, *plugin.DNSExchange) (*plugin.DNSResponse, error) {
+		next := func(context.Context, *plugin.DNSExchange) (*plugin.DNSResponse, error) {
 			t.Error("unexpected downstream query")
 			return nil, errors.New("downstream")
-		})
+		}
+		handler := func(ctx context.Context, exchange *plugin.DNSExchange) (*plugin.DNSResponse, error) {
+			return engine.HandleDNS(ctx, exchange, next)
+		}
 		query := hostDNSRequest(t, "script.test.", dns.TypeA)
 		query.Chain = 1
 		query.SourceOrigin, query.SourceMAC = plugin.SourceLAN, testDeviceMAC

@@ -125,22 +125,20 @@ func TestHTTP3RequestRetry(t *testing.T) {
 			t.Run(name, func(t *testing.T) {
 				authority, roots := http3TestAuthority(t)
 				peer, attempts := retryTestHTTP3Peer(t, authority.TLSConfig("example.com"), code, "grpc-request")
-				p := &testPlugin{plan: plugin.Plan{HTTP: []plugin.HTTPScope{{Scope: testScope("example.com")}}}, wrap: func(_ plugin.Flow, next plugin.Handler) plugin.Handler {
-					return func(e *plugin.Exchange) (*plugin.Response, error) {
-						if mode != "passthrough" {
-							view, err := e.Request.Body().Snapshot(e.Request.Head.Context(), 64)
-							if err != nil {
-								return nil, err
-							}
-							if mode == "rewrite" {
-								e.Request.Body().Replace(view)
-							}
-							view.Close()
+				p := &testPlugin{plan: plugin.Plan{HTTP: []plugin.HTTPScope{{Scope: testScope("example.com")}}}, http: func(ctx context.Context, e *plugin.HTTPExchange, next plugin.HTTPHandler) (*plugin.HTTPResponse, error) {
+					if mode != "passthrough" {
+						view, err := e.Request.Body().Snapshot(e.Request.Head.Context(), 64)
+						if err != nil {
+							return nil, err
 						}
-						return next(e)
+						if mode == "rewrite" {
+							e.Request.Body().Replace(view)
+						}
+						view.Close()
 					}
+					return next(ctx, e)
 				}}
-				host := testHost(t, Options{Authority: authority, UpstreamTLSConfig: &tls.Config{RootCAs: roots}}, Instance{Plugin: p})
+				host := testHost(t, Options{Authority: authority, UpstreamTLSConfig: &tls.Config{RootCAs: roots}}, Instance{Plugin: p.instance()})
 				client, _, _ := http3TestClient(t, host, roots, "example.com", peer)
 				resp, err := client.Post("https://example.com/rpc", "application/grpc", strings.NewReader("grpc-request"))
 				if err != nil {

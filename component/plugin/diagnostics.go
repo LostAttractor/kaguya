@@ -4,30 +4,11 @@
 package plugin
 
 import (
-	"context"
 	"sync"
 
 	"github.com/LostAttractor/kaguya/api"
 	dns "github.com/miekg/dns"
 )
-
-// HTTPExplainer is an optional pure capability explaining HTTP middleware
-// behavior without performing network I/O, invoking scripts, or mutating state.
-type HTTPExplainer interface {
-	ExplainHTTP(ctx context.Context, req HTTPExplainRequest) HTTPExplanation
-}
-
-// DNSExplainer is an optional pure capability explaining DNS middleware
-// behavior without performing network I/O, invoking scripts, or mutating state.
-type DNSExplainer interface {
-	ExplainDNS(ctx context.Context, req DNSExplainRequest) DNSExplanation
-}
-
-// DNSCacheExplainer is an optional pure capability explaining raw upstream DNS
-// cache lookup without mutating LRU state or counters.
-type DNSCacheExplainer interface {
-	ExplainDNSCache(ctx context.Context, req DNSCacheExplainRequest) DNSCacheExplanation
-}
 
 type HTTPExplainRequest struct {
 	Flow    api.DiagnosticFlow

@@ -35,7 +35,7 @@ func TestBodyMemoryPressureForwardsOriginalRequestAndResponse(t *testing.T) {
 				})
 				req := httptest.NewRequest("POST", "https://example.com/", strings.NewReader(original))
 				controlledReq, forward := newTestHostRequest(req, budget)
-				exchange := &plugin.Exchange{Request: controlledReq, Client: http.DefaultClient}
+				exchange := &plugin.HTTPExchange{Request: controlledReq, Client: http.DefaultClient}
 				defer exchange.Request.Body().Close()
 				defer func() { _ = req.Body.Close() }()
 				var body io.ReadCloser
@@ -48,7 +48,7 @@ func TestBodyMemoryPressureForwardsOriginalRequestAndResponse(t *testing.T) {
 					body, header = req.Body, req.Header
 				} else {
 					resp := bodyRewriteResponse([]byte(original), "")
-					controlled := plugin.NewResponse(resp, budget)
+					controlled := plugin.NewHTTPResponse(resp, budget)
 					defer controlled.Close()
 					if err := testProcessResponse(e, controlled, http.DefaultClient); err != nil {
 						t.Fatal(err)
@@ -87,7 +87,7 @@ func TestBodyMemoryPressurePreservesCompressedAndJQResponse(t *testing.T) {
 			e.options.BodyMemory = budget
 			original := encodeBodyRewriteTest(t, []byte(`{"value":2}`), encoding)
 			resp := bodyRewriteResponse(original, encoding)
-			controlled := plugin.NewResponse(resp, budget)
+			controlled := plugin.NewHTTPResponse(resp, budget)
 			defer controlled.Close()
 			if err := e.rewriteResponseBody(controlled); err != nil {
 				t.Fatal(err)

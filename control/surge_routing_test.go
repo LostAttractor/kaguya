@@ -44,7 +44,7 @@ hostname = grpc.biliapi.net, api.cloudflare.com
 	if err != nil {
 		t.Fatal(err)
 	}
-	prepared, err := configured.Prepare(t.Context(), plugin.ResourceServices{BaseDir: dir, HTTPClient: http.DefaultClient})
+	prepared, err := configured.PrepareFunc()(t.Context(), plugin.ResourceServices{BaseDir: dir, HTTPClient: http.DefaultClient})
 	if err != nil {
 		t.Fatal(err)
 	}

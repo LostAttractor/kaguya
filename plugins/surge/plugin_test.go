@@ -35,7 +35,7 @@ response=type=http-response,pattern=.,requires-body=1,script-path=response.js
 		})
 		e := moduleScopeEngine(t, m)
 		options.Authority = &localca.Authority{}
-		instances = append(instances, mitm.Instance{ID: id, Type: "surge", Plugin: e, Plan: modulePlan(e.options.HTTPPolicies, e.options.Modules)})
+		instances = append(instances, mitm.Instance{ID: id, Type: "surge", Plugin: e.Instance(), Plan: modulePlan(e.options.HTTPPolicies, e.options.Modules)})
 	}
 	h, err := mitm.New(options, instances...)
 	if err != nil {
@@ -69,7 +69,7 @@ func TestHostOnlyPlanAndDNS(t *testing.T) {
 		t.Fatal(err)
 	}
 	engine := newTestEngine(t, EngineOptions{Modules: []*Module{module}})
-	host, err := mitm.New(mitm.Options{}, mitm.Instance{ID: "hosts", Plugin: engine, Plan: modulePlan(engine.options.HTTPPolicies, engine.options.Modules)})
+	host, err := mitm.New(mitm.Options{}, mitm.Instance{ID: "hosts", Plugin: engine.Instance(), Plan: modulePlan(engine.options.HTTPPolicies, engine.options.Modules)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,7 +89,7 @@ func TestSurgeHostTLSAndDrain(t *testing.T) {
 				fmt.Fprint(w, "upstream")
 			}))
 			e, roots := integrationEngine(t, map[string]string{"http-response": `$done({body:$response.body+"-plugin"});`}, trust)
-			h, err := mitm.New(e.hostOptions, mitm.Instance{ID: "surge", Type: "surge", Plugin: e.Engine, Plan: modulePlan(e.Engine.options.HTTPPolicies, e.Engine.options.Modules)})
+			h, err := mitm.New(e.hostOptions, mitm.Instance{ID: "surge", Type: "surge", Plugin: e.Engine.Instance(), Plan: modulePlan(e.Engine.options.HTTPPolicies, e.Engine.options.Modules)})
 			if err != nil {
 				t.Fatal(err)
 			}

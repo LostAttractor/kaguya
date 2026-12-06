@@ -458,7 +458,40 @@ const (
 	maxStreamL7WSFrames         = 32
 	maxStreamL7WSPreviewBytes   = 512
 	maxStreamL7GRPCLengths      = 64
+	maxStreamTraceAttrs         = 16
+	maxStreamTraceEvents        = 16
+	maxStreamTraceValueBytes    = 256
 )
+
+func boundStreamTraceAttrs(src map[string]string) map[string]string {
+	if len(src) == 0 {
+		return nil
+	}
+	out := make(map[string]string, min(len(src), maxStreamTraceAttrs))
+	for k, v := range src {
+		if len(out) >= maxStreamTraceAttrs {
+			break
+		}
+		out[trimStreamString(k, 64)] = trimStreamString(v, maxStreamTraceValueBytes)
+	}
+	return out
+}
+
+func boundStreamTraceEvents(src []api.PluginTraceEvent) []api.PluginTraceEvent {
+	if len(src) == 0 {
+		return nil
+	}
+	n := min(len(src), maxStreamTraceEvents)
+	out := make([]api.PluginTraceEvent, n)
+	for i := range n {
+		out[i] = api.PluginTraceEvent{
+			Name:       trimStreamString(src[i].Name, 128),
+			OffsetMS:   src[i].OffsetMS,
+			Attributes: boundStreamTraceAttrs(src[i].Attributes),
+		}
+	}
+	return out
+}
 
 func trimStreamString(s string, maxBytes int) string {
 	if len(s) <= maxBytes {
@@ -515,6 +548,11 @@ func boundStreamL7Detail(detail *api.L7ExchangeDetail, projectedEx api.L7Exchang
 		for i := range n {
 			step := detail.PluginSteps[i]
 			step.HeaderChanges = slices.Clone(step.HeaderChanges)
+			step.Rule = trimStreamString(step.Rule, maxStreamL7HeaderValueBytes)
+			step.Reason = trimStreamString(step.Reason, maxStreamL7HeaderValueBytes)
+			step.Outcome = trimStreamString(step.Outcome, maxStreamL7HeaderValueBytes)
+			step.Attributes = boundStreamTraceAttrs(step.Attributes)
+			step.Events = boundStreamTraceEvents(step.Events)
 			step.Error = trimStreamString(step.Error, maxStreamL7HeaderValueBytes)
 			out.PluginSteps[i] = step
 		}

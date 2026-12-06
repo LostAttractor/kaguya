@@ -274,10 +274,11 @@ func TestRequestCancellationAndUpstreamErrorsDoNotWarn(t *testing.T) {
 			cancel()
 		}
 		r := httptest.NewRequest(http.MethodGet, "http://example.test/", nil).WithContext(ctx)
-		handler := engine.Wrap(plugin.Flow{Host: "example.test", Port: 80}, func(*plugin.Exchange) (*plugin.Response, error) {
+		flow := plugin.Flow{Host: "example.test", Port: 80}
+		mw := engine.BindHTTP(flow)
+		_, _ = mw(ctx, &plugin.HTTPExchange{Request: plugin.NewHTTPRequest(r, engine.options.BodyMemory), Flow: flow}, func(context.Context, *plugin.HTTPExchange) (*plugin.HTTPResponse, error) {
 			return nil, errors.New("upstream unavailable")
 		})
-		_, _ = handler(&plugin.Exchange{Request: plugin.NewRequest(r, engine.options.BodyMemory)})
 		cancel()
 		if len(capture.warnings) != 0 {
 			t.Fatalf("canceled=%t: request failure emitted script warning: %v", canceled, capture.warnings)

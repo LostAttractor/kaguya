@@ -50,7 +50,7 @@ func TestSyntheticResponseDiscardsForbiddenBody(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			response := takeTestResponse(t, plugin.NewResponse(raw, budget))
+			response := takeTestResponse(t, plugin.NewHTTPResponse(raw, budget))
 			defer response.Body.Close()
 			if response.Body != http.NoBody || len(response.TransferEncoding) != 0 || len(response.Trailer) != 0 || budget.Status().Used != 0 {
 				t.Fatalf("forbidden body still retains resources: response=%+v budget=%+v", response, budget.Status())
@@ -105,7 +105,7 @@ func TestSyntheticBodylessRepresentationLength(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				response := takeTestResponse(t, plugin.NewResponse(raw, testBodyMemory))
+				response := takeTestResponse(t, plugin.NewHTTPResponse(raw, testBodyMemory))
 				defer response.Body.Close()
 				wantHeader := ""
 				if test.want >= 0 {
@@ -193,9 +193,9 @@ func TestSurgeProxyRepeatedCookieHeaders(t *testing.T) {
 				req.Header[name] = []string{"mjclient=YouPin", "serviceToken=abc=123", "youpin_sessionid=session"}
 				original := req.Header.Clone()
 				req = req.WithContext(context.WithValue(req.Context(), scriptScopeKey{}, func(context.Context) ScriptScope { return testLocalScope }))
-				controlledRequest, forward := plugin.NewHostRequest(req, plugin.RequestOptions{Budget: engine.options.BodyMemory})
+				controlledRequest, forward := plugin.NewHostHTTPRequest(req, plugin.HTTPRequestOptions{Budget: engine.options.BodyMemory})
 				defer controlledRequest.Body().Close()
-				_, err := engine.processRequest(&plugin.Exchange{Request: controlledRequest})
+				_, err := engine.processRequest(&plugin.HTTPExchange{Request: controlledRequest})
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -254,12 +254,12 @@ rewrite = type=http-response,pattern=.,requires-body=1,binary-body-mode=1,script
 	_, _ = z.Write([]byte{0, 1, 128})
 	_ = z.Close()
 	req := httptest.NewRequest("GET", "https://example.com/", nil)
-	controlledRequest := plugin.NewRequest(req, engine.options.BodyMemory)
+	controlledRequest := plugin.NewHTTPRequest(req, engine.options.BodyMemory)
 	t.Cleanup(func() { _ = controlledRequest.Body().Close() })
 	response := &http.Response{Request: controlledRequest.Head, StatusCode: 200, Body: io.NopCloser(bytes.NewReader(compressed.Bytes())), ContentLength: int64(compressed.Len()), Header: http.Header{"Content-Encoding": {"gzip"}, "Etag": {"old"}}, Trailer: http.Header{"Grpc-Status": {"0"}}}
-	controlledResponse := plugin.NewResponse(response, engine.options.BodyMemory)
+	controlledResponse := plugin.NewHTTPResponse(response, engine.options.BodyMemory)
 	t.Cleanup(func() { _ = controlledResponse.Close() })
-	if err := engine.processResponse(controlledRequest, http.DefaultClient, controlledResponse); err != nil {
+	if err := engine.processResponse(controlledRequest, http.DefaultClient, controlledResponse, nil); err != nil {
 		t.Fatal(err)
 	}
 	response = takeTestResponse(t, controlledResponse)
@@ -277,9 +277,9 @@ func TestSurgeProxyRejectsOversizedDecompressedBody(t *testing.T) {
 bounded = type=http-request,pattern=.,requires-body=1,max-size=16,script-path=a.js
 `, `$done({});`)
 	req := httptest.NewRequest("POST", "https://example.com/", strings.NewReader(strings.Repeat("x", 17)))
-	controlledRequest, _ := plugin.NewHostRequest(req, plugin.RequestOptions{Budget: engine.options.BodyMemory, SetReadDeadline: http.NewResponseController(httptest.NewRecorder()).SetReadDeadline})
+	controlledRequest, _ := plugin.NewHostHTTPRequest(req, plugin.HTTPRequestOptions{Budget: engine.options.BodyMemory, SetReadDeadline: http.NewResponseController(httptest.NewRecorder()).SetReadDeadline})
 	t.Cleanup(func() { _ = controlledRequest.Body().Close() })
-	if _, err := engine.processRequest(&plugin.Exchange{Request: controlledRequest, Client: http.DefaultClient}); err != membuffer.ErrTooLarge {
+	if _, err := engine.processRequest(&plugin.HTTPExchange{Request: controlledRequest, Client: http.DefaultClient}); err != membuffer.ErrTooLarge {
 		t.Fatalf("error=%v", err)
 	}
 	var compressed bytes.Buffer
@@ -311,12 +311,12 @@ bounded = type=http-response,pattern=.,requires-body=1,max-size=64,script-path=a
 			headers := response.Header.Clone()
 			tracked := &bodyRewriteTrackedReader{Reader: bytes.NewReader(raw)}
 			response.Body = tracked
-			controlledRequest := plugin.NewRequest(response.Request, engine.options.BodyMemory)
+			controlledRequest := plugin.NewHTTPRequest(response.Request, engine.options.BodyMemory)
 			t.Cleanup(func() { _ = controlledRequest.Body().Close() })
 			response.Request = controlledRequest.Head
-			controlledResponse := plugin.NewResponse(response, engine.options.BodyMemory)
+			controlledResponse := plugin.NewHTTPResponse(response, engine.options.BodyMemory)
 			t.Cleanup(func() { _ = controlledResponse.Close() })
-			if err := engine.processResponse(controlledRequest, http.DefaultClient, controlledResponse); err != nil {
+			if err := engine.processResponse(controlledRequest, http.DefaultClient, controlledResponse, nil); err != nil {
 				t.Fatal(err)
 			}
 			response = takeTestResponse(t, controlledResponse)
@@ -348,12 +348,12 @@ func TestSurgeProxyPreservesUnbufferedStreaming(t *testing.T) {
 headers = type=http-response,pattern=.,script-path=a.js
 `, `$done({headers:{"X-Header":"done"}});`)
 	body := &unreadBody{}
-	controlledRequest := plugin.NewRequest(httptest.NewRequest("GET", "https://example.com/", nil), engine.options.BodyMemory)
+	controlledRequest := plugin.NewHTTPRequest(httptest.NewRequest("GET", "https://example.com/", nil), engine.options.BodyMemory)
 	t.Cleanup(func() { _ = controlledRequest.Body().Close() })
 	response := &http.Response{Request: controlledRequest.Head, StatusCode: 200, Body: body, Header: make(http.Header)}
-	controlledResponse := plugin.NewResponse(response, engine.options.BodyMemory)
+	controlledResponse := plugin.NewHTTPResponse(response, engine.options.BodyMemory)
 	t.Cleanup(func() { _ = controlledResponse.Close() })
-	if err := engine.processResponse(controlledRequest, http.DefaultClient, controlledResponse); err != nil {
+	if err := engine.processResponse(controlledRequest, http.DefaultClient, controlledResponse, nil); err != nil {
 		t.Fatal(err)
 	}
 	response = takeTestResponse(t, controlledResponse)
@@ -395,9 +395,9 @@ func TestSurgeProxyAdmissionHonorsCancellation(t *testing.T) {
 			req := httptest.NewRequestWithContext(ctx, "POST", "https://example.com/", nil)
 			req.Body = body
 			start := time.Now()
-			controlledRequest, _ := plugin.NewHostRequest(req, plugin.RequestOptions{Budget: engine.options.BodyMemory, SetReadDeadline: http.NewResponseController(httptest.NewRecorder()).SetReadDeadline})
+			controlledRequest, _ := plugin.NewHostHTTPRequest(req, plugin.HTTPRequestOptions{Budget: engine.options.BodyMemory, SetReadDeadline: http.NewResponseController(httptest.NewRecorder()).SetReadDeadline})
 			t.Cleanup(func() { _ = controlledRequest.Body().Close() })
-			if _, err := engine.processRequest(&plugin.Exchange{Request: controlledRequest, Client: http.DefaultClient}); err != context.DeadlineExceeded {
+			if _, err := engine.processRequest(&plugin.HTTPExchange{Request: controlledRequest, Client: http.DefaultClient}); err != context.DeadlineExceeded {
 				t.Fatalf("error=%v", err)
 			}
 			if elapsed := time.Since(start); elapsed > 500*time.Millisecond {
@@ -417,7 +417,7 @@ func (b *unreadBody) Close() error             { return nil }
 
 func proxyTestHost(t *testing.T, engine *Engine) *mitm.Host {
 	t.Helper()
-	host, err := mitm.New(mitm.Options{Authority: &localca.Authority{}}, mitm.Instance{ID: "surge", Type: "surge", Plugin: engine, Plan: modulePlan(engine.options.HTTPPolicies, engine.options.Modules)})
+	host, err := mitm.New(mitm.Options{Authority: &localca.Authority{}}, mitm.Instance{ID: "surge", Type: "surge", Plugin: engine.Instance(), Plan: modulePlan(engine.options.HTTPPolicies, engine.options.Modules)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -425,8 +425,8 @@ func proxyTestHost(t *testing.T, engine *Engine) *mitm.Host {
 	return host
 }
 
-func newTestHostRequest(raw *http.Request, budget *membuffer.Budget) (*plugin.Request, func(*testing.T) *http.Request) {
-	req, forward := plugin.NewHostRequest(raw, plugin.RequestOptions{Budget: budget})
+func newTestHostRequest(raw *http.Request, budget *membuffer.Budget) (*plugin.HTTPRequest, func(*testing.T) *http.Request) {
+	req, forward := plugin.NewHostHTTPRequest(raw, plugin.HTTPRequestOptions{Budget: budget})
 	return req, func(t *testing.T) *http.Request {
 		t.Helper()
 		wire, err := forward()
@@ -437,14 +437,14 @@ func newTestHostRequest(raw *http.Request, budget *membuffer.Budget) (*plugin.Re
 	}
 }
 
-func testProcessResponse(e *Engine, response *plugin.Response, client *http.Client) error {
-	req := plugin.NewRequest(response.Head.Request, e.options.BodyMemory)
+func testProcessResponse(e *Engine, response *plugin.HTTPResponse, client *http.Client) error {
+	req := plugin.NewHTTPRequest(response.Head.Request, e.options.BodyMemory)
 	defer req.Body().Close()
 	response.Head.Request = req.Head
-	return e.processResponse(req, client, response)
+	return e.processResponse(req, client, response, nil)
 }
 
-func takeTestResponse(t *testing.T, response *plugin.Response) *http.Response {
+func takeTestResponse(t *testing.T, response *plugin.HTTPResponse) *http.Response {
 	t.Helper()
 	wire, _, err := plugin.TakeHTTPResponse(response)
 	if err != nil {

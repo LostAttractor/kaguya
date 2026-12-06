@@ -114,8 +114,8 @@ func appendScriptMatchURLs(urls []string, target *url.URL, rawURL, host, sni str
 	return urls
 }
 
-func (e *Engine) processRequest(exchange *plugin.Exchange) (response *plugin.Response, err error) {
-	r, client := exchange.Request.Head, exchange.Client
+func (e *Engine) processRequest(exchange *plugin.HTTPExchange) (response *plugin.HTTPResponse, err error) {
+	r, client, tr := exchange.Request.Head, exchange.Client, exchange.Trace()
 	budget, finish, err := e.beginHTTPProcessing(exchange.Request, "http-request")
 	if err != nil {
 		return nil, err
@@ -129,7 +129,7 @@ func (e *Engine) processRequest(exchange *plugin.Exchange) (response *plugin.Res
 	urlInput := urlMatchInput{raw: r.URL.String()}
 	if flags&hasReqHeaders != 0 {
 		r.Header.Set("Host", r.Host)
-		if err := e.rewriteHeadersWith("http-request", mods, r, r.Header, &urlInput, budget); err != nil {
+		if err := e.rewriteHeadersWith("http-request", mods, r, r.Header, &urlInput, budget, tr); err != nil {
 			return nil, err
 		}
 		if host := r.Header.Get("Host"); host != "" {
@@ -138,7 +138,7 @@ func (e *Engine) processRequest(exchange *plugin.Exchange) (response *plugin.Res
 		}
 	}
 	if flags&hasURLRewrites != 0 {
-		resp, rewritten, err := e.rewriteURLWith(r, mods, &urlInput, budget)
+		resp, rewritten, err := e.rewriteURLWith(r, mods, &urlInput, budget, tr)
 		if err != nil {
 			return nil, err
 		}
@@ -150,7 +150,7 @@ func (e *Engine) processRequest(exchange *plugin.Exchange) (response *plugin.Res
 		}
 	}
 	if flags&hasMapLocals != 0 {
-		if resp, err := e.mapLocalWith(r, &urlInput, budget); resp != nil || err != nil {
+		if resp, err := e.mapLocalWith(r, &urlInput, budget, tr); resp != nil || err != nil {
 			if err != nil {
 				return nil, err
 			}
@@ -173,7 +173,7 @@ func (e *Engine) processRequest(exchange *plugin.Exchange) (response *plugin.Res
 		e.traceRequest(r, "script_skip", "phase", "http-request", "reason", "no_match")
 		return nil, nil
 	}
-	execution := e.traceScript(r, s)
+	execution := e.traceScript(r, s, tr)
 	defer func() { execution.finish(err) }()
 	message := requestMessage(r, urlInput.raw)
 	canReplaceBody := len(r.TransferEncoding) == 0 && !strings.EqualFold(r.Header.Get("Expect"), "100-continue")
@@ -256,7 +256,7 @@ func (e *Engine) processRequest(exchange *plugin.Exchange) (response *plugin.Res
 	return nil, nil
 }
 
-func (e *Engine) processResponse(request *plugin.Request, client *http.Client, response *plugin.Response) (err error) {
+func (e *Engine) processResponse(request *plugin.HTTPRequest, client *http.Client, response *plugin.HTTPResponse, tr *plugin.TraceRecorder) (err error) {
 	r := response.Head
 	budget, finish, err := e.beginHTTPProcessing(request, "http-response")
 	if err != nil {
@@ -270,12 +270,12 @@ func (e *Engine) processResponse(request *plugin.Request, client *http.Client, r
 	}
 	urlInput := urlMatchInput{raw: r.Request.URL.String()}
 	if flags&hasRespHeaders != 0 {
-		if err := e.rewriteHeadersWith("http-response", mods, r.Request, r.Header, &urlInput, budget); err != nil {
+		if err := e.rewriteHeadersWith("http-response", mods, r.Request, r.Header, &urlInput, budget, tr); err != nil {
 			return err
 		}
 	}
 	if flags&hasRespBodies != 0 {
-		if err := e.rewriteResponseBodyWith(response, &urlInput, budget); err != nil {
+		if err := e.rewriteResponseBodyWith(response, &urlInput, budget, tr); err != nil {
 			return err
 		}
 	}
@@ -290,7 +290,7 @@ func (e *Engine) processResponse(request *plugin.Request, client *http.Client, r
 		e.traceRequest(r.Request, "script_skip", "phase", "http-response", "reason", "no_match")
 		return nil
 	}
-	execution := e.traceScript(r.Request, s)
+	execution := e.traceScript(r.Request, s, tr)
 	defer func() { execution.finish(err) }()
 	if r.StatusCode == http.StatusSwitchingProtocols {
 		execution.outcome, execution.reason = "skipped", "protocol_upgrade"
@@ -411,11 +411,11 @@ func (e *Engine) firstURLRewrite(ctx context.Context, rawURL string) (*Module, i
 func (e *Engine) rewriteURL(r *http.Request) (*http.Response, error) {
 	input := urlMatchInput{raw: r.URL.String()}
 	mods, _ := e.activeModuleRules()
-	resp, _, err := e.rewriteURLWith(r, mods, &input, regexBudgetFor(r.Context()))
+	resp, _, err := e.rewriteURLWith(r, mods, &input, regexBudgetFor(r.Context()), nil)
 	return resp, err
 }
 
-func (e *Engine) rewriteURLWith(r *http.Request, mods []*moduleRuleIndex, urlInput *urlMatchInput, budget *regexBudget) (*http.Response, bool, error) {
+func (e *Engine) rewriteURLWith(r *http.Request, mods []*moduleRuleIndex, urlInput *urlMatchInput, budget *regexBudget, tr *plugin.TraceRecorder) (*http.Response, bool, error) {
 	ctx := r.Context()
 	for _, mod := range mods {
 		m := mod.module
@@ -432,6 +432,22 @@ func (e *Engine) rewriteURLWith(r *http.Request, mods []*moduleRuleIndex, urlInp
 				return nil, false, err
 			}
 			resp, err := applyURLRewrite(r, rewrite, target)
+			if err == nil && tr.Enabled() {
+				outcome := "rewrite"
+				if resp != nil {
+					outcome = "local_response"
+				}
+				tr.SetRule(m.Name + ":url_rewrite")
+				tr.SetAttr("module", m.Name)
+				tr.SetAttr("url_rewrite_type", rewrite.Type)
+				tr.SetOutcome(outcome)
+				tr.SetReason("url_rewrite_" + rewrite.Type)
+				tr.Event("url_rewrite",
+					plugin.TraceAttr{Key: "module", Value: m.Name},
+					plugin.TraceAttr{Key: "rule", Value: strconv.Itoa(i + 1)},
+					plugin.TraceAttr{Key: "action", Value: rewrite.Type},
+				)
+			}
 			return resp, resp == nil && err == nil, err
 		}
 	}
@@ -457,7 +473,7 @@ func applyURLRewrite(r *http.Request, rewrite URLRewrite, target string) (*http.
 	}
 }
 
-func (e *Engine) rewriteHeadersWith(kind string, mods []*moduleRuleIndex, request *http.Request, headers http.Header, urlInput *urlMatchInput, budget *regexBudget) error {
+func (e *Engine) rewriteHeadersWith(kind string, mods []*moduleRuleIndex, request *http.Request, headers http.Header, urlInput *urlMatchInput, budget *regexBudget, tr *plugin.TraceRecorder) error {
 	ctx := request.Context()
 	isReq := kind == "http-request"
 	for _, mod := range mods {
@@ -471,6 +487,18 @@ func (e *Engine) rewriteHeadersWith(kind string, mods []*moduleRuleIndex, reques
 				e.metrics.match("header_rewrite")
 				if err := entry.rule.applyWith(ctx, budget, headers); err != nil {
 					return err
+				}
+				if tr.Enabled() {
+					tr.SetRule(entry.module + ":header_rewrite")
+					tr.SetOutcome("rewrite")
+					tr.SetReason("header_rewrite")
+					tr.Event("header_rewrite",
+						plugin.TraceAttr{Key: "module", Value: entry.module},
+						plugin.TraceAttr{Key: "rule", Value: strconv.Itoa(entry.index)},
+						plugin.TraceAttr{Key: "phase", Value: kind},
+						plugin.TraceAttr{Key: "action", Value: entry.rule.Action},
+						plugin.TraceAttr{Key: "field", Value: entry.rule.Field},
+					)
 				}
 			}
 		}

@@ -27,8 +27,10 @@ func passthroughClients(t testing.TB, downstream, upstream string, handler http.
 	t.Helper()
 	ca, roots := http3TestAuthority(t)
 	p := &testPlugin{plan: plugin.Plan{HTTP: []plugin.HTTPScope{{Scope: testScope("example.com"), PreserveRoute: true}}},
-		wrap: func(_ plugin.Flow, next plugin.Handler) plugin.Handler { return next }}
-	h := testHost(t, Options{Authority: ca, UpstreamTLSConfig: &tls.Config{RootCAs: roots}}, Instance{Plugin: p})
+		http: func(ctx context.Context, e *plugin.HTTPExchange, next plugin.HTTPHandler) (*plugin.HTTPResponse, error) {
+			return next(ctx, e)
+		}}
+	h := testHost(t, Options{Authority: ca, UpstreamTLSConfig: &tls.Config{RootCAs: roots}}, Instance{Plugin: p.instance()})
 	if upstream == "h3" {
 		peer := http3TestUpstream(t, ca.TLSConfig("example.com"), handler)
 		transport := h.http3Transport(func(context.Context, string) (net.PacketConn, net.Addr, error) {

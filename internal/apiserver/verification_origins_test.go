@@ -85,7 +85,7 @@ func TestVerificationOriginsWithAPIHandler(t *testing.T) {
 				// Supply the flow evidence normally attached by transparent interception.
 				r.URL.Scheme = "https"
 				flow := plugin.Flow{Host: target.String(), Port: 443, SourceMAC: mac, Destination: netip.AddrPortFrom(target, 443)}
-				result, err := service.Wrap(flow, nil)(&plugin.Exchange{Request: plugin.NewRequest(r, nil)})
+				result, err := service.HandleHTTP(r.Context(), &plugin.HTTPExchange{Flow: flow, Request: plugin.NewHTTPRequest(r, nil)}, nil)
 				if err != nil {
 					t.Error(err)
 					w.WriteHeader(http.StatusInternalServerError)

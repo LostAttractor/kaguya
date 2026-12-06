@@ -489,7 +489,13 @@ func (a *App) renderL7List(s *Screen, x, y, w, h int) {
 			stStyle = base.WithFG(ColorGreen)
 		}
 		target := ex.Host + ex.Path
-		if ex.PluginMutated {
+		if len(ex.Plugins) > 0 {
+			tag := strings.Join(ex.Plugins, ",")
+			if ex.PluginMutated {
+				tag += "*"
+			}
+			target = "[" + tag + "] " + target
+		} else if ex.PluginMutated {
 			target = "* " + target
 		}
 
@@ -574,6 +580,15 @@ func (a *App) renderDNSList(s *Screen, x, y, w, h int) {
 		}
 		if ans == "" {
 			ans = cmp.Or(q.Error, "-")
+		}
+		if len(q.Plugins) > 0 {
+			tag := strings.Join(q.Plugins, ",")
+			if q.PluginMutated {
+				tag += "*"
+			}
+			ans = "[" + tag + "] " + ans
+		} else if q.PluginMutated {
+			ans = "* " + ans
 		}
 
 		cx = x

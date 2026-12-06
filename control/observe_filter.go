@@ -1937,18 +1937,23 @@ func (f *CompiledL7Filter) MatchAt(ex *api.L7Exchange, detail *api.L7ExchangeDet
 		}
 	}
 	if len(f.plugins) > 0 {
-		if detail == nil || len(detail.PluginSteps) == 0 {
-			return false
-		}
 		matched := false
-		for _, step := range detail.PluginSteps {
-			if _, ok := f.plugins[strings.ToLower(step.InstanceID)]; ok {
+		for _, id := range ex.Plugins {
+			if _, ok := f.plugins[strings.ToLower(id)]; ok {
 				matched = true
 				break
 			}
-			if _, ok := f.plugins[strings.ToLower(step.Type)]; ok {
-				matched = true
-				break
+		}
+		if !matched && detail != nil {
+			for _, step := range detail.PluginSteps {
+				if _, ok := f.plugins[strings.ToLower(step.InstanceID)]; ok {
+					matched = true
+					break
+				}
+				if _, ok := f.plugins[strings.ToLower(step.Type)]; ok {
+					matched = true
+					break
+				}
 			}
 		}
 		if !matched {

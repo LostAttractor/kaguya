@@ -81,15 +81,13 @@ func TestHTTP1PendingUploadEarlyResponse(t *testing.T) {
 				if outcome == "plan-failure" {
 					plan = func(*http.Request) (UpstreamPlan, error) { return UpstreamPlan{}, errors.New("no route") }
 				}
-				p := &testPlugin{plan: plugin.Plan{HTTP: []plugin.HTTPScope{{Scope: plugin.Scope{{Host: "example.com", Ports: []uint16{80}}}}}}, wrap: func(_ plugin.Flow, next plugin.Handler) plugin.Handler {
-					return func(e *plugin.Exchange) (*plugin.Response, error) {
-						if outcome == "local" {
-							return e.NewResponse(&http.Response{StatusCode: 403, Header: make(http.Header), Body: http.NoBody}), nil
-						}
-						return next(e)
+				p := &testPlugin{plan: plugin.Plan{HTTP: []plugin.HTTPScope{{Scope: plugin.Scope{{Host: "example.com", Ports: []uint16{80}}}}}}, http: func(ctx context.Context, e *plugin.HTTPExchange, next plugin.HTTPHandler) (*plugin.HTTPResponse, error) {
+					if outcome == "local" {
+						return e.NewResponse(&http.Response{StatusCode: 403, Header: make(http.Header), Body: http.NoBody}), nil
 					}
+					return next(ctx, e)
 				}}
-				h := testHost(t, Options{Authority: authority, UpstreamTLSConfig: &tls.Config{RootCAs: roots}}, Instance{Plugin: p})
+				h := testHost(t, Options{Authority: authority, UpstreamTLSConfig: &tls.Config{RootCAs: roots}}, Instance{Plugin: p.instance()})
 				client, served := tcpDrainClient(t, h, roots, protocol, plan)
 				c, err := client.Transport.(*http.Transport).DialContext(t.Context(), "tcp", "example.com:80")
 				if err != nil {
@@ -292,21 +290,19 @@ func TestHTTP1ExpectContinueLocalEcho(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		p := &testPlugin{
 			plan: plugin.Plan{HTTP: []plugin.HTTPScope{{Scope: plugin.Scope{{Host: "example.com", Ports: []uint16{80}}}}}},
-			wrap: func(_ plugin.Flow, _ plugin.Handler) plugin.Handler {
-				return func(e *plugin.Exchange) (*plugin.Response, error) {
-					var echo io.ReadCloser
-					if err := e.Request.Body().Transform(func(source io.ReadCloser) (io.ReadCloser, error) {
-						echo = source
-						return http.NoBody, nil
-					}); err != nil {
-						return nil, err
-					}
-					return e.NewResponse(&http.Response{StatusCode: http.StatusOK, Header: make(http.Header), Body: echo, ContentLength: -1}), nil
+			http: func(_ context.Context, e *plugin.HTTPExchange, _ plugin.HTTPHandler) (*plugin.HTTPResponse, error) {
+				var echo io.ReadCloser
+				if err := e.Request.Body().Transform(func(source io.ReadCloser) (io.ReadCloser, error) {
+					echo = source
+					return http.NoBody, nil
+				}); err != nil {
+					return nil, err
 				}
+				return e.NewResponse(&http.Response{StatusCode: http.StatusOK, Header: make(http.Header), Body: echo, ContentLength: -1}), nil
 			},
 		}
 		authority, _ := http3TestAuthority(t)
-		h := testHost(t, Options{Authority: authority}, Instance{Plugin: p})
+		h := testHost(t, Options{Authority: authority}, Instance{Plugin: p.instance()})
 		handler, cleanup := h.Handler("http", "example.com", 80, func(*http.Request) (UpstreamPlan, error) {
 			t.Error("local response attempted an upstream request")
 			return UpstreamPlan{}, errors.New("unexpected upstream request")
@@ -581,16 +577,14 @@ func TestHTTPUpgradeHalfClose(t *testing.T) {
 						backend.Start()
 					}
 					defer backend.Close()
-					p := &testPlugin{plan: plugin.Plan{HTTP: []plugin.HTTPScope{{Scope: testScope("example.com")}}}, wrap: func(_ plugin.Flow, next plugin.Handler) plugin.Handler {
-						return func(e *plugin.Exchange) (*plugin.Response, error) {
-							response, err := next(e)
-							if err == nil && observe {
-								_, _ = response.Body().Observe(64, func([]byte) { t.Error("observer processed an upgraded connection") })
-							}
-							return response, err
+					p := &testPlugin{plan: plugin.Plan{HTTP: []plugin.HTTPScope{{Scope: testScope("example.com")}}}, http: func(ctx context.Context, e *plugin.HTTPExchange, next plugin.HTTPHandler) (*plugin.HTTPResponse, error) {
+						response, err := next(ctx, e)
+						if err == nil && observe {
+							_, _ = response.Body().Observe(64, func([]byte) { t.Error("observer processed an upgraded connection") })
 						}
+						return response, err
 					}}
-					h := testHost(t, Options{Authority: authority, UpstreamTLSConfig: &tls.Config{RootCAs: roots}}, Instance{Plugin: p})
+					h := testHost(t, Options{Authority: authority, UpstreamTLSConfig: &tls.Config{RootCAs: roots}}, Instance{Plugin: p.instance()})
 					protocol := "http"
 					if encrypted {
 						protocol = "https"

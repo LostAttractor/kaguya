@@ -28,17 +28,16 @@ func TestRouterExplainFamilyPreferenceUsesQtypeName(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		prepared, err := configured.Prepare(t.Context(), plugin.ResourceServices{})
+		prepared, err := configured.PrepareFunc()(t.Context(), plugin.ResourceServices{})
 		if err != nil {
 			t.Fatal(err)
 		}
-		p, err := prepared.Build(t.Context(), plugin.RuntimeServices{})
+		inst, err := prepared.Build(t.Context(), plugin.RuntimeServices{})
 		if err != nil {
 			t.Fatal(err)
 		}
-		r := p.(*Router)
-		defer r.Close()
-		exp := r.ExplainDNS(t.Context(), plugin.DNSExplainRequest{
+		defer inst.Close()
+		exp := inst.ExplainDNS(t.Context(), plugin.DNSExplainRequest{
 			Query: plugin.DNSRequest{DNSPacket: plugin.DNSMessage(new(dns.Msg).SetQuestion("example.com.", dns.TypeA))},
 			DNS:   &api.DiagnosticDNS{Name: "example.com", Type: "A"},
 		})

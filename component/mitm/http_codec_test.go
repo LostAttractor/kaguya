@@ -110,42 +110,40 @@ func TestHTTPCodecStreaming(t *testing.T) {
 					}
 				})
 				var calls atomic.Int32
-				p := &testPlugin{plan: plugin.Plan{HTTP: []plugin.HTTPScope{{Scope: testScope("example.com")}}}, wrap: func(_ plugin.Flow, next plugin.Handler) plugin.Handler {
-					return func(e *plugin.Exchange) (*plugin.Response, error) {
-						r, err := next(e)
-						if err != nil {
-							return nil, err
-						}
-						c, err := codec.New(e.Request.Head.Context(), budget, codec.Limits{Wire: 1 << 16, Decoded: 1 << 16})
-						if err != nil {
-							_ = r.Close()
-							return nil, err
-						}
-						httpEncoding := strings.Join(r.Head.Header.Values("Content-Encoding"), ",")
-						grpcEncoding := r.Head.Header.Get("Grpc-Encoding")
-						err = r.Body().Transform(func(source io.ReadCloser) (io.ReadCloser, error) {
-							output, err := c.GRPCTransform(source, httpEncoding, grpcEncoding, func(m *codec.Message) (*membuffer.View, error) {
-								calls.Add(1)
-								if string(m.Payload()) == "first" {
-									return membuffer.Copy([]byte("rewritten first"), budget)
-								}
-								return nil, nil
-							})
-							if err != nil {
-								return nil, err
+				p := &testPlugin{plan: plugin.Plan{HTTP: []plugin.HTTPScope{{Scope: testScope("example.com")}}}, http: func(ctx context.Context, e *plugin.HTTPExchange, next plugin.HTTPHandler) (*plugin.HTTPResponse, error) {
+					r, err := next(ctx, e)
+					if err != nil {
+						return nil, err
+					}
+					c, err := codec.New(e.Request.Head.Context(), budget, codec.Limits{Wire: 1 << 16, Decoded: 1 << 16})
+					if err != nil {
+						_ = r.Close()
+						return nil, err
+					}
+					httpEncoding := strings.Join(r.Head.Header.Values("Content-Encoding"), ",")
+					grpcEncoding := r.Head.Header.Get("Grpc-Encoding")
+					err = r.Body().Transform(func(source io.ReadCloser) (io.ReadCloser, error) {
+						output, err := c.GRPCTransform(source, httpEncoding, grpcEncoding, func(m *codec.Message) (*membuffer.View, error) {
+							calls.Add(1)
+							if string(m.Payload()) == "first" {
+								return membuffer.Copy([]byte("rewritten first"), budget)
 							}
-							return &httpCodecClosedBody{ReadCloser: output, closed: transformedClosed}, nil
+							return nil, nil
 						})
 						if err != nil {
-							_ = r.Close()
 							return nil, err
 						}
-						_ = r.SetDelivery(plugin.DeliveryStreaming)
-						return r, nil
+						return &httpCodecClosedBody{ReadCloser: output, closed: transformedClosed}, nil
+					})
+					if err != nil {
+						_ = r.Close()
+						return nil, err
 					}
+					_ = r.SetDelivery(plugin.DeliveryStreaming)
+					return r, nil
 				}}
 				authority, roots := http3TestAuthority(t)
-				host := testHost(t, Options{Authority: authority, UpstreamTLSConfig: &tls.Config{RootCAs: roots}, BodyMemory: budget}, Instance{Plugin: p})
+				host := testHost(t, Options{Authority: authority, UpstreamTLSConfig: &tls.Config{RootCAs: roots}, BodyMemory: budget}, Instance{Plugin: p.instance()})
 				var client *http.Client
 				if protocol == "h3" {
 					upstream := http3TestUpstream(t, authority.TLSConfig("example.com"), upstreamHandler)
@@ -240,7 +238,7 @@ func TestHTTPCodecTransformInstallation(t *testing.T) {
 			})
 			original := httpCodecFrame(t, "original", true)
 			source := &httpCodecCountingBody{Reader: bytes.NewReader(original)}
-			r := plugin.NewResponse(&http.Response{StatusCode: http.StatusOK, Body: source, ContentLength: int64(len(original)), Header: http.Header{
+			r := plugin.NewHTTPResponse(&http.Response{StatusCode: http.StatusOK, Body: source, ContentLength: int64(len(original)), Header: http.Header{
 				"Content-Encoding": {encoding}, "Content-Length": {strconv.Itoa(len(original))}, "Etag": {`"original"`}, "Grpc-Encoding": {"gzip"},
 			}}, budget)
 			defer r.Close()

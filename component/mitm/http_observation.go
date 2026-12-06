@@ -130,7 +130,7 @@ func (h *Host) observeRequest(w http.ResponseWriter, r *http.Request, scheme str
 	logEnabled := h.options.Logger.Logger.IsLevelEnabled(log.DebugLevel)
 	var obs *observerHolder
 	inspect := h.inspect.Load()
-	if admitted && inspect != nil && inspect.Enabled && inspect.Scope.Match(requestFlow.Host, requestFlow.Port) {
+	if admitted && inspect != nil && inspect.Enabled && inspect.matches(requestFlow.Host, requestFlow.Port) {
 		obs = h.activeObserver()
 	}
 	var metadata *observerHolder
@@ -194,6 +194,9 @@ func (h *Host) observeRequest(w http.ResponseWriter, r *http.Request, scheme str
 		}
 		o.connectionID, o.requestID = plugin.IDs(r.Context())
 	}
+	if metadata != nil {
+		o.pluginTrace = &pluginTraceCollector{redactHeaders: true, metadataOnly: true}
+	}
 	if obs != nil {
 		o.captureBody = inspect.CaptureBody
 		o.maxBodyBytes = inspect.MaxBodyBytes
@@ -235,13 +238,17 @@ func (h *Host) observeRequest(w http.ResponseWriter, r *http.Request, scheme str
 }
 
 func (o *requestObservation) attachContext(r *http.Request) *http.Request {
-	if o == nil || o.observer == nil {
+	if o == nil || (o.observer == nil && o.metadataObserver == nil) {
 		return r
 	}
 	ctx := r.Context()
-	ctx = context.WithValue(ctx, requestObservationKey{}, o)
-	ctx = withPluginTrace(ctx, o.pluginTrace)
-	ctx = withUpstreamMetaRecorder(ctx, o.upstreamRecorder)
+	if o.pluginTrace != nil {
+		ctx = withPluginTrace(ctx, o.pluginTrace)
+	}
+	if o.observer != nil {
+		ctx = context.WithValue(ctx, requestObservationKey{}, o)
+		ctx = withUpstreamMetaRecorder(ctx, o.upstreamRecorder)
+	}
 	return r.WithContext(ctx)
 }
 
@@ -376,7 +383,7 @@ func (o *requestObservation) finish(r *http.Request, failure any) {
 }
 
 // Summarize already-proxied HTTP without exporting headers, query strings,
-// payloads, plugin traces or TLS key material.
+// payloads or TLS key material, while preserving plugin step attribution.
 func (o *requestObservation) metadataEvent(r *http.Request, end time.Time, status int, written int64, failed bool) *HTTPExchangeEvent {
 	var id string
 	if o.connectionID != "" && o.requestID != "" {
@@ -386,10 +393,13 @@ func (o *requestObservation) metadataEvent(r *http.Request, end time.Time, statu
 	if o.reqBody != nil {
 		received = o.reqBody.read.Load()
 	}
+	plugins, steps, pluginReqDur, pluginRespDur, pluginMutated, localResp := o.pluginTrace.snapshot()
 	contentType := o.writer.Header().Get("Content-Type")
 	kind, outcome := "http", "ok"
 	if failed {
 		outcome = "error"
+	} else if localResp {
+		outcome = "local_response"
 	}
 	if status == http.StatusSwitchingProtocols && strings.EqualFold(r.Header.Get("Upgrade"), "websocket") {
 		kind = "websocket"
@@ -418,10 +428,12 @@ func (o *requestObservation) metadataEvent(r *http.Request, end time.Time, statu
 	}
 	return &HTTPExchangeEvent{
 		MetadataSession: o.metadataSession, ID: id, FlowID: o.ingress.FlowID, ConnectionID: o.connectionID, RequestID: o.requestID,
-		StartedAt: o.started, FinishedAt: end, Duration: end.Sub(o.started), Scheme: o.scheme,
-		Protocol: normalizeHTTPProtocol(r.Proto, r.ProtoMajor), Kind: kind, ALPN: alpn, SNI: sni, ConnectionHost: o.flow.Host,
+		StartedAt: o.started, FinishedAt: end, Duration: end.Sub(o.started),
+		Timings: HTTPTimings{PluginReq: pluginReqDur, PluginResp: pluginRespDur},
+		Scheme:  o.scheme, Protocol: normalizeHTTPProtocol(r.Proto, r.ProtoMajor), Kind: kind, ALPN: alpn, SNI: sni, ConnectionHost: o.flow.Host,
 		RequestAuthority: o.requestAuthority, Coalesced: o.coalesced, Method: r.Method, Host: host, Path: path,
 		Status: status, Outcome: outcome, ContentType: contentType, RequestBytes: received, ResponseBytes: written,
+		Plugins: plugins, PluginSteps: steps, PluginMutated: pluginMutated, LocalResponse: localResp,
 		TLSVersion: tlsVersion, TLSCipher: tlsCipher,
 		Client:  ClientObservation{Source: o.flow.Source, Destination: o.flow.Destination, MAC: o.flow.SourceMAC, SourceOrigin: o.flow.SourceOrigin},
 		Ingress: o.ingress,
@@ -524,7 +536,7 @@ func (o *requestObservation) buildExchangeEvent(r *http.Request, failure any, fi
 		respBytes = written
 	}
 
-	steps, pluginReqDur, pluginRespDur, pluginMutated, localResp := o.pluginTrace.snapshot()
+	plugins, steps, pluginReqDur, pluginRespDur, pluginMutated, localResp := o.pluginTrace.snapshot()
 
 	kind := "http"
 	scheme := o.requestedScheme
@@ -690,6 +702,7 @@ func (o *requestObservation) buildExchangeEvent(r *http.Request, failure any, fi
 		RequestHeaders:   o.reqHeaders,
 		ResponseHeaders:  o.respHeaders,
 		ResponseTrailers: respTrailers,
+		Plugins:          plugins,
 		PluginSteps:      steps,
 		PluginMutated:    pluginMutated,
 		LocalResponse:    localResp,

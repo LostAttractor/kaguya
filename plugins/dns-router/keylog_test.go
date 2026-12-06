@@ -27,16 +27,16 @@ func TestBuildRouterStoresTLSKeyLogService(t *testing.T) {
 	conf.Routing.Response.Fallback = &config_parser.Function{Name: "accept"}
 
 	built, err := buildRouter(conf, 0, plugin.RuntimeServices{
-		TLSKeyLog: mgr.PluginKeyLogFunc(),
+		TLSKeyLog: plugin.NewTLSKeyLogFunc(mgr.PluginKeyLogFunc()),
 	})
 	if err != nil {
 		t.Fatalf("buildRouter: %v", err)
 	}
-	router, ok := built.(*Router)
+	router, ok := plugin.InstanceState[*Router](built)
 	if !ok {
-		t.Fatalf("unexpected plugin type %T", built)
+		t.Fatalf("unexpected plugin state %T", built.State)
 	}
-	defer router.Close()
+	defer built.Close()
 	upstream := &policy.Upstream{Scheme: policy.UpstreamScheme_TLS, Hostname: "dns.example"}
 	if router.keyLogWriter(upstream) != nil {
 		t.Fatal("expected nil keylog writer when keylog is disabled")
@@ -90,7 +90,7 @@ func TestDNSRouterEncryptedTransportsEmitKeyLog(t *testing.T) {
 				return (&net.ListenConfig{}).ListenPacket(ctx, "udp", "127.0.0.1:0")
 			}
 
-			r := &Router{tlsKeyLog: mgr.PluginKeyLogFunc()}
+			r := &Router{tlsKeyLog: plugin.NewTLSKeyLogFunc(mgr.PluginKeyLogFunc())}
 			ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
 			defer cancel()
 			filter := keylog.StreamFilter{Leg: keylog.LegDNSUpstream, Hosts: []string{"example.com"}}

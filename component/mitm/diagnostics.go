@@ -72,9 +72,9 @@ func (h *Host) ExplainHTTP(ctx context.Context, req plugin.HTTPExplainRequest) p
 		if result.Terminal || !matched {
 			continue
 		}
-		if implementation, ok := instance.Plugin.(plugin.HTTPExplainer); ok {
+		if instance.Plugin != nil && instance.Plugin.ExplainHTTP != nil {
 			priorComplete := result.Complete
-			output := implementation.ExplainHTTP(ctx, req)
+			output := instance.Plugin.ExplainHTTP(ctx, req)
 			for i := range output.Steps {
 				output.Steps[i].Parent = step.ID
 				output.Steps[i].ID = step.ID + "/" + output.Steps[i].ID
@@ -102,7 +102,7 @@ func (h *Host) ExplainDNS(ctx context.Context, req plugin.DNSExplainRequest) plu
 	req.Query.Chain = h.dnsChain
 	upstreamSelected := false
 	for _, instance := range h.instances {
-		if _, ok := instance.Plugin.(plugin.DNSPlugin); !ok {
+		if instance.Plugin == nil || instance.Plugin.DNS == nil {
 			continue
 		}
 		if ctx.Err() != nil {
@@ -142,9 +142,9 @@ func (h *Host) ExplainDNS(ctx context.Context, req plugin.DNSExplainRequest) plu
 		if !matched {
 			continue
 		}
-		if implementation, ok := instance.Plugin.(plugin.DNSExplainer); ok {
+		if instance.Plugin != nil && instance.Plugin.ExplainDNS != nil {
 			priorComplete := result.Complete
-			output := implementation.ExplainDNS(ctx, req)
+			output := instance.Plugin.ExplainDNS(ctx, req)
 			for i := range output.Steps {
 				output.Steps[i].Parent = step.ID
 				output.Steps[i].ID = step.ID + "/" + output.Steps[i].ID
@@ -200,12 +200,11 @@ func (h *Host) ExplainDNSCache(ctx context.Context, req plugin.DNSCacheExplainRe
 			result.Complete = false
 			break
 		}
-		explainer, ok := instance.Plugin.(plugin.DNSCacheExplainer)
-		if !ok {
+		if instance.Plugin == nil || instance.Plugin.ExplainDNSCache == nil {
 			result.Complete = false
 			continue
 		}
-		output := explainer.ExplainDNSCache(ctx, req)
+		output := instance.Plugin.ExplainDNSCache(ctx, req)
 		for _, step := range output.Steps {
 			step.ID = "dns_upstream_cache/" + instance.ID + "/" + step.ID
 			result.Steps = append(result.Steps, step)

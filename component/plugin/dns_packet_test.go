@@ -173,3 +173,37 @@ func TestDNSPacketReplayable(t *testing.T) {
 		t.Fatal("empty or opaque packet is replayable")
 	}
 }
+
+func TestDNSPacketEqual(t *testing.T) {
+	msg1 := new(dns.Msg).SetQuestion("equal.example.", dns.TypeA)
+	msg2 := new(dns.Msg).SetQuestion("equal.example.", dns.TypeA)
+	msg2.Id = msg1.Id
+	msgDiff := new(dns.Msg).SetQuestion("other.example.", dns.TypeA)
+
+	p1 := DNSMessage(msg1)
+	p1Copy := p1
+	p2 := DNSMessage(msg2)
+	pDiff := DNSMessage(msgDiff)
+
+	wire, err := msg1.Pack()
+	if err != nil {
+		t.Fatal(err)
+	}
+	w1 := DNSWire(wire)
+	w1Copy := w1
+	w2 := DNSWire(wire)
+
+	if !p1.Equal(p1Copy) || !p1.Equal(p2) || !p1.Equal(w1) || !w1.Equal(w1Copy) || !w1.Equal(w2) || !(DNSPacket{}).Equal(DNSPacket{}) {
+		t.Fatal("equal DNS packets compared unequal")
+	}
+	if p1.Equal(pDiff) || w1.Equal(pDiff) || p1.Equal(DNSPacket{}) {
+		t.Fatal("different DNS packets compared equal")
+	}
+	if allocs := testing.AllocsPerRun(100, func() {
+		if !p1.Equal(p1Copy) || !w1.Equal(w1Copy) {
+			t.Fatal("fast-path equal returned false")
+		}
+	}); allocs != 0 {
+		t.Fatalf("DNSPacket.Equal fast path allocated %v times", allocs)
+	}
+}

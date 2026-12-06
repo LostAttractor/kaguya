@@ -23,7 +23,7 @@ func TestPrepareParallelResourcesPreserveFactoryOrderAndContext(t *testing.T) {
 	var factoryContexts []context.Context
 	definition := plugin.Definition{
 		Configure: func(spec plugin.Spec) (plugin.Configured, error) {
-			return plugin.Configured{
+			return plugin.WithResources(plugin.ResourceOptions{
 				Prepare: func(ctx context.Context, services plugin.ResourceServices) (plugin.Prepared, error) {
 					started <- struct{}{}
 					select {
@@ -36,14 +36,14 @@ func TestPrepareParallelResourcesPreserveFactoryOrderAndContext(t *testing.T) {
 					}
 					loaded := spec.ID
 					return plugin.Prepared{
-						Build: func(ctx context.Context, _ plugin.RuntimeServices) (plugin.Plugin, error) {
+						Build: func(ctx context.Context, _ plugin.RuntimeServices) (*plugin.Instance, error) {
 							factories = append(factories, loaded)
 							factoryContexts = append(factoryContexts, ctx)
-							return new(interfaceSourcePlugin), nil
+							return new(interfaceSourcePlugin).instance(), nil
 						},
 					}, nil
 				},
-			}, nil
+			}), nil
 		},
 	}
 	specs := make([]plugin.Spec, 8)
@@ -102,20 +102,20 @@ func TestPrepareResourceFailureCancelsAndJoinsLoads(t *testing.T) {
 	exited := make(chan struct{})
 	failure := errors.New("resource failure")
 	configuration := &Configuration{instances: []configuredPlugin{
-		{spec: plugin.Spec{ID: "waiting"}, configured: plugin.Configured{Prepare: func(ctx context.Context, _ plugin.ResourceServices) (plugin.Prepared, error) {
+		{spec: plugin.Spec{ID: "waiting"}, configured: plugin.WithResources(plugin.ResourceOptions{Prepare: func(ctx context.Context, _ plugin.ResourceServices) (plugin.Prepared, error) {
 			close(entered)
 			<-ctx.Done()
 			close(exited)
 			return plugin.Prepared{}, ctx.Err()
-		}}},
-		{spec: plugin.Spec{ID: "failure"}, configured: plugin.Configured{Prepare: func(ctx context.Context, _ plugin.ResourceServices) (plugin.Prepared, error) {
+		}})},
+		{spec: plugin.Spec{ID: "failure"}, configured: plugin.WithResources(plugin.ResourceOptions{Prepare: func(ctx context.Context, _ plugin.ResourceServices) (plugin.Prepared, error) {
 			select {
 			case <-entered:
 			case <-ctx.Done():
 				return plugin.Prepared{}, ctx.Err()
 			}
 			return plugin.Prepared{}, failure
-		}}},
+		}})},
 	}}
 	instances, err := configuration.Prepare(ctx, plugin.ResourceServices{}, plugin.RuntimeServices{}, nil)
 	if !errors.Is(err, failure) || len(instances) != 0 {
@@ -130,13 +130,13 @@ func TestPrepareResourceFailureCancelsAndJoinsLoads(t *testing.T) {
 
 func TestPrepareFactoryFailureReleasesCandidateReferences(t *testing.T) {
 	shared := new(interfaceSourcePlugin)
-	existing := Adopt("shared", "fixture", shared, plugin.Plan{})
+	existing := Adopt("shared", "fixture", shared.instance(), plugin.Plan{})
 	fresh := new(interfaceSourcePlugin)
 	failure := errors.New("factory failed")
 	configuration := &Configuration{instances: []configuredPlugin{
-		{spec: plugin.Spec{ID: "shared", Type: "fixture"}, configured: plugin.Configured{Build: func(context.Context, plugin.RuntimeServices) (plugin.Plugin, error) { return nil, nil }}},
-		{spec: plugin.Spec{ID: "new"}, configured: plugin.Configured{Build: func(context.Context, plugin.RuntimeServices) (plugin.Plugin, error) { return fresh, nil }}},
-		{spec: plugin.Spec{ID: "failure"}, configured: plugin.Configured{Build: func(context.Context, plugin.RuntimeServices) (plugin.Plugin, error) { return nil, failure }}},
+		{spec: plugin.Spec{ID: "shared", Type: "fixture"}, configured: plugin.Static(plugin.StaticOptions{Build: func(context.Context, plugin.RuntimeServices) (*plugin.Instance, error) { return nil, nil }})},
+		{spec: plugin.Spec{ID: "new"}, configured: plugin.Static(plugin.StaticOptions{Build: func(context.Context, plugin.RuntimeServices) (*plugin.Instance, error) { return fresh.instance(), nil }})},
+		{spec: plugin.Spec{ID: "failure"}, configured: plugin.Static(plugin.StaticOptions{Build: func(context.Context, plugin.RuntimeServices) (*plugin.Instance, error) { return nil, failure }})},
 	}}
 	existing.input.config = configuration.instances[0].spec.Config
 	instances, err := configuration.Prepare(t.Context(), plugin.ResourceServices{}, plugin.RuntimeServices{}, []*Instance{existing})
@@ -157,12 +157,12 @@ func TestLoadResourcesCancellationJoinsBeforeReturning(t *testing.T) {
 	entered, exited := make(chan struct{}), make(chan struct{})
 	configuration := &Configuration{instances: []configuredPlugin{{
 		spec: plugin.Spec{ID: "waiting"},
-		configured: plugin.Configured{Prepare: func(ctx context.Context, _ plugin.ResourceServices) (plugin.Prepared, error) {
+		configured: plugin.WithResources(plugin.ResourceOptions{Prepare: func(ctx context.Context, _ plugin.ResourceServices) (plugin.Prepared, error) {
 			close(entered)
 			<-ctx.Done()
 			defer close(exited)
 			return plugin.Prepared{}, ctx.Err()
-		}},
+		}}),
 	}}}
 	done := make(chan error, 1)
 	go func() {

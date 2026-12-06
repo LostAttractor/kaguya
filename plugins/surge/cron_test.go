@@ -74,7 +74,7 @@ func startCronTestHost(t *testing.T, e *Engine, client *http.Client) *mitm.Host 
 	t.Helper()
 	e.options.InstanceID = "test"
 	e.options.HTTPClient = client
-	h, err := mitm.New(mitm.Options{}, mitm.Instance{ID: "test", Type: "surge", Plugin: e, Plan: modulePlan(e.options.HTTPPolicies, e.options.Modules)})
+	h, err := mitm.New(mitm.Options{}, mitm.Instance{ID: "test", Type: "surge", Plugin: e.Instance(), Plan: modulePlan(e.options.HTTPPolicies, e.options.Modules)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -398,10 +398,10 @@ if (typeof $request !== "undefined") {
 				})}
 				req := httptest.NewRequest("POST", "https://example.test/query", nil)
 				req.Header["Cookie"] = []string{"token=fixture"}
-				chain := e.Wrap(plugin.Flow{Host: "example.test", Port: 443, SourceOrigin: plugin.SourceLocal}, func(exchange *plugin.Exchange) (*plugin.Response, error) {
+				mw := e.BindHTTP(plugin.Flow{Host: "example.test", Port: 443, SourceOrigin: plugin.SourceLocal})
+				response, err := mw(t.Context(), &plugin.HTTPExchange{Request: plugin.NewHTTPRequest(req, e.options.BodyMemory), Client: client}, func(_ context.Context, exchange *plugin.HTTPExchange) (*plugin.HTTPResponse, error) {
 					return exchange.NewResponse(&http.Response{StatusCode: 204, Request: exchange.Request.Head, Header: make(http.Header), Body: http.NoBody}), nil
 				})
-				response, err := chain(&plugin.Exchange{Request: plugin.NewRequest(req, e.options.BodyMemory), Client: client})
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -412,7 +412,7 @@ if (typeof $request !== "undefined") {
 				runtimeFakeClockTest(t, func(t *testing.T) {
 					e.options.InstanceID = "task"
 					e.options.HTTPClient = client
-					host, err := mitm.New(mitm.Options{Authority: &localca.Authority{}}, mitm.Instance{ID: "task", Type: "surge", Plugin: e, Plan: modulePlan(e.options.HTTPPolicies, e.options.Modules)})
+					host, err := mitm.New(mitm.Options{Authority: &localca.Authority{}}, mitm.Instance{ID: "task", Type: "surge", Plugin: e.Instance(), Plan: modulePlan(e.options.HTTPPolicies, e.options.Modules)})
 					if err != nil {
 						t.Fatal(err)
 					}

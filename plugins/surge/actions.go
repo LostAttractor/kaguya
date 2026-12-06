@@ -34,7 +34,7 @@ var (
 	ErrScriptStoreUnavailable = errors.New("script storage is unavailable")
 )
 
-var _ plugin.ActionHandler = (*Engine)(nil)
+var _ plugin.ActionHandler = (*Engine)(nil).HandleAction
 
 const storeMigrateTimeout = 5 * time.Second
 

@@ -25,7 +25,7 @@ func TestSnapshotCancellationDoesNotPublishReplay(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		budget := membuffer.NewBudget(4096)
 		reader, writer := io.Pipe()
-		r, forward := NewHostRequest(&http.Request{Body: reader, ContentLength: -1}, RequestOptions{Budget: budget})
+		r, forward := NewHostHTTPRequest(&http.Request{Body: reader, ContentLength: -1}, HTTPRequestOptions{Budget: budget})
 		finished := make(chan error, 1)
 		go func() {
 			view, err := r.Body().Snapshot(t.Context(), 64)
@@ -80,7 +80,7 @@ func TestSnapshotContextCancelInterruptsHTTP1BodyAndCloseDoesNotHang(t *testing.
 	}
 	body := &signaledReadBody{ReadCloser: raw.Body, started: make(chan struct{})}
 	raw.Body = body
-	req, forward := NewHostRequest(raw, RequestOptions{
+	req, forward := NewHostHTTPRequest(raw, HTTPRequestOptions{
 		Budget:          budget,
 		SetReadDeadline: server.SetReadDeadline,
 	})
@@ -129,7 +129,7 @@ func TestSnapshotContextCancelWithoutDeadlineRaceFree(t *testing.T) {
 	for range 20 {
 		budget := membuffer.NewBudget(4096)
 		pr, pw := io.Pipe()
-		resp := NewResponse(&http.Response{
+		resp := NewHTTPResponse(&http.Response{
 			StatusCode:    http.StatusOK,
 			Header:        make(http.Header),
 			Body:          pr,
@@ -170,7 +170,7 @@ func TestBodyCloseInterruptsIncompleteRequestWithoutTouchingComplete(t *testing.
 			t.Fatal(err)
 		}
 		var calls atomic.Int32
-		req, _ := NewHostRequest(raw, RequestOptions{
+		req, _ := NewHostHTTPRequest(raw, HTTPRequestOptions{
 			Budget: membuffer.NewBudget(4096),
 			SetReadDeadline: func(deadline time.Time) error {
 				calls.Add(1)
@@ -192,10 +192,10 @@ func TestBodyCloseInterruptsIncompleteRequestWithoutTouchingComplete(t *testing.
 	t.Run("complete-buffered", func(t *testing.T) {
 		budget := membuffer.NewBudget(4096)
 		var calls atomic.Int32
-		req, _ := NewHostRequest(&http.Request{
+		req, _ := NewHostHTTPRequest(&http.Request{
 			Body:          io.NopCloser(strings.NewReader("full")),
 			ContentLength: 4,
-		}, RequestOptions{
+		}, HTTPRequestOptions{
 			Budget: budget,
 			SetReadDeadline: func(time.Time) error {
 				calls.Add(1)
@@ -220,10 +220,10 @@ func TestBodyCloseInterruptsIncompleteRequestWithoutTouchingComplete(t *testing.
 
 	t.Run("forwarded", func(t *testing.T) {
 		var calls atomic.Int32
-		req, forward := NewHostRequest(&http.Request{
+		req, forward := NewHostHTTPRequest(&http.Request{
 			Body:          io.NopCloser(strings.NewReader("stream")),
 			ContentLength: 6,
-		}, RequestOptions{
+		}, HTTPRequestOptions{
 			SetReadDeadline: func(time.Time) error {
 				calls.Add(1)
 				return nil
@@ -253,7 +253,7 @@ func TestObserveEmptyAndInvalidLimits(t *testing.T) {
 	}{
 		{0, 1, 1}, {-1, 1, 1}, {1, 2, 0}, {0, 0, 0}, {0, -1, 0}, {0, int64(math.MaxInt), 0},
 	} {
-		r := NewRequest(&http.Request{Body: http.NoBody, ContentLength: tt.length}, nil)
+		r := NewHTTPRequest(&http.Request{Body: http.NoBody, ContentLength: tt.length}, nil)
 		calls := 0
 		stop, err := r.Body().Observe(tt.limit, func([]byte) { calls++ })
 		if err != nil {
@@ -269,7 +269,7 @@ func TestObserveEmptyAndInvalidLimits(t *testing.T) {
 
 func TestObservePanicReleasesBudget(t *testing.T) {
 	budget := membuffer.NewBudget(4096)
-	r, forward := NewHostRequest(&http.Request{Body: io.NopCloser(strings.NewReader("x")), ContentLength: 1}, RequestOptions{Budget: budget})
+	r, forward := NewHostHTTPRequest(&http.Request{Body: io.NopCloser(strings.NewReader("x")), ContentLength: 1}, HTTPRequestOptions{Budget: budget})
 	stop, err := r.Body().Observe(8, func([]byte) { panic("fixture") })
 	if err != nil {
 		t.Fatal(err)
@@ -312,7 +312,7 @@ func TestResponseTrailerPublicationRequiresEOF(t *testing.T) {
 	for _, read := range []bool{true, false} {
 		raw := &http.Response{StatusCode: 200, Header: make(http.Header), Trailer: http.Header{"Grpc-Status": nil}}
 		raw.Body = &eofDataBody{finish: func() { raw.Trailer = http.Header{"Grpc-Status": {"0"}} }}
-		r := NewResponse(raw, nil)
+		r := NewHTTPResponse(raw, nil)
 		wire, _, err := TakeHTTPResponse(r)
 		if err != nil {
 			t.Fatal(err)

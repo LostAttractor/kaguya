@@ -30,22 +30,24 @@ func (http3RoutingPlugin) Plan() plugin.Plan {
 	return plugin.Plan{HTTP: []plugin.HTTPScope{{Scope: plugin.Scope{{Host: "original.example", Ports: []uint16{443}}}}}}
 }
 
-func (p http3RoutingPlugin) Wrap(_ plugin.Flow, next plugin.Handler) plugin.Handler {
-	return func(e *plugin.Exchange) (*plugin.Response, error) {
-		switch e.Request.Head.URL.Path {
-		case "/local":
-			return e.NewResponse(&http.Response{StatusCode: 418, Header: make(http.Header), Body: io.NopCloser(strings.NewReader("local"))}), nil
-		case "/auxiliary":
-			r, _ := http.NewRequestWithContext(e.Request.Head.Context(), "GET", "http://198.51.100.30:8080/", nil)
-			response, err := e.Client.Do(r)
-			if err != nil {
-				return nil, err
+func (p http3RoutingPlugin) instance() *plugin.Instance {
+	return &plugin.Instance{
+		HTTP: func(ctx context.Context, e *plugin.HTTPExchange, next plugin.HTTPHandler) (*plugin.HTTPResponse, error) {
+			switch e.Request.Head.URL.Path {
+			case "/local":
+				return e.NewResponse(&http.Response{StatusCode: 418, Header: make(http.Header), Body: io.NopCloser(strings.NewReader("local"))}), nil
+			case "/auxiliary":
+				r, _ := http.NewRequestWithContext(e.Request.Head.Context(), "GET", "http://198.51.100.30:8080/", nil)
+				response, err := e.Client.Do(r)
+				if err != nil {
+					return nil, err
+				}
+				return e.NewResponse(response), nil
+			default:
+				e.Request.Head.URL.Host, e.Request.Head.Host = p.target, p.target
+				return next(ctx, e)
 			}
-			return e.NewResponse(response), nil
-		default:
-			e.Request.Head.URL.Host, e.Request.Head.Host = p.target, p.target
-			return next(e)
-		}
+		},
 	}
 }
 
@@ -75,7 +77,7 @@ func TestHTTP3RequestsRouteAfterRewriteAndBeforePoolLookup(t *testing.T) {
 		return nil, net.ErrClosed
 	})
 	h3Plugin := http3RoutingPlugin{target: rewritten}
-	host, err := mitm.New(mitm.Options{Authority: authority, UpstreamTLSConfig: &tls.Config{RootCAs: roots}}, mitm.Instance{Plugin: h3Plugin, Plan: h3Plugin.Plan()})
+	host, err := mitm.New(mitm.Options{Authority: authority, UpstreamTLSConfig: &tls.Config{RootCAs: roots}}, mitm.Instance{Plugin: h3Plugin.instance(), Plan: h3Plugin.Plan()})
 	if err != nil {
 		t.Fatal(err)
 	}

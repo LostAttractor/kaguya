@@ -16,9 +16,21 @@ func IsReservedCommandName(name string) bool {
 	return name == "status" || name == "help"
 }
 
-// ValidID reports whether id is a valid plugin instance identifier.
-// Valid IDs are non-empty safe single path components.
+// IsReservedID reports whether id is reserved by the host (for example,
+// storage state directories or internal MITM verification services).
+func IsReservedID(id string) bool {
+	return id == "state" || id == "mitm-test" || id == "kaguya-mitm-test"
+}
+
+// ValidID reports whether id is a valid user-configured plugin instance identifier.
+// Valid IDs are non-empty safe single path components and exclude reserved host IDs.
 func ValidID(id string) bool {
+	return validIDPattern.MatchString(id) && !IsReservedID(id)
+}
+
+// ValidInternalID reports whether id is syntactically valid as a host-adopted
+// internal instance identifier (allowing reserved IDs such as "kaguya-mitm-test").
+func ValidInternalID(id string) bool {
 	return validIDPattern.MatchString(id)
 }
 

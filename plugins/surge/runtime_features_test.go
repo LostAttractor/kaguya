@@ -183,7 +183,7 @@ func TestProxyResponseTrailersRequiresBodyAndClear(t *testing.T) {
 			if ("trailers" in $response || "h2_trailers" in $response) throw Error("trailers exposed without requires-body");
 			$done({headers: {...$response.headers, "X-Script-Verified": "ok"}});
 		`)
-		resp := plugin.NewResponse(&http.Response{
+		resp := plugin.NewHTTPResponse(&http.Response{
 			Request:    httptest.NewRequest(http.MethodGet, "https://example.com/", nil),
 			StatusCode: http.StatusOK,
 			Header:     http.Header{"Trailer": {"X-Upstream"}},
@@ -217,7 +217,7 @@ func TestProxyResponseTrailersRequiresBodyAndClear(t *testing.T) {
 			{"nil-trailer-values", http.StatusOK, http.Header{"X-Announced": nil}},
 		} {
 			t.Run(tc.name, func(t *testing.T) {
-				resp := plugin.NewResponse(&http.Response{
+				resp := plugin.NewHTTPResponse(&http.Response{
 					Request:    httptest.NewRequest(http.MethodGet, "https://example.com/", nil),
 					StatusCode: tc.status,
 					Header:     http.Header{"Trailer": {"X-Announced"}},
@@ -242,7 +242,7 @@ func TestProxyResponseTrailersRequiresBodyAndClear(t *testing.T) {
 				if ($response.trailers["x-upstream"] !== "drop-me") throw Error("missing upstream trailer");
 				$done({trailers: %s});
 			`, clearExpr))
-			resp := plugin.NewResponse(&http.Response{
+			resp := plugin.NewHTTPResponse(&http.Response{
 				Request:    httptest.NewRequest(http.MethodGet, "https://example.com/", nil),
 				StatusCode: http.StatusOK,
 				Header:     http.Header{"Trailer": {"X-Upstream"}},

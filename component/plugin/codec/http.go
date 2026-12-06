@@ -6,6 +6,7 @@ package codec
 import (
 	"bufio"
 	"bytes"
+	"cmp"
 	"compress/flate"
 	"compress/gzip"
 	"compress/zlib"
@@ -22,8 +23,9 @@ import (
 )
 
 const (
-	httpFlateWorkspace = 1 << 20
-	maxHTTPLayers      = 4
+	httpFlateWorkspace  = 1 << 20
+	httpBrotliEncodeMem = 8 << 20
+	maxHTTPLayers       = 4
 	// Allow a maximum-window Brotli decoder plus three flate decoders.
 	maxHTTPWorkspace = 40 << 20
 )
@@ -51,51 +53,77 @@ func httpEncodings(encoding string) ([]string, error) {
 	return layers, nil
 }
 
+// HTTPView decodes view according to encoding (supporting identity, gzip,
+// deflate, and br, including stacked headers). Ownership: HTTPView always
+// consumes and closes view (even on error) and returns a caller-owned View.
 func (c *Codec) HTTPView(view *membuffer.View, encoding string) (*membuffer.View, error) {
+	if view == nil {
+		return nil, fmt.Errorf("HTTPView requires a view")
+	}
+	if view.Budget() != c.budget {
+		view.Close()
+		return nil, ErrBudgetMismatch
+	}
+	return c.decodeHTTP(nil, view, encoding)
+}
+
+// DecodeHTTPBytes decodes raw according to encoding (identity, gzip, deflate,
+// br, including stacked layers) under c's budget and wire/decoded limits.
+// Ownership: raw is never retained; the caller owns and must Close the returned View.
+func (c *Codec) DecodeHTTPBytes(raw []byte, encoding string) (*membuffer.View, error) {
+	return c.decodeHTTP(raw, nil, encoding)
+}
+
+func (c *Codec) decodeHTTP(raw []byte, cur *membuffer.View, encoding string) (*membuffer.View, error) {
 	committed := false
 	defer func() {
 		if !committed {
-			view.Close()
+			cur.Close()
 		}
 	}()
 	if err := c.ctx.Err(); err != nil {
 		return nil, err
 	}
-	if view == nil {
-		return nil, fmt.Errorf("HTTPView requires a view")
-	}
-	if view.Budget() != c.budget {
-		return nil, ErrBudgetMismatch
-	}
 	layers, err := httpEncodings(encoding)
 	if err != nil {
 		return nil, err
 	}
-	if int64(len(view.Bytes())) > c.limits.Wire {
-		return nil, membuffer.ErrTooLarge
+	data := raw
+	if cur != nil {
+		data = cur.Bytes()
 	}
-	if len(layers) == 0 && int64(len(view.Bytes())) > c.limits.Decoded {
+	if int64(len(data)) > c.limits.Wire {
 		return nil, membuffer.ErrTooLarge
 	}
 	for i := len(layers) - 1; i >= 0; i-- {
 		if layers[i] == "identity" {
-			if int64(len(view.Bytes())) > c.limits.Decoded {
+			if int64(len(data)) > c.limits.Decoded {
 				return nil, membuffer.ErrTooLarge
 			}
 			continue
 		}
-		decoded, err := c.decodeBytes(view.Bytes(), layers[i], c.limits.Decoded)
+		decoded, err := c.decodeBytes(data, layers[i], c.limits.Decoded)
 		if err != nil {
 			return nil, err
 		}
-		view.Close()
-		view = decoded
+		cur.Close()
+		cur = decoded
+		data = cur.Bytes()
 	}
 	if err := c.ctx.Err(); err != nil {
 		return nil, err
 	}
+	if cur == nil {
+		if int64(len(data)) > c.limits.Decoded {
+			return nil, membuffer.ErrTooLarge
+		}
+		return membuffer.Copy(data, c.budget)
+	}
+	if len(layers) == 0 && int64(len(data)) > c.limits.Decoded {
+		return nil, membuffer.ErrTooLarge
+	}
 	committed = true
-	return view, nil
+	return cur, nil
 }
 
 func (c *Codec) decodeBytes(raw []byte, encoding string, limit int64) (*membuffer.View, error) {
@@ -116,6 +144,56 @@ type httpMemorySource struct{ *bytes.Reader }
 
 func (httpMemorySource) Close() error { return nil }
 
+// EncodeHTTPBytes compresses raw using a single HTTP encoding ("", "identity",
+// "gzip", or "br") with budgeted encoder workspace and output capped at c.limits.Wire.
+// Ownership: raw is never retained; the caller owns and must Close the returned View.
+func (c *Codec) EncodeHTTPBytes(raw []byte, encoding string) (*membuffer.View, error) {
+	if err := c.ctx.Err(); err != nil {
+		return nil, err
+	}
+	if int64(len(raw)) > c.limits.Decoded {
+		return nil, membuffer.ErrTooLarge
+	}
+	var workspace int64
+	var newWriter func(io.Writer) (io.WriteCloser, error)
+	switch enc := strings.ToLower(strings.TrimSpace(encoding)); enc {
+	case "", "identity":
+		if int64(len(raw)) > c.limits.Wire {
+			return nil, membuffer.ErrTooLarge
+		}
+		return membuffer.Copy(raw, c.budget)
+	case "gzip":
+		workspace = httpFlateWorkspace
+		newWriter = func(w io.Writer) (io.WriteCloser, error) { return gzip.NewWriterLevel(w, gzip.BestSpeed) }
+	case "br":
+		workspace = httpBrotliEncodeMem
+		newWriter = func(w io.Writer) (io.WriteCloser, error) {
+			return brotli.NewWriterOptions(w, brotli.WriterOptions{Quality: 1, LGWin: 16}), nil
+		}
+	default:
+		return nil, fmt.Errorf("%w: Content-Encoding %q", ErrUnsupported, enc)
+	}
+	memory, err := c.budget.Reserve(workspace)
+	if err != nil {
+		return nil, err
+	}
+	defer memory.Close()
+	out := membuffer.Buffer{Budget: c.budget, Limit: c.limits.Wire}
+	defer out.Close()
+	writer, err := newWriter(&out)
+	if err != nil {
+		return nil, err
+	}
+	_, copyErr := io.Copy(writer, fileio.NewContextReader(c.ctx, bytes.NewReader(raw)))
+	closeErr := writer.Close()
+	if err := cmp.Or(c.ctx.Err(), copyErr, closeErr); err != nil {
+		return nil, err
+	}
+	return out.View(), nil
+}
+
+// HTTPReader returns a streaming decompressor for source. Ownership: source is
+// left unowned on error and owned/closed by the returned reader on success.
 func (c *Codec) HTTPReader(source io.ReadCloser, encoding string) (io.ReadCloser, error) {
 	if err := c.ctx.Err(); err != nil {
 		return nil, err

@@ -281,7 +281,7 @@ func TestTaskDiscoveryAllowsLocalManualExecution(t *testing.T) {
 	})}
 	e.options.InstanceID = "test"
 	e.options.HTTPClient = client
-	host, err := mitm.New(mitm.Options{}, mitm.Instance{ID: "test", Type: "surge", Plugin: e, Plan: modulePlan(e.options.HTTPPolicies, e.options.Modules)})
+	host, err := mitm.New(mitm.Options{}, mitm.Instance{ID: "test", Type: "surge", Plugin: e.Instance(), Plan: modulePlan(e.options.HTTPPolicies, e.options.Modules)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -424,7 +424,7 @@ func TestTaskDiscoveryCloseJoinsQuery(t *testing.T) {
 	e.options.Devices = devices
 	e.options.InstanceID = "test"
 	e.options.HTTPClient = http.DefaultClient
-	host, err := mitm.New(mitm.Options{}, mitm.Instance{ID: "test", Type: "surge", Plugin: e, Plan: modulePlan(e.options.HTTPPolicies, e.options.Modules)})
+	host, err := mitm.New(mitm.Options{}, mitm.Instance{ID: "test", Type: "surge", Plugin: e.Instance(), Plan: modulePlan(e.options.HTTPPolicies, e.options.Modules)})
 	if err != nil {
 		t.Fatal(err)
 	}

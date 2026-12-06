@@ -29,16 +29,18 @@ import (
 type clientDNSRewrite struct{ calls int }
 
 func (*clientDNSRewrite) Plan() plugin.Plan { return plugin.Plan{DNS: []plugin.DNSScope{{}}} }
-func (p *clientDNSRewrite) WrapDNS(next plugin.DNSHandler) plugin.DNSHandler {
-	return func(ctx context.Context, request *plugin.DNSExchange) (*plugin.DNSResponse, error) {
-		p.calls++
-		response, err := next(ctx, request)
-		if err == nil && response != nil && request.Source.Addr() == netip.MustParseAddr("192.0.2.2") {
-			message := response.MessageCopy()
-			message.Answer[0].(*dns.A).A = net.ParseIP("198.51.100.2")
-			response.DNSPacket = plugin.DNSMessage(message)
-		}
-		return response, err
+func (p *clientDNSRewrite) instance() *plugin.Instance {
+	return &plugin.Instance{
+		DNS: func(ctx context.Context, request *plugin.DNSExchange, next plugin.DNSHandler) (*plugin.DNSResponse, error) {
+			p.calls++
+			response, err := next(ctx, request)
+			if err == nil && response != nil && request.Source.Addr() == netip.MustParseAddr("192.0.2.2") {
+				message := response.MessageCopy()
+				message.Answer[0].(*dns.A).A = net.ParseIP("198.51.100.2")
+				response.DNSPacket = plugin.DNSMessage(message)
+			}
+			return response, err
+		},
 	}
 }
 
@@ -51,7 +53,7 @@ upstream { test:'udp://192.0.2.54:53' }
 routing { request { sip(192.0.2.3) -> reject fallback:test } }
 `)
 			rewrite := new(clientDNSRewrite)
-			instances := []mitm.Instance{{ID: "rewrite", Plugin: rewrite, Plan: rewrite.Plan()}, routerInst}
+			instances := []mitm.Instance{{ID: "rewrite", Plugin: rewrite.instance(), Plan: rewrite.Plan()}, routerInst}
 			if cacheFirst {
 				instances = append([]mitm.Instance{cacheInst}, instances...)
 			} else {

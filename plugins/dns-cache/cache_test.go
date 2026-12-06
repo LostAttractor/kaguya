@@ -12,10 +12,11 @@ import (
 
 	"github.com/LostAttractor/kaguya/component/plugin"
 	"github.com/LostAttractor/kaguya/pkg/config_parser"
+	cachepolicy "github.com/LostAttractor/kaguya/pkg/dnscache"
 	dns "github.com/miekg/dns"
 )
 
-func testCache(t *testing.T, body string) *Cache {
+func testCacheInstance(t *testing.T, body string, services plugin.RuntimeServices) (*plugin.Instance, *Cache) {
 	t.Helper()
 	sections, err := config_parser.Parse("cache {" + body + "}")
 	if err != nil {
@@ -25,11 +26,21 @@ func testCache(t *testing.T, body string) *Cache {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := configured.Build(t.Context(), plugin.RuntimeServices{})
+	inst, err := configured.BuildFunc()(t.Context(), services)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return p.(*Cache)
+	c, ok := plugin.InstanceState[*Cache](inst)
+	if !ok {
+		t.Fatalf("unexpected instance state: %T", inst.State)
+	}
+	return inst, c
+}
+
+func testCache(t *testing.T, body string) *Cache {
+	t.Helper()
+	_, c := testCacheInstance(t, body, plugin.RuntimeServices{})
+	return c
 }
 func testRequest() *plugin.DNSExchange {
 	m := new(dns.Msg).SetQuestion("test.example.", dns.TypeA)
@@ -54,6 +65,17 @@ func testResponse(r *plugin.DNSExchange) *plugin.DNSResponse {
 	m := new(dns.Msg).SetReply(r.MessageCopy())
 	m.Answer = []dns.RR{&dns.A{Hdr: dns.RR_Header{Name: m.Question[0].Name, Rrtype: dns.TypeA, Class: dns.ClassINET, Ttl: 60}, A: net.ParseIP("198.51.100.1")}}
 	return &plugin.DNSResponse{DNSPacket: plugin.DNSMessage(m), ReceivedAt: time.Now().Add(-3 * time.Second), Origin: "udp://192.0.2.53:53"}
+}
+
+func TestStoreTraceRequiresCacheAdmission(t *testing.T) {
+	req := testRequest()
+	trace := plugin.NewTraceRecorder()
+	req = req.WithStep(nil, trace)
+	cache := &Cache{store: cachepolicy.NewStore[key, cachedResponse](1, 1)}
+	cache.StoreDNSUpstream(req, testResponse(req))
+	if cache.store.Snapshot().Entries != 0 || len(trace.Snapshot().Events) != 0 {
+		t.Fatal("rejected response reported as stored")
+	}
 }
 
 func TestUpstreamResponseReplayAndIsolation(t *testing.T) {
@@ -225,5 +247,55 @@ func TestTransactionEDNSResponseIsNotCached(t *testing.T) {
 		if c.store.Snapshot().Entries != 0 {
 			t.Fatalf("cached transaction-specific EDNS %T", option)
 		}
+	}
+}
+
+func TestCacheTraceAndOutcomes(t *testing.T) {
+	outcomes := plugin.NewOutcomeRecorder()
+	inst, c := testCacheInstance(t, "", plugin.RuntimeServices{Outcomes: outcomes})
+	if h := inst.Health(); h.State != plugin.HealthHealthy {
+		t.Fatalf("health = %+v", h)
+	}
+
+	const secretDoH = "https://user:pass@dns.nextdns.io/secret-id?token=abc"
+	run := func(mutate func(*plugin.DNSExchange), upstream plugin.DNSHandler) plugin.TraceSnapshot {
+		tr := plugin.NewTraceRecorder()
+		req := testRequest().WithStep(nil, tr)
+		mutate(req)
+		if _, err := throughCache(c, upstream)(t.Context(), req); err != nil {
+			t.Fatal(err)
+		}
+		return tr.Snapshot()
+	}
+
+	// Miss + store populates trace events and records miss outcome, redacting DoH secrets.
+	miss := run(func(r *plugin.DNSExchange) { r.Upstream = secretDoH }, func(_ context.Context, r *plugin.DNSExchange) (*plugin.DNSResponse, error) {
+		return testResponse(r), nil
+	})
+	if miss.Outcome != "cache_miss" || miss.Reason != "cache_miss" || miss.Attributes["upstream"] != "https://dns.nextdns.io" ||
+		len(miss.Events) == 0 || miss.Events[0].Name != "dns_cache_store" || miss.Events[0].Attributes["upstream"] != "https://dns.nextdns.io" {
+		t.Fatalf("unexpected miss trace: %+v", miss)
+	}
+
+	// Hit populates cache_hit trace and remaining_ttl with redacted upstream.
+	hit := run(func(r *plugin.DNSExchange) { r.Upstream = secretDoH }, func(context.Context, *plugin.DNSExchange) (*plugin.DNSResponse, error) {
+		t.Fatal("unexpected upstream call on cache hit")
+		return nil, nil
+	})
+	if hit.Outcome != "cache_hit" || hit.Reason != "cache_hit" || hit.Attributes["remaining_ttl"] == "" ||
+		hit.Attributes["upstream"] != "https://dns.nextdns.io" ||
+		len(hit.Events) == 0 || hit.Events[0].Attributes["upstream"] != "https://dns.nextdns.io" {
+		t.Fatalf("unexpected hit trace: %+v", hit)
+	}
+
+	// Bypass populates bypass trace reason.
+	bypass := run(func(r *plugin.DNSExchange) { r.Egress = "" }, func(context.Context, *plugin.DNSExchange) (*plugin.DNSResponse, error) {
+		return nil, nil
+	})
+	if bypass.Outcome != "bypass" || bypass.Reason != "missing_upstream_identity" {
+		t.Fatalf("unexpected bypass trace: %+v", bypass)
+	}
+	if len(outcomes.Snapshot()) == 0 {
+		t.Fatal("expected recorded outcomes")
 	}
 }

@@ -7,10 +7,13 @@ import (
 	"cmp"
 	"fmt"
 	"io"
+	"maps"
+	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/LostAttractor/kaguya/api"
+	apiclient "github.com/LostAttractor/kaguya/api/client"
 	"github.com/LostAttractor/kaguya/client/tui"
 	"github.com/LostAttractor/kaguya/pkg/clitable"
 	"github.com/LostAttractor/kaguya/pkg/terminaltext"
@@ -19,32 +22,37 @@ import (
 )
 
 func newObserveInspectCommand(connection *Connection, raw *bool, colorMode *string) *cobra.Command {
-	runStatus := func(cmd *cobra.Command, _ []string) error {
-		theme, err := clitable.NewTheme(cmd.OutOrStdout(), *colorMode)
-		if err != nil {
-			return err
+	runInspect := func(progress string, fn func(*cobra.Command, *apiclient.Client) (*api.InspectStatus, error)) func(*cobra.Command, []string) error {
+		return func(cmd *cobra.Command, _ []string) error {
+			theme, err := clitable.NewTheme(cmd.OutOrStdout(), *colorMode)
+			if err != nil {
+				return err
+			}
+			remote, err := connection.Open()
+			if err != nil {
+				return err
+			}
+			defer remote.Close()
+			status, err := WithProgress(cmd, progress, func() (*api.InspectStatus, error) {
+				return fn(cmd, remote)
+			})
+			if err != nil {
+				return connection.wrapError(err)
+			}
+			if *raw {
+				return WriteJSON(cmd.OutOrStdout(), status)
+			}
+			return printInspectStatus(cmd.OutOrStdout(), status, theme)
 		}
-		remote, err := connection.Open()
-		if err != nil {
-			return err
-		}
-		defer remote.Close()
-		status, err := WithProgress(cmd, "Fetching L7 inspect status...", func() (*api.InspectStatus, error) {
-			return remote.InspectStatus(cmd.Context())
-		})
-		if err != nil {
-			return connection.wrapError(err)
-		}
-		if *raw {
-			return WriteJSON(cmd.OutOrStdout(), status)
-		}
-		return printInspectStatus(cmd.OutOrStdout(), status, theme)
 	}
+	runStatus := runInspect("Fetching L7 inspect status...", func(cmd *cobra.Command, remote *apiclient.Client) (*api.InspectStatus, error) {
+		return remote.InspectStatus(cmd.Context())
+	})
 
 	root := &cobra.Command{
 		Use:          "inspect",
 		Short:        "Manage dynamic MITM L7 inspection and query captured exchanges.",
-		Example:      "  observe inspect status\n  observe inspect enable --host '*.example.com' --capture-body\n  observe inspect list --host example.com\n  observe inspect show l7-1 --body",
+		Example:      "  observe inspect status\n  observe inspect enable --host '*.example.com' --capture-body\n  observe inspect enable --plugin surge\n  observe inspect list --host example.com\n  observe inspect show l7-1 --body",
 		Args:         cobra.NoArgs,
 		SilenceUsage: true,
 		RunE:         runStatus,
@@ -58,7 +66,7 @@ func newObserveInspectCommand(connection *Connection, raw *bool, colorMode *stri
 		RunE:         runStatus,
 	}
 
-	var hosts, addHosts, removeHosts []string
+	var hosts, addHosts, removeHosts, pluginIDs []string
 	var ports []int
 	var captureBody, noRedact bool
 	var maxBodyBytes int64
@@ -67,17 +75,26 @@ func newObserveInspectCommand(connection *Connection, raw *bool, colorMode *stri
 		Short:        "Enable or update dynamic MITM L7 inspection without reloading.",
 		Args:         cobra.NoArgs,
 		SilenceUsage: true,
-		RunE: func(cmd *cobra.Command, _ []string) error {
-			theme, err := clitable.NewTheme(cmd.OutOrStdout(), *colorMode)
-			if err != nil {
-				return err
-			}
+		RunE: runInspect("Updating L7 inspect settings...", func(cmd *cobra.Command, remote *apiclient.Client) (*api.InspectStatus, error) {
 			cfg := api.InspectUpdateRequest{
-				Enabled:     new(true),
-				Hosts:       hosts,
-				AddHosts:    addHosts,
-				RemoveHosts: removeHosts,
-				Ports:       ports,
+				Enabled: new(true), Hosts: hosts, AddHosts: addHosts, RemoveHosts: removeHosts, Ports: ports,
+			}
+			if cmd.Flags().Changed("host") {
+				cfg.Plugins = []string{}
+			}
+			if cmd.Flags().Changed("plugin") {
+				cfg.Plugins = nil
+				for _, rawID := range pluginIDs {
+					if id := strings.TrimSpace(rawID); id != "" && !slices.Contains(cfg.Plugins, id) {
+						cfg.Plugins = append(cfg.Plugins, id)
+					}
+				}
+				if len(cfg.Plugins) == 0 {
+					return nil, fmt.Errorf("--plugin requires at least one plugin instance ID")
+				}
+				if !cmd.Flags().Changed("host") && !cmd.Flags().Changed("add-host") {
+					cfg.Hosts = []string{}
+				}
 			}
 			if cmd.Flags().Changed("capture-body") {
 				cfg.CaptureBody = &captureBody
@@ -88,26 +105,13 @@ func newObserveInspectCommand(connection *Connection, raw *bool, colorMode *stri
 			if cmd.Flags().Changed("no-redact-headers") {
 				cfg.RedactHeaders = new(!noRedact)
 			}
-			remote, err := connection.Open()
-			if err != nil {
-				return err
-			}
-			defer remote.Close()
-			status, err := WithProgress(cmd, "Updating L7 inspect settings...", func() (*api.InspectStatus, error) {
-				return remote.UpdateInspect(cmd.Context(), cfg)
-			})
-			if err != nil {
-				return connection.wrapError(err)
-			}
-			if *raw {
-				return WriteJSON(cmd.OutOrStdout(), status)
-			}
-			return printInspectStatus(cmd.OutOrStdout(), status, theme)
-		},
+			return remote.UpdateInspect(cmd.Context(), cfg)
+		}),
 	}
 	enableCmd.Flags().StringSliceVar(&hosts, "host", nil, "Replace host rules (globs, IPs, '!exclude', optional ':port')")
 	enableCmd.Flags().StringSliceVar(&addHosts, "add-host", nil, "Incrementally add host rule(s) without replacing existing rules")
 	enableCmd.Flags().StringSliceVar(&removeHosts, "remove-host", nil, "Incrementally remove host rule(s)")
+	enableCmd.Flags().StringSliceVar(&pluginIDs, "plugin", nil, "Enable inspect for the declared HTTP scopes of plugin instance ID(s)")
 	enableCmd.Flags().IntSliceVar(&ports, "ports", nil, "Default ports when a host rule omits :port")
 	enableCmd.Flags().BoolVar(&captureBody, "capture-body", false, "Capture request/response bodies within budget")
 	enableCmd.Flags().Int64Var(&maxBodyBytes, "max-body-bytes", 0, "Per-message body capture cap in bytes (max 4 MiB)")
@@ -118,27 +122,9 @@ func newObserveInspectCommand(connection *Connection, raw *bool, colorMode *stri
 		Short:        "Clear all captured L7 exchanges and bodies from memory.",
 		Args:         cobra.NoArgs,
 		SilenceUsage: true,
-		RunE: func(cmd *cobra.Command, _ []string) error {
-			theme, err := clitable.NewTheme(cmd.OutOrStdout(), *colorMode)
-			if err != nil {
-				return err
-			}
-			remote, err := connection.Open()
-			if err != nil {
-				return err
-			}
-			defer remote.Close()
-			status, err := WithProgress(cmd, "Clearing captured L7 exchanges...", func() (*api.InspectStatus, error) {
-				return remote.ClearL7(cmd.Context())
-			})
-			if err != nil {
-				return connection.wrapError(err)
-			}
-			if *raw {
-				return WriteJSON(cmd.OutOrStdout(), status)
-			}
-			return printInspectStatus(cmd.OutOrStdout(), status, theme)
-		},
+		RunE: runInspect("Clearing captured L7 exchanges...", func(cmd *cobra.Command, remote *apiclient.Client) (*api.InspectStatus, error) {
+			return remote.ClearL7(cmd.Context())
+		}),
 	}
 
 	disableCmd := &cobra.Command{
@@ -146,27 +132,9 @@ func newObserveInspectCommand(connection *Connection, raw *bool, colorMode *stri
 		Short:        "Disable dynamic MITM L7 inspection.",
 		Args:         cobra.NoArgs,
 		SilenceUsage: true,
-		RunE: func(cmd *cobra.Command, _ []string) error {
-			theme, err := clitable.NewTheme(cmd.OutOrStdout(), *colorMode)
-			if err != nil {
-				return err
-			}
-			remote, err := connection.Open()
-			if err != nil {
-				return err
-			}
-			defer remote.Close()
-			status, err := WithProgress(cmd, "Disabling L7 inspect...", func() (*api.InspectStatus, error) {
-				return remote.UpdateInspect(cmd.Context(), api.InspectUpdateRequest{Enabled: new(false)})
-			})
-			if err != nil {
-				return connection.wrapError(err)
-			}
-			if *raw {
-				return WriteJSON(cmd.OutOrStdout(), status)
-			}
-			return printInspectStatus(cmd.OutOrStdout(), status, theme)
-		},
+		RunE: runInspect("Disabling L7 inspect...", func(cmd *cobra.Command, remote *apiclient.Client) (*api.InspectStatus, error) {
+			return remote.UpdateInspect(cmd.Context(), api.InspectUpdateRequest{Enabled: new(false)})
+		}),
 	}
 
 	listCmd := newObserveL7QueryCommand("list", []string{"l7"}, connection, raw, colorMode)
@@ -219,7 +187,7 @@ func newObserveInspectCommand(connection *Connection, raw *bool, colorMode *stri
 }
 
 func newObserveL7QueryCommand(use string, aliases []string, connection *Connection, raw *bool, colorMode *string) *cobra.Command {
-	var l7Hosts, l7Methods, l7Protocols, l7Outbounds, l7Statuses []string
+	var l7Hosts, l7Methods, l7Protocols, l7Outbounds, l7Statuses, l7Plugins []string
 	var l7FlowID uint64
 	var l7Mutated, follow, reconnect bool
 	var l7Search, output string
@@ -229,7 +197,7 @@ func newObserveL7QueryCommand(use string, aliases []string, connection *Connecti
 		Use:          use,
 		Aliases:      aliases,
 		Short:        "Query or stream captured L7 HTTP, WebSocket, and gRPC exchanges.",
-		Example:      "  observe l7 --window 15m --host example.com\n  observe l7 -f --status 4xx --method POST\n  observe l7 --method POST --mutated -o dict",
+		Example:      "  observe l7 --window 15m --host example.com\n  observe l7 -f --status 4xx --method POST\n  observe l7 --plugin surge --mutated -o dict",
 		Args:         cobra.NoArgs,
 		SilenceUsage: true,
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -254,6 +222,7 @@ func newObserveL7QueryCommand(use string, aliases []string, connection *Connecti
 				Methods:     l7Methods,
 				Protocols:   l7Protocols,
 				Outbounds:   l7Outbounds,
+				Plugins:     l7Plugins,
 				MutatedOnly: l7Mutated,
 				Search:      l7Search,
 				Window:      window,
@@ -311,6 +280,7 @@ func newObserveL7QueryCommand(use string, aliases []string, connection *Connecti
 	cmd.Flags().StringSliceVar(&l7Statuses, "status", nil, "Filter by HTTP status code or class (e.g. 200, 4xx, 400-599)")
 	cmd.Flags().StringSliceVar(&l7Protocols, "protocol", nil, "Filter by L7 protocol (http, h2, h3, websocket, grpc)")
 	cmd.Flags().StringSliceVar(&l7Outbounds, "outbound", nil, "Filter by upstream outbound name")
+	cmd.Flags().StringSliceVar(&l7Plugins, "plugin", nil, "Filter by plugin instance ID")
 	cmd.Flags().StringVar(&l7Search, "search", "", "Substring search across host, path, URL, and error")
 	cmd.Flags().BoolVar(&l7Mutated, "mutated", false, "Show only exchanges mutated by plugins")
 	timeRange.bind(cmd.Flags(), "", "Rolling time window: 1m, 15m, 1h, 24h, or all")
@@ -323,7 +293,11 @@ func printInspectStatus(w io.Writer, status *api.InspectStatus, theme clitable.T
 	if status.Active {
 		state = theme.OK("active")
 	} else if status.Config.Enabled {
-		state = theme.Warn("enabled (MITM disabled)")
+		if status.MITMEnabled {
+			state = theme.Warn("enabled (no capture scope)")
+		} else {
+			state = theme.Warn("enabled (MITM disabled)")
+		}
 	}
 	redact := "true"
 	if status.Config.RedactHeaders != nil {
@@ -333,6 +307,7 @@ func printInspectStatus(w io.Writer, status *api.InspectStatus, theme clitable.T
 		{"Status", state},
 		{"MITM enabled", strconv.FormatBool(status.MITMEnabled)},
 		{"Hosts", cmp.Or(terminaltext.Compact(strings.Join(status.Config.Hosts, ", ")), "-")},
+		{"Plugins", cmp.Or(terminaltext.Compact(strings.Join(status.Config.Plugins, ", ")), "-")},
 		{"Capture body", strconv.FormatBool(status.Config.CaptureBody)},
 		{"Max body bytes", formatBytes(uint64(max(0, status.Config.MaxBodyBytes)))},
 		{"Redact headers", redact},
@@ -362,6 +337,84 @@ func formatL7Status(status int, outcome string, theme clitable.Theme) string {
 	}
 }
 
+func formatCompactPlugins(plugins []string, mutated, local bool) string {
+	var parts []string
+	for _, name := range plugins {
+		if clean := terminaltext.Compact(name); clean != "" {
+			parts = append(parts, clean)
+		}
+	}
+	switch {
+	case len(parts) > 0 && mutated:
+		return strings.Join(parts, ",") + "*"
+	case len(parts) > 0 && local:
+		return strings.Join(parts, ",") + "(local)"
+	case len(parts) > 0:
+		return strings.Join(parts, ",")
+	case local:
+		return "local"
+	case mutated:
+		return "mutated"
+	default:
+		return "-"
+	}
+}
+
+func formatTraceAttributes(attrs map[string]string) string {
+	if len(attrs) == 0 {
+		return ""
+	}
+	parts := make([]string, 0, len(attrs))
+	for _, key := range slices.Sorted(maps.Keys(attrs)) {
+		parts = append(parts, fmt.Sprintf("%s=%s", terminaltext.Compact(key), terminaltext.Compact(attrs[key])))
+	}
+	return strings.Join(parts, ", ")
+}
+
+type cliPluginStep struct {
+	InstanceID, Kind, Action, Outcome, Rule, Reason, Error string
+	DurationMS                                             float64
+	Extras                                                 []string
+	Attributes                                             map[string]string
+	HeaderDiffs                                            []api.L7HeaderDiff
+	Events                                                 []api.PluginTraceEvent
+}
+
+func writePluginTraceStep(out *strings.Builder, s cliPluginStep) {
+	var extras []string
+	if s.Outcome != "" {
+		extras = append(extras, "outcome="+terminaltext.Compact(s.Outcome))
+	}
+	if s.Rule != "" {
+		extras = append(extras, "rule="+terminaltext.Compact(s.Rule))
+	}
+	extras = append(extras, s.Extras...)
+	if s.Error != "" {
+		extras = append(extras, "err="+terminaltext.Compact(s.Error))
+	}
+	fmt.Fprintf(out, "  %s [%s] %s (%.1fms)", terminaltext.Compact(s.InstanceID), terminaltext.Compact(s.Kind), terminaltext.Compact(s.Action), s.DurationMS)
+	if len(extras) > 0 {
+		fmt.Fprintf(out, " %s", strings.Join(extras, " "))
+	}
+	out.WriteByte('\n')
+	if s.Reason != "" {
+		fmt.Fprintf(out, "    reason: %s\n", terminaltext.Compact(s.Reason))
+	}
+	if attrStr := formatTraceAttributes(s.Attributes); attrStr != "" {
+		fmt.Fprintf(out, "    attrs: %s\n", attrStr)
+	}
+	for _, diff := range s.HeaderDiffs {
+		fmt.Fprintf(out, "    %s %s header: %s\n", terminaltext.Compact(diff.Side), terminaltext.Compact(diff.Action), terminaltext.Compact(diff.Name))
+	}
+	for _, ev := range s.Events {
+		fmt.Fprintf(out, "    event +%.1fms %s", ev.OffsetMS, terminaltext.Compact(ev.Name))
+		if attrStr := formatTraceAttributes(ev.Attributes); attrStr != "" {
+			fmt.Fprintf(out, " (%s)", attrStr)
+		}
+		out.WriteByte('\n')
+	}
+}
+
 func printL7Table(w io.Writer, resp *api.L7QueryResponse, theme clitable.Theme) error {
 	if len(resp.Exchanges) == 0 {
 		_, err := fmt.Fprintln(w, theme.Dim("No captured L7 exchanges."))
@@ -369,6 +422,12 @@ func printL7Table(w io.Writer, resp *api.L7QueryResponse, theme clitable.Theme) 
 	}
 	rows := make([]table.Row, 0, len(resp.Exchanges))
 	for _, ex := range resp.Exchanges {
+		pluginsCell := formatCompactPlugins(ex.Plugins, ex.PluginMutated, ex.LocalResponse)
+		if pluginsCell == "-" {
+			pluginsCell = theme.Dim("-")
+		} else if ex.PluginMutated || ex.LocalResponse {
+			pluginsCell = theme.Accent(pluginsCell)
+		}
 		rows = append(rows, table.Row{
 			terminaltext.Compact(ex.ID),
 			ex.StartedAt.Format("15:04:05"),
@@ -376,11 +435,12 @@ func printL7Table(w io.Writer, resp *api.L7QueryResponse, theme clitable.Theme) 
 			formatL7Status(ex.Status, ex.Outcome, theme),
 			terminaltext.Compact(ex.Protocol),
 			terminaltext.Compact(ex.Host + ex.Path),
+			pluginsCell,
 			fmt.Sprintf("%.1fms", ex.DurationMS),
 			formatBytes(uint64(max(0, ex.ResponseBytes))),
 		})
 	}
-	_, err := fmt.Fprintln(w, theme.Table(table.Row{"ID", "TIME", "METHOD", "STATUS", "PROTO", "TARGET", "DUR", "SIZE"}, rows))
+	_, err := fmt.Fprintln(w, theme.Table(table.Row{"ID", "TIME", "METHOD", "STATUS", "PROTO", "TARGET", "PLUGINS", "DUR", "SIZE"}, rows))
 	return err
 }
 
@@ -402,6 +462,9 @@ func printL7Dict(w io.Writer, resp *api.L7QueryResponse, theme clitable.Theme) e
 			{"STATUS", fmt.Sprintf("%s (%s)", formatL7Status(ex.Status, ex.Outcome, theme), terminaltext.Compact(ex.Outcome))},
 			{"SIZE", fmt.Sprintf("req=%s resp=%s (%.1fms)", formatBytes(uint64(max(0, ex.RequestBytes))), formatBytes(uint64(max(0, ex.ResponseBytes))), ex.DurationMS)},
 		}
+		if len(ex.Plugins) > 0 || ex.PluginMutated || ex.LocalResponse {
+			pairs = append(pairs, [2]string{"PLUGINS", formatCompactPlugins(ex.Plugins, ex.PluginMutated, ex.LocalResponse)})
+		}
 		if ex.ContentType != "" {
 			pairs = append(pairs, [2]string{"CONTENT_TYPE", terminaltext.Compact(ex.ContentType)})
 		}
@@ -422,6 +485,9 @@ func printL7Detail(w io.Writer, detail *api.L7ExchangeDetail, body *api.L7BodyRe
 		{"Duration", fmt.Sprintf("%.1fms", ex.DurationMS)},
 		{"Flow ID", strconv.FormatUint(ex.FlowID, 10)},
 	}
+	if len(ex.Plugins) > 0 || ex.PluginMutated || ex.LocalResponse {
+		pairs = append(pairs, [2]string{"Plugins", formatCompactPlugins(ex.Plugins, ex.PluginMutated, ex.LocalResponse)})
+	}
 	if ex.TLSClientRandom != "" {
 		pairs = append(pairs, [2]string{"TLS ClientRandom", terminaltext.Compact(ex.TLSClientRandom)})
 	}
@@ -438,38 +504,38 @@ func printL7Detail(w io.Writer, detail *api.L7ExchangeDetail, body *api.L7BodyRe
 	if len(detail.PluginSteps) > 0 {
 		fmt.Fprintf(&out, "\n%s\n", theme.Section("Plugin Mutations"))
 		for _, step := range detail.PluginSteps {
-			extra := cmp.Or(step.RewrittenURL, step.Error)
+			var extras []string
+			if step.MatchedScope != "" {
+				extras = append(extras, "scope="+terminaltext.Compact(step.MatchedScope))
+			}
+			if step.LocalStatus > 0 {
+				extras = append(extras, fmt.Sprintf("status=%d", step.LocalStatus))
+			}
 			if step.BodyAction != "" && step.BodyAction != "none" {
-				extra = strings.TrimSpace(extra + " body=" + step.BodyAction)
+				extras = append(extras, "body="+terminaltext.Compact(step.BodyAction))
 			}
-			fmt.Fprintf(&out, "  %s [%s] %s (%.1fms)", terminaltext.Compact(step.InstanceID), terminaltext.Compact(step.Type), terminaltext.Compact(step.Action), step.DurationMS)
-			if extra != "" {
-				fmt.Fprintf(&out, " %s", terminaltext.Compact(extra))
+			if step.RewrittenURL != "" {
+				extras = append(extras, terminaltext.Compact(step.RewrittenURL))
 			}
-			out.WriteByte('\n')
-			for _, diff := range step.HeaderChanges {
-				fmt.Fprintf(&out, "    %s %s header: %s\n", terminaltext.Compact(diff.Side), terminaltext.Compact(diff.Action), terminaltext.Compact(diff.Name))
-			}
+			writePluginTraceStep(&out, cliPluginStep{
+				InstanceID: step.InstanceID, Kind: step.Type, Action: step.Action, DurationMS: step.DurationMS,
+				Outcome: step.Outcome, Rule: step.Rule, Reason: step.Reason, Error: step.Error,
+				Extras: extras, Attributes: step.Attributes, HeaderDiffs: step.HeaderChanges, Events: step.Events,
+			})
 		}
 	}
-	if len(detail.RequestHeaders) > 0 {
-		fmt.Fprintf(&out, "\n%s\n", theme.Section("Request Headers"))
-		for _, h := range detail.RequestHeaders {
+	writeHeaders := func(title string, headers []api.L7Header) {
+		if len(headers) == 0 {
+			return
+		}
+		fmt.Fprintf(&out, "\n%s\n", theme.Section(title))
+		for _, h := range headers {
 			fmt.Fprintf(&out, "  %s: %s\n", terminaltext.Compact(h.Name), terminaltext.Compact(h.Value))
 		}
 	}
-	if len(detail.ResponseHeaders) > 0 {
-		fmt.Fprintf(&out, "\n%s\n", theme.Section("Response Headers"))
-		for _, h := range detail.ResponseHeaders {
-			fmt.Fprintf(&out, "  %s: %s\n", terminaltext.Compact(h.Name), terminaltext.Compact(h.Value))
-		}
-	}
-	if len(detail.ResponseTrailers) > 0 {
-		fmt.Fprintf(&out, "\n%s\n", theme.Section("Response Trailers"))
-		for _, h := range detail.ResponseTrailers {
-			fmt.Fprintf(&out, "  %s: %s\n", terminaltext.Compact(h.Name), terminaltext.Compact(h.Value))
-		}
-	}
+	writeHeaders("Request Headers", detail.RequestHeaders)
+	writeHeaders("Response Headers", detail.ResponseHeaders)
+	writeHeaders("Response Trailers", detail.ResponseTrailers)
 	if detail.GRPC != nil {
 		g := detail.GRPC
 		fmt.Fprintf(&out, "\n%s\n", theme.Section("gRPC"))

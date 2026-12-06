@@ -17,27 +17,15 @@ import (
 	dns "github.com/miekg/dns"
 )
 
-var (
-	_ plugin.HTTPExplainer = (*Engine)(nil)
-	_ plugin.DNSExplainer  = (*Engine)(nil)
-)
-
 // ExplainHTTP only evaluates immutable matchers and edits private header/URL copies.
-// It deliberately never enters Wrap, script execution or cache lookup paths.
+// It deliberately never enters BindHTTP, script execution, execution slot acquisition,
+// live metrics, or cache lookup paths.
 func (e *Engine) ExplainHTTP(ctx context.Context, req plugin.HTTPExplainRequest) (result plugin.HTTPExplanation) {
 	ctx = withRegexBudget(ctx)
-	wait, cancel := context.WithTimeout(ctx, e.options.ScriptTimeout)
-	release, err := e.acquire(wait, "diagnostics")
-	cancel()
-	if err != nil {
-		return plugin.HTTPExplanation{Complete: false, Steps: []api.ExplainStep{{ID: "budget", Stage: "surge", Status: "unknown", Match: "unknown", Reason: traceErrorReason(err)}}}
-	}
-	defer release()
 	defer func() {
 		if err := regexBudgetError(ctx); err != nil {
 			result.Complete = false
 			result.Steps = append(result.Steps, api.ExplainStep{ID: "budget", Stage: "surge", Status: "unknown", Match: "unknown", Reason: traceErrorReason(err)})
-			e.metrics.skip("diagnostics", traceErrorReason(err))
 		}
 	}()
 	result = plugin.HTTPExplanation{Complete: true}
@@ -205,21 +193,14 @@ func (e *Engine) ExplainHTTP(ctx context.Context, req plugin.HTTPExplainRequest)
 	return result
 }
 
-// ExplainDNS evaluates declarative [Host] rules without executing DNS scripts or I/O.
+// ExplainDNS evaluates declarative [Host] rules without executing DNS scripts,
+// acquiring runtime execution slots, mutating metrics, or performing I/O.
 func (e *Engine) ExplainDNS(ctx context.Context, req plugin.DNSExplainRequest) (result plugin.DNSExplanation) {
 	ctx = withRegexBudget(ctx)
-	wait, cancel := context.WithTimeout(ctx, e.options.ScriptTimeout)
-	release, err := e.acquire(wait, "diagnostics")
-	cancel()
-	if err != nil {
-		return plugin.DNSExplanation{Complete: false, Steps: []api.ExplainStep{{ID: "budget", Stage: "surge", Status: "unknown", Match: "unknown", Reason: traceErrorReason(err)}}}
-	}
-	defer release()
 	defer func() {
 		if err := regexBudgetError(ctx); err != nil {
 			result.Complete = false
 			result.Steps = append(result.Steps, api.ExplainStep{ID: "budget", Stage: "surge", Status: "unknown", Match: "unknown", Reason: traceErrorReason(err)})
-			e.metrics.skip("diagnostics", traceErrorReason(err))
 		}
 	}()
 	result = plugin.DNSExplanation{Complete: true}

@@ -71,19 +71,17 @@ func TestMITMDrain(t *testing.T) {
 			t.Run(fmt.Sprintf("%s/complete=%t", protocol, complete), func(t *testing.T) {
 				authority, roots := http3TestAuthority(t)
 				started, release, canceled := make(chan struct{}), make(chan struct{}), make(chan struct{})
-				p := &testPlugin{plan: plugin.Plan{HTTP: []plugin.HTTPScope{{Scope: testScope("example.com")}}}, wrap: func(plugin.Flow, plugin.Handler) plugin.Handler {
-					return func(e *plugin.Exchange) (*plugin.Response, error) {
-						close(started)
-						select {
-						case <-release:
-							return e.NewResponse(response("completed during drain")), nil
-						case <-e.Request.Head.Context().Done():
-							close(canceled)
-							return nil, e.Request.Head.Context().Err()
-						}
+				p := &testPlugin{plan: plugin.Plan{HTTP: []plugin.HTTPScope{{Scope: testScope("example.com")}}}, http: func(_ context.Context, e *plugin.HTTPExchange, _ plugin.HTTPHandler) (*plugin.HTTPResponse, error) {
+					close(started)
+					select {
+					case <-release:
+						return e.NewResponse(response("completed during drain")), nil
+					case <-e.Request.Head.Context().Done():
+						close(canceled)
+						return nil, e.Request.Head.Context().Err()
 					}
 				}}
-				host := testHost(t, Options{Authority: authority, DrainTimeout: 150 * time.Millisecond}, Instance{Plugin: p})
+				host := testHost(t, Options{Authority: authority, DrainTimeout: 150 * time.Millisecond}, Instance{Plugin: p.instance()})
 				scheme := "https"
 				var client *http.Client
 				var served <-chan error
@@ -229,20 +227,21 @@ func TestMITMDrainWaitsForCleanup(t *testing.T) {
 	started, canceled, release := make(chan struct{}), make(chan struct{}), make(chan struct{})
 	cleanupErr := fmt.Errorf("plugin cleanup failed: %w", context.DeadlineExceeded)
 	pluginClosed := make(chan struct{})
-	p := &drainCleanupPlugin{testPlugin: &testPlugin{
-		plan: plugin.Plan{HTTP: []plugin.HTTPScope{{Scope: testScope("example.com")}}},
-		wrap: func(plugin.Flow, plugin.Handler) plugin.Handler {
-			return func(e *plugin.Exchange) (*plugin.Response, error) {
-				close(started)
-				<-e.Request.Head.Context().Done()
-				close(canceled)
-				<-release // Cleanup must finish before retiring plugin resources.
-				return nil, e.Request.Head.Context().Err()
-			}
+	p := &plugin.Instance{
+		HTTP: func(_ context.Context, e *plugin.HTTPExchange, _ plugin.HTTPHandler) (*plugin.HTTPResponse, error) {
+			close(started)
+			<-e.Request.Head.Context().Done()
+			close(canceled)
+			<-release // Cleanup must finish before retiring plugin resources.
+			return nil, e.Request.Head.Context().Err()
 		},
-	}, close: func() error { close(pluginClosed); return cleanupErr }}
+		Close: func() error { close(pluginClosed); return cleanupErr },
+	}
 	authority, _ := http3TestAuthority(t)
-	host := testHost(t, Options{Authority: authority, DrainTimeout: 20 * time.Millisecond}, Instance{Plugin: p})
+	host := testHost(t, Options{Authority: authority, DrainTimeout: 20 * time.Millisecond}, Instance{
+		Plugin: p,
+		Plan:   plugin.Plan{HTTP: []plugin.HTTPScope{{Scope: testScope("example.com")}}},
+	})
 	handler, closePools := host.Handler("http", "example.com", 80, nil)
 	defer closePools()
 	go handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", "http://example.com/", nil))

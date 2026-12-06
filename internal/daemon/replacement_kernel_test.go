@@ -150,16 +150,20 @@ func testReplacementKernel(t *testing.T, mode string) {
 	}
 	definitions := map[string]plugin.Definition{"fixture": {
 		Configure: func(plugin.Spec) (plugin.Configured, error) {
-			return plugin.Configured{
+			return plugin.WithResources(plugin.ResourceOptions{
 				Prepare: func(context.Context, plugin.ResourceServices) (plugin.Prepared, error) {
 					return plugin.Prepared{
-						Build: func(ctx context.Context, services plugin.RuntimeServices) (plugin.Plugin, error) {
+						Build: func(ctx context.Context, services plugin.RuntimeServices) (*plugin.Instance, error) {
 							shared, release, err := services.SharedStates.Acquire(ctx, "fixture", func() (io.Closer, error) { return state, nil })
-							return &sharedStatePlugin{shared, release}, err
+							if err != nil {
+								return nil, err
+							}
+							p := &sharedStatePlugin{shared, release}
+							return p.instance(), nil
 						},
 					}, nil
 				},
-			}, nil
+			}), nil
 		},
 	}}
 	app := &application{

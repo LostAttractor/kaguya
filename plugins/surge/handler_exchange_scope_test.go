@@ -51,7 +51,7 @@ request=type=http-request,pattern=.,script-path=shared.js`, map[string]string{
 			flow := plugin.Flow{Host: "example.com", Port: 443, Source: netip.MustParseAddrPort("192.0.2.1:12345"), SourceOrigin: plugin.SourceLAN, SourceMAC: testDeviceMAC}
 			request, forward := newTestHostRequest(httptest.NewRequest("POST", "https://example.com/", strings.NewReader("request body")), isolated.options.BodyMemory)
 			head := request.Head
-			terminal := func(exchange *plugin.Exchange) (*plugin.Response, error) {
+			terminal := func(_ context.Context, exchange *plugin.HTTPExchange) (*plugin.HTTPResponse, error) {
 				if exchange.Request.Head != head {
 					t.Fatal("scope installation replaced the owned request head")
 				}
@@ -67,8 +67,11 @@ request=type=http-request,pattern=.,script-path=shared.js`, map[string]string{
 			if sharedFirst {
 				first, second = shared, isolated
 			}
-			handler := first.Wrap(flow, second.Wrap(flow, terminal))
-			response, err := handler(&plugin.Exchange{Request: request, Client: http.DefaultClient})
+			firstMW := first.BindHTTP(flow)
+			secondMW := second.BindHTTP(flow)
+			response, err := firstMW(t.Context(), &plugin.HTTPExchange{Request: request, Client: http.DefaultClient, Flow: flow}, func(ctx context.Context, ex *plugin.HTTPExchange) (*plugin.HTTPResponse, error) {
+				return secondMW(ctx, ex, terminal)
+			})
 			if err != nil {
 				t.Fatal(err)
 			}

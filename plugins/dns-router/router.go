@@ -15,6 +15,7 @@ import (
 	"net"
 	"net/netip"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -36,13 +37,25 @@ import (
 
 var Plugin = plugin.Definition{Configure: Configure}
 
+// Report is the JSON-serializable status snapshot returned by (*Router).Report.
+type Report struct {
+	Upstreams       []string `json:"upstreams,omitempty"`
+	IPVersionPrefer int      `json:"ipversion_prefer,omitzero"`
+	RequestRules    int      `json:"request_rules"`
+	ResponseRules   int      `json:"response_rules"`
+}
+
 type Router struct {
-	policy        *policy.Dns
-	prefer        uint16
-	interfaces    plugin.InterfaceScope
-	metrics       *routerMetrics
-	upstreamNames []string
-	tlsKeyLog     func(leg string) io.Writer
+	policy          *policy.Dns
+	prefer          uint16
+	ipVersionPrefer int
+	requestRules    int
+	responseRules   int
+	interfaces      plugin.InterfaceScope
+	metrics         *routerMetrics
+	outcomes        *plugin.OutcomeRecorder
+	upstreamNames   []string
+	tlsKeyLog       plugin.TLSKeyLogService
 }
 
 func parseSettings(spec plugin.Spec) (policy.Config, uint16, error) {
@@ -118,7 +131,7 @@ func Configure(spec plugin.Spec) (plugin.Configured, error) {
 	if err != nil {
 		return plugin.Configured{}, err
 	}
-	return plugin.Configured{
+	return plugin.WithResources(plugin.ResourceOptions{
 		Config: conf,
 		Prepare: func(ctx context.Context, services plugin.ResourceServices) (plugin.Prepared, error) {
 			expanded, err := expandRules(ctx, conf, services.BaseDir)
@@ -137,12 +150,12 @@ func Configure(spec plugin.Spec) (plugin.Configured, error) {
 			return plugin.Prepared{
 				Key:  hex.EncodeToString(digest.Sum(nil)),
 				Plan: dnsPlan(),
-				Build: func(_ context.Context, services plugin.RuntimeServices) (plugin.Plugin, error) {
+				Build: func(_ context.Context, services plugin.RuntimeServices) (*plugin.Instance, error) {
 					return buildRouter(expanded, prefer, services)
 				},
 			}, nil
 		},
-	}, nil
+	}), nil
 }
 
 func expandRules(ctx context.Context, conf policy.Config, baseDir string) (policy.Config, error) {
@@ -156,12 +169,21 @@ func expandRules(ctx context.Context, conf policy.Config, baseDir string) (polic
 	return conf, err
 }
 
-func buildRouter(conf policy.Config, prefer uint16, services plugin.RuntimeServices) (plugin.Plugin, error) {
+func buildRouter(conf policy.Config, prefer uint16, services plugin.RuntimeServices) (*plugin.Instance, error) {
 	var interfaces plugin.InterfaceScope
 	if services.Interfaces != nil {
 		interfaces = services.Interfaces.NewScope()
 	}
-	r := &Router{prefer: prefer, interfaces: interfaces, metrics: newRouterMetrics(), tlsKeyLog: services.TLSKeyLog}
+	r := &Router{
+		prefer:          prefer,
+		ipVersionPrefer: conf.IPVersionPrefer,
+		requestRules:    len(conf.Routing.Request.Rules),
+		responseRules:   len(conf.Routing.Response.Rules),
+		interfaces:      interfaces,
+		metrics:         newRouterMetrics(),
+		outcomes:        services.Outcomes,
+		tlsKeyLog:       services.TLSKeyLog,
+	}
 	p, err := policy.New(&conf, conf.Routing.Request.Rules, conf.Routing.Response.Rules, &policy.NewOption{InterfaceManager: r.interfaces})
 	if err != nil {
 		return nil, errors.Join(err, r.Close())
@@ -174,13 +196,29 @@ func buildRouter(conf policy.Config, prefer uint16, services plugin.RuntimeServi
 		name, _ := proxylink.SplitTag(string(upstream))
 		r.upstreamNames = append(r.upstreamNames, name)
 	}
-	if services.Metrics != nil {
-		if err := services.Metrics.Register(r.metrics); err != nil {
-			_ = r.Close()
-			return nil, fmt.Errorf("router metrics: %w", err)
-		}
+	return &plugin.Instance{
+		DNS:         r.HandleDNS,
+		DNSResolver: r.ResolveDNS,
+		ExplainDNS:  r.ExplainDNS,
+		Report:      r.Report,
+		Health:      r.Health,
+		Metrics:     r.metrics,
+		Close:       r.Close,
+		State:       r,
+	}, nil
+}
+
+func (r *Router) Report() any {
+	return Report{
+		Upstreams:       slices.Clone(r.upstreamNames),
+		IPVersionPrefer: r.ipVersionPrefer,
+		RequestRules:    r.requestRules,
+		ResponseRules:   r.responseRules,
 	}
-	return r, nil
+}
+
+func (r *Router) Health() plugin.HealthStatus {
+	return plugin.Healthy()
 }
 
 func (r *Router) Close() error {
@@ -198,7 +236,7 @@ func (r *Router) keyLogWriter(upstream *policy.Upstream) io.Writer {
 	}
 	switch upstream.Scheme {
 	case policy.UpstreamScheme_TLS, policy.UpstreamScheme_HTTPS, policy.UpstreamScheme_H3, policy.UpstreamScheme_QUIC:
-		return outboundcommon.KeyLogWriterForHost(r.tlsKeyLog("dns_upstream"), upstream.Hostname)
+		return outboundcommon.KeyLogWriterForHost(r.tlsKeyLog.KeyLogWriter("dns_upstream"), upstream.Hostname)
 	}
 	return nil
 }
@@ -206,8 +244,18 @@ func (r *Router) keyLogWriter(upstream *policy.Upstream) io.Writer {
 func (r *Router) ResolveDNS(ctx context.Context, request *plugin.DNSExchange, servers []string) (_ *plugin.DNSResponse, err error) {
 	defer func(parent context.Context, started time.Time) {
 		r.metrics.request(parent, "resolver", false, err, started)
+		outcome := "success"
+		if err != nil {
+			outcome = "error"
+		}
+		r.outcomes.Record("resolver", outcome)
 	}(ctx, time.Now())
-	return plugin.RaceDNSServers(ctx, request, servers, func(ctx context.Context, query *plugin.DNSExchange, server string) (*plugin.DNSResponse, error) {
+	tr := request.Trace()
+	tr.SetRule("explicit_resolver")
+	if tr.Enabled() {
+		tr.SetAttr("servers", strings.Join(servers, ","))
+	}
+	resp, err := plugin.RaceDNSServers(ctx, request, servers, func(ctx context.Context, query *plugin.DNSExchange, server string) (*plugin.DNSResponse, error) {
 		if !strings.Contains(server, "://") {
 			server = "udp://" + server
 		}
@@ -221,54 +269,85 @@ func (r *Router) ResolveDNS(ctx context.Context, request *plugin.DNSExchange, se
 		}
 		return r.exchange(ctx, query, upstream, "explicit", "explicit")
 	})
-}
-
-func (r *Router) WrapDNS(next plugin.DNSHandler) plugin.DNSHandler {
-	return func(ctx context.Context, request *plugin.DNSExchange) (response *plugin.DNSResponse, err error) {
-		bypass := false
-		defer func(started time.Time) { r.metrics.request(ctx, "middleware", bypass, err, started) }(time.Now())
-		// An earlier plugin's explicit server assignment takes precedence over
-		// general upstream policy, but still uses the ordinary routed dial service.
-		if !request.Replayable() || request.ServerAssigned {
-			bypass = true
-			return next(ctx, request)
-		}
-		query := request.MessageCopy()
-		q := query.Question[0]
-		if r.prefer == 0 || q.Qtype == r.prefer || q.Qtype != dns.TypeA && q.Qtype != dns.TypeAAAA {
-			return r.resolve(ctx, request, next, "query")
-		}
-		preferred := request.Fork()
-		query.Question[0].Qtype = r.prefer
-		preferred.DNSPacket = plugin.DNSMessage(query)
-		probeCtx, cancelProbe := context.WithTimeout(ctx, partialBudget(ctx))
-		defer cancelProbe()
-		var probe *plugin.DNSResponse
-		var probeErr error
-		var wg sync.WaitGroup
-		wg.Go(func() { probe, probeErr = r.resolve(probeCtx, preferred, next, "probe") })
-		response, err = r.resolve(ctx, request, next, "query")
-		if err != nil {
-			cancelProbe()
-		}
-		wg.Wait()
-		message := responseMessage(preferred, probe)
-		if err == nil && probeErr == nil && message != nil && !message.Truncated && message.Rcode == dns.RcodeSuccess && responseMessage(request, response) != nil {
-			for _, rr := range message.Answer {
-				if rr.Header().Rrtype == r.prefer {
-					if r.metrics != nil {
-						family := "ipv6"
-						if q.Qtype == dns.TypeA {
-							family = "ipv4"
-						}
-						r.metrics.suppressions.WithLabelValues(family).Inc()
-					}
-					return emptyResponse(request), nil
-				}
+	if err != nil {
+		tr.SetOutcome("error")
+		tr.SetReason("resolver_failed")
+	} else {
+		tr.SetOutcome("resolved")
+		tr.SetReason("explicit_server")
+		if resp != nil {
+			if resp.Origin != "" {
+				tr.SetAttr("upstream", resp.Origin)
+			}
+			if resp.Outbound != "" {
+				tr.SetAttr("outbound", resp.Outbound)
 			}
 		}
-		return response, err
 	}
+	return resp, err
+}
+
+func (r *Router) HandleDNS(ctx context.Context, request *plugin.DNSExchange, next plugin.DNSHandler) (response *plugin.DNSResponse, err error) {
+	bypass := false
+	defer func(started time.Time) { r.metrics.request(ctx, "middleware", bypass, err, started) }(time.Now())
+	// An earlier plugin's explicit server assignment takes precedence over
+	// general upstream policy, but still uses the ordinary routed dial service.
+	if !request.Replayable() || request.ServerAssigned {
+		bypass = true
+		r.outcomes.Record("request", "bypass")
+		reason := "not_replayable"
+		if request.ServerAssigned {
+			reason = "server_assigned"
+		}
+		tr := request.Trace()
+		tr.SetOutcome("bypass")
+		tr.SetReason(reason)
+		return next(ctx, request)
+	}
+	query := request.MessageCopy()
+	q := query.Question[0]
+	if r.prefer == 0 || q.Qtype == r.prefer || q.Qtype != dns.TypeA && q.Qtype != dns.TypeAAAA {
+		return r.resolve(ctx, request, next, "query")
+	}
+	preferred := request.Fork()
+	query.Question[0].Qtype = r.prefer
+	preferred.DNSPacket = plugin.DNSMessage(query)
+	probeCtx, cancelProbe := context.WithTimeout(ctx, partialBudget(ctx))
+	defer cancelProbe()
+	var probe *plugin.DNSResponse
+	var probeErr error
+	var wg sync.WaitGroup
+	wg.Go(func() { probe, probeErr = r.resolve(probeCtx, preferred, next, "probe") })
+	response, err = r.resolve(ctx, request, next, "query")
+	if err != nil {
+		cancelProbe()
+	}
+	wg.Wait()
+	message := responseMessage(preferred, probe)
+	respMsg := responseMessage(request, response)
+	if err == nil && probeErr == nil && message != nil && !message.Truncated && message.Rcode == dns.RcodeSuccess &&
+		respMsg != nil && respMsg.Rcode == dns.RcodeSuccess &&
+		(len(respMsg.Answer) > 0 || !slices.ContainsFunc(respMsg.Ns, func(rr dns.RR) bool { return rr.Header().Rrtype == dns.TypeSOA })) {
+		for _, rr := range message.Answer {
+			if rr.Header().Rrtype == r.prefer {
+				family := "ipv6"
+				if q.Qtype == dns.TypeA {
+					family = "ipv4"
+				}
+				if r.metrics != nil {
+					r.metrics.suppressions.WithLabelValues(family).Inc()
+				}
+				r.outcomes.Record("family_suppression", family)
+				tr := request.Trace()
+				tr.SetOutcome("suppressed")
+				tr.SetReason("preferred_family_available")
+				tr.SetAttr("suppressed_family", family)
+				tr.Event("dns_family_suppressed", plugin.TraceAttr{Key: "family", Value: family})
+				return emptyResponse(request), nil
+			}
+		}
+	}
+	return response, err
 }
 
 // Optional work leaves time for the requested answer or the next transport.
@@ -310,14 +389,35 @@ func (r *Router) resolve(ctx context.Context, request *plugin.DNSExchange, next 
 	if err != nil {
 		return nil, err
 	}
+	var tr *plugin.TraceRecorder
+	if purpose == "query" {
+		tr = request.Trace()
+	}
+	recordDecision := func(stage, decision string) {
+		r.metrics.decision(stage, decision, purpose)
+		if purpose == "query" {
+			r.outcomes.Record(stage, decision)
+		}
+	}
 	if index == policy.DnsRequestOutboundIndex_Reject {
-		r.metrics.decision("request", "reject", purpose)
+		recordDecision("request", "reject")
+		tr.SetRule("request_policy")
+		tr.SetOutcome("reject")
+		tr.SetReason("request_policy_reject")
 		return emptyResponse(request), nil
 	}
 	if index == policy.DnsRequestOutboundIndex_AsIs {
-		r.metrics.decision("request", "asis", purpose)
+		recordDecision("request", "asis")
+		tr.SetRule("request_policy:asis")
+		tr.SetOutcome("asis")
+		tr.SetReason("request_policy_asis")
 	} else {
-		r.metrics.decision("request", "upstream", purpose)
+		recordDecision("request", "upstream")
+		if tr.Enabled() {
+			name := r.upstreamNames[int(index)]
+			tr.SetRule("request_policy:" + name)
+			tr.SetAttr("upstream", name)
+		}
 	}
 	for range policy.MaxDnsLookupDepth {
 		var response *plugin.DNSResponse
@@ -343,14 +443,33 @@ func (r *Router) resolve(ctx context.Context, request *plugin.DNSExchange, next 
 		}
 		switch selected {
 		case policy.DnsResponseOutboundIndex_Accept:
-			r.metrics.decision("response", "accept", purpose)
+			recordDecision("response", "accept")
+			tr.SetOutcome("accept")
+			tr.SetReason("response_policy_accept")
+			if response.Outbound != "" {
+				tr.SetAttr("outbound", response.Outbound)
+			}
+			if response.Protocol != "" {
+				tr.SetAttr("protocol", response.Protocol)
+			}
 			return response, nil
 		case policy.DnsResponseOutboundIndex_Reject:
-			r.metrics.decision("response", "reject", purpose)
+			recordDecision("response", "reject")
+			tr.SetOutcome("reject")
+			tr.SetReason("response_policy_reject")
+			tr.Event("dns_response_rejected")
 			return emptyResponse(request), nil
 		default:
-			r.metrics.decision("response", "reroute", purpose)
+			recordDecision("response", "reroute")
 			index = policy.DnsRequestOutboundIndex(selected)
+			if tr.Enabled() {
+				nextName := "asis"
+				if int(index) >= 0 && int(index) < len(r.upstreamNames) {
+					nextName = r.upstreamNames[int(index)]
+				}
+				tr.SetAttr("upstream", nextName)
+				tr.Event("dns_response_reroute", plugin.TraceAttr{Key: "upstream", Value: nextName})
+			}
 		}
 	}
 	return nil, errors.New("DNS response routing exceeded lookup depth")
@@ -371,12 +490,17 @@ func (d requestDialer) ListenPacket(ctx context.Context, target string) (net.Pac
 func (r *Router) exchange(ctx context.Context, request *plugin.DNSExchange, upstream *policy.Upstream, name, purpose string) (*plugin.DNSResponse, error) {
 	query := request.UpstreamQuery()
 	protocols := upstream.Protocols()
+	var tr *plugin.TraceRecorder
+	if purpose != "probe" {
+		tr = request.Trace()
+	}
 	// Answer cache hits without resolving a hostname upstream again: the race
 	// below looks up the same preferred candidate first.
 	if known := upstream.KnownAddresses(); upstream.Ip46 == nil && len(known) != 0 {
 		if prepared, err := query.Prepare(ctx, upstream.Target(known[0], protocols[0])); err == nil {
 			if response := prepared.Lookup(); response != nil {
 				query.Finish(response)
+				tr.Event("dns_upstream_cache_hit", plugin.TraceAttr{Key: "upstream", Value: name})
 				return response, nil
 			}
 		}
@@ -412,12 +536,25 @@ func (r *Router) exchange(ctx context.Context, request *plugin.DNSExchange, upst
 			}
 			cancel()
 			if err == nil {
-				if !response.MessageCopy().Truncated || i+1 == len(protocols) {
+				msg := response.MessageCopy()
+				if msg == nil || !msg.Truncated || i+1 == len(protocols) {
 					return response, nil
 				}
 				truncated = response
+				tr.Event("dns_transport_fallback",
+					plugin.TraceAttr{Key: "upstream", Value: name},
+					plugin.TraceAttr{Key: "protocol", Value: string(protocol)},
+					plugin.TraceAttr{Key: "reason", Value: "truncated"},
+				)
 			} else {
 				last = err
+				if i+1 < len(protocols) {
+					tr.Event("dns_transport_fallback",
+						plugin.TraceAttr{Key: "upstream", Value: name},
+						plugin.TraceAttr{Key: "protocol", Value: string(protocol)},
+						plugin.TraceAttr{Key: "reason", Value: "error"},
+					)
+				}
 			}
 			if ctx.Err() != nil {
 				return nil, ctx.Err()

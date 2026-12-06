@@ -145,10 +145,10 @@ func TestReplacementPreflightProcess(t *testing.T) {
 	defer startup.Close()
 	definitions := map[string]plugin.Definition{"fixture": {
 		Configure: func(plugin.Spec) (plugin.Configured, error) {
-			return plugin.Configured{
+			return plugin.WithResources(plugin.ResourceOptions{
 				Prepare: func(context.Context, plugin.ResourceServices) (plugin.Prepared, error) {
 					return plugin.Prepared{
-						Build: func(context.Context, plugin.RuntimeServices) (plugin.Plugin, error) {
+						Build: func(context.Context, plugin.RuntimeServices) (*plugin.Instance, error) {
 							t.Fatal("lightweight preflight constructed a plugin")
 							return nil, nil
 						},
@@ -176,7 +176,7 @@ func TestReplacementPreflightProcess(t *testing.T) {
 					}
 					return errors.New("fixture preflight rejected")
 				},
-			}, nil
+			}), nil
 		},
 	}}
 	if handled, err := startup.Preflight(os.Getenv("KAGUYA_REPLACEMENT_TEST_CONFIG"), definitions); !handled || err != nil {

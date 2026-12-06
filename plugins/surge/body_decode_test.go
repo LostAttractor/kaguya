@@ -54,14 +54,14 @@ func TestHTTPContentEncodingMultipleFields(t *testing.T) {
 				request.Header["Content-Encoding"] = []string{"gzip", "br"}
 				controlled, forward := newTestHostRequest(request, budget)
 				defer controlled.Body().Close()
-				if _, err := e.processRequest(&plugin.Exchange{Request: controlled}); err != nil {
+				if _, err := e.processRequest(&plugin.HTTPExchange{Request: controlled}); err != nil {
 					t.Fatal(err)
 				}
 				source = forward(t).Body
 			} else {
 				response := bodyRewriteResponse(wire, "")
 				response.Header["Content-Encoding"] = []string{"gzip", "br"}
-				controlled := plugin.NewResponse(response, budget)
+				controlled := plugin.NewHTTPResponse(response, budget)
 				defer controlled.Close()
 				var err error
 				if kind == "body-rewrite" {

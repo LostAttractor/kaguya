@@ -25,7 +25,7 @@ func TestRequestReplayPreservesRepresentationAndSharesSnapshots(t *testing.T) {
 				Header:  http.Header{"Content-Encoding": {"gzip"}, "Content-Digest": {"digest"}, "Trailer": {"X-Checksum"}},
 				Trailer: http.Header{"X-Checksum": {"checksum"}}}
 			metadata := r.Clone(t.Context())
-			request, forward := plugin.NewHostRequest(r, plugin.RequestOptions{Budget: budget})
+			request, forward := plugin.NewHostHTTPRequest(r, plugin.HTTPRequestOptions{Budget: budget})
 			var snapshotStorage *byte
 			if snapshot {
 				view, err := request.Body().Snapshot(t.Context(), 64)

@@ -60,7 +60,7 @@ http-request . old new // request body rewriting keeps the declared capture scop
 	if err != nil {
 		t.Fatal(err)
 	}
-	preparedSurge, err := configured.Prepare(t.Context(), plugin.ResourceServices{BaseDir: dir, HTTPClient: http.DefaultClient})
+	preparedSurge, err := configured.PrepareFunc()(t.Context(), plugin.ResourceServices{BaseDir: dir, HTTPClient: http.DefaultClient})
 	if err != nil {
 		t.Fatal(err)
 	}

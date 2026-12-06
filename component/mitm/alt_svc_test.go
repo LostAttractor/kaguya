@@ -4,6 +4,7 @@
 package mitm
 
 import (
+	"context"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -78,18 +79,16 @@ func TestHandlerAltSvc(t *testing.T) {
 					{Host: host, Ports: []uint16{443, 8443}},
 					{Host: "other.example", Ports: []uint16{443}},
 				}}}},
-				wrap: func(plugin.Flow, plugin.Handler) plugin.Handler {
-					return func(e *plugin.Exchange) (*plugin.Response, error) {
-						r := response("ok")
-						for _, value := range test.values {
-							r.Header.Add("Alt-Svc", value)
-						}
-						r.Header.Set("X-Upstream", "unchanged")
-						return e.NewResponse(r), nil
+				http: func(_ context.Context, e *plugin.HTTPExchange, _ plugin.HTTPHandler) (*plugin.HTTPResponse, error) {
+					r := response("ok")
+					for _, value := range test.values {
+						r.Header.Add("Alt-Svc", value)
 					}
+					r.Header.Set("X-Upstream", "unchanged")
+					return e.NewResponse(r), nil
 				},
 			}
-			h := testHost(t, Options{Authority: &localca.Authority{}}, Instance{ID: "test", Type: "test", Plugin: p})
+			h := testHost(t, Options{Authority: &localca.Authority{}}, Instance{ID: "test", Type: "test", Plugin: p.instance()})
 			handler, closeHandler := h.Handler(scheme, host, port, nil)
 			defer closeHandler()
 			request := httptest.NewRequest(http.MethodGet, scheme+"://"+net.JoinHostPort(host, strconv.Itoa(int(port)))+"/", nil)

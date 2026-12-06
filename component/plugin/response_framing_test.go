@@ -55,7 +55,7 @@ func TestResponseTakeHTTPDiscardsForbiddenBody(t *testing.T) {
 			if tt.method != "" {
 				raw.Request = httptest.NewRequest(tt.method, "https://example.com/", nil)
 			}
-			response := NewResponse(raw, nil)
+			response := NewHTTPResponse(raw, nil)
 			defer response.Close()
 			wire, _, err := TakeHTTPResponse(response)
 			if err != nil {
@@ -100,7 +100,7 @@ func TestResponseTakeHTTPKeepsTransported304Length(t *testing.T) {
 				t.Fatal(err)
 			}
 			length := raw.ContentLength
-			response, _, err := TakeHTTPResponse(NewResponse(raw, nil))
+			response, _, err := TakeHTTPResponse(NewHTTPResponse(raw, nil))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -115,7 +115,7 @@ func TestResponseTakeHTTPKeepsTransported304Length(t *testing.T) {
 func TestResponseTakeHTTPDoesNotSynthesize304Length(t *testing.T) {
 	for _, method := range []string{http.MethodGet, http.MethodHead} {
 		t.Run(method, func(t *testing.T) {
-			response := NewResponse(&http.Response{
+			response := NewHTTPResponse(&http.Response{
 				Request:    httptest.NewRequest(method, "https://example.com/", nil),
 				StatusCode: http.StatusNotModified, Header: make(http.Header), Body: http.NoBody, ContentLength: 7,
 			}, nil)
@@ -135,7 +135,7 @@ func TestResponseTakeHTTPReleasesForbiddenBodyBudget(t *testing.T) {
 	for _, status := range []int{http.StatusNoContent, http.StatusResetContent} {
 		t.Run(strconv.Itoa(status), func(t *testing.T) {
 			budget := membuffer.NewBudget(4096)
-			exchange := &Exchange{Request: NewRequest(httptest.NewRequest(http.MethodGet, "https://example.com/", nil), budget)}
+			exchange := &HTTPExchange{Request: NewHTTPRequest(httptest.NewRequest(http.MethodGet, "https://example.com/", nil), budget)}
 			response := exchange.NewResponse(&http.Response{StatusCode: http.StatusOK, Header: make(http.Header), Body: io.NopCloser(strings.NewReader("payload")), ContentLength: 7})
 			defer response.Close()
 			view, err := response.Body().Snapshot(t.Context(), 64)
@@ -171,7 +171,7 @@ func TestResponseTakeHTTPBodylessReverseProxy(t *testing.T) {
 				Director: func(*http.Request) {}, ErrorLog: log.New(io.Discard, "", 0),
 				Transport: framingRoundTripper(func(request *http.Request) (*http.Response, error) {
 					status, _ := strconv.Atoi(strings.TrimPrefix(request.URL.Path, "/"))
-					exchange := &Exchange{Request: NewRequest(request, nil)}
+					exchange := &HTTPExchange{Request: NewHTTPRequest(request, nil)}
 					header := http.Header{http.TrailerPrefix + "X-Late": {"unused"}}
 					if request.Method == http.MethodHead {
 						header.Set("Content-Length", "7")

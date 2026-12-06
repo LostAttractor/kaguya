@@ -15,7 +15,14 @@ import (
 	"github.com/LostAttractor/kaguya/pkg/membuffer"
 )
 
-func (c *Codec) GRPCTransform(source io.ReadCloser, httpEncoding, grpcEncoding string, rewrite func(*Message) (*membuffer.View, error)) (io.ReadCloser, error) {
+// GRPCTransformOptions configures optional diagnostics callbacks for GRPCTransform.
+type GRPCTransformOptions struct {
+	// OnBypass is invoked once if GRPCTransform falls back to raw passthrough
+	// due to a decode, limit, budget, unsupported-encoding, or rewrite error.
+	OnBypass func(reason string, err error)
+}
+
+func (c *Codec) GRPCTransform(source io.ReadCloser, httpEncoding, grpcEncoding string, rewrite func(*Message) (*membuffer.View, error), opts ...GRPCTransformOptions) (io.ReadCloser, error) {
 	for _, encoding := range strings.Split(httpEncoding, ",") {
 		if encoding = strings.TrimSpace(encoding); encoding != "" && !strings.EqualFold(encoding, "identity") {
 			return nil, fmt.Errorf("%w: streaming gRPC HTTP encoding %q", ErrUnsupported, httpEncoding)
@@ -28,12 +35,20 @@ func (c *Codec) GRPCTransform(source io.ReadCloser, httpEncoding, grpcEncoding s
 	if err != nil {
 		return nil, err
 	}
-	return &grpcTransform{decoder: d, rewrite: rewrite}, nil
+	var onBypass func(string, error)
+	for _, opt := range opts {
+		if opt.OnBypass != nil {
+			onBypass = opt.OnBypass
+		}
+	}
+	return &grpcTransform{decoder: d, rewrite: rewrite, onBypass: onBypass}, nil
 }
 
 type grpcTransform struct {
 	decoder      *Decoder
 	rewrite      func(*Message) (*membuffer.View, error)
+	onBypass     func(reason string, err error)
+	bypassed     bool
 	closed       atomic.Bool
 	mu           sync.Mutex
 	output       *membuffer.Reader
@@ -101,15 +116,42 @@ func (r *grpcTransform) Read(p []byte) (int, error) {
 			return 0, r.finish(io.EOF)
 		}
 		if err != nil {
+			r.reportBypass(classifyGRPCBypass(err, false), err)
 			r.bypass, r.prefix = r.decoder.remainder()
 			continue
 		}
 		r.output, err = r.transform(message)
 		if err != nil {
+			r.reportBypass(classifyGRPCBypass(err, true), err)
 			r.prefix = message.wire.Open()
 			r.bypass = io.MultiReader(r.prefix, r.decoder.input)
 		}
 		message.Close()
+	}
+}
+
+func (r *grpcTransform) reportBypass(reason string, err error) {
+	if r.bypassed || r.onBypass == nil {
+		return
+	}
+	r.bypassed = true
+	r.onBypass(reason, err)
+}
+
+func classifyGRPCBypass(err error, fromRewrite bool) string {
+	switch {
+	case errors.Is(err, membuffer.ErrTooLarge):
+		return "too_large"
+	case errors.Is(err, membuffer.ErrBudgetExhausted):
+		return "budget_exhausted"
+	case errors.Is(err, ErrUnsupported):
+		return "unsupported_encoding"
+	case errors.Is(err, ErrBudgetMismatch):
+		return "budget_mismatch"
+	case fromRewrite:
+		return "rewrite_error"
+	default:
+		return "decode_error"
 	}
 }
 

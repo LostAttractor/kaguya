@@ -51,7 +51,7 @@ headers.push({field:"X-Processed",value:"yes"}); $done({headers});`)
 	request.Header["X-Repeat"] = []string{"first", "second"}
 	controlledRequest, forward := newTestHostRequest(request, engine.options.BodyMemory)
 	t.Cleanup(func() { _ = controlledRequest.Body().Close() })
-	if _, err := engine.processRequest(&plugin.Exchange{Request: controlledRequest, Client: http.DefaultClient}); err != nil {
+	if _, err := engine.processRequest(&plugin.HTTPExchange{Request: controlledRequest, Client: http.DefaultClient}); err != nil {
 		t.Fatal(err)
 	}
 	request = forward(t)
@@ -60,7 +60,7 @@ headers.push({field:"X-Processed",value:"yes"}); $done({headers});`)
 	}
 	response := &http.Response{Request: request, StatusCode: 200, Header: http.Header{"Set-Cookie": {"one=1; Path=/", "two=2; Expires=Wed, 21 Oct 2037 07:28:00 GMT"}}, Body: http.NoBody}
 	cookies := response.Header.Values("Set-Cookie")
-	controlledResponse := plugin.NewResponse(response, engine.options.BodyMemory)
+	controlledResponse := plugin.NewHTTPResponse(response, engine.options.BodyMemory)
 	t.Cleanup(func() { _ = controlledResponse.Close() })
 	if err := testProcessResponse(engine, controlledResponse, http.DefaultClient); err != nil {
 		t.Fatal(err)
@@ -75,7 +75,7 @@ func TestScriptBodyRules(t *testing.T) {
 	t.Run("response requires-body", func(t *testing.T) {
 		engine := testProxyEngine(t, "[Script]\na=type=http-response,pattern=.,script-path=a.js", `$done({body:"invalid"});`)
 		response := &http.Response{Request: httptest.NewRequest(http.MethodGet, "https://example.com/", nil), StatusCode: 200, Header: make(http.Header), Body: http.NoBody}
-		controlledResponse := plugin.NewResponse(response, engine.options.BodyMemory)
+		controlledResponse := plugin.NewHTTPResponse(response, engine.options.BodyMemory)
 		t.Cleanup(func() { _ = controlledResponse.Close() })
 		if err := testProcessResponse(engine, controlledResponse, http.DefaultClient); !errors.Is(err, errScriptAbort) {
 			t.Fatalf("unbuffered body did not abort: %v", err)
@@ -92,7 +92,7 @@ func TestScriptBodyRules(t *testing.T) {
 			}
 			controlledRequest, forward := newTestHostRequest(request, engine.options.BodyMemory)
 			t.Cleanup(func() { _ = controlledRequest.Body().Close() })
-			if _, err := engine.processRequest(&plugin.Exchange{Request: controlledRequest, Client: http.DefaultClient}); err != nil {
+			if _, err := engine.processRequest(&plugin.HTTPExchange{Request: controlledRequest, Client: http.DefaultClient}); err != nil {
 				t.Fatal(err)
 			}
 			request = forward(t)
@@ -152,7 +152,7 @@ func TestHTTPStatusOmitsBodyPreservesRepresentation(t *testing.T) {
 				header.Set("Content-MD5", "content")
 				header.Set("Trailer", "X-Upstream")
 				header.Set("Cache-Control", "max-age=60")
-				response := plugin.NewResponse(&http.Response{
+				response := plugin.NewHTTPResponse(&http.Response{
 					Request: request, StatusCode: http.StatusOK, Header: header,
 					Body: source, ContentLength: int64(len(encoded)),
 					Trailer: http.Header{"X-Upstream": {"tail"}},
@@ -233,7 +233,7 @@ func TestHTTPMessageBodyOwnershipAndDelivery(t *testing.T) {
 			if !responseHasBody(tc.method, tc.status) {
 				body = http.NoBody
 			}
-			response := plugin.NewResponse(&http.Response{
+			response := plugin.NewHTTPResponse(&http.Response{
 				Request:    httptest.NewRequest(tc.method, "https://example.com/", nil),
 				StatusCode: tc.status, Header: http.Header{"Etag": {`"original"`}},
 				ContentLength: 8, Body: body,

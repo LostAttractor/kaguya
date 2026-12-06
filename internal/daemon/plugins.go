@@ -36,7 +36,8 @@ func configuredPluginSpecs(conf *config.Config) []plugin.Spec {
 func logStartupPluginStatus(instances []api.PluginInstanceStatus) {
 	for _, instance := range instances {
 		log.WithFields(log.Fields{"plugin_instance": instance.ID, "type": instance.Type,
-			"state": instance.State, "scopes": instance.Scopes, "destination_rules": instance.DestinationRules,
+			"state": instance.State, "http_scopes": instance.HTTPScopes, "dns_scopes": instance.DNSScopes,
+			"destination_rules": instance.DestinationRules,
 		}).Debug("Plugin prepared")
 	}
 }
@@ -83,6 +84,7 @@ func loadMITM(ctx context.Context, conf *config.Config, authority *localca.Autho
 		inspectCfg := mitm.InspectConfig{
 			Enabled:       cfg.Enabled,
 			Scope:         scope,
+			Plugins:       cfg.Plugins,
 			CaptureBody:   cfg.CaptureBody,
 			MaxBodyBytes:  cfg.MaxBodyBytes,
 			RedactHeaders: cfg.RedactHeaders,
@@ -127,7 +129,7 @@ func loadMITM(ctx context.Context, conf *config.Config, authority *localca.Autho
 	if runtime != nil {
 		rtServices.Devices = runtime
 		rtServices.SharedStates = runtime.SharedStates()
-		rtServices.TLSKeyLog = runtime.KeyLog().PluginKeyLogFunc()
+		rtServices.TLSKeyLog = runtime.PluginKeyLogService()
 		rtServices.Interfaces, err = runtime.PluginInterfaces()
 		if err != nil {
 			return control.PreparedMITM{}, err
@@ -153,13 +155,13 @@ func loadMITM(ctx context.Context, conf *config.Config, authority *localca.Autho
 				return nil, err
 			}
 			for _, instance := range previous.Instances() {
-				if service, ok := instance.Plugin.(*mitmverify.Service); ok && service.SameConfiguration(diagnostic) {
+				if service, ok := plugin.InstanceState[*mitmverify.Service](instance.Plugin); ok && service.SameConfiguration(diagnostic) {
 					options.Diagnostic = instance
 					break
 				}
 			}
 			if options.Diagnostic == nil {
-				options.Diagnostic = pluginhost.Adopt(mitmverify.InstanceID, "mitm-test", diagnostic, diagnostic.Plan())
+				options.Diagnostic = pluginhost.Adopt(mitmverify.InstanceID, "mitm-test", diagnostic.Instance(), diagnostic.Plan())
 				defer options.Diagnostic.Release()
 			}
 		}

@@ -19,9 +19,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/andybalholm/brotli"
 	"github.com/LostAttractor/kaguya/component/plugin"
 	"github.com/LostAttractor/kaguya/pkg/membuffer"
+	"github.com/andybalholm/brotli"
 )
 
 func TestRequestBodyRewriteBeforeScript(t *testing.T) {
@@ -38,7 +38,7 @@ request = type=http-request, pattern=., requires-body=true, script-path=test.js
 			request.Header.Set("Content-Encoding", encoding)
 			controlledRequest, forward := newTestHostRequest(request, e.options.BodyMemory)
 			t.Cleanup(func() { _ = controlledRequest.Body().Close() })
-			if _, err := e.processRequest(&plugin.Exchange{Request: controlledRequest}); err != nil {
+			if _, err := e.processRequest(&plugin.HTTPExchange{Request: controlledRequest}); err != nil {
 				t.Fatal(err)
 			}
 			request = forward(t)
@@ -60,7 +60,7 @@ http-response . '^erase$' ''`, "")
 		r := httptest.NewRequest("POST", "http://example.com/", strings.NewReader(input))
 		controlledRequest, forward := newTestHostRequest(r, e.options.BodyMemory)
 		t.Cleanup(func() { _ = controlledRequest.Body().Close() })
-		if err := e.rewriteRequestBody(&plugin.Exchange{Request: controlledRequest}); err != nil {
+		if err := e.rewriteRequestBody(&plugin.HTTPExchange{Request: controlledRequest}); err != nil {
 			t.Fatal(err)
 		}
 		r = forward(t)
@@ -75,7 +75,7 @@ http-response . '^erase$' ''`, "")
 		}
 	}
 	response := bodyRewriteResponse([]byte("erase"), "")
-	controlledResponse := plugin.NewResponse(response, e.options.BodyMemory)
+	controlledResponse := plugin.NewHTTPResponse(response, e.options.BodyMemory)
 	t.Cleanup(func() { _ = controlledResponse.Close() })
 	if err := e.rewriteResponseBody(controlledResponse); err != nil {
 		t.Fatal(err)
@@ -97,7 +97,7 @@ http-response . '^erase$' ''`, "")
 		}
 		controlledRequest, forward := newTestHostRequest(r, e.options.BodyMemory)
 		t.Cleanup(func() { _ = controlledRequest.Body().Close() })
-		if err := e.rewriteRequestBody(&plugin.Exchange{Request: controlledRequest}); err != nil || reader.readBytes != 0 {
+		if err := e.rewriteRequestBody(&plugin.HTTPExchange{Request: controlledRequest}); err != nil || reader.readBytes != 0 {
 			t.Fatalf("%s body was consumed: %v", framing, err)
 		}
 		r = forward(t)
@@ -106,8 +106,8 @@ http-response . '^erase$' ''`, "")
 	for _, length := range []int64{-1, 5} {
 		r := httptest.NewRequest("POST", "http://example.com/", strings.NewReader("erase"))
 		r.ContentLength = length
-		request := plugin.NewRequest(r, e.options.BodyMemory)
-		err := e.rewriteRequestBody(&plugin.Exchange{Request: request})
+		request := plugin.NewHTTPRequest(r, e.options.BodyMemory)
+		err := e.rewriteRequestBody(&plugin.HTTPExchange{Request: request})
 		request.Body().Close()
 		r.Body.Close()
 		if !errors.Is(err, membuffer.ErrTooLarge) {
@@ -165,7 +165,7 @@ func TestProxyBodyRewriteCompressedAndOrdered(t *testing.T) {
 			response := bodyRewriteResponse(encodeBodyRewriteTest(t, []byte(`{"value":2}`), encoding), encoding)
 			response.Trailer = http.Header{"Digest": {"stale"}, "X-Request-Id": {"retain-me"}}
 			response.TransferEncoding = []string{"chunked"}
-			controlledResponse := plugin.NewResponse(response, e.options.BodyMemory)
+			controlledResponse := plugin.NewHTTPResponse(response, e.options.BodyMemory)
 			t.Cleanup(func() { _ = controlledResponse.Close() })
 			if err := e.rewriteResponseBody(controlledResponse); err != nil {
 				t.Fatal(err)
@@ -214,7 +214,7 @@ func TestProxyBodyRewritePreservesOriginalOnFailure(t *testing.T) {
 			}
 			originalHeaders := response.Header.Clone()
 			e := bodyRewriteEngine(t, test.limit, test.expression)
-			controlledResponse := plugin.NewResponse(response, e.options.BodyMemory)
+			controlledResponse := plugin.NewHTTPResponse(response, e.options.BodyMemory)
 			t.Cleanup(func() { _ = controlledResponse.Close() })
 			if err := e.rewriteResponseBody(controlledResponse); err != nil {
 				t.Fatal(err)
@@ -255,7 +255,7 @@ func TestProxyBodyRewriteStreamsOversizedOriginal(t *testing.T) {
 				response.Header.Del("Content-Length")
 			}
 			e := bodyRewriteEngine(t, 64, ".keep=null")
-			controlledResponse := plugin.NewResponse(response, e.options.BodyMemory)
+			controlledResponse := plugin.NewHTTPResponse(response, e.options.BodyMemory)
 			t.Cleanup(func() { _ = controlledResponse.Close() })
 			if err := e.rewriteResponseBody(controlledResponse); err != nil {
 				t.Fatal(err)
@@ -283,7 +283,7 @@ func TestProxyBodyRewriteSkipsBodylessResponses(t *testing.T) {
 		tracked := &bodyRewriteTrackedReader{Reader: strings.NewReader("must not be consumed")}
 		response.Body = tracked
 		e := bodyRewriteEngine(t, 64, ".x=1")
-		controlledResponse := plugin.NewResponse(response, e.options.BodyMemory)
+		controlledResponse := plugin.NewHTTPResponse(response, e.options.BodyMemory)
 		t.Cleanup(func() { _ = controlledResponse.Close() })
 		if err := e.rewriteResponseBody(controlledResponse); err != nil || tracked.readBytes != 0 || tracked.closed {
 			t.Fatalf("bodyless status %d was consumed: bytes=%d closed=%t err=%v", status, tracked.readBytes, tracked.closed, err)
@@ -298,7 +298,7 @@ func TestProxyBodyRewriteKeepsPartialContent(t *testing.T) {
 	response.StatusCode = http.StatusPartialContent
 	response.Header.Set("Content-Range", "bytes 0-12/5000")
 	e := bodyRewriteEngine(t, 64, ".keep=false")
-	controlledResponse := plugin.NewResponse(response, e.options.BodyMemory)
+	controlledResponse := plugin.NewHTTPResponse(response, e.options.BodyMemory)
 	t.Cleanup(func() { _ = controlledResponse.Close() })
 	if err := e.rewriteResponseBody(controlledResponse); err != nil {
 		t.Fatal(err)
@@ -317,7 +317,7 @@ func TestProxyBodyRewriteDeadlinePreservesBodyAndReleasesSlot(t *testing.T) {
 	raw := []byte(`{"keep":true}`)
 	response := bodyRewriteResponse(raw, "")
 	start := time.Now()
-	controlledResponse := plugin.NewResponse(response, e.options.BodyMemory)
+	controlledResponse := plugin.NewHTTPResponse(response, e.options.BodyMemory)
 	t.Cleanup(func() { _ = controlledResponse.Close() })
 	if err := e.rewriteResponseBody(controlledResponse); err != nil {
 		t.Fatal(err)
@@ -337,7 +337,7 @@ func TestProxyBodyRewriteDeadlinePreservesBodyAndReleasesSlot(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Millisecond)
 	defer cancel()
 	response.Request = response.Request.WithContext(ctx)
-	controlledResponse = plugin.NewResponse(response, e.options.BodyMemory)
+	controlledResponse = plugin.NewHTTPResponse(response, e.options.BodyMemory)
 	t.Cleanup(func() { _ = controlledResponse.Close() })
 	if err := e.rewriteResponseBody(controlledResponse); !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("queue did not honor request cancellation: %v", err)

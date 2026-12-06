@@ -48,15 +48,13 @@ func TestEmptyRequestTrailersAllowEarlyResponse(t *testing.T) {
 					udp = http3TestUpstream(t, ca.TLSConfig("example.com"), handler)
 				}
 				p := &testPlugin{plan: plugin.Plan{HTTP: []plugin.HTTPScope{{Scope: testScope("example.com")}}}}
-				p.wrap = func(_ plugin.Flow, next plugin.Handler) plugin.Handler {
-					return func(e *plugin.Exchange) (*plugin.Response, error) {
-						if strings.HasPrefix(destination, "local") {
-							return e.NewResponse(&http.Response{StatusCode: 403, Header: make(http.Header), Body: http.NoBody}), nil
-						}
-						return next(e)
+				p.http = func(ctx context.Context, e *plugin.HTTPExchange, next plugin.HTTPHandler) (*plugin.HTTPResponse, error) {
+					if strings.HasPrefix(destination, "local") {
+						return e.NewResponse(&http.Response{StatusCode: 403, Header: make(http.Header), Body: http.NoBody}), nil
 					}
+					return next(ctx, e)
 				}
-				host := testHost(t, Options{Authority: ca, UpstreamTLSConfig: &tls.Config{RootCAs: roots}}, Instance{Plugin: p})
+				host := testHost(t, Options{Authority: ca, UpstreamTLSConfig: &tls.Config{RootCAs: roots}}, Instance{Plugin: p.instance()})
 				plan := func(*http.Request) (UpstreamPlan, error) {
 					if strings.HasPrefix(destination, "local") {
 						t.Error("local response selected an upstream")

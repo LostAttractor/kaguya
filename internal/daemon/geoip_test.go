@@ -579,13 +579,13 @@ func TestLoadMITMWiresStableGeoIPServiceAcrossReloads(t *testing.T) {
 	var seen plugin.GeoIPService
 	definitions := map[string]plugin.Definition{"fixture": {
 		Configure: func(plugin.Spec) (plugin.Configured, error) {
-			return plugin.Configured{
-				Build: func(_ context.Context, services plugin.RuntimeServices) (plugin.Plugin, error) {
+			return plugin.Static(plugin.StaticOptions{
+				Build: func(_ context.Context, services plugin.RuntimeServices) (*plugin.Instance, error) {
 					builds++
 					seen = services.GeoIP
-					return new(deferredTestPlugin), nil
+					return &plugin.Instance{}, nil
 				},
-			}, nil
+			}), nil
 		},
 	}}
 	conf := mitmConfigForTest(t, `plugins { fixture { type: fixture } }`)

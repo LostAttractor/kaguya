@@ -29,10 +29,12 @@ func (*handoffHTTPPlugin) Plan() plugin.Plan {
 	return plugin.Plan{HTTP: []plugin.HTTPScope{{Scope: plugin.Scope{{Host: "original.example", Ports: []uint16{80}}}}}}
 }
 
-func (*handoffHTTPPlugin) Wrap(_ plugin.Flow, _ plugin.Handler) plugin.Handler {
-	return func(exchange *plugin.Exchange) (*plugin.Response, error) {
+func (p *handoffHTTPPlugin) instance() *plugin.Instance {
+	inst := p.reloadStatePlugin.instance()
+	inst.HTTP = func(_ context.Context, exchange *plugin.HTTPExchange, _ plugin.HTTPHandler) (*plugin.HTTPResponse, error) {
 		return exchange.NewResponse(&http.Response{StatusCode: http.StatusNoContent, Header: make(http.Header), Body: http.NoBody}), nil
 	}
+	return inst
 }
 
 func TestMITMHandoffWaitsAndCancelsAdmission(t *testing.T) {

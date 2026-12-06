@@ -10,11 +10,13 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"slices"
 	"strings"
 	"sync"
 	"time"
 
 	dns "github.com/miekg/dns"
+	logrus "github.com/sirupsen/logrus"
 )
 
 // DNSRequest contains query data and routing identity, without runtime services.
@@ -76,8 +78,8 @@ func PlainDNSEndpoint(hostport string) string {
 	return "dns://" + hostport
 }
 
-// DNSExchangeOptions configures host-owned dial, routing, cache, resolver, and
-// auxiliary HTTP services on a DNSExchange.
+// DNSExchangeOptions configures host-owned dial, routing, cache, resolver,
+// auxiliary HTTP, logging, and tracing services on a DNSExchange.
 type DNSExchangeOptions struct {
 	DialContext   func(ctx context.Context, network, address, hostname string) (net.Conn, error)
 	ListenPacket  func(ctx context.Context, address, hostname string) (net.PacketConn, error)
@@ -85,6 +87,8 @@ type DNSExchangeOptions struct {
 	SelectCaches  func(DNSPacket) []DNSUpstreamCache
 	Resolve       func(context.Context, *DNSExchange, []string) (*DNSResponse, error)
 	Client        *http.Client
+	Logger        *logrus.Entry
+	Trace         *TraceRecorder
 }
 
 // DNSExchange belongs to one synchronous invocation. Copy retains its scoped
@@ -104,6 +108,9 @@ type DNSExchange struct {
 	// Client routes auxiliary HTTP requests with the same intercepted identity.
 	// Its connection pools belong to this invocation; do not retain it afterwards.
 	Client *http.Client
+
+	logger *logrus.Entry
+	trace  *TraceRecorder
 }
 
 // NewDNSExchange constructs a DNSExchange with host-owned hooks encapsulated.
@@ -116,6 +123,8 @@ func NewDNSExchange(req DNSRequest, opts DNSExchangeOptions) *DNSExchange {
 		routeUpstream: opts.RouteUpstream,
 		selectCaches:  opts.SelectCaches,
 		Client:        opts.Client,
+		logger:        opts.Logger,
+		trace:         opts.Trace,
 	}
 }
 
@@ -127,6 +136,52 @@ func (r *DNSExchange) WithHostHooks(chain uint64, resolve func(context.Context, 
 	next.resolve = resolve
 	next.selectCaches = selectCaches
 	return next
+}
+
+// WithStep returns a shallow copy bound to one DNS plugin step's logger and
+// optional TraceRecorder.
+func (r *DNSExchange) WithStep(logger *logrus.Entry, trace *TraceRecorder) *DNSExchange {
+	if r == nil {
+		return nil
+	}
+	next := r.Copy()
+	if logger != nil {
+		next.logger = logger
+	}
+	next.trace = trace
+	return next
+}
+
+// Logger returns a non-nil logger entry pre-bound with plugin_instance when
+// invoked through the host.
+func (r *DNSExchange) Logger() *logrus.Entry {
+	if r != nil && r.logger != nil {
+		return r.logger
+	}
+	return logrus.NewEntry(logrus.StandardLogger())
+}
+
+// Trace returns the per-step TraceRecorder, or nil (a safe zero-alloc no-op)
+// when live DNS inspection is inactive.
+func (r *DNSExchange) Trace() *TraceRecorder {
+	if r == nil {
+		return nil
+	}
+	return r.trace
+}
+
+// Tracing reports whether live trace recording is active for this DNS step.
+func (r *DNSExchange) Tracing() bool {
+	return r != nil && r.trace.Enabled()
+}
+
+// ClientID returns a stable client identifier preferring verified SourceMAC,
+// falling back to unmapped Source IP.
+func (r *DNSExchange) ClientID() string {
+	if r == nil {
+		return ""
+	}
+	return clientIDFromAddr(r.SourceMAC, r.Source)
 }
 
 // Resolve delegates an explicit server-list query to the host's DNSResolver
@@ -165,7 +220,13 @@ type DNSResponse struct {
 	Outbound string
 }
 
+// DNSHandler handles one intercepted DNS query exchange.
 type DNSHandler func(context.Context, *DNSExchange) (*DNSResponse, error)
+
+// DNSMiddleware intercepts a DNS query and may answer locally or call next
+// synchronously. Configuration order is request A -> B -> relay, response B -> A.
+// Errors do not implicitly fall through to a different resolver.
+type DNSMiddleware func(context.Context, *DNSExchange, DNSHandler) (*DNSResponse, error)
 
 // DNSUpstream describes one concrete transport attempt. Endpoint names the
 // resolver independently of the resolved address: plain DNS is dns://host:port
@@ -197,6 +258,27 @@ func (r *DNSExchange) UpstreamQuery() *DNSUpstreamQuery {
 		query.caches = r.selectCaches(r.DNSPacket)
 	}
 	return query
+}
+
+// Logger returns the underlying DNSExchange logger.
+func (q *DNSUpstreamQuery) Logger() *logrus.Entry {
+	if q == nil {
+		return logrus.NewEntry(logrus.StandardLogger())
+	}
+	return q.request.Logger()
+}
+
+// Trace returns the underlying DNSExchange TraceRecorder, or nil when inactive.
+func (q *DNSUpstreamQuery) Trace() *TraceRecorder {
+	if q == nil {
+		return nil
+	}
+	return q.request.Trace()
+}
+
+// Tracing reports whether live trace recording is active for this upstream query.
+func (q *DNSUpstreamQuery) Tracing() bool {
+	return q != nil && q.request.Tracing()
 }
 
 // Prepare selects the egress before exposing any cache or transport access.
@@ -309,35 +391,22 @@ type DNSUpstreamCache interface {
 	StoreDNSUpstream(*DNSExchange, *DNSResponse) *DNSResponse
 }
 
-// DNSPlugin may answer locally or call next synchronously. Configuration order
-// is request A -> B -> relay, response B -> A. Errors do not implicitly fall
-// through to a different resolver. Unsupported requests should call next.
-type DNSPlugin interface {
-	WrapDNS(DNSHandler) DNSHandler
-}
-
 // DNSObserver sees final valid responses, including local and cached answers,
 // after middleware and successful delivery. It cannot change the delivered response.
 // ReceivedAt is nonzero: the core supplies the time it registered the answer,
 // just before delivery, if the producer omitted it.
 // Calls may be concurrent; background consumers must copy retained data.
-type DNSObserver interface {
-	ObserveDNS(context.Context, *DNSExchange, *DNSResponse)
-}
+type DNSObserver func(context.Context, *DNSExchange, *DNSResponse)
 
 // DNSResolver is an optional cross-plugin service for explicit server
 // assignments. It belongs to resolver plugins, never the transparent core.
-type DNSResolver interface {
-	ResolveDNS(context.Context, *DNSExchange, []string) (*DNSResponse, error)
-}
+type DNSResolver func(context.Context, *DNSExchange, []string) (*DNSResponse, error)
 
 // DNSAddressPolicy decides whether a proxied intercepted flow dials its DNS
 // address instead of sending the sniffed name. Direct flows always dial the
 // client's address. It never captures traffic or invents a destination. The
 // first applicable policy wins, including an applicable false decision.
-type DNSAddressPolicy interface {
-	UseDNSAddress(host string) (use, applicable bool)
-}
+type DNSAddressPolicy func(host string) (use, applicable bool)
 
 // An empty name/type list matches everything; an empty Plan.DNS matches no
 // requests. Names use the same whole-host * and ? globs as HTTP scopes.
@@ -360,14 +429,7 @@ func (s DNSScope) MatchPacket(packet DNSPacket) bool {
 }
 
 func (s DNSScope) matchQuestion(q dns.Question) bool {
-	matched := len(s.Types) == 0
-	for _, t := range s.Types {
-		if t == q.Qtype {
-			matched = true
-			break
-		}
-	}
-	if !matched {
+	if len(s.Types) != 0 && !slices.Contains(s.Types, q.Qtype) {
 		return false
 	}
 	if len(s.Names) == 0 {

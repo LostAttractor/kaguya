@@ -50,7 +50,7 @@ func TestHTTPSlowBodyReleasesExecutionSlot(t *testing.T) {
 				if phase == "http-request" {
 					r.Body = body
 					request, forward := newTestHostRequest(r, budget)
-					_, err := e.processRequest(&plugin.Exchange{Request: request})
+					_, err := e.processRequest(&plugin.HTTPExchange{Request: request})
 					if err == nil {
 						r = forward(t)
 					} else {
@@ -59,7 +59,7 @@ func TestHTTPSlowBodyReleasesExecutionSlot(t *testing.T) {
 					response.Body = r.Body
 					done <- err
 				} else {
-					controlled := plugin.NewResponse(response, budget)
+					controlled := plugin.NewHTTPResponse(response, budget)
 					err := testProcessResponse(e, controlled, nil)
 					if err == nil {
 						response = takeTestResponse(t, controlled)
@@ -73,7 +73,7 @@ func TestHTTPSlowBodyReleasesExecutionSlot(t *testing.T) {
 			ctx, cancel := context.WithTimeout(t.Context(), time.Second)
 			defer cancel()
 			fast := httptest.NewRequestWithContext(ctx, http.MethodGet, "http://example.com/unmatched", nil)
-			if _, err := e.processRequest(&plugin.Exchange{Request: plugin.NewRequest(fast, budget)}); err != nil {
+			if _, err := e.processRequest(&plugin.HTTPExchange{Request: plugin.NewHTTPRequest(fast, budget)}); err != nil {
 				t.Fatalf("slow body blocked unrelated request: %v", err)
 			}
 			io.WriteString(writer, "before")
@@ -105,7 +105,7 @@ func TestHTTPAdmissionWaitDoesNotFailAtRegexBudget(t *testing.T) {
 	}
 	go func() { time.Sleep(350 * time.Millisecond); release() }()
 	r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "http://example.com/", nil)
-	if _, err := e.processRequest(&plugin.Exchange{Request: plugin.NewRequest(r, e.options.BodyMemory)}); err != nil || r.Header.Get("X-Processed") != "yes" {
+	if _, err := e.processRequest(&plugin.HTTPExchange{Request: plugin.NewHTTPRequest(r, e.options.BodyMemory)}); err != nil || r.Header.Get("X-Processed") != "yes" {
 		t.Fatalf("queue wait consumed execution budget: %v, %v", err, r.Header)
 	}
 }
@@ -132,9 +132,9 @@ func TestHTTPBodyCancellationInterruptsRead(t *testing.T) {
 	r.Body = body
 	done := make(chan error, 1)
 	go func() {
-		request, _ := plugin.NewHostRequest(r, plugin.RequestOptions{Budget: budget, SetReadDeadline: server.SetReadDeadline})
+		request, _ := plugin.NewHostHTTPRequest(r, plugin.HTTPRequestOptions{Budget: budget, SetReadDeadline: server.SetReadDeadline})
 		defer request.Body().Close()
-		_, err := e.processRequest(&plugin.Exchange{Request: request})
+		_, err := e.processRequest(&plugin.HTTPExchange{Request: request})
 		done <- err
 	}()
 	<-body.started

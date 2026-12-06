@@ -25,7 +25,9 @@ type reloadStatePlugin struct {
 	closeErr error
 }
 
-func (*reloadStatePlugin) Plan() plugin.Plan { return plugin.Plan{} }
+func (p *reloadStatePlugin) instance() *plugin.Instance {
+	return &plugin.Instance{Worker: p.Run, Close: p.Close, State: p}
+}
 func (p *reloadStatePlugin) Run(ctx context.Context) error {
 	p.state.Store(p.store.Load())
 	close(p.started)
@@ -46,7 +48,7 @@ func TestReplaceMITMFlushesRetiredState(t *testing.T) {
 			makeHost := func() (*mitm.Host, *reloadStatePlugin) {
 				t.Helper()
 				p := &reloadStatePlugin{store: &store, started: make(chan struct{})}
-				h, err := mitm.New(mitm.Options{}, mitm.Instance{ID: "state", Type: "fixture", Plugin: p})
+				h, err := mitm.New(mitm.Options{}, mitm.Instance{ID: "state", Type: "fixture", Plugin: p.instance()})
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -114,7 +116,7 @@ func TestPublishWaitsForRetiredHostsOnlyWhenInstancesChange(t *testing.T) {
 				makeHost := func() (*mitm.Host, *reloadStatePlugin) {
 					t.Helper()
 					p := &reloadStatePlugin{store: &store, started: make(chan struct{})}
-					host, err := mitm.New(mitm.Options{DrainTimeout: requestDrain}, mitm.Instance{ID: "state", Type: "fixture", Plugin: p})
+					host, err := mitm.New(mitm.Options{DrainTimeout: requestDrain}, mitm.Instance{ID: "state", Type: "fixture", Plugin: p.instance()})
 					if err != nil {
 						t.Fatal(err)
 					}
@@ -212,7 +214,7 @@ func TestReplaceMITMFlushFailureIsNotRejection(t *testing.T) {
 	failure := errors.New("fixture flush failed")
 	var store atomic.Int32
 	p := &reloadStatePlugin{store: &store, started: make(chan struct{}), closeErr: failure}
-	host, err := mitm.New(mitm.Options{}, mitm.Instance{ID: "state", Type: "fixture", Plugin: p})
+	host, err := mitm.New(mitm.Options{}, mitm.Instance{ID: "state", Type: "fixture", Plugin: p.instance()})
 	if err != nil {
 		t.Fatal(err)
 	}

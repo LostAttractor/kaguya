@@ -27,12 +27,12 @@ import (
 	"github.com/LostAttractor/kaguya/component/settings"
 )
 
-func newHTTPRequestRouteTest(t *testing.T, routing string, extension plugin.Plugin, dial downloadTestDialer) (*ControlPlane, *RoutingMatcherBuilder, *RouteParam) {
+func newHTTPRequestRouteTest(t *testing.T, routing string, extension any, dial downloadTestDialer) (*ControlPlane, *RoutingMatcherBuilder, *RouteParam) {
 	t.Helper()
 	return newHTTPRequestRouteTestWithAuthority(t, routing, extension, dial, &localca.Authority{})
 }
 
-func newHTTPRequestRouteTestWithAuthority(t *testing.T, routing string, extension plugin.Plugin, dial downloadTestDialer, authority *localca.Authority) (*ControlPlane, *RoutingMatcherBuilder, *RouteParam) {
+func newHTTPRequestRouteTestWithAuthority(t *testing.T, routing string, extension any, dial downloadTestDialer, authority *localca.Authority) (*ControlPlane, *RoutingMatcherBuilder, *RouteParam) {
 	t.Helper()
 	host := controlTestHost(t, extension, authority)
 	prepared := prepareFlowRulesForTest(t, "", routing)
@@ -183,7 +183,7 @@ func TestHTTPRequestAdmissionAndLocalResponses(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			extension := mitmRoutingPlugin("original.example")
 			extension.plan.HTTP[0].PreserveRoute = false
-			extension.handle = func(e *plugin.Exchange, _ plugin.Handler) (*plugin.Response, error) {
+			extension.handle = func(_ context.Context, e *plugin.HTTPExchange, _ plugin.HTTPHandler) (*plugin.HTTPResponse, error) {
 				return e.NewResponse(&http.Response{StatusCode: test.status, Header: http.Header{"Location": {"http://new.example/"}}, Body: http.NoBody}), nil
 			}
 			plane, _, param := newHTTPRequestRouteTest(t, "dport(80) -> block", extension, func(context.Context, string, string) (net.Conn, error) {

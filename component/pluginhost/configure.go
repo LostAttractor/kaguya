@@ -35,9 +35,11 @@ type instanceInput struct {
 	dataDir      string
 	httpClient   *http.Client
 	bodyMemory   *membuffer.Budget
+	storage      plugin.Storage
 	sharedStates plugin.SharedStates
 	devices      plugin.DeviceService
 	geoIP        plugin.GeoIPService
+	tlsKeyLog    plugin.TLSKeyLogService
 }
 
 func sameService(a, b any) bool {
@@ -51,23 +53,30 @@ func sameService(a, b any) bool {
 // Sharing a runtime does not publish the candidate's latest check prematurely.
 type PreparedInstance struct {
 	*Instance
-	commit func(plugin.Plugin)
+	commit func(*plugin.Instance) error
 }
 
-func (p PreparedInstance) CommitResources() {
+// CommitResources invokes the candidate's optional post-acceptance Commit hook.
+func (p PreparedInstance) CommitResources() error {
 	if p.commit != nil && p.Instance != nil {
-		p.commit(p.Plugin)
+		return p.commit(p.Plugin)
 	}
+	return nil
 }
 
-func (p PreparedInstance) CommitFunc() func(plugin.Plugin) {
+func (p PreparedInstance) CommitFunc() func(*plugin.Instance) error {
 	return p.commit
 }
 
-// Configure validates every enabled instance before any external I/O.
+// Configure validates every enabled instance ID, compiled type, and
+// configuration before any external I/O.
 func Configure(definitions map[string]plugin.Definition, specs []plugin.Spec) (*Configuration, error) {
 	var errs []error
 	for _, spec := range specs {
+		if !plugin.ValidID(spec.ID) {
+			errs = append(errs, fmt.Errorf("plugins.%s: invalid or reserved plugin ID", spec.ID))
+			continue
+		}
 		if definitions[spec.Type].Configure == nil {
 			errs = append(errs, fmt.Errorf("plugins.%s: plugin type %q is not compiled into this binary", spec.ID, spec.Type))
 		}
@@ -80,7 +89,7 @@ func Configure(definitions map[string]plugin.Definition, specs []plugin.Spec) (*
 		definition := definitions[spec.Type]
 		configured, err := definition.Configure(spec)
 		if err == nil {
-			err = validateConfigured(configured)
+			err = configured.Validate()
 		}
 		if err != nil {
 			errs = append(errs, fmt.Errorf("plugins.%s: %w", spec.ID, err))
@@ -94,21 +103,6 @@ func Configure(definitions map[string]plugin.Definition, specs []plugin.Spec) (*
 	return configuration, nil
 }
 
-func validateConfigured(c plugin.Configured) error {
-	hasStatic := c.Build != nil
-	hasPrepare := c.Prepare != nil
-	switch {
-	case hasStatic && hasPrepare:
-		return errors.New("Configured must set either Build (static mode) or Prepare (resource mode), not both")
-	case !hasStatic && !hasPrepare:
-		return errors.New("Configured must set either Build (static mode) or Prepare (resource mode)")
-	case hasPrepare && !c.Plan.IsZero():
-		return errors.New("Configured in resource mode must leave Plan empty and declare it from Prepare")
-	default:
-		return nil
-	}
-}
-
 // Preflight checks local runtime dependencies without preparing plugin resources.
 func (c *Configuration) Preflight(ctx context.Context) error {
 	if c == nil {
@@ -118,8 +112,8 @@ func (c *Configuration) Preflight(ctx context.Context) error {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		if entry.configured.Preflight != nil {
-			if err := entry.configured.Preflight(ctx); err != nil {
+		if preflight := entry.configured.PreflightFunc(); preflight != nil {
+			if err := preflight(ctx); err != nil {
 				return fmt.Errorf("plugins.%s preflight: %w", entry.spec.ID, err)
 			}
 		}
@@ -160,7 +154,7 @@ func runtimeServices(services plugin.RuntimeServices, spec plugin.Spec) (plugin.
 	}
 	services.Logger = services.Logger.WithField("plugin_instance", spec.ID)
 	if services.BaseDir != "" {
-		if !plugin.ValidID(spec.ID) || spec.ID == "state" {
+		if !plugin.ValidID(spec.ID) {
 			return plugin.RuntimeServices{}, fmt.Errorf("plugins.%s: invalid plugin ID", spec.ID)
 		}
 		absBase, err := filepath.Abs(services.BaseDir)
@@ -188,19 +182,20 @@ func (c *Configuration) LoadResources(ctx context.Context, services plugin.Resou
 	group, loadCtx := errgroup.WithContext(ctx)
 	group.SetLimit(maxConcurrentResourceLoads)
 	for i, entry := range c.instances {
-		if entry.configured.Prepare == nil {
+		if !entry.configured.IsResourceMode() {
 			prepared.prepared[i] = plugin.Prepared{
-				Plan:  entry.configured.Plan,
-				Build: entry.configured.Build,
+				Plan:  entry.configured.StaticPlan(),
+				Build: entry.configured.BuildFunc(),
 			}
 			continue
 		}
+		prepareFn := entry.configured.PrepareFunc()
 		group.Go(func() error {
 			if err := loadCtx.Err(); err != nil {
 				return err
 			}
 			local := resourceServices(services, entry.spec)
-			item, err := entry.configured.Prepare(loadCtx, local)
+			item, err := prepareFn(loadCtx, local)
 			if err != nil {
 				return fmt.Errorf("plugins.%s resources: %w", entry.spec.ID, err)
 			}
@@ -229,11 +224,11 @@ func (c *Configuration) Prepare(ctx context.Context, res plugin.ResourceServices
 	return prepared.BuildInstances(ctx, rt, previous)
 }
 
-func configEqual(configured plugin.Configured, prev, next any) bool {
-	if configured.Equal != nil {
-		return configured.Equal(prev)
+func closePluginInstance(impl *plugin.Instance) error {
+	if impl != nil && impl.Close != nil {
+		return impl.Close()
 	}
-	return reflect.DeepEqual(prev, next)
+	return nil
 }
 
 // BuildInstances borrows unchanged instances or builds in declaration order using
@@ -265,8 +260,8 @@ func (p *PreparedResources) BuildInstances(ctx context.Context, services plugin.
 		if localErr != nil {
 			return instances, localErr
 		}
-		cfgValue := entry.configured.Config
-		if cfgValue == nil && entry.configured.Equal == nil {
+		cfgValue := entry.configured.ConfigValue()
+		if cfgValue == nil && !entry.configured.HasCustomEqual() {
 			cfgValue = spec.Config
 		}
 		input := instanceInput{
@@ -277,33 +272,42 @@ func (p *PreparedResources) BuildInstances(ctx context.Context, services plugin.
 			dataDir:      local.DataDir,
 			httpClient:   services.HTTPClient,
 			bodyMemory:   services.BodyMemory,
+			storage:      services.Storage,
 			sharedStates: services.SharedStates,
 			devices:      services.Devices,
 			geoIP:        services.GeoIP,
+			tlsKeyLog:    services.TLSKeyLog,
 		}
 		if existing := old[spec.ID]; existing != nil && existing.Type == spec.Type &&
 			sameService(existing.input.interfaces, input.interfaces) &&
 			existing.input.bodyMemory == input.bodyMemory &&
 			existing.input.httpClient == input.httpClient &&
+			sameService(existing.input.storage, input.storage) &&
 			sameService(existing.input.sharedStates, input.sharedStates) &&
 			sameService(existing.input.devices, input.devices) &&
 			sameService(existing.input.geoIP, input.geoIP) &&
+			sameService(existing.input.tlsKeyLog, input.tlsKeyLog) &&
 			existing.input.baseDir == input.baseDir &&
 			existing.input.dataDir == input.dataDir &&
 			existing.input.resources == input.resources &&
-			configEqual(entry.configured, existing.input.config, input.config) &&
+			entry.configured.ConfigEqual(existing.input.config, input.config) &&
 			existing.Retain() {
 			instances = append(instances, PreparedInstance{Instance: existing, commit: prepared.Commit})
 			continue
 		}
-		local.Storage, err = newPluginStorage(local.BaseDir, spec)
-		if err != nil {
-			return instances, fmt.Errorf("plugins.%s storage: %w", spec.ID, err)
+		// Preserve caller-injected Storage (for example, in-memory test stores);
+		// otherwise create file-backed storage when BaseDir is set.
+		if local.Storage == nil {
+			local.Storage, err = newPluginStorage(local.BaseDir, spec)
+			if err != nil {
+				return instances, fmt.Errorf("plugins.%s storage: %w", spec.ID, err)
+			}
 		}
-		registry := prometheus.NewRegistry()
-		local.Metrics = prometheus.WrapRegistererWithPrefix("kaguya_plugin_", prometheus.WrapRegistererWith(prometheus.Labels{
-			"plugin_type": spec.Type, "plugin_instance": spec.ID,
-		}, registry))
+		registry, scopedReg := newInstanceRegistry(spec.Type, spec.ID)
+		outcomes := plugin.NewOutcomeRecorder()
+		local.Metrics = scopedReg
+		local.Outcomes = outcomes
+
 		implementation, buildErr := prepared.Build(ctx, local)
 		if buildErr != nil {
 			return instances, fmt.Errorf("plugins.%s: %w", spec.ID, buildErr)
@@ -311,9 +315,32 @@ func (p *PreparedResources) BuildInstances(ctx context.Context, services plugin.
 		if implementation == nil {
 			return instances, fmt.Errorf("plugins.%s: Build returned a nil plugin", spec.ID)
 		}
-		instance := Adopt(spec.ID, spec.Type, implementation, prepared.Plan)
-		instance.input, instance.Metrics, instance.logger = input, registry, local.Logger
+		if valErr := implementation.Validate(prepared.Plan); valErr != nil {
+			return instances, errors.Join(fmt.Errorf("plugins.%s: %w", spec.ID, valErr), closePluginInstance(implementation))
+		}
+		instance := newManagedInstance(spec.ID, spec.Type, implementation, prepared.Plan, outcomes, local.Logger)
+		instance.input = input
+		instance.Metrics = registry
+		if regErr := registerInstanceCollectors(scopedReg, instance); regErr != nil {
+			return instances, errors.Join(fmt.Errorf("plugins.%s metrics: %w", spec.ID, regErr), closePluginInstance(implementation))
+		}
 		instances = append(instances, PreparedInstance{Instance: instance, commit: prepared.Commit})
 	}
 	return instances, nil
+}
+
+func registerInstanceCollectors(reg prometheus.Registerer, instance *Instance) error {
+	collectors := []prometheus.Collector{instance.Stats}
+	if instance.Outcomes != nil {
+		collectors = append(collectors, instance.Outcomes)
+	}
+	if instance.Plugin != nil && instance.Plugin.Metrics != nil {
+		collectors = append(collectors, instance.Plugin.Metrics)
+	}
+	for _, c := range collectors {
+		if err := reg.Register(c); err != nil {
+			return err
+		}
+	}
+	return nil
 }

@@ -154,7 +154,7 @@ func TestAsisInvalidResponsesBypassPolicy(t *testing.T) {
 				wire = []byte{0, 1, 2}
 			}
 			original := &plugin.DNSResponse{DNSPacket: plugin.DNSWire(wire)}
-			got, err := r.WrapDNS(func(context.Context, *plugin.DNSExchange) (*plugin.DNSResponse, error) { return original, nil })(t.Context(), q)
+			got, err := r.HandleDNS(t.Context(), q, func(context.Context, *plugin.DNSExchange) (*plugin.DNSResponse, error) { return original, nil })
 			if err != nil || got != original || !bytes.Equal(packetWire(t, got), wire) {
 				t.Fatalf("invalid frame became a policy answer: %+v %v", got, err)
 			}
@@ -166,7 +166,7 @@ func TestPreferenceIgnoresUncorrelatedProbe(t *testing.T) {
 	r := testRouter(t, "ipversion_prefer:4")
 	for _, valid := range []bool{false, true} {
 		q := safetyRequest(dns.TypeAAAA)
-		got, err := r.WrapDNS(func(_ context.Context, req *plugin.DNSExchange) (*plugin.DNSResponse, error) {
+		got, err := r.HandleDNS(t.Context(), q, func(_ context.Context, req *plugin.DNSExchange) (*plugin.DNSResponse, error) {
 			m := new(dns.Msg).SetReply(req.MessageCopy())
 			var rr dns.RR
 			if req.MessageCopy().Question[0].Qtype == dns.TypeA {
@@ -180,7 +180,7 @@ func TestPreferenceIgnoresUncorrelatedProbe(t *testing.T) {
 			m.Answer = []dns.RR{rr}
 			wire, _ := m.Pack()
 			return &plugin.DNSResponse{DNSPacket: plugin.DNSWire(wire)}, nil
-		})(t.Context(), q)
+		})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -201,9 +201,9 @@ func TestAsisHeaderOnlyErrorsPreserveWire(t *testing.T) {
 			m.Rcode, m.Question = rcode, nil
 			wire, _ := m.Pack()
 			for _, packet := range []plugin.DNSPacket{plugin.DNSWire(wire), plugin.DNSMessage(m)} {
-				got, err := r.WrapDNS(func(context.Context, *plugin.DNSExchange) (*plugin.DNSResponse, error) {
+				got, err := r.HandleDNS(t.Context(), q, func(context.Context, *plugin.DNSExchange) (*plugin.DNSResponse, error) {
 					return &plugin.DNSResponse{DNSPacket: packet}, nil
-				})(t.Context(), q)
+				})
 				if err != nil || got == nil || !bytes.Equal(packetWire(t, got), wire) || len(m.Question) != 0 {
 					t.Fatalf("header-only %s lost/rewritten: %+v %v", dns.RcodeToString[rcode], got, err)
 				}
@@ -275,10 +275,10 @@ func TestPreflightStaticRoutingAndDeferredResources(t *testing.T) {
 			if !test.valid {
 				started := false
 				definitions := map[string]plugin.Definition{"router": Plugin, "first": {Configure: func(plugin.Spec) (plugin.Configured, error) {
-					return plugin.Configured{Build: func(context.Context, plugin.RuntimeServices) (plugin.Plugin, error) {
+					return plugin.Static(plugin.StaticOptions{Build: func(context.Context, plugin.RuntimeServices) (*plugin.Instance, error) {
 						started = true
-						return nil, nil
-					}}, nil
+						return &plugin.Instance{}, nil
+					}}), nil
 				}}}
 				_, err := pluginhost.Configure(definitions, []plugin.Spec{{ID: "first", Type: "first"}, spec})
 				if err == nil || started {

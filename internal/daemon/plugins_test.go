@@ -127,7 +127,12 @@ plugins {
 }
 
 func TestPluginDiagnosticIDIsReservedWhenDisabled(t *testing.T) {
-	conf := mitmConfigForTest(t, "plugins { kaguya-mitm-test: false }")
+	if s, err := config_parser.Parse("global {}\nplugins { kaguya-mitm-test: false }\nrouting { fallback: direct }"); err == nil {
+		if _, err := config.New(s); err == nil {
+			t.Fatal("config parser accepted reserved diagnostic plugin ID")
+		}
+	}
+	conf := &config.Config{Plugins: config.Plugins{{Name: "kaguya-mitm-test", Type: "any", Enabled: false}}}
 	if _, err := configurePlugins(conf, nil); err == nil {
 		t.Fatal("disabled user configuration can shadow the system diagnostic")
 	}
@@ -191,20 +196,23 @@ plugins {
 		if err != nil {
 			return plugin.Configured{}, err
 		}
-		prepare := configured.Prepare
-		configured.Prepare = func(ctx context.Context, res plugin.ResourceServices) (plugin.Prepared, error) {
-			prepared, err := prepare(ctx, res)
-			if err != nil {
-				return plugin.Prepared{}, err
-			}
-			build := prepared.Build
-			prepared.Build = func(ctx context.Context, services plugin.RuntimeServices) (plugin.Plugin, error) {
-				services.Devices = storeTestDevices{}
-				return build(ctx, services)
-			}
-			return prepared, nil
-		}
-		return configured, nil
+		prepare := configured.PrepareFunc()
+		return plugin.WithResources(plugin.ResourceOptions{
+			Config:    configured.ConfigValue(),
+			Preflight: configured.PreflightFunc(),
+			Prepare: func(ctx context.Context, res plugin.ResourceServices) (plugin.Prepared, error) {
+				prepared, err := prepare(ctx, res)
+				if err != nil {
+					return plugin.Prepared{}, err
+				}
+				build := prepared.Build
+				prepared.Build = func(ctx context.Context, services plugin.RuntimeServices) (*plugin.Instance, error) {
+					services.Devices = storeTestDevices{}
+					return build(ctx, services)
+				}
+				return prepared, nil
+			},
+		}), nil
 	}
 	host, err := loadTestMITM(t.Context(), conf, http.DefaultClient, http.DefaultClient, map[string]plugin.Definition{"surge": definition})
 	if err != nil {

@@ -1010,6 +1010,33 @@
           "ttl": {"type": "integer", "minimum": 0}
         }
       },
+      "PluginTraceEvent": {
+        "type": "object",
+        "required": ["name"],
+        "properties": {
+          "name": {"type": "string"},
+          "offset_ms": {"type": "number", "format": "double"},
+          "attributes": {"type": "object", "additionalProperties": {"type": "string"}}
+        }
+      },
+      "DNSPluginStep": {
+        "type": "object",
+        "required": ["instance_id", "type", "stage", "duration_ms", "action"],
+        "properties": {
+          "instance_id": {"type": "string"},
+          "type": {"type": "string"},
+          "stage": {"type": "string", "enum": ["middleware", "cache", "resolver", "observer"]},
+          "duration_ms": {"type": "number", "format": "double"},
+          "action": {"type": "string", "enum": ["pass", "rewrite_query", "rewrite_response", "local_response", "upstream_select", "cache_hit", "cache_miss", "observe", "error"]},
+          "rule": {"type": "string"},
+          "reason": {"type": "string"},
+          "outcome": {"type": "string"},
+          "upstream": {"type": "string"},
+          "attributes": {"type": "object", "additionalProperties": {"type": "string"}},
+          "events": {"type": "array", "items": {"$ref": "#/components/schemas/PluginTraceEvent"}},
+          "error": {"type": "string"}
+        }
+      },
       "DNSQueryRecord": {
         "type": "object",
         "required": ["id", "timestamp", "duration_ms", "protocol", "qname", "qtype", "rcode"],
@@ -1033,6 +1060,9 @@
           "client_mac": {"type": "string"},
           "hostname": {"type": "string"},
           "rule_summary": {"type": "string"},
+          "plugin_steps": {"type": "array", "items": {"$ref": "#/components/schemas/DNSPluginStep"}},
+          "plugins": {"type": "array", "items": {"type": "string"}},
+          "plugin_mutated": {"type": "boolean"},
           "error": {"type": "string"}
         }
       },
@@ -1097,6 +1127,8 @@
           "upstream": {"type": "string"},
           "protocol": {"type": "string", "enum": ["udp", "tcp", "doh", "dot", "doq", "plugin"]},
           "outbound": {"type": "string"},
+          "plugins": {"type": "array", "items": {"type": "string"}},
+          "mutated_only": {"type": "boolean"},
           "search": {"type": "string"},
           "window": {"type": "string", "enum": ["1m", "15m", "1h", "24h", "all"]},
           "since": {"type": "string", "format": "date-time"},
@@ -1637,10 +1669,15 @@
           "matched_scope": {"type": "string"},
           "duration_ms": {"type": "number", "format": "double"},
           "action": {"type": "string", "enum": ["pass", "rewrite", "local_response", "abort", "error"]},
+          "rule": {"type": "string"},
+          "reason": {"type": "string"},
+          "outcome": {"type": "string"},
           "rewritten_url": {"type": "string"},
           "local_status": {"type": "integer"},
           "header_changes": {"type": "array", "items": {"$ref": "#/components/schemas/L7HeaderDiff"}},
           "body_action": {"type": "string", "enum": ["none", "replaced", "transformed"]},
+          "attributes": {"type": "object", "additionalProperties": {"type": "string"}},
+          "events": {"type": "array", "items": {"$ref": "#/components/schemas/PluginTraceEvent"}},
           "error": {"type": "string"}
         }
       },
@@ -1732,6 +1769,7 @@
           "response_bytes": {"type": "integer", "format": "int64"},
           "has_request_body": {"type": "boolean"},
           "has_response_body": {"type": "boolean"},
+          "plugins": {"type": "array", "items": {"type": "string"}},
           "plugin_mutated": {"type": "boolean"},
           "local_response": {"type": "boolean"},
           "tls_client_random": {"type": "string"},
@@ -1836,6 +1874,7 @@
         "properties": {
           "enabled": {"type": "boolean"},
           "hosts": {"type": "array", "items": {"type": "string"}},
+          "plugins": {"type": "array", "items": {"type": "string"}, "description": "Plugin instance IDs whose active HTTP scopes are included in capture."},
           "ports": {"type": "array", "items": {"type": "integer", "minimum": 1, "maximum": 65535}},
           "capture_body": {"type": "boolean"},
           "max_body_bytes": {"type": "integer", "format": "int64", "minimum": 1, "maximum": 4194304},
@@ -1848,6 +1887,7 @@
         "properties": {
           "enabled": {"type": "boolean"},
           "hosts": {"type": "array", "items": {"type": "string"}},
+          "plugins": {"type": "array", "items": {"type": "string"}, "description": "Replace selected plugin instance IDs. Omit to preserve the selection or send an empty array to clear it."},
           "add_hosts": {"type": "array", "items": {"type": "string"}},
           "remove_hosts": {"type": "array", "items": {"type": "string"}},
           "ports": {"type": "array", "items": {"type": "integer", "minimum": 1, "maximum": 65535}},

@@ -82,7 +82,7 @@ test = type=http-request,pattern=^https://target\.test/script,script-path=../scr
 		if err != nil {
 			t.Fatal(err)
 		}
-		engine := rawEngine.(*Engine)
+		engine, _ := plugin.InstanceState[*Engine](rawEngine)
 		handler, closeTransport := proxyTestHost(t, engine).Handler("https", "target.test", 443, testUpstream(func(context.Context, string, string) (net.Conn, error) {
 			return nil, errors.New("downloaded resources should produce local responses")
 		}))
@@ -259,7 +259,7 @@ $done({response:{status:201,body:"from-module-script:"+$persistentStore.read("se
 			if err != nil {
 				t.Fatal(err)
 			}
-			engine := rawEngine.(*Engine)
+			engine, _ := plugin.InstanceState[*Engine](rawEngine)
 			if proxyTestHost(t, engine).Match("example.test", 443) == mitm.HTTPBypass {
 				t.Fatal("module MITM hostname was not loaded")
 			}

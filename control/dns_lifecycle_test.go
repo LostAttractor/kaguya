@@ -156,7 +156,7 @@ func TestDNSTCPPoolLeaderUsesOperationDeadline(t *testing.T) {
 			}
 		})
 		host, err := mitm.New(mitm.Options{DisableHTTP: true}, mitm.Instance{
-			ID: "short-dns-budget", Plugin: middleware, Plan: middleware.Plan(),
+			ID: "short-dns-budget", Plugin: middleware.instance(), Plan: middleware.Plan(),
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -378,8 +378,14 @@ func TestDNSTCPActiveTransferAndIdleExpiry(t *testing.T) {
 
 type dnsTestMiddleware func(plugin.DNSHandler) plugin.DNSHandler
 
-func (dnsTestMiddleware) Plan() plugin.Plan                                  { return plugin.Plan{DNS: []plugin.DNSScope{{}}} }
-func (p dnsTestMiddleware) WrapDNS(next plugin.DNSHandler) plugin.DNSHandler { return p(next) }
+func (dnsTestMiddleware) Plan() plugin.Plan { return plugin.Plan{DNS: []plugin.DNSScope{{}}} }
+func (p dnsTestMiddleware) instance() *plugin.Instance {
+	return &plugin.Instance{
+		DNS: func(ctx context.Context, r *plugin.DNSExchange, next plugin.DNSHandler) (*plugin.DNSResponse, error) {
+			return p(next)(ctx, r)
+		},
+	}
+}
 
 func TestDNSTCPTransferIsolatedFromRetainedStreams(t *testing.T) {
 	for _, occupied := range []int{0, 16} {
@@ -410,7 +416,7 @@ func testDNSTCPTransferIsolation(t *testing.T, occupied int) {
 					return answer, err
 				}
 			})
-			host, err := mitm.New(mitm.Options{DisableHTTP: true}, mitm.Instance{ID: "egress", Plugin: perName, Plan: perName.Plan()})
+			host, err := mitm.New(mitm.Options{DisableHTTP: true}, mitm.Instance{ID: "egress", Plugin: perName.instance(), Plan: perName.Plan()})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -576,7 +582,7 @@ func TestDNSIndependentExchangeCannotStartTransfer(t *testing.T) {
 			return &plugin.DNSResponse{DNSPacket: plugin.DNSMessage(new(dns.Msg).SetReply(r.MessageCopy()))}, nil
 		}
 	})
-	host, err := mitm.New(mitm.Options{DisableHTTP: true}, mitm.Instance{ID: "probe", Plugin: probe, Plan: probe.Plan()})
+	host, err := mitm.New(mitm.Options{DisableHTTP: true}, mitm.Instance{ID: "probe", Plugin: probe.instance(), Plan: probe.Plan()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -597,7 +603,13 @@ func TestDNSIndependentExchangeCannotStartTransfer(t *testing.T) {
 type dnsCallbackPlugin struct{ handle plugin.DNSHandler }
 
 func (*dnsCallbackPlugin) Plan() plugin.Plan                             { return plugin.Plan{DNS: []plugin.DNSScope{{}}} }
-func (p *dnsCallbackPlugin) WrapDNS(plugin.DNSHandler) plugin.DNSHandler { return p.handle }
+func (p *dnsCallbackPlugin) instance() *plugin.Instance {
+	return &plugin.Instance{
+		DNS: func(ctx context.Context, r *plugin.DNSExchange, _ plugin.DNSHandler) (*plugin.DNSResponse, error) {
+			return p.handle(ctx, r)
+		},
+	}
+}
 
 func TestDNSUDPDeviceRouteAdmissionAndCancellation(t *testing.T) {
 	for _, stale := range []bool{true, false} {
@@ -608,7 +620,7 @@ func TestDNSUDPDeviceRouteAdmissionAndCancellation(t *testing.T) {
 				<-ctx.Done()
 				return &plugin.DNSResponse{DNSPacket: plugin.DNSMessage(new(dns.Msg).SetReply(r.MessageCopy()))}, nil
 			}}
-			host, err := mitm.New(mitm.Options{DisableHTTP: true}, mitm.Instance{ID: "local", Plugin: p, Plan: p.Plan()})
+			host, err := mitm.New(mitm.Options{DisableHTTP: true}, mitm.Instance{ID: "local", Plugin: p.instance(), Plan: p.Plan()})
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -120,6 +120,14 @@ func httpsOrigin(target netip.AddrPort) string {
 
 func (s *Service) Plan() plugin.Plan { return targetPlan(s.targets) }
 
+// Instance wraps s as a *plugin.Instance for host adoption.
+func (s *Service) Instance() *plugin.Instance {
+	return &plugin.Instance{
+		HTTP:  s.HandleHTTP,
+		State: s,
+	}
+}
+
 func targetPlan(targets [2]netip.Addr) plugin.Plan {
 	scope := make(plugin.Scope, 0, len(targets))
 	for _, host := range targets {

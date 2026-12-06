@@ -172,6 +172,7 @@ func ParseL7QuickFilter(raw string, base api.L7Filter) (api.L7Filter, error) {
 	f.Methods = slices.Clip(f.Methods)
 	f.Protocols = slices.Clip(f.Protocols)
 	f.Outbounds = slices.Clip(f.Outbounds)
+	f.Plugins = slices.Clip(f.Plugins)
 	var searchParts []string
 	var statusTokens []string
 	if f.Search != "" {
@@ -193,6 +194,12 @@ func ParseL7QuickFilter(raw string, base api.L7Filter) (api.L7Filter, error) {
 				f.Protocols = append(f.Protocols, strings.ToLower(val))
 			case "out", "outbound":
 				f.Outbounds = append(f.Outbounds, val)
+			case "plugin", "plugins":
+				for part := range strings.SplitSeq(val, ",") {
+					if trimmed := strings.TrimSpace(part); trimmed != "" {
+						f.Plugins = append(f.Plugins, trimmed)
+					}
+				}
 			default:
 				searchParts = append(searchParts, token)
 			}
@@ -270,6 +277,7 @@ func ApplyL7StatusExprs(filter *api.L7Filter, exprs []string) error {
 // ParseDNSQuickFilter parses interactive quick filter tokens for the DNS view.
 func ParseDNSQuickFilter(raw string, base api.DNSFilter) api.DNSFilter {
 	f := base
+	f.Plugins = slices.Clip(f.Plugins)
 	var searchParts []string
 	if f.Search != "" {
 		searchParts = append(searchParts, f.Search)
@@ -293,9 +301,19 @@ func ParseDNSQuickFilter(raw string, base api.DNSFilter) api.DNSFilter {
 				f.Protocol = strings.ToLower(val)
 			case "out", "outbound":
 				f.Outbound = val
+			case "plugin", "plugins":
+				for part := range strings.SplitSeq(val, ",") {
+					if trimmed := strings.TrimSpace(part); trimmed != "" {
+						f.Plugins = append(f.Plugins, trimmed)
+					}
+				}
 			default:
 				searchParts = append(searchParts, token)
 			}
+			continue
+		}
+		if strings.EqualFold(token, "mutated") {
+			f.MutatedOnly = true
 			continue
 		}
 		searchParts = append(searchParts, token)

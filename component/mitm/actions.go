@@ -7,8 +7,10 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"time"
 
 	"github.com/LostAttractor/kaguya/component/plugin"
+	"github.com/LostAttractor/kaguya/component/pluginhost"
 )
 
 var (
@@ -19,7 +21,7 @@ var (
 
 // InvokeAction dispatches an admin-gated action to the named plugin instance,
 // retaining the instance and joining host drain while the action runs.
-func (h *Host) InvokeAction(ctx context.Context, instance, action string, body json.RawMessage) (plugin.ActionResult, error) {
+func (h *Host) InvokeAction(ctx context.Context, instance, action string, body json.RawMessage) (result plugin.ActionResult, err error) {
 	if h == nil {
 		return plugin.ActionResult{}, ErrActionUnavailable
 	}
@@ -32,11 +34,11 @@ func (h *Host) InvokeAction(ctx context.Context, instance, action string, body j
 		if p.ID != instance {
 			continue
 		}
-		handler, ok := p.Plugin.(plugin.ActionHandler)
-		if !ok {
+		if p.Plugin == nil || p.Plugin.Actions == nil {
 			h.mu.Unlock()
 			return plugin.ActionResult{}, ErrActionUnsupported
 		}
+		handler := p.Plugin.Actions
 		if !p.owner.Retain() {
 			h.mu.Unlock()
 			return plugin.ActionResult{}, ErrActionUnavailable
@@ -46,11 +48,24 @@ func (h *Host) InvokeAction(ctx context.Context, instance, action string, body j
 		// Retain protects resources; request admission also joins the host drain.
 		defer h.requests.Done()
 		defer p.owner.Release()
+		p.owner.Stats.Begin()
+		started := time.Now()
+		panicked := true
+		defer func() {
+			p.owner.Stats.End()
+			outcome := pluginhost.OutcomeOK
+			if panicked || err != nil {
+				outcome = pluginhost.OutcomeError
+			}
+			p.owner.Stats.Record(pluginhost.StageAction, outcome, time.Since(started))
+		}()
 		ctx, cancel := context.WithCancel(ctx)
 		defer cancel()
 		stop := context.AfterFunc(h.forceContext, cancel)
 		defer stop()
-		return handler.HandleAction(ctx, plugin.ActionRequest{Name: action, Body: body})
+		result, err = handler(ctx, plugin.ActionRequest{Name: action, Body: body})
+		panicked = false
+		return result, err
 	}
 	h.mu.Unlock()
 	return plugin.ActionResult{}, ErrActionNotFound

@@ -4,6 +4,7 @@
 package control
 
 import (
+	"context"
 	"net/url"
 	"testing"
 
@@ -17,21 +18,32 @@ import (
 // Control tests exercise the host contract without a concrete plugin runtime.
 type controlTestPlugin struct {
 	plan        plugin.Plan
-	handle      func(*plugin.Exchange, plugin.Handler) (*plugin.Response, error)
+	handle      func(context.Context, *plugin.HTTPExchange, plugin.HTTPHandler) (*plugin.HTTPResponse, error)
 	observeFlow func(plugin.Flow)
 	details     any
 }
 
 func (p *controlTestPlugin) Plan() plugin.Plan { return p.plan }
 
-func (p *controlTestPlugin) Wrap(flow plugin.Flow, next plugin.Handler) plugin.Handler {
-	if p.observeFlow != nil {
-		p.observeFlow(flow)
+func (p *controlTestPlugin) instance() *plugin.Instance {
+	inst := &plugin.Instance{
+		State: p,
+		BindHTTP: func(flow plugin.Flow) plugin.HTTPMiddleware {
+			if p.observeFlow != nil {
+				p.observeFlow(flow)
+			}
+			return func(ctx context.Context, e *plugin.HTTPExchange, next plugin.HTTPHandler) (*plugin.HTTPResponse, error) {
+				if p.handle == nil {
+					return next(ctx, e)
+				}
+				return p.handle(ctx, e, next)
+			}
+		},
 	}
-	if p.handle == nil {
-		return next
+	if p.details != nil {
+		inst.Report = p.Report
 	}
-	return func(e *plugin.Exchange) (*plugin.Response, error) { return p.handle(e, next) }
+	return inst
 }
 
 func (p *controlTestPlugin) Report() any { return p.details }
@@ -56,12 +68,12 @@ func rewriteTestPlugin(t *testing.T, targets map[string]string) *controlTestPlug
 	}
 	p := mitmRoutingPlugin("original.example")
 	p.plan.HTTP[0].PreserveRoute = false
-	p.handle = func(e *plugin.Exchange, next plugin.Handler) (*plugin.Response, error) {
+	p.handle = func(ctx context.Context, e *plugin.HTTPExchange, next plugin.HTTPHandler) (*plugin.HTTPResponse, error) {
 		if target := urls[e.Request.Head.URL.Path]; target != nil {
 			e.Request.Head.URL = target.Clone()
 			e.Request.Head.Host = target.Host
 		}
-		return next(e)
+		return next(ctx, e)
 	}
 	return p
 }
@@ -76,25 +88,41 @@ func testMITMAdmission(t *testing.T, host *mitm.Host) *mitm.Admission {
 	return admission
 }
 
-func testPluginPlan(p plugin.Plugin) plugin.Plan {
+func testPluginPlan(p any) plugin.Plan {
 	if planner, ok := p.(interface{ Plan() plugin.Plan }); ok {
 		return planner.Plan()
 	}
 	return plugin.Plan{}
 }
 
-func controlTestHost(t *testing.T, extension plugin.Plugin, authority *localca.Authority) *mitm.Host {
+func asPluginInstance(extension any) *plugin.Instance {
+	switch p := extension.(type) {
+	case nil:
+		return nil
+	case *plugin.Instance:
+		return p
+	case *mitmverify.Service:
+		return p.Instance()
+	case interface{ instance() *plugin.Instance }:
+		return p.instance()
+	default:
+		panic("unsupported test plugin type")
+	}
+}
+
+func controlTestHost(t *testing.T, extension any, authority *localca.Authority) *mitm.Host {
 	t.Helper()
 	plan := testPluginPlan(extension)
 	if authority == nil && len(plan.HTTP) > 0 {
 		authority = &localca.Authority{}
 	}
 	options := mitm.Options{Authority: authority}
+	inst := asPluginInstance(extension)
 	if diagnostic, ok := extension.(*mitmverify.Service); ok {
-		options.Diagnostic = pluginhost.Adopt("test", "test", diagnostic, diagnostic.Plan())
+		options.Diagnostic = pluginhost.Adopt("test", "test", inst, diagnostic.Plan())
 		defer options.Diagnostic.Release()
 	}
-	host, err := mitm.New(options, mitm.Instance{ID: "test", Type: "test", Plugin: extension, Plan: plan})
+	host, err := mitm.New(options, mitm.Instance{ID: "test", Type: "test", Plugin: inst, Plan: plan})
 	if err != nil {
 		t.Fatal(err)
 	}

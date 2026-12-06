@@ -63,17 +63,20 @@ func TestIdentityHonorsScriptTimeout(t *testing.T) {
 							key := dnsScriptKey(&m.Scripts[0], request)
 							key.scope, key.generation = testDeviceScope, e.options.Runtime.data.generation.Load()
 							e.dnsCache.put(key, []netip.Addr{netip.MustParseAddr("192.0.2.80")}, 60, time.Now())
-							_, err := e.WrapDNS(nil)(ctx, request)
+							_, err := e.HandleDNS(ctx, request, nil)
 							done <- err
 							return
 						}
 						flow := plugin.Flow{Host: "identity.example", Port: 443, SourceOrigin: plugin.SourceLAN,
 							Source: netip.MustParseAddrPort("192.0.2.1:12345"), SourceMAC: testDeviceMAC}
-						next := func(exchange *plugin.Exchange) (*plugin.Response, error) {
+						next := func(_ context.Context, exchange *plugin.HTTPExchange) (*plugin.HTTPResponse, error) {
 							return exchange.NewResponse(&http.Response{StatusCode: http.StatusOK, Request: exchange.Request.Head, Header: make(http.Header), Body: http.NoBody}), nil
 						}
-						request := plugin.NewRequest(httptest.NewRequestWithContext(ctx, "GET", "https://identity.example/", nil), e.options.BodyMemory)
-						response, err := e.Wrap(flow, e.Wrap(flow, next))(&plugin.Exchange{Request: request})
+						mw := e.BindHTTP(flow)
+						request := plugin.NewHTTPRequest(httptest.NewRequestWithContext(ctx, "GET", "https://identity.example/", nil), e.options.BodyMemory)
+						response, err := mw(ctx, &plugin.HTTPExchange{Request: request}, func(ctx context.Context, exchange *plugin.HTTPExchange) (*plugin.HTTPResponse, error) {
+							return mw(ctx, exchange, next)
+						})
 						if response != nil {
 							response.Close()
 						}

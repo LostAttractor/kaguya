@@ -156,14 +156,20 @@ func (t optionsRoundTripper) RoundTripPolicy(r *http.Request, policy string) (*h
 	return transport.RoundTripPolicy(r, policy)
 }
 
+// HTTPError maps a plugin failure to an HTTP error status (400-599) and an
+// optional safe client-facing Message, symmetric with ActionError.
 type HTTPError struct {
-	Status int
-	Err    error
+	Status  int
+	Message string
+	Err     error
 }
 
 func (e *HTTPError) Error() string {
 	if e == nil {
 		return ""
+	}
+	if e.Message != "" {
+		return e.Message
 	}
 	if e.Err != nil {
 		return e.Err.Error()

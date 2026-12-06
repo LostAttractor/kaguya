@@ -44,7 +44,7 @@ func TestMITMWitnessRequiresVirtualDestinationAndDeviceMAC(t *testing.T) {
 		t.Fatal("another MAC read the test")
 	}
 	flow := plugin.Flow{Host: DefaultIPv4, Port: 443, Source: netip.MustParseAddrPort("192.0.2.3:40000"), SourceMAC: [6]byte{2, 3}, Destination: netip.MustParseAddrPort(DefaultIPv4 + ":443")}
-	result, err := service.Wrap(flow, nil)(&plugin.Exchange{Request: plugin.NewRequest(r, nil)})
+	result, err := service.HandleHTTP(t.Context(), &plugin.HTTPExchange{Request: plugin.NewHTTPRequest(r, nil), Flow: flow}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -54,7 +54,7 @@ func TestMITMWitnessRequiresVirtualDestinationAndDeviceMAC(t *testing.T) {
 	}
 	// A device can choose a different source IP when reaching an external target.
 	flow.SourceMAC = mac
-	result, err = service.Wrap(flow, nil)(&plugin.Exchange{Request: plugin.NewRequest(r, nil)})
+	result, err = service.HandleHTTP(t.Context(), &plugin.HTTPExchange{Request: plugin.NewHTTPRequest(r, nil), Flow: flow}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -132,7 +132,7 @@ func TestMITMChallengeBindsOriginDestinationAndGeneration(t *testing.T) {
 				case "invalidated":
 					service.Invalidate()
 				}
-				response, err := service.Wrap(flow, nil)(&plugin.Exchange{Request: plugin.NewRequest(r, nil)})
+				response, err := service.HandleHTTP(t.Context(), &plugin.HTTPExchange{Request: plugin.NewHTTPRequest(r, nil), Flow: flow}, nil)
 				if err != nil {
 					t.Fatal(err)
 				}

@@ -36,6 +36,56 @@ var testInspectedScope = plugin.Scope{{Host: "*"}}
 
 var testInspection = InspectConfig{Enabled: true, Scope: testInspectedScope, RedactHeaders: true}
 
+func TestInspectPluginScopesPreserveGroupsAndPorts(t *testing.T) {
+	authority, _ := http3TestAuthority(t)
+	observer := newTestFlowObserver(true)
+	cfg := InspectConfig{
+		Enabled:       true,
+		Plugins:       []string{"selected"},
+		Scope:         plugin.Scope{{Host: "manual.example", Ports: []uint16{8443}}},
+		RedactHeaders: true,
+	}
+	selected := Instance{ID: "selected", Type: "demo", Plan: plugin.Plan{HTTP: []plugin.HTTPScope{
+		{Scope: plugin.Scope{
+			{Host: "private.example", Ports: []uint16{443}, Exclude: true},
+			{Host: "*.example", Ports: []uint16{443}},
+		}},
+		{Scope: plugin.Scope{{Host: "private.example", Ports: []uint16{443}}}},
+	}}}
+	unselected := Instance{ID: "unselected", Type: "demo", Plan: plugin.Plan{HTTP: []plugin.HTTPScope{
+		{Scope: plugin.Scope{{Host: "private.example", Ports: []uint16{8443}}}},
+	}}}
+	host := testHost(t, Options{Authority: authority, Observer: observer, Inspect: &cfg}, selected, unselected)
+	upstream := roundTripFunc(func(*http.Request) (*http.Response, error) { return response("ok"), nil })
+	check := func(host *Host, domain string, port uint16, captured bool) {
+		t.Helper()
+		handler := host.handlerForFlow("https", plugin.Flow{Host: domain, Port: port}, upstream, nil)
+		request := httptest.NewRequest(http.MethodGet, fmt.Sprintf("https://%s:%d/", domain, port), nil)
+		handler.ServeHTTP(httptest.NewRecorder(), request)
+		select {
+		case <-observer.ch:
+			if !captured {
+				t.Fatalf("%s:%d was unexpectedly captured", domain, port)
+			}
+		default:
+			if captured {
+				t.Fatalf("%s:%d was unexpectedly excluded", domain, port)
+			}
+		}
+	}
+	check(host, "private.example", 443, true)
+	check(host, "private.example", 8443, false)
+	check(host, "manual.example", 8443, true)
+
+	preserved := host.Inspect()
+	next := testHost(t, Options{Authority: authority, Observer: observer, Inspect: &preserved}, unselected)
+	if stale := next.Inspect().Plugins; len(stale) != 0 {
+		t.Fatalf("successor kept removed plugin scopes: %v", stale)
+	}
+	check(next, "private.example", 443, false)
+	check(next, "manual.example", 8443, true)
+}
+
 func TestIdenticalInspectUpdatePreservesRunningCapture(t *testing.T) {
 	host := new(Host)
 	host.SetInspect(testInspection)
@@ -93,9 +143,11 @@ func TestLiveMetadataUsesPluginScopeWithoutInspection(t *testing.T) {
 	obs := newTestFlowObserver(false)
 	obs.metadata.Store(new(time.Now()))
 	pluginPlan := plugin.Plan{HTTP: []plugin.HTTPScope{{Scope: testScope("allowed.example")}}}
-	p := &testPlugin{plan: pluginPlan, wrap: func(_ plugin.Flow, next plugin.Handler) plugin.Handler { return next }}
+	p := &testPlugin{plan: pluginPlan, http: func(ctx context.Context, e *plugin.HTTPExchange, next plugin.HTTPHandler) (*plugin.HTTPResponse, error) {
+		return next(ctx, e)
+	}}
 	authority, _ := http3TestAuthority(t)
-	host := testHost(t, Options{Authority: authority, Observer: obs}, Instance{ID: "scoped", Plugin: p})
+	host := testHost(t, Options{Authority: authority, Observer: obs}, Instance{ID: "scoped", Plugin: p.instance()})
 	flow := plugin.Flow{Host: "allowed.example", Port: 443}
 	handler := host.handlerForFlow("https", flow, roundTripFunc(func(r *http.Request) (*http.Response, error) {
 		_, _ = io.Copy(io.Discard, r.Body)
@@ -140,9 +192,12 @@ func TestLiveMetadataUsesPluginScopeWithoutInspection(t *testing.T) {
 	if ev.MetadataSession == nil || ev.Host != "allowed.example" || ev.Method != "POST" || ev.Path != "/path" || ev.Status != 200 || ev.RequestBytes != 7 || ev.ResponseBytes != 5 {
 		t.Fatalf("wrong metadata: %+v", ev)
 	}
-	if ev.URL != "" || ev.TLSClientRandom != "" || len(ev.RequestHeaders)+len(ev.ResponseHeaders)+len(ev.PluginSteps) != 0 ||
+	if ev.URL != "" || ev.TLSClientRandom != "" || len(ev.RequestHeaders)+len(ev.ResponseHeaders) != 0 ||
 		ev.RequestBody != nil || ev.ResponseBody != nil || host.Inspect().Enabled {
 		t.Fatal("metadata subscription captured inspection-only data")
+	}
+	if len(ev.Plugins) != 1 || ev.Plugins[0] != "scoped" || len(ev.PluginSteps) != 1 || ev.PluginSteps[0].InstanceID != "scoped" || ev.PluginSteps[0].Action != "pass" || ev.PluginSteps[0].RewrittenURL != "" {
+		t.Fatalf("metadata subscription missing expected plugin steps: plugins=%v steps=%+v", ev.Plugins, ev.PluginSteps)
 	}
 }
 
@@ -251,7 +306,7 @@ func TestZeroPluginInspectHostAndMatchPrecedence(t *testing.T) {
 	reqHost, err := New(Options{Authority: authority}, Instance{
 		ID:     "rewrite",
 		Type:   "test",
-		Plugin: &testPlugin{},
+		Plugin: (&testPlugin{}).instance(),
 		Plan: plugin.Plan{
 			HTTP: []plugin.HTTPScope{{Scope: testScope("api.example.com"), PreserveRoute: false}},
 		},
@@ -469,49 +524,45 @@ func TestPluginMutationTrace(t *testing.T) {
 
 	rewriter := &testPlugin{
 		plan: plugin.Plan{HTTP: []plugin.HTTPScope{{Scope: testScope("example.com")}}},
-		wrap: func(_ plugin.Flow, next plugin.Handler) plugin.Handler {
-			return func(e *plugin.Exchange) (*plugin.Response, error) {
-				if e.Request.Head.URL.Path == "/local" {
-					resp := response("blocked-locally")
-					resp.StatusCode = http.StatusForbidden
-					return e.NewResponse(resp), nil
-				}
-				if e.Request.Head.URL.Path == "/abort" {
-					return nil, plugin.ErrAbort
-				}
-				e.Request.Head.URL.Path = "/rewritten"
-				e.Request.Head.Header.Set("X-Added", "yes")
-				e.Request.Head.Header.Set("X-Mod", "after")
-				e.Request.Head.Header.Del("X-Rem")
-				resp, err := next(e)
-				if err != nil {
-					return nil, err
-				}
-				resp.Head.Header.Set("X-Resp-Added", "1")
-				view, err := membuffer.Copy([]byte("replaced-body-payload"), budget)
-				if err != nil {
-					return nil, err
-				}
-				defer view.Close()
-				if err := resp.Body().Replace(view); err != nil {
-					return nil, err
-				}
-				return resp, nil
+		http: func(ctx context.Context, e *plugin.HTTPExchange, next plugin.HTTPHandler) (*plugin.HTTPResponse, error) {
+			if e.Request.Head.URL.Path == "/local" {
+				resp := response("blocked-locally")
+				resp.StatusCode = http.StatusForbidden
+				return e.NewResponse(resp), nil
 			}
+			if e.Request.Head.URL.Path == "/abort" {
+				return nil, plugin.ErrAbort
+			}
+			e.Request.Head.URL.Path = "/rewritten"
+			e.Request.Head.Header.Set("X-Added", "yes")
+			e.Request.Head.Header.Set("X-Mod", "after")
+			e.Request.Head.Header.Del("X-Rem")
+			resp, err := next(ctx, e)
+			if err != nil {
+				return nil, err
+			}
+			resp.Head.Header.Set("X-Resp-Added", "1")
+			view, err := membuffer.Copy([]byte("replaced-body-payload"), budget)
+			if err != nil {
+				return nil, err
+			}
+			defer view.Close()
+			if err := resp.Body().Replace(view); err != nil {
+				return nil, err
+			}
+			return resp, nil
 		},
 	}
 	passthrough := &testPlugin{
 		plan: plugin.Plan{HTTP: []plugin.HTTPScope{{Scope: testScope("example.com"), PreserveRoute: true}}},
-		wrap: func(_ plugin.Flow, next plugin.Handler) plugin.Handler {
-			return func(e *plugin.Exchange) (*plugin.Response, error) {
-				return next(e)
-			}
+		http: func(ctx context.Context, e *plugin.HTTPExchange, next plugin.HTTPHandler) (*plugin.HTTPResponse, error) {
+			return next(ctx, e)
 		},
 	}
 
 	host := testHost(t, Options{Authority: authority, BodyMemory: budget, Observer: obs, Inspect: &testInspection},
-		Instance{ID: "p-rewrite", Type: "surge", Plugin: rewriter, Plan: rewriter.plan},
-		Instance{ID: "p-pass", Type: "observer", Plugin: passthrough, Plan: passthrough.plan},
+		Instance{ID: "p-rewrite", Type: "surge", Plugin: rewriter.instance(), Plan: rewriter.plan},
+		Instance{ID: "p-pass", Type: "observer", Plugin: passthrough.instance(), Plan: passthrough.plan},
 	)
 	handler := host.handlerForFlow("http", plugin.Flow{Host: "example.com", Port: 80}, roundTripFunc(func(r *http.Request) (*http.Response, error) {
 		if r.URL.Path != "/rewritten" {
@@ -1179,16 +1230,14 @@ func TestPluginPanicRecordsStepTrace(t *testing.T) {
 	obs := newTestFlowObserver(true)
 	panicker := &testPlugin{
 		plan: plugin.Plan{HTTP: []plugin.HTTPScope{{Scope: testScope("example.com")}}},
-		wrap: func(_ plugin.Flow, _ plugin.Handler) plugin.Handler {
-			return func(e *plugin.Exchange) (*plugin.Response, error) {
-				if e.Request.Head.URL.Path == "/abort-panic" {
-					panic(http.ErrAbortHandler)
-				}
-				panic("boom")
+		http: func(_ context.Context, e *plugin.HTTPExchange, _ plugin.HTTPHandler) (*plugin.HTTPResponse, error) {
+			if e.Request.Head.URL.Path == "/abort-panic" {
+				panic(http.ErrAbortHandler)
 			}
+			panic("boom")
 		},
 	}
-	host := testHost(t, Options{Authority: authority, Observer: obs, Inspect: &testInspection}, Instance{ID: "p-panic", Type: "surge", Plugin: panicker, Plan: panicker.plan})
+	host := testHost(t, Options{Authority: authority, Observer: obs, Inspect: &testInspection}, Instance{ID: "p-panic", Type: "surge", Plugin: panicker.instance(), Plan: panicker.plan})
 	handler := host.handlerForFlow("http", plugin.Flow{Host: "example.com", Port: 80}, roundTripFunc(func(*http.Request) (*http.Response, error) {
 		return response("ok"), nil
 	}), http.DefaultClient)

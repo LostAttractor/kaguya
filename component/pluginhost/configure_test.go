@@ -21,7 +21,12 @@ import (
 
 type interfaceSourcePlugin struct{ closed bool }
 
-func (p *interfaceSourcePlugin) Close() error { p.closed = true; return nil }
+func (p *interfaceSourcePlugin) instance() *plugin.Instance {
+	return &plugin.Instance{
+		State: p,
+		Close: func() error { p.closed = true; return nil },
+	}
+}
 
 type testDeviceService struct{ id int }
 
@@ -40,12 +45,12 @@ func (*testGeoIPService) LookupASN(context.Context, netip.Addr) (uint32, string)
 func TestPreparationReusesOnlyTheSameGeoIPService(t *testing.T) {
 	var received []plugin.GeoIPService
 	definition := plugin.Definition{Configure: func(plugin.Spec) (plugin.Configured, error) {
-		return plugin.Configured{
-			Build: func(_ context.Context, services plugin.RuntimeServices) (plugin.Plugin, error) {
+		return plugin.Static(plugin.StaticOptions{
+			Build: func(_ context.Context, services plugin.RuntimeServices) (*plugin.Instance, error) {
 				received = append(received, services.GeoIP)
-				return new(interfaceSourcePlugin), nil
+				return new(interfaceSourcePlugin).instance(), nil
 			},
-		}, nil
+		}), nil
 	}}
 	configuration, err := Configure(map[string]plugin.Definition{"fixture": definition}, []plugin.Spec{{ID: "a", Type: "fixture"}})
 	if err != nil {
@@ -81,12 +86,12 @@ func TestPreparationReusesOnlyTheSameGeoIPService(t *testing.T) {
 func TestPreparationReusesOnlyTheSameDeviceService(t *testing.T) {
 	var received []plugin.DeviceService
 	definition := plugin.Definition{Configure: func(plugin.Spec) (plugin.Configured, error) {
-		return plugin.Configured{
-			Build: func(_ context.Context, services plugin.RuntimeServices) (plugin.Plugin, error) {
+		return plugin.Static(plugin.StaticOptions{
+			Build: func(_ context.Context, services plugin.RuntimeServices) (*plugin.Instance, error) {
 				received = append(received, services.Devices)
-				return new(interfaceSourcePlugin), nil
+				return new(interfaceSourcePlugin).instance(), nil
 			},
-		}, nil
+		}), nil
 	}}
 	configuration, err := Configure(map[string]plugin.Definition{"fixture": definition}, []plugin.Spec{{ID: "a", Type: "fixture"}})
 	if err != nil {
@@ -125,13 +130,13 @@ func TestPreparationReusesOnlyTheSameDeviceService(t *testing.T) {
 func TestPreparationReusesOnlyTheSameInterfaceSource(t *testing.T) {
 	var built []*interfaceSourcePlugin
 	definition := plugin.Definition{Configure: func(plugin.Spec) (plugin.Configured, error) {
-		return plugin.Configured{
-			Build: func(context.Context, plugin.RuntimeServices) (plugin.Plugin, error) {
+		return plugin.Static(plugin.StaticOptions{
+			Build: func(context.Context, plugin.RuntimeServices) (*plugin.Instance, error) {
 				p := new(interfaceSourcePlugin)
 				built = append(built, p)
-				return p, nil
+				return p.instance(), nil
 			},
-		}, nil
+		}), nil
 	}}
 	configuration, err := Configure(map[string]plugin.Definition{"fixture": definition}, []plugin.Spec{{ID: "a", Type: "fixture"}})
 	if err != nil {
@@ -180,7 +185,7 @@ func TestResourcesExposePlanBeforeReusableInstanceBuild(t *testing.T) {
 	services := plugin.RuntimeServices{BaseDir: baseDir, SharedStates: new(StatePool)}
 	definition := plugin.Definition{
 		Configure: func(spec plugin.Spec) (plugin.Configured, error) {
-			return plugin.Configured{
+			return plugin.WithResources(plugin.ResourceOptions{
 				Config: spec.ID,
 				Prepare: func(ctx context.Context, _ plugin.ResourceServices) (plugin.Prepared, error) {
 					loads.Add(1)
@@ -188,21 +193,22 @@ func TestResourcesExposePlanBeforeReusableInstanceBuild(t *testing.T) {
 					return plugin.Prepared{
 						Key:  loaded,
 						Plan: plugin.Plan{RequiredOutbounds: []string{loaded}},
-						Build: func(ctx context.Context, local plugin.RuntimeServices) (plugin.Plugin, error) {
+						Build: func(ctx context.Context, local plugin.RuntimeServices) (*plugin.Instance, error) {
 							order = append(order, loaded)
 							contexts = append(contexts, ctx)
 							wantDataDir := filepath.Join(baseDir, "plugins", spec.ID)
-							if local.BaseDir != baseDir || local.DataDir != wantDataDir || local.Storage == nil || local.Metrics == nil || local.SharedStates == nil {
+							if local.BaseDir != baseDir || local.DataDir != wantDataDir || local.Storage == nil || local.Metrics == nil || local.Outcomes == nil || local.SharedStates == nil {
 								t.Errorf("factory did not receive live services: %+v", local)
 							}
-							return new(interfaceSourcePlugin), nil
+							return new(interfaceSourcePlugin).instance(), nil
 						},
-						Commit: func(plugin.Plugin) {
+						Commit: func(*plugin.Instance) error {
 							committed = append(committed, loaded)
+							return nil
 						},
 					}, nil
 				},
-			}, nil
+			}), nil
 		},
 	}
 	configuration, err := Configure(map[string]plugin.Definition{"fixture": definition}, []plugin.Spec{{ID: "first", Type: "fixture"}, {ID: "last", Type: "fixture"}})
@@ -229,7 +235,9 @@ func TestResourcesExposePlanBeforeReusableInstanceBuild(t *testing.T) {
 		if !reflect.DeepEqual(instance.Plan, plugin.Plan{RequiredOutbounds: want[i : i+1]}) {
 			t.Fatal("instance did not receive the static declaration")
 		}
-		instance.CommitResources()
+		if err := instance.CommitResources(); err != nil {
+			t.Fatal(err)
+		}
 	}
 	for _, prior := range [][]*Instance{previous, nil} {
 		next, err := prepared.BuildInstances(liveCtx, services, prior)
@@ -241,7 +249,9 @@ func TestResourcesExposePlanBeforeReusableInstanceBuild(t *testing.T) {
 			if (instance.Instance == previous[i]) != (prior != nil) {
 				t.Fatal("prepared inputs changed instance reuse")
 			}
-			instance.CommitResources()
+			if err := instance.CommitResources(); err != nil {
+				t.Fatal(err)
+			}
 		}
 	}
 	if loads.Load() != 2 || !slices.Equal(order, []string{"first", "last", "first", "last"}) {
@@ -258,19 +268,13 @@ func TestResourcesExposePlanBeforeReusableInstanceBuild(t *testing.T) {
 }
 
 func TestConfigureRejectsInvalidModes(t *testing.T) {
-	noopBuild := func(context.Context, plugin.RuntimeServices) (plugin.Plugin, error) {
-		return new(interfaceSourcePlugin), nil
-	}
-	noopPrepare := func(context.Context, plugin.ResourceServices) (plugin.Prepared, error) {
-		return plugin.Prepared{Build: noopBuild}, nil
-	}
 	for _, tc := range []struct {
 		name string
 		cfg  plugin.Configured
 	}{
-		{"neither", plugin.Configured{}},
-		{"both", plugin.Configured{Build: noopBuild, Prepare: noopPrepare}},
-		{"resource mode with static plan", plugin.Configured{Prepare: noopPrepare, Plan: plugin.Plan{RequiredOutbounds: []string{"proxy"}}}},
+		{"zero", plugin.Configured{}},
+		{"static nil build", plugin.Static(plugin.StaticOptions{})},
+		{"resource nil prepare", plugin.WithResources(plugin.ResourceOptions{})},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			def := plugin.Definition{Configure: func(plugin.Spec) (plugin.Configured, error) { return tc.cfg, nil }}
@@ -285,7 +289,7 @@ func TestResourceFailureRejectsBeforeFactories(t *testing.T) {
 	failure := errors.New("bad resource")
 	for _, test := range []struct {
 		name    string
-		prepare func(context.Context, plugin.ResourceServices) (plugin.Prepared, error)
+		prepare plugin.PrepareFunc
 		message string
 	}{
 		{"nil build", func(context.Context, plugin.ResourceServices) (plugin.Prepared, error) {
@@ -297,15 +301,15 @@ func TestResourceFailureRejectsBeforeFactories(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			valid := plugin.Definition{Configure: func(plugin.Spec) (plugin.Configured, error) {
-				return plugin.Configured{
-					Build: func(context.Context, plugin.RuntimeServices) (plugin.Plugin, error) {
+				return plugin.Static(plugin.StaticOptions{
+					Build: func(context.Context, plugin.RuntimeServices) (*plugin.Instance, error) {
 						t.Fatal("factory ran before all resources and declarations were validated")
 						return nil, nil
 					},
-				}, nil
+				}), nil
 			}}
 			invalid := plugin.Definition{Configure: func(plugin.Spec) (plugin.Configured, error) {
-				return plugin.Configured{Prepare: test.prepare}, nil
+				return plugin.WithResources(plugin.ResourceOptions{Prepare: test.prepare}), nil
 			}}
 			configuration, err := Configure(map[string]plugin.Definition{"valid": valid, "invalid": invalid}, []plugin.Spec{{ID: "first", Type: "valid"}, {ID: "bad", Type: "invalid"}})
 			if err != nil {
@@ -333,7 +337,7 @@ func (w *blockingWorker) Run(ctx context.Context) error {
 
 func newWorkerInstance() (*Instance, *blockingWorker) {
 	w := &blockingWorker{started: make(chan struct{}), stopped: make(chan struct{})}
-	return Adopt("w", "fixture", w, plugin.Plan{}), w
+	return Adopt("w", "fixture", &plugin.Instance{Worker: w.Run}, plugin.Plan{}), w
 }
 
 func activateWorker(t *testing.T, inst *Instance, parent context.Context) func() {
@@ -462,29 +466,19 @@ func TestInstanceActivateDrainForHandoffAndCallbackCleanup(t *testing.T) {
 	})
 }
 
-func TestConfigureRejectsReservedStatePluginID(t *testing.T) {
+func TestConfigureRejectsReservedPluginIDs(t *testing.T) {
 	def := plugin.Definition{
 		Configure: func(plugin.Spec) (plugin.Configured, error) {
-			return plugin.Configured{
-				Prepare: func(context.Context, plugin.ResourceServices) (plugin.Prepared, error) {
-					return plugin.Prepared{
-						Build: func(context.Context, plugin.RuntimeServices) (plugin.Plugin, error) {
-							return new(interfaceSourcePlugin), nil
-						},
-					}, nil
+			return plugin.Static(plugin.StaticOptions{
+				Build: func(context.Context, plugin.RuntimeServices) (*plugin.Instance, error) {
+					return new(interfaceSourcePlugin).instance(), nil
 				},
-			}, nil
+			}), nil
 		},
 	}
-	cfg, err := Configure(map[string]plugin.Definition{"fixture": def}, []plugin.Spec{{ID: "state", Type: "fixture"}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	prepared, err := cfg.LoadResources(t.Context(), plugin.ResourceServices{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := prepared.BuildInstances(t.Context(), plugin.RuntimeServices{BaseDir: t.TempDir()}, nil); err == nil {
-		t.Fatal("reserved plugin ID \"state\" was accepted")
+	for _, reserved := range []string{"state", "mitm-test", "kaguya-mitm-test"} {
+		if _, err := Configure(map[string]plugin.Definition{"fixture": def}, []plugin.Spec{{ID: reserved, Type: "fixture"}}); err == nil {
+			t.Fatalf("reserved plugin ID %q was accepted by Configure", reserved)
+		}
 	}
 }

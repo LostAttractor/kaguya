@@ -48,11 +48,17 @@ func TestCacheMetricsTrackAuthoritativeState(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := configured.Build(t.Context(), plugin.RuntimeServices{Metrics: registry})
+	inst, err := configured.BuildFunc()(t.Context(), plugin.RuntimeServices{Metrics: registry})
 	if err != nil {
 		t.Fatal(err)
 	}
-	c := p.(*Cache)
+	if err := registry.Register(inst.Metrics); err != nil {
+		t.Fatal(err)
+	}
+	c, ok := plugin.InstanceState[*Cache](inst)
+	if !ok {
+		t.Fatalf("unexpected instance state: %T", inst.State)
+	}
 	request := testRequest()
 	handler := throughCache(c, func(context.Context, *plugin.DNSExchange) (*plugin.DNSResponse, error) { return nil, nil })
 	_, _ = handler(t.Context(), request) // miss

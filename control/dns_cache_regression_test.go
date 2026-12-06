@@ -29,11 +29,13 @@ import (
 type cachePolicyDNSRedirect struct{}
 
 func (cachePolicyDNSRedirect) Plan() plugin.Plan { return plugin.Plan{DNS: []plugin.DNSScope{{}}} }
-func (cachePolicyDNSRedirect) WrapDNS(next plugin.DNSHandler) plugin.DNSHandler {
-	return func(ctx context.Context, r *plugin.DNSExchange) (*plugin.DNSResponse, error) {
-		r = r.Copy()
-		r.Destination = netip.MustParseAddrPort("192.0.2.54:53")
-		return next(ctx, r)
+func (cachePolicyDNSRedirect) instance() *plugin.Instance {
+	return &plugin.Instance{
+		DNS: func(ctx context.Context, r *plugin.DNSExchange, next plugin.DNSHandler) (*plugin.DNSResponse, error) {
+			r = r.Copy()
+			r.Destination = netip.MustParseAddrPort("192.0.2.54:53")
+			return next(ctx, r)
+		},
 	}
 }
 
@@ -126,7 +128,7 @@ func TestTCPDNSBeyondRetainedStreamsExchangesOnce(t *testing.T) {
 }
 
 func TestDNSRetainedTCPStreamDoesNotPoisonNewRoute(t *testing.T) {
-	host, err := mitm.New(mitm.Options{DisableHTTP: true}, integrationDNSInstance(t, "cache", cache.Plugin, ""), mitm.Instance{ID: "redirect", Plugin: cachePolicyDNSRedirect{}, Plan: cachePolicyDNSRedirect{}.Plan()})
+	host, err := mitm.New(mitm.Options{DisableHTTP: true}, integrationDNSInstance(t, "cache", cache.Plugin, ""), mitm.Instance{ID: "redirect", Plugin: cachePolicyDNSRedirect{}.instance(), Plan: cachePolicyDNSRedirect{}.Plan()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -217,7 +219,7 @@ func TestDNSDiagnosticWarmCacheFollowsEgress(t *testing.T) {
 	}
 	plane.outbounds = []*outbound.DialerGroup{downloadTestGroup(t, "direct", unused), downloadTestGroup(t, "block", unused), downloadTestGroup(t, "proxy", unused)}
 	cacheInst := integrationDNSInstance(t, "cache", cache.Plugin, "")
-	cachePlugin := cacheInst.Plugin.(*cache.Cache)
+	cachePlugin, _ := plugin.InstanceState[*cache.Cache](cacheInst.Plugin)
 	host := integrationDNSHost(t, cacheInst)
 	plane.mitmHost = host
 	query := dnsTestRequest(t, "cached.example.", 1)

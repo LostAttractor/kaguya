@@ -193,13 +193,18 @@ func prepareResources(ctx context.Context, instanceID string, conf Config, servi
 	return plugin.Prepared{
 		Key:  key.String(),
 		Plan: plan,
-		Build: func(ctx context.Context, rt plugin.RuntimeServices) (plugin.Plugin, error) {
-			return buildEngine(ctx, instanceID, conf, modules, rt)
+		Build: func(ctx context.Context, rt plugin.RuntimeServices) (*plugin.Instance, error) {
+			engine, err := buildEngine(ctx, instanceID, conf, modules, rt)
+			if err != nil {
+				return nil, err
+			}
+			return engine.Instance(), nil
 		},
-		Commit: func(target plugin.Plugin) {
-			if engine, ok := target.(*Engine); ok {
+		Commit: func(target *plugin.Instance) error {
+			if engine, ok := plugin.InstanceState[*Engine](target); ok {
 				engine.commitResources(modules)
 			}
+			return nil
 		},
 	}, nil
 }
@@ -251,14 +256,10 @@ func buildEngine(ctx context.Context, instanceID string, conf Config, modules []
 		MaxConcurrentScripts: conf.MaxConcurrentScripts,
 		ScriptTimeout:        conf.ScriptTimeout,
 		Logger:               services.Logger,
+		Outcomes:             services.Outcomes,
 	})
 	if err != nil {
 		return nil, errors.Join(err, runtime.Close())
-	}
-	if services.Metrics != nil {
-		if err := services.Metrics.Register(engine.metrics); err != nil {
-			return nil, errors.Join(fmt.Errorf("surge metrics: %w", err), engine.Close())
-		}
 	}
 	logModuleStatus(engine.Status(), services.Logger, instanceID)
 	return engine, nil
@@ -269,10 +270,10 @@ func Configure(spec plugin.Spec) (plugin.Configured, error) {
 	if err != nil {
 		return plugin.Configured{}, err
 	}
-	return plugin.Configured{
+	return plugin.WithResources(plugin.ResourceOptions{
 		Config: conf,
 		Prepare: func(ctx context.Context, services plugin.ResourceServices) (plugin.Prepared, error) {
 			return prepareResources(ctx, spec.ID, conf, services)
 		},
-	}, nil
+	}), nil
 }

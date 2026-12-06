@@ -76,7 +76,7 @@ type integrationFixture struct {
 
 func integrationHost(t testing.TB, engine *Engine, opts mitm.Options) *mitm.Host {
 	t.Helper()
-	host, err := mitm.New(opts, mitm.Instance{ID: "surge", Type: "surge", Plugin: engine, Plan: modulePlan(engine.options.HTTPPolicies, engine.options.Modules)})
+	host, err := mitm.New(opts, mitm.Instance{ID: "surge", Type: "surge", Plugin: engine.Instance(), Plan: modulePlan(engine.options.HTTPPolicies, engine.options.Modules)})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -80,15 +80,13 @@ func TestDomainFrontingRejectsInvalidUpstreamTLS(t *testing.T) {
 						scopeHost = "business.example"
 					}
 					p := &testPlugin{plan: plugin.Plan{HTTP: []plugin.HTTPScope{{Scope: testScope(scopeHost)}}}}
-					p.wrap = func(_ plugin.Flow, next plugin.Handler) plugin.Handler {
-						return func(e *plugin.Exchange) (*plugin.Response, error) {
-							if rewrite {
-								e.Request.Head.URL.Host = target
-							}
-							return next(e)
+					p.http = func(ctx context.Context, e *plugin.HTTPExchange, next plugin.HTTPHandler) (*plugin.HTTPResponse, error) {
+						if rewrite {
+							e.Request.Head.URL.Host = target
 						}
+						return next(ctx, e)
 					}
-					host := testHost(t, Options{Authority: authority, UpstreamTLSConfig: trust}, Instance{Plugin: p})
+					host := testHost(t, Options{Authority: authority, UpstreamTLSConfig: trust}, Instance{Plugin: p.instance()})
 					planner := func(r *http.Request) (UpstreamPlan, error) {
 						if r.URL.Path != "/prime" && (r.URL.Hostname() != target || (rewrite && r.Host != "business.example")) {
 							t.Errorf("network target / authority: %s / %s", r.URL.Host, r.Host)

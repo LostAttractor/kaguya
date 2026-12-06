@@ -11,6 +11,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/LostAttractor/kaguya/component/plugin"
 	surgeapi "github.com/LostAttractor/kaguya/plugins/surge/api"
 )
 
@@ -109,3 +110,30 @@ func (e *Engine) Status() surgeapi.SurgeStatus {
 }
 
 func (e *Engine) Report() any { return e.Status() }
+
+func (e *Engine) Health() plugin.HealthStatus {
+	if e.tasks != nil {
+		e.tasks.mu.Lock()
+		lanFailed := e.tasks.active && e.tasks.lanQueryFailed
+		e.tasks.mu.Unlock()
+		if lanFailed {
+			return plugin.Degraded("LAN device discovery failed for isolated script tasks")
+		}
+	}
+	cached := 0
+	resources := e.resourceStatus.Load()
+	useResources := resources != nil && len(resources.modules) == len(e.options.Modules)
+	for i, mod := range e.options.Modules {
+		state := mod.cacheState
+		if useResources {
+			state = resources.modules[i].State
+		}
+		if state == "cached" || state == "cached dependencies" {
+			cached++
+		}
+	}
+	if cached > 0 {
+		return plugin.Degraded(fmt.Sprintf("%d module(s) using cached fallback", cached))
+	}
+	return plugin.Healthy()
+}

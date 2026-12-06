@@ -38,6 +38,7 @@ type MITM struct {
 type MITMInspect struct {
 	Enabled       bool     `mapstructure:"enabled" default:"false"`
 	Host          []string `mapstructure:"host"`
+	Plugins       []string `mapstructure:"_"` // Runtime inspection selection preserved during reload.
 	Ports         []uint16 `mapstructure:"ports"`
 	CaptureBody   bool     `mapstructure:"capture_body" default:"false"`
 	MaxBodyBytes  int64    `mapstructure:"max_body_bytes" default:"65536"`

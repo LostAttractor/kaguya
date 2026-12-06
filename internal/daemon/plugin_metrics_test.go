@@ -23,16 +23,16 @@ func TestMetricsEndpointPublishesPluginLifecycle(t *testing.T) {
 	var pluginMetrics mitm.Metrics
 	handler := newRuntimeMetricsHandler(func() (control.RegistryUsage, bool) { return control.RegistryUsage{}, false }, &pluginMetrics)
 	definitions := map[string]plugin.Definition{"fixture": {Configure: func(plugin.Spec) (plugin.Configured, error) {
-		return plugin.Configured{
+		return plugin.WithResources(plugin.ResourceOptions{
 			Prepare: func(context.Context, plugin.ResourceServices) (plugin.Prepared, error) {
 				return plugin.Prepared{
-					Build: func(_ context.Context, services plugin.RuntimeServices) (plugin.Plugin, error) {
+					Build: func(_ context.Context, services plugin.RuntimeServices) (*plugin.Instance, error) {
 						current = &endpointMetricsPlugin{counter: prometheus.NewCounter(prometheus.CounterOpts{Name: "fixture_events_total", Help: "Endpoint fixture events."})}
-						return current, services.Metrics.Register(current.counter)
+						return &plugin.Instance{State: current}, services.Metrics.Register(current.counter)
 					},
 				}, nil
 			},
-		}, nil
+		}), nil
 	}}}
 	load := func() *mitm.Host {
 		conf := mitmConfigForTest(t, "plugins { local { type: fixture } }")

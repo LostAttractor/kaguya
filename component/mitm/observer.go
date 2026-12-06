@@ -95,17 +95,23 @@ type HeaderDiff struct {
 	Name   string
 }
 
-// PluginStepTrace records runtime mutations and timing for one matched HTTP plugin.
+// PluginStepTrace records runtime mutations, timing, and optional plugin-emitted
+// trace attribution for one matched HTTP plugin.
 type PluginStepTrace struct {
 	InstanceID    string
 	Type          string
 	MatchedScope  string
 	Duration      time.Duration
 	Action        string // pass, rewrite, local_response, abort, error
+	Rule          string
+	Reason        string
+	Outcome       string
 	RewrittenURL  string
 	LocalStatus   int
 	HeaderChanges []HeaderDiff
 	BodyAction    string // none, replaced, transformed
+	Attributes    map[string]string
+	Events        []plugin.TraceEvent
 	Error         string
 }
 
@@ -195,6 +201,7 @@ type HTTPExchangeEvent struct {
 	RequestHeaders   []HeaderField
 	ResponseHeaders  []HeaderField
 	ResponseTrailers []HeaderField
+	Plugins          []string
 	PluginSteps      []PluginStepTrace
 	PluginMutated    bool
 	LocalResponse    bool
@@ -594,15 +601,17 @@ type activePluginStep struct {
 	beforeReq    requestSnapshot
 	afterReq     requestSnapshot
 	beforeResp   responseSnapshot
+	nextResp     *plugin.HTTPResponse
 	hasRespSnap  bool
+	recorder     *plugin.TraceRecorder
 	trace        PluginStepTrace
 }
 
 type pluginTraceCollector struct {
 	mu            sync.Mutex
 	redactHeaders bool
+	metadataOnly  bool
 	steps         []*activePluginStep
-	stack         []*activePluginStep
 	pluginReqDur  time.Duration
 	pluginRespDur time.Duration
 	localResponse bool
@@ -626,7 +635,7 @@ func pluginTraceFromContext(ctx context.Context) *pluginTraceCollector {
 	return c
 }
 
-func snapshotRequest(req *plugin.Request) requestSnapshot {
+func snapshotRequest(req *plugin.HTTPRequest) requestSnapshot {
 	if req == nil || req.Head == nil {
 		return requestSnapshot{}
 	}
@@ -647,7 +656,7 @@ func snapshotRequest(req *plugin.Request) requestSnapshot {
 	}
 }
 
-func snapshotResponse(resp *plugin.Response) responseSnapshot {
+func snapshotResponse(resp *plugin.HTTPResponse) responseSnapshot {
 	if resp == nil || resp.Head == nil {
 		return responseSnapshot{}
 	}
@@ -669,26 +678,15 @@ func (c *pluginTraceCollector) beginStep(instanceID, pluginType, matchedScope st
 		matchedScope: matchedScope,
 		started:      time.Now(),
 		beforeReq:    before,
+		recorder:     plugin.NewTraceRecorder(),
 	}
 	c.mu.Lock()
 	c.steps = append(c.steps, step)
-	c.stack = append(c.stack, step)
 	c.mu.Unlock()
 	return step
 }
 
-func (c *pluginTraceCollector) currentStep(instanceID string) *activePluginStep {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	for i := len(c.stack) - 1; i >= 0; i-- {
-		if c.stack[i].instanceID == instanceID {
-			return c.stack[i]
-		}
-	}
-	return nil
-}
-
-func (c *pluginTraceCollector) markBeforeNext(step *activePluginStep, req *plugin.Request) {
+func (c *pluginTraceCollector) markBeforeNext(step *activePluginStep, req *plugin.HTTPRequest) {
 	if step == nil {
 		return
 	}
@@ -701,7 +699,7 @@ func (c *pluginTraceCollector) markBeforeNext(step *activePluginStep, req *plugi
 	c.mu.Unlock()
 }
 
-func (c *pluginTraceCollector) markAfterNext(step *activePluginStep, resp *plugin.Response) {
+func (c *pluginTraceCollector) markAfterNext(step *activePluginStep, resp *plugin.HTTPResponse) {
 	if step == nil {
 		return
 	}
@@ -713,26 +711,20 @@ func (c *pluginTraceCollector) markAfterNext(step *activePluginStep, resp *plugi
 	}
 	c.mu.Lock()
 	step.nextEnd = now
+	step.nextResp = resp
 	step.beforeResp = snap
 	step.hasRespSnap = hasResp
 	c.mu.Unlock()
 }
 
-func (c *pluginTraceCollector) endStep(step *activePluginStep, req *plugin.Request, resp *plugin.Response, err error) {
+func (c *pluginTraceCollector) endStep(step *activePluginStep, req *plugin.HTTPRequest, resp *plugin.HTTPResponse, err error) (string, time.Duration) {
 	if step == nil {
-		return
+		return "", 0
 	}
 	finished := time.Now()
 
 	c.mu.Lock()
 	defer c.mu.Unlock()
-
-	for i := len(c.stack) - 1; i >= 0; i-- {
-		if c.stack[i] == step {
-			c.stack = append(c.stack[:i], c.stack[i+1:]...)
-			break
-		}
-	}
 
 	reqAfter := step.afterReq
 	if !step.calledNext {
@@ -743,7 +735,8 @@ func (c *pluginTraceCollector) endStep(step *activePluginStep, req *plugin.Reque
 	changes = append(changes, diffHeaders("request", step.beforeReq.headers, reqAfter.headers)...)
 
 	var rewrittenURL string
-	if reqAfter.url != step.beforeReq.url && reqAfter.url != "" {
+	urlChanged := reqAfter.url != step.beforeReq.url && reqAfter.url != ""
+	if urlChanged && !c.metadataOnly {
 		rewrittenURL = formatObservedURL(reqAfter.url, c.redactHeaders)
 	}
 	hostChanged := reqAfter.host != step.beforeReq.host
@@ -791,6 +784,7 @@ func (c *pluginTraceCollector) endStep(step *activePluginStep, req *plugin.Reque
 
 	action := "pass"
 	errText := ""
+	respReplaced := step.calledNext && resp != nil && resp.Head != nil && resp != step.nextResp
 	switch {
 	case errors.Is(err, plugin.ErrAbort):
 		action = "abort"
@@ -798,12 +792,12 @@ func (c *pluginTraceCollector) endStep(step *activePluginStep, req *plugin.Reque
 	case err != nil:
 		action = "error"
 		errText = diagnosticError(err)
-	case !step.calledNext && resp != nil && resp.Head != nil:
+	case (!step.calledNext && resp != nil && resp.Head != nil) || (respReplaced && step.nextResp == nil):
 		action = "local_response"
 		localStatus = resp.Head.StatusCode
 		c.localResponse = true
 		c.mutated = true
-	case rewrittenURL != "" || hostChanged || methodChanged || statusChanged || len(changes) > 0 || bodyAction != "":
+	case respReplaced || urlChanged || hostChanged || methodChanged || statusChanged || len(changes) > 0 || bodyAction != "":
 		action = "rewrite"
 		c.mutated = true
 	}
@@ -823,21 +817,35 @@ func (c *pluginTraceCollector) endStep(step *activePluginStep, req *plugin.Reque
 		BodyAction:    bodyAction,
 		Error:         errText,
 	}
+	return action, selfDur
 }
 
-func (c *pluginTraceCollector) snapshot() (steps []PluginStepTrace, reqDur, respDur time.Duration, mutated, localResp bool) {
+func (c *pluginTraceCollector) snapshot() (plugins []string, steps []PluginStepTrace, reqDur, respDur time.Duration, mutated, localResp bool) {
 	if c == nil {
-		return nil, 0, 0, false, false
+		return nil, nil, 0, 0, false, false
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if len(c.steps) > 0 {
 		steps = make([]PluginStepTrace, len(c.steps))
+		plugins = make([]string, 0, len(c.steps))
 		for i, s := range c.steps {
-			steps[i] = s.trace
+			step := s.trace
+			if s.recorder != nil {
+				recorded := s.recorder.Snapshot()
+				step.Rule = recorded.Rule
+				step.Reason = recorded.Reason
+				step.Outcome = recorded.Outcome
+				step.Attributes = recorded.Attributes
+				step.Events = recorded.Events
+			}
+			steps[i] = step
+			if s.instanceID != "" && !slices.Contains(plugins, s.instanceID) {
+				plugins = append(plugins, s.instanceID)
+			}
 		}
 	}
-	return steps, c.pluginReqDur, c.pluginRespDur, c.mutated, c.localResponse
+	return plugins, steps, c.pluginReqDur, c.pluginRespDur, c.mutated, c.localResponse
 }
 
 func detectBodyAction(beforeLen, afterLen int64, beforeEnc, afterEnc bool) string {

@@ -35,7 +35,7 @@ func TestBodyRejectsReplacingPartialOrUpgradedResponse(t *testing.T) {
 				budget := membuffer.NewBudget(4096)
 				original := &countedBody{Reader: strings.NewReader("partial")}
 				header := http.Header{"Content-Range": {"bytes 0-6/5000"}, "Content-Length": {"7"}, "Etag": {`"original"`}}
-				r := NewResponse(&http.Response{StatusCode: status, Header: header.Clone(), Body: original, ContentLength: 7}, budget)
+				r := NewHTTPResponse(&http.Response{StatusCode: status, Header: header.Clone(), Body: original, ContentLength: 7}, budget)
 				defer r.Close()
 				if err := r.SetDelivery(DeliveryStreaming); err != nil {
 					t.Fatal(err)
@@ -159,7 +159,7 @@ func TestReplaceBodyMetadataAndTrailers(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		managed := NewResponse(response, view.Budget())
+		managed := NewHTTPResponse(response, view.Budget())
 		if err := managed.Body().Replace(view); err != nil {
 			t.Fatal(err)
 		}
@@ -194,7 +194,7 @@ func TestReplaceBodyMetadataAndTrailers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	managed, forward := NewHostRequest(request, RequestOptions{Budget: view.Budget()})
+	managed, forward := NewHostHTTPRequest(request, HTTPRequestOptions{Budget: view.Budget()})
 	if err := managed.Body().Replace(view); err != nil {
 		t.Fatal(err)
 	}

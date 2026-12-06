@@ -79,6 +79,8 @@ func TestObserveOpenAPIMatchesWireTypes(t *testing.T) {
 		reflect.TypeFor[FlowQueryRequest](),
 		reflect.TypeFor[FlowQueryResponse](),
 		reflect.TypeFor[DNSAnswerRecord](),
+		reflect.TypeFor[PluginTraceEvent](),
+		reflect.TypeFor[DNSPluginStep](),
 		reflect.TypeFor[DNSQueryRecord](),
 		reflect.TypeFor[DomainEvidenceRecord](),
 		reflect.TypeFor[FlowNetworkContext](),

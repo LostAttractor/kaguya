@@ -17,13 +17,13 @@ import (
 	"github.com/LostAttractor/kaguya/pkg/membuffer"
 )
 
-func testDefinition(prepare func(context.Context, plugin.Spec, plugin.RuntimeServices) (plugin.Plugin, error)) plugin.Definition {
+func testDefinition(prepare func(context.Context, plugin.Spec, plugin.RuntimeServices) (*plugin.Instance, error)) plugin.Definition {
 	return plugin.Definition{Configure: func(spec plugin.Spec) (plugin.Configured, error) {
-		return plugin.Configured{
-			Build: func(ctx context.Context, services plugin.RuntimeServices) (plugin.Plugin, error) {
+		return plugin.Static(plugin.StaticOptions{
+			Build: func(ctx context.Context, services plugin.RuntimeServices) (*plugin.Instance, error) {
 				return prepare(ctx, spec, services)
 			},
-		}, nil
+		}), nil
 	}}
 }
 
@@ -39,7 +39,7 @@ func TestConfigureChecksAllTypesBeforeParsing(t *testing.T) {
 	called := false
 	definitions := map[string]plugin.Definition{"known": {Configure: func(plugin.Spec) (plugin.Configured, error) {
 		called = true
-		return plugin.Configured{}, nil
+		return plugin.Static(plugin.StaticOptions{}), nil
 	}}, "incomplete": {}}
 	_, err := pluginhost.Configure(definitions, []plugin.Spec{{ID: "first", Type: "known"}, {ID: "missing", Type: "unavailable"}, {ID: "nil_configure", Type: "incomplete"}})
 	if err == nil || called || !strings.Contains(err.Error(), "plugins.missing") || !strings.Contains(err.Error(), "plugins.nil_configure") {
@@ -53,7 +53,7 @@ func TestConfigureAggregatesErrorsWithoutPreparing(t *testing.T) {
 	definitions := map[string]plugin.Definition{"checked": {Configure: func(spec plugin.Spec) (plugin.Configured, error) {
 		order = append(order, spec.ID)
 		return plugin.Configured{}, invalid
-	}}, "valid": testDefinition(func(context.Context, plugin.Spec, plugin.RuntimeServices) (plugin.Plugin, error) {
+	}}, "valid": testDefinition(func(context.Context, plugin.Spec, plugin.RuntimeServices) (*plugin.Instance, error) {
 		t.Fatal("preflight prepared resources")
 		return nil, nil
 	})}
@@ -67,12 +67,12 @@ func TestConfigureParsesOnceAndDefersResources(t *testing.T) {
 	parsed, prepared := 0, 0
 	definitions := map[string]plugin.Definition{"fixture": {Configure: func(plugin.Spec) (plugin.Configured, error) {
 		parsed++
-		return plugin.Configured{
-			Build: func(context.Context, plugin.RuntimeServices) (plugin.Plugin, error) {
+		return plugin.Static(plugin.StaticOptions{
+			Build: func(context.Context, plugin.RuntimeServices) (*plugin.Instance, error) {
 				prepared++
-				return &testPlugin{}, nil
+				return &plugin.Instance{}, nil
 			},
-		}, nil
+		}), nil
 	}}}
 	configured, err := pluginhost.Configure(definitions, []plugin.Spec{{ID: "one", Type: "fixture"}})
 	if err != nil || parsed != 1 || prepared != 0 {
@@ -90,11 +90,11 @@ func TestConfigureParsesOnceAndDefersResources(t *testing.T) {
 
 func TestHostInjectsSharedBodyBudgetAcrossReload(t *testing.T) {
 	budget := membuffer.NewBudget(8192)
-	definitions := map[string]plugin.Definition{"fixture": testDefinition(func(_ context.Context, _ plugin.Spec, services plugin.RuntimeServices) (plugin.Plugin, error) {
+	definitions := map[string]plugin.Definition{"fixture": testDefinition(func(_ context.Context, _ plugin.Spec, services plugin.RuntimeServices) (*plugin.Instance, error) {
 		if services.BodyMemory != budget {
 			t.Fatal("factory did not receive the host's body budget")
 		}
-		return &testPlugin{}, nil
+		return &plugin.Instance{}, nil
 	})}
 	load := func(limit int64) *Host {
 		t.Helper()
@@ -137,13 +137,20 @@ func TestStaticHostPlanMatchesBuiltHost(t *testing.T) {
 	}
 	factories := 0
 	definition := plugin.Definition{Configure: func(plugin.Spec) (plugin.Configured, error) {
-		return plugin.Configured{
+		return plugin.Static(plugin.StaticOptions{
 			Plan: plan,
-			Build: func(context.Context, plugin.RuntimeServices) (plugin.Plugin, error) {
+			Build: func(context.Context, plugin.RuntimeServices) (*plugin.Instance, error) {
 				factories++
-				return &testPlugin{plan: plan}, nil
+				return &plugin.Instance{
+					HTTP: func(ctx context.Context, ex *plugin.HTTPExchange, next plugin.HTTPHandler) (*plugin.HTTPResponse, error) {
+						return next(ctx, ex)
+					},
+					DNS: func(ctx context.Context, ex *plugin.DNSExchange, next plugin.DNSHandler) (*plugin.DNSResponse, error) {
+						return next(ctx, ex)
+					},
+				}, nil
 			},
-		}, nil
+		}), nil
 	}}
 	configuration, err := pluginhost.Configure(map[string]plugin.Definition{"fixture": definition}, []plugin.Spec{{ID: "one", Type: "fixture"}, {ID: "two", Type: "fixture"}})
 	if err != nil {

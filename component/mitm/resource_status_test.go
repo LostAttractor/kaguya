@@ -20,20 +20,22 @@ func TestReusedPluginPublishesOnlyAcceptedResourceStatus(t *testing.T) {
 	value := 1
 	definition := plugin.Definition{
 		Configure: func(plugin.Spec) (plugin.Configured, error) {
-			return plugin.Configured{
+			return plugin.WithResources(plugin.ResourceOptions{
 				Prepare: func(context.Context, plugin.ResourceServices) (plugin.Prepared, error) {
 					captured := value
 					return plugin.Prepared{
 						Key: "same-content",
-						Build: func(context.Context, plugin.RuntimeServices) (plugin.Plugin, error) {
-							return p, nil
+						Build: func(context.Context, plugin.RuntimeServices) (*plugin.Instance, error) {
+							return &plugin.Instance{State: p}, nil
 						},
-						Commit: func(target plugin.Plugin) {
-							target.(*resourceStatusPlugin).value = captured
+						Commit: func(target *plugin.Instance) error {
+							state, _ := plugin.InstanceState[*resourceStatusPlugin](target)
+							state.value = captured
+							return nil
 						},
 					}, nil
 				},
-			}, nil
+			}), nil
 		},
 	}
 	configuration, err := pluginhost.Configure(map[string]plugin.Definition{"fixture": definition}, []plugin.Spec{{ID: "fixture", Type: "fixture"}})

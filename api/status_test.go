@@ -34,7 +34,13 @@ func TestStatusWireRoundTrip(t *testing.T) {
 	}
 	want.CompiledPlugins = []string{"example", "unused"}
 	want.Plugins = []PluginInstanceStatus{
-		{ID: "example", Type: "example", Enabled: true, State: "active", DeclaredScopes: 2, HTTPReason: "mitm_disabled"},
+		{
+			ID: "example", Type: "example", Enabled: true, State: "active",
+			Capabilities: []string{"http", "worker"}, Health: "healthy", WorkerState: "running",
+			HTTPScopes: 2, HTTPScopePatterns: []string{"example.com:443", "!private.example.com:443"}, HTTPReason: "mitm_disabled", Routes: 1,
+			Stats:      &PluginInstanceStats{HTTPInvocations: 12, HTTPMutations: 4, HTTPAvgMS: 1.5},
+			Operations: []PluginOperationCount{{Operation: "rewrite", Outcome: "ok", Count: 4}},
+		},
 		{ID: "future", Type: "uncompiled", State: "disabled", HTTPReason: "disabled"},
 	}
 	want.BufferMemory = BufferMemoryStatus{Limit: 64 << 20, Used: 1 << 20, Peak: 2 << 20, Denied: 3}

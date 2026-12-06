@@ -35,6 +35,10 @@ func (p *reloadPlugin) Run(ctx context.Context) error {
 	return nil
 }
 
+func (p *reloadPlugin) instance() *plugin.Instance {
+	return &plugin.Instance{Worker: p.Run, Close: p.Close, State: p}
+}
+
 type persistedReloadPlugin struct {
 	store   *atomic.Int32
 	state   atomic.Int32
@@ -42,7 +46,9 @@ type persistedReloadPlugin struct {
 	stopped chan struct{}
 }
 
-func (*persistedReloadPlugin) Plan() plugin.Plan { return plugin.Plan{} }
+func (p *persistedReloadPlugin) instance() *plugin.Instance {
+	return &plugin.Instance{Worker: p.Run, Close: p.Close, State: p}
+}
 
 func (p *persistedReloadPlugin) Run(ctx context.Context) error {
 	p.state.Store(p.store.Load())
@@ -63,7 +69,7 @@ func TestReloadSuccessorAbandonmentPreservesActiveInstance(t *testing.T) {
 			var store atomic.Int32
 			store.Store(1)
 			worker := &persistedReloadPlugin{store: &store, started: make(chan struct{}), stopped: make(chan struct{})}
-			host, err := New(Options{}, Instance{ID: "state", Type: "fixture", Plugin: worker})
+			host, err := New(Options{}, Instance{ID: "state", Type: "fixture", Plugin: worker.instance()})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -114,7 +120,7 @@ func TestReloadFlushesBeforeSuccessorActivation(t *testing.T) {
 	makeHost := func() (*Host, *persistedReloadPlugin) {
 		t.Helper()
 		p := &persistedReloadPlugin{store: &store, started: make(chan struct{}), stopped: make(chan struct{})}
-		h, err := New(Options{}, Instance{ID: "state", Type: "fixture", Plugin: p})
+		h, err := New(Options{}, Instance{ID: "state", Type: "fixture", Plugin: p.instance()})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -178,7 +184,7 @@ func TestReloadAbortDrainsRequestsAndPreservesSharedWorker(t *testing.T) {
 		store.Store(1)
 		before := &persistedReloadPlugin{store: &store, started: make(chan struct{}), stopped: make(chan struct{})}
 		shared := &reloadPlugin{started: make(chan struct{}), stopped: make(chan struct{})}
-		old, err := New(Options{}, Instance{ID: "state", Type: "fixture", Plugin: before}, Instance{ID: "shared", Type: "fixture", Plugin: shared})
+		old, err := New(Options{}, Instance{ID: "state", Type: "fixture", Plugin: before.instance()}, Instance{ID: "shared", Type: "fixture", Plugin: shared.instance()})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -193,7 +199,7 @@ func TestReloadAbortDrainsRequestsAndPreservesSharedWorker(t *testing.T) {
 		if !retained.owner.Retain() {
 			t.Fatal("shared instance was released")
 		}
-		next, err := New(Options{}, Instance{ID: "state", Type: "fixture", Plugin: after}, retained)
+		next, err := New(Options{}, Instance{ID: "state", Type: "fixture", Plugin: after.instance()}, retained)
 		if err != nil {
 			_ = retained.owner.Release()
 			t.Fatal(err)
@@ -270,7 +276,7 @@ func TestReloadReusesInstancesWorkersAndMetrics(t *testing.T) {
 	var refreshes atomic.Int32
 	definition := plugin.Definition{
 		Configure: func(spec plugin.Spec) (plugin.Configured, error) {
-			return plugin.Configured{
+			return plugin.WithResources(plugin.ResourceOptions{
 				Config: spec.ID,
 				Prepare: func(_ context.Context, _ plugin.ResourceServices) (plugin.Prepared, error) {
 					refreshes.Add(1)
@@ -279,15 +285,15 @@ func TestReloadReusesInstancesWorkersAndMetrics(t *testing.T) {
 					}
 					return plugin.Prepared{
 						Key: versions[spec.ID],
-						Build: func(_ context.Context, services plugin.RuntimeServices) (plugin.Plugin, error) {
+						Build: func(_ context.Context, services plugin.RuntimeServices) (*plugin.Instance, error) {
 							p := &reloadPlugin{started: make(chan struct{}), stopped: make(chan struct{})}
 							p.counter = prometheus.NewCounter(prometheus.CounterOpts{Name: "fixture_events_total", Help: "Fixture events."})
 							constructed = append(constructed, p)
-							return p, services.Metrics.Register(p.counter)
+							return p.instance(), services.Metrics.Register(p.counter)
 						},
 					}, nil
 				},
-			}, nil
+			}), nil
 		},
 	}
 	load := func(previous *Host, wantError bool) *Host {
@@ -371,19 +377,19 @@ func TestReloadDrainForPartialHandoffStopsWorkerOnParentCancel(t *testing.T) {
 	var constructed []*reloadPlugin
 	definition := plugin.Definition{
 		Configure: func(spec plugin.Spec) (plugin.Configured, error) {
-			return plugin.Configured{
+			return plugin.WithResources(plugin.ResourceOptions{
 				Config: spec.ID,
 				Prepare: func(_ context.Context, _ plugin.ResourceServices) (plugin.Prepared, error) {
 					return plugin.Prepared{
 						Key: versions[spec.ID],
-						Build: func(_ context.Context, _ plugin.RuntimeServices) (plugin.Plugin, error) {
+						Build: func(_ context.Context, _ plugin.RuntimeServices) (*plugin.Instance, error) {
 							p := &reloadPlugin{started: make(chan struct{}), stopped: make(chan struct{})}
 							constructed = append(constructed, p)
-							return p, nil
+							return p.instance(), nil
 						},
 					}, nil
 				},
-			}, nil
+			}), nil
 		},
 	}
 	load := func(previous *Host) *Host {

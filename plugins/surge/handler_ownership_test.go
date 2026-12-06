@@ -21,20 +21,21 @@ http-response ^https://example\.com/ header-add X-Outer yes
 	}
 	module.Hostnames = []string{"example.com"}
 	engine := newTestEngine(t, EngineOptions{Modules: []*Module{module}})
-	request := plugin.NewRequest(httptest.NewRequestWithContext(t.Context(), "GET", "https://example.com/", nil), engine.options.BodyMemory)
+	request := plugin.NewHTTPRequest(httptest.NewRequestWithContext(t.Context(), "GET", "https://example.com/", nil), engine.options.BodyMemory)
 	defer request.Body().Close()
 
 	replacementCtx, cancelReplacement := context.WithCancel(t.Context())
 	cancelReplacement()
-	replacement := plugin.NewRequest(request.Head.WithContext(replacementCtx), engine.options.BodyMemory)
+	replacement := plugin.NewHTTPRequest(request.Head.WithContext(replacementCtx), engine.options.BodyMemory)
 	defer replacement.Body().Close()
 
-	handler := engine.Wrap(plugin.Flow{Host: "example.com", Port: 443}, func(exchange *plugin.Exchange) (*plugin.Response, error) {
+	flow := plugin.Flow{Host: "example.com", Port: 443}
+	mw := engine.BindHTTP(flow)
+	response, err := mw(t.Context(), &plugin.HTTPExchange{Request: request, Flow: flow}, func(_ context.Context, exchange *plugin.HTTPExchange) (*plugin.HTTPResponse, error) {
 		response := exchange.NewResponse(&http.Response{StatusCode: http.StatusOK, Header: make(http.Header), Body: http.NoBody})
 		exchange.Request = replacement
 		return response, nil
 	})
-	response, err := handler(&plugin.Exchange{Request: request})
 	if err != nil {
 		t.Fatal(err)
 	}

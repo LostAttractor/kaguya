@@ -145,26 +145,24 @@ func TestHTTP2RequestRetry(t *testing.T) {
 					dialTarget := peer
 					var proxy *httptest.Server
 					if mode != "direct" {
-						p := &testPlugin{plan: plugin.Plan{HTTP: []plugin.HTTPScope{{Scope: testScope("example.com")}}}, wrap: func(_ plugin.Flow, next plugin.Handler) plugin.Handler {
-							return func(e *plugin.Exchange) (*plugin.Response, error) {
-								if method == "POST" && (mode == "snapshot" || mode == "rewrite") {
-									view, err := e.Request.Body().Snapshot(e.Request.Head.Context(), 1<<16)
-									if err != nil {
-										return nil, err
-									}
-									defer view.Close()
-									if mode == "rewrite" {
-										e.Request.Body().Replace(view)
-									}
-								}
-								resp, err := next(e)
+						p := &testPlugin{plan: plugin.Plan{HTTP: []plugin.HTTPScope{{Scope: testScope("example.com")}}}, http: func(ctx context.Context, e *plugin.HTTPExchange, next plugin.HTTPHandler) (*plugin.HTTPResponse, error) {
+							if method == "POST" && (mode == "snapshot" || mode == "rewrite") {
+								view, err := e.Request.Body().Snapshot(e.Request.Head.Context(), 1<<16)
 								if err != nil {
-									seenError = err.Error()
+									return nil, err
 								}
-								return resp, err
+								defer view.Close()
+								if mode == "rewrite" {
+									e.Request.Body().Replace(view)
+								}
 							}
+							resp, err := next(ctx, e)
+							if err != nil {
+								seenError = err.Error()
+							}
+							return resp, err
 						}}
-						host := testHost(t, Options{Authority: authority, UpstreamTLSConfig: tlsConfig}, Instance{Plugin: p})
+						host := testHost(t, Options{Authority: authority, UpstreamTLSConfig: tlsConfig}, Instance{Plugin: p.instance()})
 						handler, closeTransport := host.Handler("https", "example.com", 443, testUpstream(func(ctx context.Context, network, address string) (net.Conn, error) {
 							return (&net.Dialer{}).DialContext(ctx, network, peer)
 						}))

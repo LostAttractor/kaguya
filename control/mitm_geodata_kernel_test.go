@@ -20,7 +20,7 @@ func TestMITMGeodataReloadKernelCapture(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("KAGUYA_LOCATION_ASSET", dir)
 	plan := pluginGeodataPlan("destinations")
-	host, err := mitm.New(mitm.Options{}, mitm.Instance{ID: "fixture", Plugin: &controlTestPlugin{plan: plan}, Plan: plan})
+	host, err := mitm.New(mitm.Options{}, mitm.Instance{ID: "fixture", Plugin: (&controlTestPlugin{plan: plan}).instance(), Plan: plan})
 	if err != nil {
 		t.Fatal(err)
 	}

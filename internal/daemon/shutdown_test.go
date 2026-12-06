@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/LostAttractor/kaguya/component/mitm"
+	"github.com/LostAttractor/kaguya/component/plugin"
 )
 
 func TestShutdownWatchdog(t *testing.T) {
@@ -70,7 +71,7 @@ func TestShutdownWatchdogBoundsStuckMITM(t *testing.T) {
 			t.Run(stage+"/"+trigger, func(t *testing.T) {
 				synctest.Test(t, func(t *testing.T) {
 					p := &shutdownTestPlugin{blockWorker: stage == "worker", release: make(chan struct{})}
-					host, err := mitm.New(mitm.Options{DrainTimeout: time.Second}, mitm.Instance{Plugin: p})
+					host, err := mitm.New(mitm.Options{DrainTimeout: time.Second}, mitm.Instance{Plugin: &plugin.Instance{Worker: p.Run, Close: p.Close}})
 					if err != nil {
 						t.Fatal(err)
 					}

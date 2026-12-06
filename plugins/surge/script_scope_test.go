@@ -149,9 +149,10 @@ response=type=http-response,pattern=.,script-path=response.js`, map[string]strin
 				request := httptest.NewRequest("GET", "https://scope.test/", nil)
 				request.Header.Set("X-Device-MAC", testDeviceName)
 				flow := plugin.Flow{Host: "scope.test", Port: 443, SourceOrigin: test.origin, SourceMAC: test.mac}
-				response, err := e.Wrap(flow, func(exchange *plugin.Exchange) (*plugin.Response, error) {
+				mw := e.BindHTTP(flow)
+				response, err := mw(t.Context(), &plugin.HTTPExchange{Request: plugin.NewHTTPRequest(request, e.options.BodyMemory), Client: http.DefaultClient}, func(_ context.Context, exchange *plugin.HTTPExchange) (*plugin.HTTPResponse, error) {
 					return exchange.NewResponse(&http.Response{StatusCode: 200, Request: exchange.Request.Head, Header: make(http.Header), Body: http.NoBody}), nil
-				})(&plugin.Exchange{Request: plugin.NewRequest(request, e.options.BodyMemory), Client: http.DefaultClient})
+				})
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -180,10 +181,10 @@ func TestDNSScriptLocalAndSharedCache(t *testing.T) {
 			e := moduleScopeEngine(t, module)
 			e.options.IsolateLAN = isolate
 			e.options.Devices = newTestDevices()
-			handler := e.WrapDNS(func(context.Context, *plugin.DNSExchange) (*plugin.DNSResponse, error) {
+			next := func(context.Context, *plugin.DNSExchange) (*plugin.DNSResponse, error) {
 				t.Fatal("unexpected DNS fallback")
 				return nil, nil
-			})
+			}
 			for i, test := range []struct {
 				origin plugin.SourceOrigin
 				mac    [6]byte
@@ -198,7 +199,7 @@ func TestDNSScriptLocalAndSharedCache(t *testing.T) {
 			} {
 				query := hostDNSRequest(t, "script.test.", dns.TypeA)
 				query.SourceOrigin, query.SourceMAC = test.origin, test.mac
-				response, err := handler(t.Context(), query)
+				response, err := e.HandleDNS(t.Context(), query, next)
 				want := test.cached
 				if !isolate {
 					want = i != 0

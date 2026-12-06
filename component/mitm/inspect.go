@@ -16,14 +16,15 @@ const (
 	maxInspectorBudgetCap      int64 = 32 << 20 // 32 MiB sub-budget ceiling
 )
 
-// InspectConfig controls selective L7 HTTP/HTTPS inspection independent of
-// plugins. It can be updated dynamically on a live Host via SetInspect.
+// InspectConfig selects L7 inspection by host rules or compiled plugin scopes.
 type InspectConfig struct {
 	Enabled       bool
 	Scope         plugin.Scope
+	Plugins       []string
 	CaptureBody   bool
 	MaxBodyBytes  int64
 	RedactHeaders bool
+	pluginScopes  []plugin.Scope
 }
 
 // DefaultInspectConfig returns safe inspection defaults: disabled, metadata
@@ -57,6 +58,37 @@ func normalizeInspectConfig(cfg InspectConfig) InspectConfig {
 	return cfg
 }
 
+func (i *InspectConfig) matches(host string, port uint16) bool {
+	return i.Scope.Match(host, port) || slices.ContainsFunc(i.pluginScopes, func(scope plugin.Scope) bool {
+		return scope.Match(host, port)
+	})
+}
+
+func (h *Host) inspectablePlugin(id string) []plugin.HTTPScope {
+	for _, p := range h.instances {
+		if p.ID == id {
+			return p.plan.HTTP
+		}
+	}
+	return nil
+}
+
+// HasInspectablePlugin reports whether id declares an allowed HTTP scope.
+func (h *Host) HasInspectablePlugin(id string) bool {
+	return slices.ContainsFunc(h.inspectablePlugin(id), func(scope plugin.HTTPScope) bool {
+		return hasAllowedInspectRule(scope.Scope)
+	})
+}
+
+func hasAllowedInspectRule(scope plugin.Scope) bool {
+	return slices.ContainsFunc(scope, func(rule plugin.HostRule) bool { return !rule.Exclude })
+}
+
+// Active reports whether inspection is enabled and has an allowed scope.
+func (i InspectConfig) Active() bool {
+	return i.Enabled && (len(i.pluginScopes) > 0 || hasAllowedInspectRule(i.Scope))
+}
+
 func newInspectorBudget(bufferMemoryLimit int64) *membuffer.Budget {
 	if bufferMemoryLimit <= 0 {
 		bufferMemoryLimit = DefaultBufferMemoryLimit
@@ -74,6 +106,22 @@ func (h *Host) SetInspect(cfg InspectConfig) {
 		return
 	}
 	normalized := normalizeInspectConfig(cfg)
+	normalized.pluginScopes = nil
+	normalized.Plugins = nil
+	for _, id := range cfg.Plugins {
+		if slices.Contains(normalized.Plugins, id) {
+			continue
+		}
+		before := len(normalized.pluginScopes)
+		for _, scope := range h.inspectablePlugin(id) {
+			if hasAllowedInspectRule(scope.Scope) {
+				normalized.pluginScopes = append(normalized.pluginScopes, scope.Scope)
+			}
+		}
+		if len(normalized.pluginScopes) > before {
+			normalized.Plugins = append(normalized.Plugins, id)
+		}
+	}
 	for {
 		current := h.inspect.Load()
 		if current != nil && inspectConfigEqual(current, &normalized) || h.inspect.CompareAndSwap(current, &normalized) {
@@ -91,7 +139,9 @@ func (h *Host) Inspect() InspectConfig {
 	if cur == nil {
 		return DefaultInspectConfig()
 	}
-	return normalizeInspectConfig(*cur)
+	cfg := normalizeInspectConfig(*cur)
+	cfg.Plugins = slices.Clone(cfg.Plugins)
+	return cfg
 }
 
 // InspectBudgetStatus reports memory usage of the dedicated inspector body sub-budget.
@@ -118,6 +168,7 @@ func inspectConfigEqual(a, b *InspectConfig) bool {
 		ca.CaptureBody != cb.CaptureBody ||
 		ca.MaxBodyBytes != cb.MaxBodyBytes ||
 		ca.RedactHeaders != cb.RedactHeaders ||
+		!slices.Equal(ca.Plugins, cb.Plugins) ||
 		len(ca.Scope) != len(cb.Scope) {
 		return false
 	}

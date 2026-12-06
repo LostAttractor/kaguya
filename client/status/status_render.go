@@ -84,7 +84,45 @@ func statusTableHealth(snapshot *api.StatusSnapshot) (healthStatus, []tableAlert
 			health = alert.Level
 		}
 	}
+	for _, inst := range snapshot.Plugins {
+		level, msg := pluginAlertReason(inst)
+		if msg == "" {
+			continue
+		}
+		reasons = append(reasons, tableAlertReason{level: level, text: msg})
+		if level == healthDegraded || level == healthWarning && health == healthHealthy {
+			health = level
+		}
+	}
 	return health, reasons
+}
+
+func pluginAlertReason(inst api.PluginInstanceStatus) (healthStatus, string) {
+	healthLower := strings.ToLower(terminaltext.Compact(inst.Health))
+	workerFailed := strings.EqualFold(terminaltext.Compact(inst.WorkerState), "failed")
+	if healthLower != "failed" && healthLower != "degraded" && !workerFailed {
+		return "", ""
+	}
+	level := healthWarning
+	if healthLower == "failed" || workerFailed {
+		level = healthDegraded
+	}
+	var parts []string
+	if healthLower == "failed" || healthLower == "degraded" {
+		if reason := terminaltext.Compact(inst.HealthReason); reason != "" {
+			parts = append(parts, fmt.Sprintf("%s (%s)", healthLower, reason))
+		} else {
+			parts = append(parts, healthLower)
+		}
+	}
+	if workerFailed {
+		if errText := terminaltext.Compact(inst.WorkerError); errText != "" {
+			parts = append(parts, fmt.Sprintf("worker failed (%s)", errText))
+		} else {
+			parts = append(parts, "worker failed")
+		}
+	}
+	return level, "plugin " + terminaltext.Line(inst.ID) + ": " + strings.Join(parts, "; ")
 }
 
 func tableScopeCols() []clitable.Column {

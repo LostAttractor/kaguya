@@ -28,7 +28,8 @@ func prepareStatusTestEngine(ctx context.Context, conf Config, dir string, logge
 	if err != nil {
 		return nil, err
 	}
-	return p.(*Engine), nil
+	e, _ := plugin.InstanceState[*Engine](p)
+	return e, nil
 }
 
 func TestLoadHostModuleWithoutCA(t *testing.T) {
@@ -62,7 +63,7 @@ use-local-host-item-for-proxy = true
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := mitm.New(mitm.Options{}, mitm.Instance{ID: "surge", Plugin: engine, Plan: modulePlan(engine.options.HTTPPolicies, engine.options.Modules)}); err == nil || !strings.Contains(err.Error(), "certificate authority") {
+	if _, err := mitm.New(mitm.Options{}, mitm.Instance{ID: "surge", Plugin: engine.Instance(), Plan: modulePlan(engine.options.HTTPPolicies, engine.options.Modules)}); err == nil || !strings.Contains(err.Error(), "certificate authority") {
 		t.Fatalf("MITM must still require a CA: %v", err)
 	}
 }

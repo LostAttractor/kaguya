@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/LostAttractor/kaguya/component/plugin"
 	"github.com/LostAttractor/kaguya/pkg/membuffer"
 	"golang.org/x/net/http/httpguts"
 )
@@ -171,10 +172,10 @@ func mapLocalParameters(source string) (map[string]string, error) {
 
 func (e *Engine) mapLocal(r *http.Request) (*http.Response, error) {
 	input := urlMatchInput{raw: r.URL.String()}
-	return e.mapLocalWith(r, &input, regexBudgetFor(r.Context()))
+	return e.mapLocalWith(r, &input, regexBudgetFor(r.Context()), nil)
 }
 
-func (e *Engine) mapLocalWith(r *http.Request, input *urlMatchInput, budget *regexBudget) (*http.Response, error) {
+func (e *Engine) mapLocalWith(r *http.Request, input *urlMatchInput, budget *regexBudget, tr *plugin.TraceRecorder) (*http.Response, error) {
 	mods, flags := e.activeModuleRules()
 	if flags&hasMapLocals == 0 {
 		return nil, nil
@@ -191,7 +192,23 @@ func (e *Engine) mapLocalWith(r *http.Request, input *urlMatchInput, budget *reg
 			e.metrics.match("map_local")
 			if int64(len(rule.Body)) > e.options.MaxBodySize {
 				e.metrics.skip("map_local", "body_limit")
+				if tr.Enabled() {
+					tr.SetRule(m.Name + ":map_local")
+					tr.SetOutcome("error")
+					tr.SetReason("body_limit")
+				}
 				return nil, membuffer.ErrTooLarge
+			}
+			if tr.Enabled() {
+				tr.SetRule(m.Name + ":map_local")
+				tr.SetAttr("module", m.Name)
+				tr.SetOutcome("local_response")
+				tr.SetReason("map_local")
+				tr.Event("map_local",
+					plugin.TraceAttr{Key: "module", Value: m.Name},
+					plugin.TraceAttr{Key: "rule", Value: strconv.Itoa(i + 1)},
+					plugin.TraceAttr{Key: "status", Value: strconv.Itoa(rule.Status)},
+				)
 			}
 			return syntheticResponse(r, rule.Status, rule.Header.Clone(), rule.Body), nil
 		}

@@ -86,10 +86,10 @@ DOMAIN-SET:set.list = 192.0.2.3
 		{"miss.other.", ""},
 	} {
 		forwarded := false
-		resp, err := e.WrapDNS(func(context.Context, *plugin.DNSExchange) (*plugin.DNSResponse, error) {
+		resp, err := e.HandleDNS(t.Context(), hostDNSRequest(t, tc.query, dns.TypeA), func(context.Context, *plugin.DNSExchange) (*plugin.DNSResponse, error) {
 			forwarded = true
 			return nil, nil
-		})(t.Context(), hostDNSRequest(t, tc.query, dns.TypeA))
+		})
 		if err != nil {
 			t.Fatalf("query %s: %v", tc.query, err)
 		}
@@ -209,14 +209,14 @@ func BenchmarkHTTPRewriteNoMatch(b *testing.B) {
 	for b.Loop() {
 		req := httptest.NewRequest(http.MethodGet, "https://api.example.com/unmatched/path?page=1", nil)
 		req.TLS = tlsState
-		pr := plugin.NewRequest(req, budget)
-		ex := &plugin.Exchange{Request: pr}
+		pr := plugin.NewHTTPRequest(req, budget)
+		ex := &plugin.HTTPExchange{Request: pr}
 		if _, err := scoped.processRequest(ex); err != nil {
 			b.Fatal(err)
 		}
 		resp := &http.Response{Request: pr.Head, StatusCode: http.StatusOK, Header: make(http.Header), Body: http.NoBody}
-		pResp := plugin.NewResponse(resp, budget)
-		if err := scoped.processResponse(pr, ex.Client, pResp); err != nil {
+		pResp := plugin.NewHTTPResponse(resp, budget)
+		if err := scoped.processResponse(pr, ex.Client, pResp, nil); err != nil {
 			b.Fatal(err)
 		}
 		_ = pResp.Close()
@@ -265,9 +265,9 @@ http-request ^https://api\.example\.com/ header-add X-Order m3
 		t.Fatalf("matched modules = %v, want [m1 m3]", scoped.options.Modules)
 	}
 	req := httptest.NewRequest(http.MethodGet, "https://api.example.com/dup", nil)
-	pr := plugin.NewRequest(req, e.options.BodyMemory)
+	pr := plugin.NewHTTPRequest(req, e.options.BodyMemory)
 	defer pr.Body().Close()
-	resp, err := scoped.processRequest(&plugin.Exchange{Request: pr})
+	resp, err := scoped.processRequest(&plugin.HTTPExchange{Request: pr})
 	if err != nil || resp == nil {
 		t.Fatalf("processRequest: resp=%v err=%v", resp, err)
 	}
@@ -351,9 +351,9 @@ DOMAIN-SET:domains.list = 192.0.2.3
 		b.Fatal(err)
 	}
 	defer e.Close()
-	handler := e.WrapDNS(func(context.Context, *plugin.DNSExchange) (*plugin.DNSResponse, error) {
+	next := func(context.Context, *plugin.DNSExchange) (*plugin.DNSResponse, error) {
 		return nil, nil
-	})
+	}
 	for _, tc := range []struct {
 		name, query string
 	}{
@@ -371,7 +371,7 @@ DOMAIN-SET:domains.list = 192.0.2.3
 			req := plugin.NewDNSExchange(plugin.DNSRequest{DNSPacket: plugin.DNSWire(wire), Network: "udp"}, plugin.DNSExchangeOptions{})
 			b.ReportAllocs()
 			for b.Loop() {
-				if _, err := handler(b.Context(), req); err != nil {
+				if _, err := e.HandleDNS(b.Context(), req, next); err != nil {
 					b.Fatal(err)
 				}
 			}

@@ -5,6 +5,7 @@ package mitmverify
 
 import (
 	"bytes"
+	"context"
 	"encoding/json/v2"
 	"io"
 	"net/http"
@@ -17,15 +18,21 @@ import (
 	"github.com/LostAttractor/kaguya/component/plugin"
 )
 
-func (s *Service) Wrap(flow plugin.Flow, _ plugin.Handler) plugin.Handler {
-	return func(exchange *plugin.Exchange) (*plugin.Response, error) {
-		// Matching a Host header alone cannot produce an interception witness.
-		if flow.Destination.Port() != 443 || !slices.Contains(s.targets[:], flow.Destination.Addr().Unmap()) ||
-			flow.Host != flow.Destination.Addr().Unmap().String() || exchange.Request.Head.URL.Scheme != "https" {
-			return exchange.NewResponse(response(http.StatusForbidden, nil, "invalid test destination")), nil
+func (s *Service) HandleHTTP(_ context.Context, exchange *plugin.HTTPExchange, _ plugin.HTTPHandler) (*plugin.HTTPResponse, error) {
+	flow := exchange.Flow
+	// Matching a Host header alone cannot produce an interception witness.
+	if flow.Destination.Port() != 443 || !slices.Contains(s.targets[:], flow.Destination.Addr().Unmap()) ||
+		flow.Host != flow.Destination.Addr().Unmap().String() || exchange.Request.Head.URL.Scheme != "https" {
+		if tr := exchange.Trace(); tr.Enabled() {
+			tr.SetOutcome("rejected")
+			tr.SetReason("invalid_test_destination")
 		}
-		return exchange.NewResponse(s.respond(exchange.Request.Head, flow)), nil
+		return exchange.NewResponse(response(http.StatusForbidden, nil, "invalid test destination")), nil
 	}
+	if tr := exchange.Trace(); tr.Enabled() {
+		tr.SetOutcome("mitm_test")
+	}
+	return exchange.NewResponse(s.respond(exchange.Request.Head, flow)), nil
 }
 
 func response(code int, header http.Header, body string) *http.Response {

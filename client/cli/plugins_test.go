@@ -45,7 +45,7 @@ func TestPluginsVerboseDisabledSelectionPreservesSnapshot(t *testing.T) {
 	if err := command.ExecuteContext(t.Context()); err != nil || !called {
 		t.Fatalf("disabled selection failed: %v, %s", err, &output)
 	}
-	for _, want := range []string{"Plugins  fixture, unused", "disabled", "STATE", "HTTP", "SCOPES"} {
+	for _, want := range []string{"Plugins  fixture, unused", "disabled", "STATE", "HEALTH", "SCOPES"} {
 		if !strings.Contains(output.String(), want) {
 			t.Fatalf("missing %q: %s", want, &output)
 		}

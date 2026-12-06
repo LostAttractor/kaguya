@@ -27,6 +27,12 @@ func (p *constructionTestPlugin) Close() error {
 	return p.closeErr
 }
 
+func (p *constructionTestPlugin) instance() *plugin.Instance {
+	inst := p.controlTestPlugin.instance()
+	inst.Close = p.Close
+	return inst
+}
+
 func TestControlPlaneUnexpectedExitPolicy(t *testing.T) {
 	for _, test := range []struct {
 		setting string

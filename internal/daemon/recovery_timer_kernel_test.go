@@ -47,13 +47,13 @@ func TestFailedRecoveryTimerPinsKernel(t *testing.T) {
 		failure := errors.New("live plugin constructor failure")
 		definitions := map[string]plugin.Definition{"fixture": {
 			Configure: func(plugin.Spec) (plugin.Configured, error) {
-				return plugin.Configured{
+				return plugin.WithResources(plugin.ResourceOptions{
 					Prepare: func(context.Context, plugin.ResourceServices) (plugin.Prepared, error) {
 						return plugin.Prepared{
-							Build: func(context.Context, plugin.RuntimeServices) (plugin.Plugin, error) { return nil, failure },
+							Build: func(context.Context, plugin.RuntimeServices) (*plugin.Instance, error) { return nil, failure },
 						}, nil
 					},
-				}, nil
+				}), nil
 			},
 		}}
 		err = Run(conf, dirs, definitions, resolver, Options{Startup: startup, ConfigFile: path})

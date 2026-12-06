@@ -262,7 +262,7 @@ func runConfiguredHTTPBench(b *testing.B, scenario *pluginBenchHTTP, configured 
 	host := loadPluginBenchHost(b, configured, opts, resourceDir, pluginBenchHTTPClient(b, opts.UpstreamTLSConfig))
 	var matched []string
 	for _, instance := range host.Instances() {
-		if _, ok := instance.Plugin.(plugin.HTTPPlugin); ok && slices.ContainsFunc(instance.Plan.HTTP, func(scope plugin.HTTPScope) bool {
+		if instance.Plugin != nil && instance.Plugin.HasHTTP() && slices.ContainsFunc(instance.Plan.HTTP, func(scope plugin.HTTPScope) bool {
 			return scope.Match(scenario.Host, 443)
 		}) {
 			matched = append(matched, instance.ID)
@@ -398,9 +398,9 @@ func runConfiguredDNSBench(b *testing.B, scenario *pluginBenchDNS, configured *p
 	})
 	var matched []string
 	for _, instance := range host.Instances() {
-		_, middleware := instance.Plugin.(plugin.DNSPlugin)
-		_, cache := instance.Plugin.(plugin.DNSUpstreamCache)
-		_, observer := instance.Plugin.(plugin.DNSObserver)
+		middleware := instance.Plugin != nil && instance.Plugin.DNS != nil
+		cache := instance.Plugin != nil && instance.Plugin.DNSCache != nil
+		observer := instance.Plugin != nil && instance.Plugin.DNSObserver != nil
 		scopes := instance.Plan.DNS
 		if (middleware || cache || observer) && slices.ContainsFunc(scopes, func(scope plugin.DNSScope) bool {
 			return scope.MatchPacket(req.DNSPacket)

@@ -10,7 +10,6 @@ import (
 	"io"
 	"net"
 	"net/netip"
-	"net/url"
 	"strconv"
 	"strings"
 	"sync"
@@ -21,6 +20,7 @@ import (
 	"github.com/LostAttractor/kaguya/common/consts"
 	"github.com/LostAttractor/kaguya/common/netutils"
 	"github.com/LostAttractor/kaguya/common/resource"
+	"github.com/LostAttractor/kaguya/component/mitm"
 	"github.com/LostAttractor/kaguya/component/outbound"
 	"github.com/LostAttractor/kaguya/component/outbound/dialer"
 	"github.com/LostAttractor/kaguya/component/plugin"
@@ -264,10 +264,14 @@ func (c *ControlPlane) processDNS(ctx context.Context, request *plugin.DNSExchan
 	hub := c.observeHub()
 	var observedResp *plugin.DNSResponse
 	var session *time.Time
+	var dnsTrace *mitm.DNSTraceCollector
 	if hub != nil {
 		session = hub.dnsSession.Load()
 	}
 	if session != nil {
+		if !bypass {
+			ctx, dnsTrace = mitm.WithDNSTrace(ctx)
+		}
 		startedAt := time.Now()
 		var finishedAt time.Time
 		write := deliver
@@ -283,7 +287,7 @@ func (c *ControlPlane) processDNS(ctx context.Context, request *plugin.DNSExchan
 			if finishedAt.IsZero() {
 				finishedAt = time.Now()
 			}
-			c.recordObservedDNS(hub, session, request, observedResp, identity, startedAt, finishedAt, err)
+			c.recordObservedDNS(hub, session, request, observedResp, identity, startedAt, finishedAt, dnsTrace, err)
 		}()
 	}
 	if bypass {
@@ -394,6 +398,7 @@ func (c *ControlPlane) recordObservedDNS(
 	response *plugin.DNSResponse,
 	identity routingResult,
 	startedAt, finishedAt time.Time,
+	dnsTrace *mitm.DNSTraceCollector,
 	err error,
 ) {
 	if session == nil || request == nil || hub.dnsSession.Load() != session {
@@ -549,6 +554,12 @@ func (c *ControlPlane) recordObservedDNS(
 		answerTTLs = make(map[netip.Addr]uint32, len(answerIPs))
 		dnsMessageEvidence(query, reply, finishedAt, answerTTLs)
 	}
+	pluginSteps, plugins, pluginMutated := dnsTrace.Snapshot()
+	for i := range pluginSteps {
+		if pluginSteps[i].Upstream != "" {
+			pluginSteps[i].Upstream = plugin.RedactDNSURL(pluginSteps[i].Upstream)
+		}
+	}
 	hub.recordDNSQuery(api.DNSQueryRecord{
 		Timestamp:        startedAt,
 		DurationMS:       durMS,
@@ -560,13 +571,16 @@ func (c *ControlPlane) recordObservedDNS(
 		Answers:          answers,
 		AnswerIPs:        answerIPs,
 		AnswersTruncated: reply != nil && len(reply.Answer) > maxDNSAnswers,
-		Upstream:         observedDNSUpstream(upstream),
+		Upstream:         plugin.RedactDNSURL(upstream),
 		Outbound:         outboundName,
 		CacheHit:         cacheHit,
 		ClientIP:         clientIP,
 		ClientMAC:        clientMAC,
 		Hostname:         hostname,
 		RuleSummary:      ruleSummary,
+		PluginSteps:      pluginSteps,
+		Plugins:          plugins,
+		PluginMutated:    pluginMutated,
 		Error:            errStr,
 	}, answerTTLs, session)
 }
@@ -583,19 +597,6 @@ func dnsRCodeName(rcode int) string {
 		return s
 	}
 	return fmt.Sprintf("RCODE%d", rcode)
-}
-
-func observedDNSUpstream(raw string) string {
-	scheme, _, _ := strings.Cut(raw, "://")
-	switch strings.ToLower(scheme) {
-	case "http", "https", "doh", "h3", "http3":
-		if endpoint, err := url.Parse(raw); err == nil && endpoint.Host != "" {
-			return endpoint.Scheme + "://" + endpoint.Host
-		}
-		return "<invalid>"
-	default:
-		return raw
-	}
 }
 
 func classifyDNSProtocol(origin, upstream, reqNet string) string {

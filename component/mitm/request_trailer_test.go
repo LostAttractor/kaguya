@@ -4,6 +4,7 @@
 package mitm
 
 import (
+	"context"
 	"errors"
 	"io"
 	"net/http"
@@ -138,27 +139,25 @@ func TestRequestTrailersThroughBufferedMiddlewareAndReplay(t *testing.T) {
 
 func testRequestTrailerRewrite(t *testing.T, retainSnapshot bool, payload string) {
 	p := &testPlugin{plan: plugin.Plan{HTTP: []plugin.HTTPScope{{Scope: testScope("example.com")}}},
-		wrap: func(_ plugin.Flow, next plugin.Handler) plugin.Handler {
-			return func(e *plugin.Exchange) (*plugin.Response, error) {
-				view, err := e.Request.Body().Snapshot(e.Request.Head.Context(), 1024)
-				if err != nil {
-					return nil, err
-				}
-				if retainSnapshot {
-					defer view.Close()
-				} else {
-					view.Close()
-				}
-				if e.Request.Head.Trailer.Get("X-Checksum") != "original" {
-					t.Errorf("middleware lost decoded trailers: %v", e.Request.Head.Trailer)
-				}
-				// An intentional middleware rewrite must survive replay too.
-				e.Request.Head.Trailer.Set("X-Checksum", "rewritten")
-				return next(e)
+		http: func(ctx context.Context, e *plugin.HTTPExchange, next plugin.HTTPHandler) (*plugin.HTTPResponse, error) {
+			view, err := e.Request.Body().Snapshot(e.Request.Head.Context(), 1024)
+			if err != nil {
+				return nil, err
 			}
+			if retainSnapshot {
+				defer view.Close()
+			} else {
+				view.Close()
+			}
+			if e.Request.Head.Trailer.Get("X-Checksum") != "original" {
+				t.Errorf("middleware lost decoded trailers: %v", e.Request.Head.Trailer)
+			}
+			// An intentional middleware rewrite must survive replay too.
+			e.Request.Head.Trailer.Set("X-Checksum", "rewritten")
+			return next(ctx, e)
 		}}
 	ca, _ := http3TestAuthority(t)
-	h := testHost(t, Options{Authority: ca}, Instance{Plugin: p})
+	h := testHost(t, Options{Authority: ca}, Instance{Plugin: p.instance()})
 	forwarded := false
 	handler := h.handlerForFlow("https", plugin.Flow{Host: "example.com", Port: 443}, roundTripFunc(func(r *http.Request) (*http.Response, error) {
 		forwarded = true
@@ -201,27 +200,25 @@ func TestBufferedEmptyRequestFraming(t *testing.T) {
 				budget := membuffer.NewBudget(4096)
 				scope := plugin.Scope{{Host: "example.com", Ports: []uint16{80}}}
 				p := &testPlugin{plan: plugin.Plan{HTTP: []plugin.HTTPScope{{Scope: scope}}},
-					wrap: func(_ plugin.Flow, next plugin.Handler) plugin.Handler {
-						return func(e *plugin.Exchange) (*plugin.Response, error) {
-							var view *membuffer.View
-							var err error
-							if mode == "snapshot" {
-								view, err = e.Request.Body().Snapshot(e.Request.Head.Context(), 1024)
-							} else {
-								view, err = membuffer.Copy(nil, budget)
-								if err == nil {
-									e.Request.Body().Replace(view)
-								}
+					http: func(ctx context.Context, e *plugin.HTTPExchange, next plugin.HTTPHandler) (*plugin.HTTPResponse, error) {
+						var view *membuffer.View
+						var err error
+						if mode == "snapshot" {
+							view, err = e.Request.Body().Snapshot(e.Request.Head.Context(), 1024)
+						} else {
+							view, err = membuffer.Copy(nil, budget)
+							if err == nil {
+								e.Request.Body().Replace(view)
 							}
-							if err != nil {
-								return nil, err
-							}
-							defer view.Close()
-							return next(e)
 						}
+						if err != nil {
+							return nil, err
+						}
+						defer view.Close()
+						return next(ctx, e)
 					}}
 				authority, _ := http3TestAuthority(t)
-				h := testHost(t, Options{Authority: authority, BodyMemory: budget}, Instance{Plugin: p})
+				h := testHost(t, Options{Authority: authority, BodyMemory: budget}, Instance{Plugin: p.instance()})
 				upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 					// A length-required HTTP/1 upstream must accept the request
 					// after inspection or replacement with an empty plugin buffer.
@@ -257,7 +254,7 @@ func TestBufferedEmptyRequestFraming(t *testing.T) {
 func TestIncompleteSnapshotKeepsRequestReadError(t *testing.T) {
 	r := httptest.NewRequest(http.MethodPost, "https://example.com/", nil)
 	r.Body = failedRequestBody{err: io.ErrUnexpectedEOF}
-	request, forward := plugin.NewHostRequest(r, plugin.RequestOptions{Budget: membuffer.NewBudget(4096)})
+	request, forward := plugin.NewHostHTTPRequest(r, plugin.HTTPRequestOptions{Budget: membuffer.NewBudget(4096)})
 	if _, err := request.Body().Snapshot(t.Context(), 1024); !errors.Is(err, io.ErrUnexpectedEOF) {
 		t.Fatal(err)
 	}

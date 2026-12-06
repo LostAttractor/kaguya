@@ -104,11 +104,11 @@ func Build(ctx context.Context, prepared *pluginhost.PreparedResources, options 
 
 type Instance struct {
 	ID, Type      string
-	Plugin        plugin.Plugin
+	Plugin        *plugin.Instance
 	Plan          plugin.Plan
 	plan          plugin.Plan
 	owner         *pluginhost.Instance
-	commit        func(plugin.Plugin)
+	commit        func(*plugin.Instance) error
 	commitPending bool
 }
 
@@ -122,7 +122,9 @@ func (h *Host) CommitResources() {
 		instance := &h.instances[i]
 		if instance.commitPending {
 			if instance.commit != nil {
-				instance.commit(instance.Plugin)
+				if err := instance.commit(instance.Plugin); err != nil && h.options.Logger != nil {
+					h.options.Logger.WithField("plugin_instance", instance.ID).WithError(err).Warn("Commit plugin resources failed")
+				}
 			}
 			instance.commit, instance.commitPending = nil, false
 		}
@@ -307,11 +309,6 @@ func New(options Options, instances ...Instance) (*Host, error) {
 		closeDone:     make(chan struct{}),
 		dnsChain:      dnsSerial.Add(1),
 	}
-	if options.Inspect != nil {
-		h.SetInspect(*options.Inspect)
-	} else {
-		h.SetInspect(DefaultInspectConfig())
-	}
 	if options.Observer != nil {
 		h.SetObserver(options.Observer)
 	}
@@ -329,16 +326,21 @@ func New(options Options, instances ...Instance) (*Host, error) {
 		if options.DisableHTTP {
 			instance.plan.HTTP = nil
 		}
-		if _, ok := instance.Plugin.(plugin.DNSUpstreamCache); ok {
+		if instance.Plugin != nil && instance.Plugin.DNSCache != nil {
 			h.dnsCaches = append(h.dnsCaches, instance)
 		}
-		if _, ok := instance.Plugin.(plugin.DNSResolver); ok {
+		if instance.Plugin != nil && instance.Plugin.DNSResolver != nil {
 			if firstResolver != "" {
 				return nil, fmt.Errorf("mitm: multiple DNSResolver plugins configured (%q and %q)", firstResolver, instance.ID)
 			}
 			firstResolver = instance.ID
 		}
 		plans[i] = instance.plan
+	}
+	if options.Inspect != nil {
+		h.SetInspect(*options.Inspect)
+	} else {
+		h.SetInspect(DefaultInspectConfig())
 	}
 	var err error
 	h.plan, err = PreparePlan(options, plans...)
@@ -477,11 +479,11 @@ func (h *Host) stopWorkersLocked() {
 }
 
 type httpChain struct {
-	handle plugin.Handler
+	handle plugin.HTTPHandler
 	scoped bool
 }
 
-func (h *Host) chain(flow plugin.Flow, terminal plugin.Handler) httpChain {
+func (h *Host) chain(flow plugin.Flow, terminal plugin.HTTPHandler) httpChain {
 	var scoped bool
 	instances := h.instances
 	for i := len(instances) - 1; i >= 0; i-- {
@@ -499,63 +501,182 @@ func (h *Host) chain(flow plugin.Flow, terminal plugin.Handler) httpChain {
 			continue
 		}
 		scoped = true
-		next := terminal
-		httpPlugin, ok := instance.Plugin.(plugin.HTTPPlugin)
-		if !ok {
+		if instance.Plugin == nil || !instance.Plugin.HasHTTP() {
 			continue
 		}
+		mw := instance.Plugin.HTTPMiddlewareFor(flow)
+		if mw == nil {
+			continue
+		}
+		next := terminal
+		owner := instance.owner
 		instID, instType, scopeLabel := instance.ID, instance.Type, matchedScope
-		wrapped := httpPlugin.Wrap(flow, func(e *plugin.Exchange) (*plugin.Response, error) {
-			if e == nil || e.Request == nil || e.Request.Head == nil {
-				return nil, errors.New("mitm: plugin supplied no request")
-			}
-			request := e.Request.Head
-			// A plugin's read budget ends when it hands the request downstream,
-			// before another plugin buffers it or the transport streams it.
-			_ = e.Request.SetReadDeadline(time.Time{})
-			var (
-				collector *pluginTraceCollector
-				step      *activePluginStep
-			)
+		terminal = func(ctx context.Context, e *plugin.HTTPExchange) (response *plugin.HTTPResponse, err error) {
+			owner.Stats.Begin()
+			defer owner.Stats.End()
+
+			var collector *pluginTraceCollector
 			if h.observer.Load() != nil {
-				if collector = pluginTraceFromContext(request.Context()); collector != nil {
-					step = collector.currentStep(instID)
-					collector.markBeforeNext(step, e.Request)
+				if e != nil && e.Request != nil && e.Request.Head != nil {
+					collector = pluginTraceFromContext(e.Request.Head.Context())
+				}
+				if collector == nil {
+					collector = pluginTraceFromContext(ctx)
 				}
 			}
-			response, err := next(e)
-			response, err = bindPluginResponse(response, request, err)
+
+			stepLogger := owner.Logger()
+
+			var (
+				step         *activePluginStep
+				recorder     *plugin.TraceRecorder
+				started      time.Time
+				nextStart    time.Time
+				nextEnd      time.Time
+				calledNext   bool
+				beforeReq    lightReqSnap
+				afterReq     lightReqSnap
+				beforeResp   lightRespSnap
+				nextResp     *plugin.HTTPResponse
+				hasLightResp bool
+			)
 			if collector != nil {
-				collector.markAfterNext(step, response)
+				step = collector.beginStep(instID, instType, scopeLabel, snapshotRequest(e.Request))
+				recorder = step.recorder
+			} else {
+				started = time.Now()
+				beforeReq = captureLightReq(e.Request)
 			}
-			return response, err
-		})
-		terminal = func(e *plugin.Exchange) (response *plugin.Response, err error) {
-			if h.observer.Load() == nil {
-				return wrapped(e)
+
+			stepEx := e.WithStep(scopeLabel, stepLogger, recorder)
+			if stepEx != nil && stepEx.Client != nil {
+				stepEx.Client = wrapPluginHTTPClient(stepEx.Client, instID, stepLogger, recorder)
 			}
-			var collector *pluginTraceCollector
-			if e.Request != nil && e.Request.Head != nil {
-				collector = pluginTraceFromContext(e.Request.Head.Context())
+
+			wrappedNext := func(nextCtx context.Context, nextEx *plugin.HTTPExchange) (*plugin.HTTPResponse, error) {
+				if nextEx == nil || nextEx.Request == nil || nextEx.Request.Head == nil {
+					return nil, errors.New("mitm: plugin supplied no request")
+				}
+				if nextCtx == nil {
+					nextCtx = ctx
+				}
+				if nextCtx != nil && nextCtx != nextEx.Request.Head.Context() {
+					nextEx.Request.WithContext(nextCtx)
+				}
+				request := nextEx.Request.Head
+				// A plugin's read budget ends when it hands the request downstream,
+				// before another plugin buffers it or the transport streams it.
+				_ = nextEx.Request.SetReadDeadline(time.Time{})
+				if collector != nil {
+					collector.markBeforeNext(step, nextEx.Request)
+				} else {
+					calledNext = true
+					afterReq = captureLightReq(nextEx.Request)
+					nextStart = time.Now()
+				}
+				resp, nextErr := next(nextCtx, nextEx)
+				resp, nextErr = bindPluginResponse(resp, request, nextErr)
+				if collector != nil {
+					collector.markAfterNext(step, resp)
+				} else {
+					nextEnd = time.Now()
+					nextResp = resp
+					hasLightResp = resp != nil && resp.Head != nil
+					if hasLightResp {
+						beforeResp = captureLightResp(resp)
+					}
+				}
+				return resp, nextErr
 			}
-			if collector == nil {
-				return wrapped(e)
-			}
-			step := collector.beginStep(instID, instType, scopeLabel, snapshotRequest(e.Request))
+
 			defer func() {
 				if r := recover(); r != nil {
-					collector.endStep(step, e.Request, response, pluginPanicError(r))
+					panicErr := pluginPanicError(r)
+					var selfDur time.Duration
+					if collector != nil {
+						_, selfDur = collector.endStep(step, e.Request, response, panicErr)
+					} else {
+						selfDur = selfDuration(started, nextStart, nextEnd, calledNext)
+					}
+					outcome := pluginhost.OutcomeError
+					if errors.Is(panicErr, plugin.ErrAbort) {
+						outcome = pluginhost.OutcomeAbort
+					}
+					owner.Stats.Record(pluginhost.StageHTTP, outcome, selfDur)
 					panic(r)
 				}
-				collector.endStep(step, e.Request, response, err)
+				if collector != nil {
+					action, selfDur := collector.endStep(step, e.Request, response, err)
+					owner.Stats.Record(pluginhost.StageHTTP, httpActionToOutcome(action), selfDur)
+					return
+				}
+				selfDur := selfDuration(started, nextStart, nextEnd, calledNext)
+				outcome := classifyLightHTTPOutcome(calledNext, beforeReq, afterReq, beforeResp, hasLightResp, nextResp, e.Request, response, err)
+				owner.Stats.Record(pluginhost.StageHTTP, outcome, selfDur)
 			}()
-			return wrapped(e)
+
+			return mw(ctx, stepEx, wrappedNext)
 		}
 	}
 	return httpChain{handle: terminal, scoped: scoped}
 }
 
-func bindPluginResponse(response *plugin.Response, request *http.Request, err error) (*plugin.Response, error) {
+func selfDuration(started, nextStart, nextEnd time.Time, calledNext bool) time.Duration {
+	finished := time.Now()
+	if !calledNext {
+		return finished.Sub(started)
+	}
+	dur := nextStart.Sub(started)
+	if !nextEnd.IsZero() && finished.After(nextEnd) {
+		dur += finished.Sub(nextEnd)
+	}
+	return dur
+}
+
+func httpActionToOutcome(action string) string {
+	switch action {
+	case "rewrite":
+		return pluginhost.OutcomeRewrite
+	case "local_response":
+		return pluginhost.OutcomeLocalResponse
+	case "abort":
+		return pluginhost.OutcomeAbort
+	case "error":
+		return pluginhost.OutcomeError
+	default:
+		return pluginhost.OutcomePass
+	}
+}
+
+func classifyLightHTTPOutcome(calledNext bool, beforeReq, afterReq lightReqSnap, beforeResp lightRespSnap, hasResp bool, nextResp *plugin.HTTPResponse, req *plugin.HTTPRequest, resp *plugin.HTTPResponse, err error) string {
+	switch {
+	case errors.Is(err, plugin.ErrAbort):
+		return pluginhost.OutcomeAbort
+	case err != nil:
+		return pluginhost.OutcomeError
+	case !calledNext && resp != nil && resp.Head != nil:
+		return pluginhost.OutcomeLocalResponse
+	case calledNext && resp != nil && resp.Head != nil && resp != nextResp:
+		if nextResp == nil {
+			return pluginhost.OutcomeLocalResponse
+		}
+		return pluginhost.OutcomeRewrite
+	}
+	if !calledNext {
+		afterReq = captureLightReq(req)
+	}
+	if afterReq != beforeReq {
+		return pluginhost.OutcomeRewrite
+	}
+	if calledNext && hasResp && resp != nil && resp.Head != nil {
+		if captureLightResp(resp) != beforeResp {
+			return pluginhost.OutcomeRewrite
+		}
+	}
+	return pluginhost.OutcomePass
+}
+
+func bindPluginResponse(response *plugin.HTTPResponse, request *http.Request, err error) (*plugin.HTTPResponse, error) {
 	if response != nil {
 		if bindErr := response.BindRequest(request); bindErr != nil {
 			_ = response.Close()

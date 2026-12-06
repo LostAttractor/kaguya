@@ -61,7 +61,7 @@ $httpClient.get("https://task.test/", () => $done());`}, 1)
 	})}
 	e.options.InstanceID = "test"
 	e.options.HTTPClient = client
-	host, err := mitm.New(mitm.Options{}, mitm.Instance{ID: "test", Type: "surge", Plugin: e, Plan: modulePlan(e.options.HTTPPolicies, e.options.Modules)})
+	host, err := mitm.New(mitm.Options{}, mitm.Instance{ID: "test", Type: "surge", Plugin: e.Instance(), Plan: modulePlan(e.options.HTTPPolicies, e.options.Modules)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -167,7 +167,7 @@ request=type=http-request,pattern=.,script-path=request.js
 	if err != nil {
 		t.Fatal(err)
 	}
-	conf := configured.Config.(Config)
+	conf := configured.ConfigValue().(Config)
 	logger := log.New()
 	var startupLog bytes.Buffer
 	logger.SetOutput(&startupLog)
@@ -180,12 +180,12 @@ request=type=http-request,pattern=.,script-path=request.js
 	if warned := strings.Contains(startupLog.String(), "only V8 old space is capped"); warned != (nodeStatus.CgroupUnavailableReason != "") {
 		t.Fatalf("startup log disagrees with Node runtime status: status=%+v log=%q", nodeStatus, startupLog.String())
 	}
-	owner := pluginhost.Adopt("node", "surge", e, modulePlan(e.options.HTTPPolicies, e.options.Modules))
-	handler := e.Wrap(plugin.Flow{Host: "example.test", Port: 443}, func(*plugin.Exchange) (*plugin.Response, error) {
+	owner := pluginhost.Adopt("node", "surge", e.Instance(), modulePlan(e.options.HTTPPolicies, e.options.Modules))
+	mw := e.BindHTTP(plugin.Flow{Host: "example.test", Port: 443})
+	controlledResponse, err := mw(t.Context(), &plugin.HTTPExchange{Request: plugin.NewHTTPRequest(httptest.NewRequest(http.MethodGet, "https://example.test/", nil), e.options.BodyMemory)}, func(context.Context, *plugin.HTTPExchange) (*plugin.HTTPResponse, error) {
 		t.Fatal("synthetic response reached upstream")
 		return nil, nil
 	})
-	controlledResponse, err := handler(&plugin.Exchange{Request: plugin.NewRequest(httptest.NewRequest(http.MethodGet, "https://example.test/", nil), e.options.BodyMemory)})
 	if err != nil {
 		t.Fatal(err)
 	}

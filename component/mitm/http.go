@@ -71,10 +71,10 @@ func (h *Host) handlerForFlow(scheme string, flow plugin.Flow, transport http.Ro
 		seal     func() (*http.Request, error)
 		isolated *bool
 	}
-	var forwards sync.Map // *plugin.Request -> forwardTransfer
-	chainFor := h.chainsForFlow(flow, func(incoming plugin.Flow) plugin.Handler {
+	var forwards sync.Map // *plugin.HTTPRequest -> forwardTransfer
+	chainFor := h.chainsForFlow(flow, func(incoming plugin.Flow) plugin.HTTPHandler {
 		scoped := h.matchHTTPPlugins(incoming.Host, incoming.Port) != HTTPBypass
-		return func(e *plugin.Exchange) (*plugin.Response, error) {
+		return func(_ context.Context, e *plugin.HTTPExchange) (*plugin.HTTPResponse, error) {
 			raw, ok := forwards.LoadAndDelete(e.Request)
 			if !ok {
 				return nil, errors.New("mitm: request ownership already transferred")
@@ -140,7 +140,8 @@ func (h *Host) handlerForFlow(scheme string, flow plugin.Flow, transport http.Ro
 		stop := context.AfterFunc(h.forceContext, cancel)
 		defer func() { stop(); cancel() }()
 		connection, _ := plugin.IDs(ctx)
-		r = r.WithContext(plugin.WithIDs(ctx, connection, strconv.FormatUint(serial.Add(1), 10)))
+		requestID := strconv.FormatUint(serial.Add(1), 10)
+		r = r.WithContext(plugin.WithIDs(ctx, connection, requestID))
 		requestFlow, reason := admitRequestAuthority(r, scheme, flow)
 		observation := h.observeRequest(w, r, scheme, flow, requestFlow, reason == "" && r.Method != http.MethodConnect)
 		if observation != nil {
@@ -216,7 +217,7 @@ func (h *Host) handlerForFlow(scheme string, flow plugin.Flow, transport http.Ro
 				observation.logger.WithFields(logrus.Fields{"event": "mitm_authority_coalesced", "plugin_scope": chain.scoped}).Trace("MITM accepted alternate request authority")
 			}
 		}
-		var managedReq *plugin.Request
+		var managedReq *plugin.HTTPRequest
 		defer func() {
 			if managedReq != nil {
 				_ = managedReq.Body().Close()
@@ -233,17 +234,23 @@ func (h *Host) handlerForFlow(scheme string, flow plugin.Flow, transport http.Ro
 				if observation != nil {
 					observation.observeRequestBody(req)
 				}
-				request, forward := plugin.NewHostRequest(req, plugin.RequestOptions{
+				request, forward := plugin.NewHostHTTPRequest(req, plugin.HTTPRequestOptions{
 					Budget:          h.options.bodyMemory(),
 					SetReadDeadline: setReadDeadline,
 					OnSnapshot:      h.httpStages.snapshot,
 				})
 				managedReq = request
 				head := request.Head
-				exchange := &plugin.Exchange{Request: request, Client: client}
+				exchange := &plugin.HTTPExchange{
+					Request:      request,
+					Client:       client,
+					Flow:         requestFlow,
+					ConnectionID: connection,
+					RequestID:    requestID,
+				}
 				forwards.Store(request, forwardTransfer{seal: forward, isolated: &isolatedAuthority})
 				defer forwards.Delete(request)
-				response, err := chain.handle(exchange)
+				response, err := chain.handle(head.Context(), exchange)
 				// Release coalesced-authority waiters as soon as response headers
 				// arrive so long-lived streaming, local, rewritten, or insecure
 				// original-host responses do not stall sibling H2/H3 streams.
@@ -297,8 +304,9 @@ func (h *Host) handlerForFlow(scheme string, flow plugin.Flow, transport http.Ro
 					response.Header.Del("Content-Length")
 					response.ContentLength = -1
 				}
-				if requestFlow.Host == flow.Host || chain.scoped {
-					filterAltSvc(response.Header, scheme, requestFlow, chain.scoped)
+				scoped := chain.scoped || h.Match(requestFlow.Host, requestFlow.Port) != HTTPBypass
+				if requestFlow.Host == flow.Host || scoped {
+					filterAltSvc(response.Header, scheme, requestFlow, scoped)
 				}
 				if upload != nil && response.StatusCode >= 200 {
 					upload.responseStarted.Store(true)
@@ -326,10 +334,16 @@ func (h *Host) handlerForFlow(scheme string, flow plugin.Flow, transport http.Ro
 					}).WithError(resource.RedactError(err)).Trace("MITM request failed")
 				}
 				status := http.StatusBadGateway
-				if failure, ok := errors.AsType[*plugin.HTTPError](err); ok && failure.Status >= 400 && failure.Status <= 599 {
-					status = failure.Status
+				message := "MITM upstream processing failed"
+				if failure, ok := errors.AsType[*plugin.HTTPError](err); ok {
+					if failure.Status >= 400 && failure.Status <= 599 {
+						status = failure.Status
+					}
+					if failure.Message != "" {
+						message = failure.Message
+					}
 				}
-				http.Error(w, "MITM upstream processing failed", status)
+				http.Error(w, message, status)
 			}, ErrorLog: log.New(requestLogWriter{h, r}, "", 0),
 		}
 		// ReverseProxy derives X-Forwarded-For from its incoming request, not

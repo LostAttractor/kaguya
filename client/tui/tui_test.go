@@ -1219,3 +1219,58 @@ func TestTUIPauseReplaySortsFlowBatchOnce(t *testing.T) {
 		t.Fatalf("replayed flows not sorted newest-first: first=%+v last=%+v len=%d", app.flows[0].ID, app.flows[len(app.flows)-1].ID, len(app.flows))
 	}
 }
+
+func TestTUIPluginQuickFiltersAndInspectorTraces(t *testing.T) {
+	l7f, err := ParseL7QuickFilter("plugin:youtube,surge mutated", api.L7Filter{})
+	if err != nil || !slices.Equal(l7f.Plugins, []string{"youtube", "surge"}) || !l7f.MutatedOnly {
+		t.Fatalf("unexpected L7 quick filter: %+v (err=%v)", l7f, err)
+	}
+	if dnsf := ParseDNSQuickFilter("plugin:dns-router,dns-cache mutated q:example.com", api.DNSFilter{}); !slices.Equal(dnsf.Plugins, []string{"dns-router", "dns-cache"}) || !dnsf.MutatedOnly || dnsf.QName != "example.com" {
+		t.Fatalf("unexpected DNS quick filter: %+v", dnsf)
+	}
+
+	now := time.Date(2026, 11, 28, 12, 0, 0, 0, time.UTC)
+	app := NewApp(Config{InitialView: ViewL7})
+	app.ApplyL7Query(&api.L7QueryResponse{ObservedAt: now, Exchanges: []api.L7Exchange{{
+		ID: "ex-p1", FlowID: 1, StartedAt: now, DurationMS: 11.2, Method: "POST", Host: "api.example.com", Path: "/v1/player",
+		URL: "https://api.example.com/v1/player", Protocol: "HTTP/2.0", Status: 200, Outcome: "ok", PluginMutated: true, Plugins: []string{"youtube"},
+	}}})
+	app.HandleKey(KeyEvent{Key: KeyEnter})
+	app.split, app.inspTab = SplitBottom, 2
+	app.ApplyL7Detail("ex-p1", &api.L7ExchangeDetail{
+		Exchange: app.l7.at(0),
+		PluginSteps: []api.L7PluginStep{{
+			InstanceID: "youtube", Type: "youtube", MatchedScope: "api.example.com", DurationMS: 1.9, Action: "rewrite", BodyAction: "transformed",
+			Rule: "strip-ads", Reason: "removed sponsor block", Outcome: "rewritten",
+			Attributes: map[string]string{"client": "IOS"},
+			Events:     []api.PluginTraceEvent{{Name: "body_patched", OffsetMS: 1.2, Attributes: map[string]string{"delta": "-64"}}},
+		}},
+	}, nil)
+	app.ApplyDNSQuery(&api.DNSQueryResponse{ObservedAt: now, Queries: []api.DNSQueryRecord{{
+		ID: "dns-p1", Timestamp: now, DurationMS: 2.3, Protocol: "plugin", QName: "ads.example.com", QType: "A", RCode: "NOERROR",
+		AnswerIPs: []string{"0.0.0.0"}, Upstream: "dns-router", Plugins: []string{"dns-cache", "dns-router"}, PluginMutated: true,
+		PluginSteps: []api.DNSPluginStep{
+			{InstanceID: "dns-cache", Type: "dns-cache", Stage: "cache", DurationMS: 0.1, Action: "cache_miss", Outcome: "miss"},
+			{InstanceID: "dns-router", Type: "dns-router", Stage: "middleware", DurationMS: 2.0, Action: "local_response", Rule: "adblock", Reason: "blocked ad domain", Outcome: "blocked", Upstream: "local", Attributes: map[string]string{"list": "default"}, Events: []api.PluginTraceEvent{{Name: "matched", OffsetMS: 0.8}}},
+		},
+	}}})
+
+	scr := NewScreen(120, 36, false)
+	for _, tc := range []struct {
+		view ViewMode
+		tab  int
+		want []string
+	}{
+		{ViewL7, 2, []string{"[youtube*]", "Plugin Steps (1)", "outcome=rewritten", "rule=strip-ads", "reason: removed sponsor block", "attrs: client=IOS", "event +1.2ms body_patched (delta=-64)"}},
+		{ViewDNS, 0, []string{"[dns-cache,dns-router*]", "Plugins:   dns-cache,dns-router*", "Plugin Steps (2)", "dns-cache [dns-cache/cache] cache_miss (0.1ms) outcome=miss", "dns-router [dns-router/middleware] local_response (2.0ms) outcome=blocked rule=adblock upstream=local", "reason: blocked ad domain", "attrs: list=default", "event +0.8ms matched"}},
+	} {
+		app.view, app.inspTab, app.inspScroll = tc.view, tc.tab, 0
+		app.Render(scr)
+		text := strings.Join(scr.PlainLines(), "\n")
+		for _, want := range tc.want {
+			if !strings.Contains(text, want) {
+				t.Fatalf("TUI %s inspector missing %q:\n%s", tc.view.Name(), want, text)
+			}
+		}
+	}
+}

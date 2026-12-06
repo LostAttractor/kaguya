@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -369,10 +370,16 @@ func l7DetailBytes(d *api.L7ExchangeDetail) int64 {
 	bytes += len(d.PluginSteps) * int(unsafe.Sizeof(api.L7PluginStep{}))
 	for _, step := range d.PluginSteps {
 		bytes += len(step.InstanceID) + len(step.Type) + len(step.MatchedScope) + len(step.Action) +
+			len(step.Rule) + len(step.Reason) + len(step.Outcome) +
 			len(step.RewrittenURL) + len(step.BodyAction) + len(step.Error)
 		bytes += len(step.HeaderChanges) * int(unsafe.Sizeof(api.L7HeaderDiff{}))
 		for _, change := range step.HeaderChanges {
 			bytes += len(change.Side) + len(change.Action) + len(change.Name)
+		}
+		bytes += traceAttrsBytes(step.Attributes)
+		bytes += len(step.Events) * int(unsafe.Sizeof(api.PluginTraceEvent{}))
+		for _, ev := range step.Events {
+			bytes += len(ev.Name) + traceAttrsBytes(ev.Attributes)
 		}
 	}
 	bytes += len(d.WSFrames) * int(unsafe.Sizeof(api.L7WSFrame{}))
@@ -947,7 +954,31 @@ func cloneStoredBody(b *l7StoredBody) *l7StoredBody {
 	return &cp
 }
 
+func traceAttrsBytes(attrs map[string]string) int {
+	if len(attrs) == 0 {
+		return 0
+	}
+	size := len(attrs) * 32
+	for k, v := range attrs {
+		size += len(k) + len(v)
+	}
+	return size
+}
+
+func clonePluginTraceEvents(events []api.PluginTraceEvent) []api.PluginTraceEvent {
+	if len(events) == 0 {
+		return nil
+	}
+	out := make([]api.PluginTraceEvent, len(events))
+	for i, ev := range events {
+		ev.Attributes = maps.Clone(ev.Attributes)
+		out[i] = ev
+	}
+	return out
+}
+
 func cloneL7Exchange(ex api.L7Exchange) api.L7Exchange {
+	ex.Plugins = slices.Clone(ex.Plugins)
 	if ex.Upstream != nil {
 		up := *ex.Upstream
 		ex.Upstream = &up
@@ -968,6 +999,8 @@ func cloneL7Detail(d api.L7ExchangeDetail) api.L7ExchangeDetail {
 		steps := make([]api.L7PluginStep, len(d.PluginSteps))
 		for i, st := range d.PluginSteps {
 			st.HeaderChanges = slices.Clone(st.HeaderChanges)
+			st.Attributes = maps.Clone(st.Attributes)
+			st.Events = clonePluginTraceEvents(st.Events)
 			steps[i] = st
 		}
 		d.PluginSteps = steps

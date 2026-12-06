@@ -24,7 +24,7 @@ import (
 
 func TestSurgeHostMultiplePlainServersWithoutResolver(t *testing.T) {
 	e := moduleScopeEngine(t, moduleScopeModule(t, "dns", "", "[Host]\nexample.com=server:192.0.2.53,192.0.2.54", nil))
-	host, err := mitm.New(mitm.Options{DisableHTTP: true}, mitm.Instance{ID: "surge", Plugin: e, Plan: modulePlan(e.options.HTTPPolicies, e.options.Modules)})
+	host, err := mitm.New(mitm.Options{DisableHTTP: true}, mitm.Instance{ID: "surge", Plugin: e.Instance(), Plan: modulePlan(e.options.HTTPPolicies, e.options.Modules)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -70,7 +70,7 @@ func TestSurgeAliasValidatesDownstreamBeforeRewriting(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			q := hostDNSRequest(t, "alias.example.", dns.TypeA)
-			response, err := e.WrapDNS(func(_ context.Context, r *plugin.DNSExchange) (*plugin.DNSResponse, error) {
+			response, err := e.HandleDNS(t.Context(), q, func(_ context.Context, r *plugin.DNSExchange) (*plugin.DNSResponse, error) {
 				message := new(dns.Msg).SetReply(r.MessageCopy())
 				rr, _ := dns.NewRR("target.example. 60 IN A 192.0.2.66")
 				message.Answer = []dns.RR{rr}
@@ -80,19 +80,19 @@ func TestSurgeAliasValidatesDownstreamBeforeRewriting(t *testing.T) {
 					wire = append(wire, 0xff)
 				}
 				return &plugin.DNSResponse{DNSPacket: plugin.DNSWire(wire)}, nil
-			})(t.Context(), q)
+			})
 			if err == nil || response != nil {
 				t.Fatalf("invalid response was repaired: %+v %v", response, err)
 			}
 		})
 	}
 	q := hostDNSRequest(t, "alias.example.", dns.TypeA)
-	response, err := e.WrapDNS(func(_ context.Context, r *plugin.DNSExchange) (*plugin.DNSResponse, error) {
+	response, err := e.HandleDNS(t.Context(), q, func(_ context.Context, r *plugin.DNSExchange) (*plugin.DNSResponse, error) {
 		message := new(dns.Msg).SetReply(r.MessageCopy())
 		message.Question, message.Rcode = nil, dns.RcodeRefused
 		wire, _ := message.Pack()
 		return &plugin.DNSResponse{DNSPacket: plugin.DNSWire(wire)}, nil
-	})(t.Context(), q)
+	})
 	if err != nil || response.MessageCopy().Rcode != dns.RcodeRefused || response.MessageCopy().Question[0] != q.MessageCopy().Question[0] {
 		t.Fatalf("valid alias error response lost: %+v %v", response, err)
 	}
@@ -139,7 +139,7 @@ func TestSurgeDNSScriptBudgetIncludesQueue(t *testing.T) {
 			ctx, cancel := context.WithTimeout(t.Context(), time.Second)
 			defer cancel()
 			start := time.Now()
-			_, err := e.WrapDNS(nil)(ctx, hostDNSRequest(t, "script.example.", dns.TypeA))
+			_, err := e.HandleDNS(ctx, hostDNSRequest(t, "script.example.", dns.TypeA), nil)
 			if !errors.Is(err, context.DeadlineExceeded) || time.Since(start) > 500*time.Millisecond {
 				t.Fatalf("script budget omitted queue: %s %v", time.Since(start), err)
 			}
@@ -167,7 +167,7 @@ func TestSurgeDNSScriptReleasesSlotBeforeDownstream(t *testing.T) {
 			release()
 			return hostAddressResponse(request, nil, 0), nil
 		}
-		if _, err := e.WrapDNS(next)(t.Context(), hostDNSRequest(t, "script.example.", dns.TypeA)); err != nil {
+		if _, err := e.HandleDNS(t.Context(), hostDNSRequest(t, "script.example.", dns.TypeA), next); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -181,8 +181,8 @@ func TestSurgeHostPolicyFollowsFirstMatchingInstance(t *testing.T) {
 		secondModule.UseHostsForProxy = !enabled
 		first, second := moduleScopeEngine(t, firstModule), moduleScopeEngine(t, secondModule)
 		host, err := mitm.New(mitm.Options{DisableHTTP: true},
-			mitm.Instance{ID: "first", Plugin: first, Plan: modulePlan(first.options.HTTPPolicies, first.options.Modules)},
-			mitm.Instance{ID: "second", Plugin: second, Plan: modulePlan(second.options.HTTPPolicies, second.options.Modules)},
+			mitm.Instance{ID: "first", Plugin: first.Instance(), Plan: modulePlan(first.options.HTTPPolicies, first.options.Modules)},
+			mitm.Instance{ID: "second", Plugin: second.Instance(), Plan: modulePlan(second.options.HTTPPolicies, second.options.Modules)},
 		)
 		if err != nil {
 			t.Fatal(err)

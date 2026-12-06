@@ -59,20 +59,25 @@ type leasedStatePlugin struct {
 	release func() error
 }
 
-func (p *leasedStatePlugin) Close() error { return p.release() }
+func (p *leasedStatePlugin) instance() *plugin.Instance {
+	return &plugin.Instance{
+		State: p,
+		Close: p.release,
+	}
+}
 
 func TestPreparationSharesStatesAcrossOverlappingGenerations(t *testing.T) {
 	var pool StatePool
 	definition := plugin.Definition{Configure: func(plugin.Spec) (plugin.Configured, error) {
-		return plugin.Configured{
-			Build: func(ctx context.Context, services plugin.RuntimeServices) (plugin.Plugin, error) {
+		return plugin.Static(plugin.StaticOptions{
+			Build: func(ctx context.Context, services plugin.RuntimeServices) (*plugin.Instance, error) {
 				state, release, err := plugin.AcquireSharedState(ctx, services.SharedStates, "state", func() (*poolTestState, error) { return new(poolTestState), nil })
 				if err != nil {
 					return nil, err
 				}
-				return &leasedStatePlugin{state, release}, nil
+				return (&leasedStatePlugin{state, release}).instance(), nil
 			},
-		}, nil
+		}), nil
 	}}
 	configuration, err := Configure(map[string]plugin.Definition{"kind": definition}, []plugin.Spec{{Type: "kind", ID: "one"}, {Type: "kind", ID: "two"}})
 	if err != nil {
@@ -100,11 +105,14 @@ func TestPreparationSharesStatesAcrossOverlappingGenerations(t *testing.T) {
 		t.Fatal(err)
 	}
 	for i := range first {
-		oldState := first[i].Plugin.(*leasedStatePlugin).state.(*poolTestState)
-		if next[i].Plugin.(*leasedStatePlugin).state != oldState {
+		oldLeased, _ := plugin.InstanceState[*leasedStatePlugin](first[i].Plugin)
+		nextLeased, _ := plugin.InstanceState[*leasedStatePlugin](next[i].Plugin)
+		otherLeased, _ := plugin.InstanceState[*leasedStatePlugin](next[1-i].Plugin)
+		oldState := oldLeased.state.(*poolTestState)
+		if nextLeased.state != oldState {
 			t.Fatal("overlapping generations constructed independent states")
 		}
-		if next[1-i].Plugin.(*leasedStatePlugin).state == oldState {
+		if otherLeased.state == oldState {
 			t.Fatal("different instance acquired the same state")
 		}
 		if err := first[i].Release(); err != nil || oldState.closes.Load() != 0 {
@@ -124,8 +132,8 @@ func TestPreparationFailureReleasesOwnedLeases(t *testing.T) {
 	failure := errors.New("factory failed")
 	var states []*poolTestState
 	definition := plugin.Definition{Configure: func(spec plugin.Spec) (plugin.Configured, error) {
-		return plugin.Configured{
-			Build: func(ctx context.Context, services plugin.RuntimeServices) (plugin.Plugin, error) {
+		return plugin.Static(plugin.StaticOptions{
+			Build: func(ctx context.Context, services plugin.RuntimeServices) (*plugin.Instance, error) {
 				state, release, err := plugin.AcquireSharedState(ctx, services.SharedStates, "state", func() (*poolTestState, error) { return new(poolTestState), nil })
 				if err != nil {
 					return nil, err
@@ -135,9 +143,9 @@ func TestPreparationFailureReleasesOwnedLeases(t *testing.T) {
 					// Factory errors own cleanup; no plugin exists for the host to close.
 					return nil, errors.Join(failure, release())
 				}
-				return &leasedStatePlugin{state, release}, nil
+				return (&leasedStatePlugin{state, release}).instance(), nil
 			},
-		}, nil
+		}), nil
 	}}
 	configuration, err := Configure(map[string]plugin.Definition{"kind": definition}, []plugin.Spec{{Type: "kind", ID: "ready"}, {Type: "kind", ID: "broken"}})
 	if err != nil {
@@ -159,11 +167,11 @@ func TestPreparationFailureReleasesOwnedLeases(t *testing.T) {
 
 func TestPreparationDoesNotReuseDifferentStatePool(t *testing.T) {
 	definition := plugin.Definition{Configure: func(plugin.Spec) (plugin.Configured, error) {
-		return plugin.Configured{
-			Build: func(context.Context, plugin.RuntimeServices) (plugin.Plugin, error) {
-				return new(interfaceSourcePlugin), nil
+		return plugin.Static(plugin.StaticOptions{
+			Build: func(context.Context, plugin.RuntimeServices) (*plugin.Instance, error) {
+				return new(interfaceSourcePlugin).instance(), nil
 			},
-		}, nil
+		}), nil
 	}}
 	configuration, err := Configure(map[string]plugin.Definition{"kind": definition}, []plugin.Spec{{Type: "kind", ID: "one"}})
 	if err != nil {

@@ -270,6 +270,31 @@ type DNSAnswerRecord struct {
 	TTL   uint32 `json:"ttl"`
 }
 
+// PluginTraceEvent records one bounded plugin-emitted sub-step event within an
+// observed HTTP or DNS plugin step.
+type PluginTraceEvent struct {
+	Name       string            `json:"name"`
+	OffsetMS   float64           `json:"offset_ms,omitzero"`
+	Attributes map[string]string `json:"attributes,omitempty"`
+}
+
+// DNSPluginStep records runtime execution and optional plugin-emitted trace
+// attribution for one DNS plugin participating in an observed DNS query.
+type DNSPluginStep struct {
+	InstanceID string             `json:"instance_id"`
+	Type       string             `json:"type"`
+	Stage      string             `json:"stage"` // middleware, cache, resolver, observer
+	DurationMS float64            `json:"duration_ms"`
+	Action     string             `json:"action"` // pass, rewrite_query, rewrite_response, local_response, upstream_select, cache_hit, cache_miss, observe, error
+	Rule       string             `json:"rule,omitempty"`
+	Reason     string             `json:"reason,omitempty"`
+	Outcome    string             `json:"outcome,omitempty"`
+	Upstream   string             `json:"upstream,omitempty"`
+	Attributes map[string]string  `json:"attributes,omitempty"`
+	Events     []PluginTraceEvent `json:"events,omitempty"`
+	Error      string             `json:"error,omitempty"`
+}
+
 // DNSQueryRecord describes an observed DNS query and its resolved answer or error.
 type DNSQueryRecord struct {
 	ID               string            `json:"id"`
@@ -291,6 +316,9 @@ type DNSQueryRecord struct {
 	ClientMAC        string            `json:"client_mac,omitempty"`
 	Hostname         string            `json:"hostname,omitempty"`
 	RuleSummary      string            `json:"rule_summary,omitempty"`
+	PluginSteps      []DNSPluginStep   `json:"plugin_steps,omitempty"`
+	Plugins          []string          `json:"plugins,omitempty"`
+	PluginMutated    bool              `json:"plugin_mutated,omitzero"`
 	Error            string            `json:"error,omitempty"`
 }
 
@@ -337,18 +365,20 @@ type FlowKeylogSummary struct {
 
 // DNSFilter scopes observed DNS query history and live DNS stream events.
 type DNSFilter struct {
-	QName    string    `json:"qname,omitempty"`
-	IP       string    `json:"ip,omitempty"`
-	MAC      string    `json:"mac,omitempty"`
-	RCode    string    `json:"rcode,omitempty"`
-	QType    string    `json:"qtype,omitempty"`
-	Upstream string    `json:"upstream,omitempty"`
-	Protocol string    `json:"protocol,omitempty"`
-	Outbound string    `json:"outbound,omitempty"`
-	Search   string    `json:"search,omitempty"`
-	Window   string    `json:"window,omitempty"`
-	Since    time.Time `json:"since,omitzero"`
-	Until    time.Time `json:"until,omitzero"`
+	QName       string    `json:"qname,omitempty"`
+	IP          string    `json:"ip,omitempty"`
+	MAC         string    `json:"mac,omitempty"`
+	RCode       string    `json:"rcode,omitempty"`
+	QType       string    `json:"qtype,omitempty"`
+	Upstream    string    `json:"upstream,omitempty"`
+	Protocol    string    `json:"protocol,omitempty"`
+	Outbound    string    `json:"outbound,omitempty"`
+	Plugins     []string  `json:"plugins,omitempty"`
+	MutatedOnly bool      `json:"mutated_only,omitzero"`
+	Search      string    `json:"search,omitempty"`
+	Window      string    `json:"window,omitempty"`
+	Since       time.Time `json:"since,omitzero"`
+	Until       time.Time `json:"until,omitzero"`
 }
 
 type DNSQueryRequest struct {
@@ -773,16 +803,21 @@ type L7HeaderDiff struct {
 }
 
 type L7PluginStep struct {
-	InstanceID    string         `json:"instance_id"`
-	Type          string         `json:"type"`
-	MatchedScope  string         `json:"matched_scope,omitempty"`
-	DurationMS    float64        `json:"duration_ms"`
-	Action        string         `json:"action"` // pass, rewrite, local_response, abort, error
-	RewrittenURL  string         `json:"rewritten_url,omitempty"`
-	LocalStatus   int            `json:"local_status,omitzero"`
-	HeaderChanges []L7HeaderDiff `json:"header_changes,omitempty"`
-	BodyAction    string         `json:"body_action,omitempty"` // none, replaced, transformed
-	Error         string         `json:"error,omitempty"`
+	InstanceID    string             `json:"instance_id"`
+	Type          string             `json:"type"`
+	MatchedScope  string             `json:"matched_scope,omitempty"`
+	DurationMS    float64            `json:"duration_ms"`
+	Action        string             `json:"action"` // pass, rewrite, local_response, abort, error
+	Rule          string             `json:"rule,omitempty"`
+	Reason        string             `json:"reason,omitempty"`
+	Outcome       string             `json:"outcome,omitempty"`
+	RewrittenURL  string             `json:"rewritten_url,omitempty"`
+	LocalStatus   int                `json:"local_status,omitzero"`
+	HeaderChanges []L7HeaderDiff     `json:"header_changes,omitempty"`
+	BodyAction    string             `json:"body_action,omitempty"` // none, replaced, transformed
+	Attributes    map[string]string  `json:"attributes,omitempty"`
+	Events        []PluginTraceEvent `json:"events,omitempty"`
+	Error         string             `json:"error,omitempty"`
 }
 
 type L7WSFrame struct {
@@ -856,6 +891,7 @@ type L7Exchange struct {
 	ResponseBytes    int64         `json:"response_bytes"`
 	HasRequestBody   bool          `json:"has_request_body,omitzero"`
 	HasResponseBody  bool          `json:"has_response_body,omitzero"`
+	Plugins          []string      `json:"plugins,omitempty"`
 	PluginMutated    bool          `json:"plugin_mutated,omitzero"`
 	LocalResponse    bool          `json:"local_response,omitzero"`
 	TLSClientRandom  string        `json:"tls_client_random,omitempty"`
@@ -938,6 +974,7 @@ type L7BodyResponse struct {
 type InspectConfig struct {
 	Enabled       bool     `json:"enabled"`
 	Hosts         []string `json:"hosts,omitempty"`
+	Plugins       []string `json:"plugins,omitempty"`
 	Ports         []int    `json:"ports,omitempty"`
 	CaptureBody   bool     `json:"capture_body"`
 	MaxBodyBytes  int64    `json:"max_body_bytes,omitzero"`
@@ -950,6 +987,7 @@ type InspectUpdateRequest struct {
 	Hosts         []string `json:"hosts,omitzero"`
 	AddHosts      []string `json:"add_hosts,omitempty"`
 	RemoveHosts   []string `json:"remove_hosts,omitempty"`
+	Plugins       []string `json:"plugins,omitzero"`
 	Ports         []int    `json:"ports,omitzero"`
 	CaptureBody   *bool    `json:"capture_body,omitempty"`
 	MaxBodyBytes  *int64   `json:"max_body_bytes,omitempty"`
@@ -989,6 +1027,9 @@ func (u InspectUpdateRequest) Apply(cfg InspectConfig) InspectConfig {
 	}
 	if u.Ports != nil {
 		cfg.Ports = slices.Clone(u.Ports)
+	}
+	if u.Plugins != nil {
+		cfg.Plugins = slices.Clone(u.Plugins)
 	}
 	if u.CaptureBody != nil {
 		cfg.CaptureBody = *u.CaptureBody

@@ -34,15 +34,15 @@ func integrationDNSInstance(t *testing.T, id string, definition plugin.Definitio
 		t.Fatal(err)
 	}
 	var plan plugin.Plan
-	var build func(context.Context, plugin.RuntimeServices) (plugin.Plugin, error)
-	if configured.Prepare != nil {
-		prepared, err := configured.Prepare(t.Context(), plugin.ResourceServices{BaseDir: t.TempDir()})
+	var build plugin.BuildFunc
+	if configured.IsResourceMode() {
+		prepared, err := configured.PrepareFunc()(t.Context(), plugin.ResourceServices{BaseDir: t.TempDir()})
 		if err != nil {
 			t.Fatal(err)
 		}
 		plan, build = prepared.Plan, prepared.Build
 	} else {
-		plan, build = configured.Plan, configured.Build
+		plan, build = configured.StaticPlan(), configured.BuildFunc()
 	}
 	p, err := build(t.Context(), plugin.RuntimeServices{BaseDir: t.TempDir()})
 	if err != nil {
@@ -195,21 +195,14 @@ func TestDNSDialEndpointHostnameEnforcesBlock(t *testing.T) {
 	}
 }
 
-type budgetDNSPlugin struct{ plugin.DNSPlugin }
-
-func (p budgetDNSPlugin) WrapDNS(next plugin.DNSHandler) plugin.DNSHandler {
-	handler := p.DNSPlugin.WrapDNS(next)
-	return func(ctx context.Context, r *plugin.DNSExchange) (*plugin.DNSResponse, error) {
-		ctx, cancel := context.WithTimeout(ctx, 400*time.Millisecond)
-		defer cancel()
-		return handler(ctx, r)
-	}
-}
-func (p budgetDNSPlugin) Close() error { return p.DNSPlugin.(*router.Router).Close() }
-
 func TestDNSPreferenceTCPCancellationPreservesClientStream(t *testing.T) {
 	inst := integrationDNSInstance(t, "test", router.Plugin, "ipversion_prefer:6")
-	inst.Plugin = budgetDNSPlugin{inst.Plugin.(plugin.DNSPlugin)}
+	origDNS := inst.Plugin.DNS
+	inst.Plugin.DNS = func(ctx context.Context, r *plugin.DNSExchange, next plugin.DNSHandler) (*plugin.DNSResponse, error) {
+		ctx, cancel := context.WithTimeout(ctx, 400*time.Millisecond)
+		defer cancel()
+		return origDNS(ctx, r, next)
+	}
 	host := integrationDNSHost(t, inst)
 	var streams atomic.Int32
 	group := downloadTestGroup(t, "direct", func(context.Context, string, string) (net.Conn, error) {

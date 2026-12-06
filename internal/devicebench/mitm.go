@@ -79,11 +79,7 @@ func NewMITM(ctx context.Context, surge plugin.Definition, warnings io.Writer) (
 	}
 	prepared := instances[0]
 	instance = prepared.Instance
-	middleware, ok := instance.Plugin.(interface {
-		plugin.HTTPPlugin
-		Status() surgeapi.SurgeStatus
-	})
-	if !ok {
+	if instance.Plugin == nil || !instance.Plugin.HasHTTP() || instance.Plugin.Report == nil {
 		return nil, errors.New("MITM benchmark requires Surge HTTP middleware with runtime status")
 	}
 	flow := plugin.Flow{Host: mitmBenchName, Port: 443, SourceOrigin: plugin.SourceLocal}
@@ -95,8 +91,14 @@ func NewMITM(ctx context.Context, surge plugin.Definition, warnings io.Writer) (
 	if _, _, err := instance.Activate(ctx); err != nil {
 		return nil, err
 	}
-	prepared.CommitResources()
-	runtimes := middleware.Status().Runtimes
+	if err := prepared.CommitResources(); err != nil {
+		return nil, err
+	}
+	status, ok := instance.Plugin.Report().(surgeapi.SurgeStatus)
+	if !ok {
+		return nil, errors.New("MITM benchmark requires Surge HTTP middleware with runtime status")
+	}
+	runtimes := status.Runtimes
 	if len(runtimes) != 1 || runtimes[0].Backend == "" {
 		return nil, errors.New("MITM benchmark expected one active Surge runtime")
 	}
@@ -105,14 +107,18 @@ func NewMITM(ctx context.Context, surge plugin.Definition, warnings io.Writer) (
 	expected := bytes.Clone(source)
 	expected[0] = 'X'
 	length := strconv.Itoa(len(source))
-	rewrite := middleware.Wrap(flow, func(ex *plugin.Exchange) (*plugin.Response, error) {
+	mw := instance.Plugin.HTTPMiddlewareFor(flow)
+	if mw == nil {
+		return nil, errors.New("MITM benchmark requires Surge HTTP middleware for flow")
+	}
+	upstream := func(_ context.Context, ex *plugin.HTTPExchange) (*plugin.HTTPResponse, error) {
 		return ex.NewResponse(&http.Response{
 			StatusCode:    http.StatusOK,
 			Header:        http.Header{"Content-Type": {"text/plain"}, "Content-Length": {length}},
 			ContentLength: int64(len(source)),
 			Body:          io.NopCloser(bytes.NewReader(source)),
 		}), nil
-	})
+	}
 	request, err := http.NewRequest(http.MethodGet, "https://"+mitmBenchName+"/", nil)
 	if err != nil {
 		return nil, err
@@ -122,9 +128,9 @@ func NewMITM(ctx context.Context, surge plugin.Definition, warnings io.Writer) (
 		if err := ctx.Err(); err != nil {
 			return 0, err
 		}
-		req := plugin.NewRequest(request.Clone(ctx), budget)
+		req := plugin.NewHTTPRequest(request.Clone(ctx), budget)
 		defer req.Body().Close()
-		response, err := rewrite(&plugin.Exchange{Request: req, Client: client})
+		response, err := mw(ctx, &plugin.HTTPExchange{Flow: flow, Request: req, Client: client}, upstream)
 		if response != nil {
 			defer response.Close()
 		}

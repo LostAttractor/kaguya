@@ -55,10 +55,10 @@ func TestExplainDNSQuestionApplicabilityMatchesRuntime(t *testing.T) {
 			query := new(dns.Msg).SetQuestion("example.test.", kind)
 			query.Question[0].Qclass = class
 			forwarded := false
-			_, err := engine.WrapDNS(func(context.Context, *plugin.DNSExchange) (*plugin.DNSResponse, error) {
+			_, err := engine.HandleDNS(t.Context(), plugin.NewDNSExchange(plugin.DNSRequest{DNSPacket: plugin.DNSMessage(query)}, plugin.DNSExchangeOptions{}), func(context.Context, *plugin.DNSExchange) (*plugin.DNSResponse, error) {
 				forwarded = true
 				return nil, nil
-			})(t.Context(), plugin.NewDNSExchange(plugin.DNSRequest{DNSPacket: plugin.DNSMessage(query)}, plugin.DNSExchangeOptions{}))
+			})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -162,10 +162,10 @@ func TestExplainDNSAliasPreservesRuntimeQuery(t *testing.T) {
 	query.IsEdns0().Option = []dns.EDNS0{&dns.EDNS0_LOCAL{Code: 65001, Data: []byte{1}}}
 	request := plugin.DNSRequest{DNSPacket: plugin.DNSMessage(query)}
 	var forwarded *dns.Msg
-	_, err = engine.WrapDNS(func(_ context.Context, request *plugin.DNSExchange) (*plugin.DNSResponse, error) {
+	_, err = engine.HandleDNS(t.Context(), plugin.NewDNSExchange(request, plugin.DNSExchangeOptions{}), func(_ context.Context, request *plugin.DNSExchange) (*plugin.DNSResponse, error) {
 		forwarded = request.MessageCopy()
 		return nil, nil
-	})(t.Context(), plugin.NewDNSExchange(request, plugin.DNSExchangeOptions{}))
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -175,5 +175,52 @@ func TestExplainDNSAliasPreservesRuntimeQuery(t *testing.T) {
 	})
 	if !result.Complete || result.Terminal || result.NextQuery == nil || !reflect.DeepEqual(result.NextQuery.MessageCopy(), forwarded) {
 		t.Fatalf("diagnostic query=%+v runtime=%s", result.NextQuery, forwarded)
+	}
+}
+
+func TestExplainIsPureWithoutSlotsOrMetrics(t *testing.T) {
+	module, err := Parse(`[MITM]
+hostname = example.com
+[URL Rewrite]
+^https://example\.com/old https://example.com/new 302
+[Host]
+example.test = 192.0.2.1
+`, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	engine := diagnosticTestEngine(module)
+	// Saturate all execution slots so any admission attempt would block or fail.
+	engine.slots <- struct{}{}
+	defer func() { <-engine.slots }()
+
+	registry := surgeRegistry(t, engine)
+	httpRes := engine.ExplainHTTP(t.Context(), plugin.HTTPExplainRequest{Flow: api.DiagnosticFlow{
+		Destination: api.DiagnosticTarget{Port: 443},
+		HTTP:        &api.DiagnosticHTTP{URL: "https://example.com/old"},
+	}})
+	if !httpRes.Complete || !httpRes.Terminal {
+		t.Fatalf("ExplainHTTP blocked or failed when slots full: %+v", httpRes)
+	}
+	query := new(dns.Msg).SetQuestion("example.test.", dns.TypeA)
+	dnsRes := engine.ExplainDNS(t.Context(), plugin.DNSExplainRequest{
+		Query: plugin.DNSRequest{DNSPacket: plugin.DNSMessage(query)},
+		DNS:   &api.DiagnosticDNS{Name: "example.test.", Type: "A", Class: "IN"},
+	})
+	if !dnsRes.Complete || !dnsRes.Terminal {
+		t.Fatalf("ExplainDNS blocked or failed when slots full: %+v", dnsRes)
+	}
+	families, err := registry.Gather()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, fam := range families {
+		if fam.GetName() == "surge_processing_skips_total" || fam.GetName() == "surge_rule_matches_total" {
+			for _, m := range fam.Metric {
+				if m.GetCounter().GetValue() != 0 {
+					t.Fatalf("Explain mutated live metric %s: %+v", fam.GetName(), m)
+				}
+			}
+		}
 	}
 }

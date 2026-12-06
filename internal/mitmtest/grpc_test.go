@@ -41,15 +41,6 @@ func (s *rpcServer) StreamingOutputCall(_ *pb.StreamingOutputCallRequest, stream
 	return nil
 }
 
-type markRPC struct{}
-
-func (markRPC) Wrap(_ plugin.Flow, next plugin.Handler) plugin.Handler {
-	return func(e *plugin.Exchange) (*plugin.Response, error) {
-		e.Request.Head.Header.Set("X-Bench-Inspected", "yes")
-		return next(e)
-	}
-}
-
 func BenchmarkMITMGRPCStream(b *testing.B) {
 	const name, count, size = "example.com", 32, 1024
 	service := &rpcServer{}
@@ -68,8 +59,14 @@ func BenchmarkMITMGRPCStream(b *testing.B) {
 		}
 		server.ServeHTTP(w, r)
 	}))
+	markRPC := &plugin.Instance{
+		HTTP: func(ctx context.Context, e *plugin.HTTPExchange, next plugin.HTTPHandler) (*plugin.HTTPResponse, error) {
+			e.Request.Head.Header.Set("X-Bench-Inspected", "yes")
+			return next(ctx, e)
+		},
+	}
 	host, err := mitm.New(mitm.Options{Authority: f.Authority, UpstreamTLSConfig: &tls.Config{RootCAs: f.Roots}},
-		mitm.Instance{Plugin: markRPC{}, Plan: plugin.Plan{HTTP: []plugin.HTTPScope{{Scope: plugin.Scope{{Host: name}}, PreserveRoute: true}}}})
+		mitm.Instance{Plugin: markRPC, Plan: plugin.Plan{HTTP: []plugin.HTTPScope{{Scope: plugin.Scope{{Host: name}}, PreserveRoute: true}}}})
 	if err != nil {
 		b.Fatal(err)
 	}

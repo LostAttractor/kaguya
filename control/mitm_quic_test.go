@@ -78,10 +78,10 @@ func TestMITMQUICObserveRejoinsExistingConnection(t *testing.T) {
 	runtime.observeHub.Store(hub)
 	authority, roots := mitmQUICTestAuthority(t)
 	extension := mitmRoutingPlugin("video.example")
-	extension.handle = func(e *plugin.Exchange, _ plugin.Handler) (*plugin.Response, error) {
+	extension.handle = func(_ context.Context, e *plugin.HTTPExchange, _ plugin.HTTPHandler) (*plugin.HTTPResponse, error) {
 		return e.NewResponse(&http.Response{StatusCode: http.StatusNoContent, Header: make(http.Header), Body: http.NoBody}), nil
 	}
-	host, err := mitm.New(mitm.Options{Authority: authority, Observer: hub.MITMObserver()}, mitm.Instance{ID: "test", Type: "test", Plugin: extension, Plan: extension.Plan()})
+	host, err := mitm.New(mitm.Options{Authority: authority, Observer: hub.MITMObserver()}, mitm.Instance{ID: "test", Type: "test", Plugin: extension.instance(), Plan: extension.Plan()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -182,9 +182,9 @@ func TestMITMQUICUsesSelectedOutboundAndOriginalTarget(t *testing.T) {
 	go func() { upstreamDone <- upstream.Serve(upstreamPackets) }()
 	defer func() { _ = upstream.Close(); <-upstreamDone }()
 	extension := mitmRoutingPlugin("video.example")
-	extension.handle = func(e *plugin.Exchange, next plugin.Handler) (*plugin.Response, error) {
+	extension.handle = func(ctx context.Context, e *plugin.HTTPExchange, next plugin.HTTPHandler) (*plugin.HTTPResponse, error) {
 		e.Request.Head.Header.Set("X-Plugin", "request")
-		response, err := next(e)
+		response, err := next(ctx, e)
 		if err != nil {
 			return nil, err
 		}
@@ -203,7 +203,7 @@ func TestMITMQUICUsesSelectedOutboundAndOriginalTarget(t *testing.T) {
 		response.Body().Replace(view)
 		return response, nil
 	}
-	host, err := mitm.New(mitm.Options{Authority: authority, UpstreamTLSConfig: &tls.Config{RootCAs: roots}}, mitm.Instance{ID: "test", Type: "test", Plugin: extension, Plan: extension.Plan()})
+	host, err := mitm.New(mitm.Options{Authority: authority, UpstreamTLSConfig: &tls.Config{RootCAs: roots}}, mitm.Instance{ID: "test", Type: "test", Plugin: extension.instance(), Plan: extension.Plan()})
 	if err != nil {
 		t.Fatal(err)
 	}

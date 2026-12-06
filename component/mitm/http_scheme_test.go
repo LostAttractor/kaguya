@@ -28,13 +28,11 @@ func TestHTTPSRequestSchemeHandling(t *testing.T) {
 			logger, _, ended := observationLogger()
 			var calls atomic.Int32
 			p := &testPlugin{plan: plugin.Plan{HTTP: []plugin.HTTPScope{{Scope: testScope("example.com")}}},
-				wrap: func(_ plugin.Flow, _ plugin.Handler) plugin.Handler {
-					return func(e *plugin.Exchange) (*plugin.Response, error) {
-						calls.Add(1)
-						return e.NewResponse(response(e.Request.Head.URL.Scheme)), nil
-					}
+				http: func(_ context.Context, e *plugin.HTTPExchange, _ plugin.HTTPHandler) (*plugin.HTTPResponse, error) {
+					calls.Add(1)
+					return e.NewResponse(response(e.Request.Head.URL.Scheme)), nil
 				}}
-			h := testHost(t, Options{Authority: ca, Logger: logger}, Instance{Plugin: p})
+			h := testHost(t, Options{Authority: ca, Logger: logger}, Instance{Plugin: p.instance()})
 			ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
 			defer cancel()
 			var send func(*http.Request) (*http.Response, error)

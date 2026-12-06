@@ -4,6 +4,7 @@
 package surge
 
 import (
+	"context"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -78,7 +79,7 @@ $done({response:{status:200,body:String(n)}});`,
 		if reused != test.reused {
 			t.Fatalf("isolation change reused the wrong instance: step=%d reused=%t", i, reused)
 		}
-		e := current.Plugin.(*Engine)
+		e, _ := plugin.InstanceState[*Engine](current.Plugin)
 		if i == 0 {
 			contentKey = e.options.Modules[0].contentKey
 		} else if contentKey != e.options.Modules[0].contentKey {
@@ -87,10 +88,11 @@ $done({response:{status:200,body:String(n)}});`,
 		for _, origin := range []plugin.SourceOrigin{plugin.SourceLocal, plugin.SourceLAN} {
 			request := httptest.NewRequest("GET", "https://scope.test/", nil)
 			flow := plugin.Flow{Host: "scope.test", Port: 443, SourceOrigin: origin, SourceMAC: testDeviceMAC}
-			response, err := e.Wrap(flow, func(*plugin.Exchange) (*plugin.Response, error) {
+			mw := e.BindHTTP(flow)
+			response, err := mw(t.Context(), &plugin.HTTPExchange{Request: plugin.NewHTTPRequest(request, e.options.BodyMemory), Client: http.DefaultClient}, func(context.Context, *plugin.HTTPExchange) (*plugin.HTTPResponse, error) {
 				t.Fatal("counter did not return a response")
 				return nil, nil
-			})(&plugin.Exchange{Request: plugin.NewRequest(request, e.options.BodyMemory), Client: http.DefaultClient})
+			})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -132,7 +134,7 @@ $done();`,
 		if err != nil {
 			t.Fatal(err)
 		}
-		prepared, err := configured.Prepare(t.Context(), plugin.ResourceServices{BaseDir: base, HTTPClient: http.DefaultClient, Logger: log.NewEntry(logger)})
+		prepared, err := configured.PrepareFunc()(t.Context(), plugin.ResourceServices{BaseDir: base, HTTPClient: http.DefaultClient, Logger: log.NewEntry(logger)})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -140,7 +142,7 @@ $done();`,
 		if err != nil {
 			t.Fatal(err)
 		}
-		e := p.(*Engine)
+		e, _ := plugin.InstanceState[*Engine](p)
 		runtimeFakeClockTest(t, func(t *testing.T) {
 			host := startCronTestHost(t, e, http.DefaultClient)
 			if _, err := triggerTestScript(t.Context(), host, "test", surgeapi.ScriptRunRequest{Script: script}); err != nil {

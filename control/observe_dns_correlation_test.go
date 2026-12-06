@@ -770,7 +770,7 @@ func TestObservedDNSCorrelatesOnlyValidatedAnswers(t *testing.T) {
 			A:   net.IPv4(198, 51, 100, byte(i+1)),
 		})
 	}
-	plane.recordObservedDNS(hub, hub.dnsSession.Load(), req, &plugin.DNSResponse{DNSPacket: plugin.DNSMessage(reply)}, routingResult{RuleId: RouteRuleNone}, now, now, nil)
+	plane.recordObservedDNS(hub, hub.dnsSession.Load(), req, &plugin.DNSResponse{DNSPacket: plugin.DNSMessage(reply)}, routingResult{RuleId: RouteRuleNone}, now, now, nil, nil)
 	for _, tc := range []struct {
 		ip  string
 		age time.Duration
@@ -803,7 +803,7 @@ func TestObservedDNSCorrelatesOnlyValidatedAnswers(t *testing.T) {
 	}
 	checkLive := func(want map[string]uint32) {
 		t.Helper()
-		plane.recordObservedDNS(hub, hub.dnsSession.Load(), req, &plugin.DNSResponse{DNSPacket: plugin.DNSMessage(reply)}, routingResult{RuleId: RouteRuleNone}, now, now, nil)
+		plane.recordObservedDNS(hub, hub.dnsSession.Load(), req, &plugin.DNSResponse{DNSPacket: plugin.DNSMessage(reply)}, routingResult{RuleId: RouteRuleNone}, now, now, nil, nil)
 		select {
 		case event := <-stream:
 			if event.DNS == nil || !maps.Equal(event.DNS.CorrelationTTLs, want) || len(event.DNS.Answers) != len(reply.Answer) {

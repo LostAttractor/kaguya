@@ -4,6 +4,7 @@
 package mitm
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -23,28 +24,26 @@ func TestHTTPStageMetricsAndFirstEvents(t *testing.T) {
 			t.Run(level.String()+"/"+map[bool]string{false: "success", true: "error"}[fail], func(t *testing.T) {
 				logger, hook, _ := observationLogger()
 				logger.Logger.SetLevel(level)
-				p := &testPlugin{plan: plugin.Plan{HTTP: []plugin.HTTPScope{{Scope: testScope("example.com")}}}, wrap: func(_ plugin.Flow, next plugin.Handler) plugin.Handler {
-					return func(e *plugin.Exchange) (*plugin.Response, error) {
-						view, err := e.Request.Body().Snapshot(e.Request.Head.Context(), 64)
-						if err != nil {
-							return nil, err
-						}
-						view.Close()
-						r, err := next(e)
-						if err != nil {
-							return nil, err
-						}
-						view, err = r.Body().Snapshot(e.Request.Head.Context(), 64)
-						if err != nil {
-							_ = r.Close()
-							return nil, err
-						}
-						view.Close()
-						_ = r.SetDelivery(plugin.DeliveryStreaming)
-						return r, nil
+				p := &testPlugin{plan: plugin.Plan{HTTP: []plugin.HTTPScope{{Scope: testScope("example.com")}}}, http: func(ctx context.Context, e *plugin.HTTPExchange, next plugin.HTTPHandler) (*plugin.HTTPResponse, error) {
+					view, err := e.Request.Body().Snapshot(e.Request.Head.Context(), 64)
+					if err != nil {
+						return nil, err
 					}
+					view.Close()
+					r, err := next(ctx, e)
+					if err != nil {
+						return nil, err
+					}
+					view, err = r.Body().Snapshot(e.Request.Head.Context(), 64)
+					if err != nil {
+						_ = r.Close()
+						return nil, err
+					}
+					view.Close()
+					_ = r.SetDelivery(plugin.DeliveryStreaming)
+					return r, nil
 				}}
-				h := testHost(t, Options{Authority: &localca.Authority{}, Logger: logger}, Instance{ID: "test", Plugin: p})
+				h := testHost(t, Options{Authority: &localca.Authority{}, Logger: logger}, Instance{ID: "test", Plugin: p.instance()})
 				handler := h.handlerForFlow("http", plugin.Flow{Host: "example.com", Port: 80}, roundTripFunc(func(r *http.Request) (*http.Response, error) {
 					_ = r.Body.Close()
 					if fail {
@@ -115,8 +114,10 @@ func BenchmarkHTTPHandler(b *testing.B) {
 				scopes = append(scopes, plugin.HTTPScope{Scope: testScope(fmt.Sprintf("host%d.example.com", i))})
 			}
 			scopes = append(scopes, plugin.HTTPScope{Scope: testScope("example.com")})
-			p := &testPlugin{plan: plugin.Plan{HTTP: scopes}, wrap: func(_ plugin.Flow, next plugin.Handler) plugin.Handler { return next }}
-			h := testHost(b, Options{Authority: &localca.Authority{}, Logger: log.NewEntry(logger)}, Instance{ID: "test", Plugin: p})
+			p := &testPlugin{plan: plugin.Plan{HTTP: scopes}, http: func(ctx context.Context, e *plugin.HTTPExchange, next plugin.HTTPHandler) (*plugin.HTTPResponse, error) {
+				return next(ctx, e)
+			}}
+			h := testHost(b, Options{Authority: &localca.Authority{}, Logger: log.NewEntry(logger)}, Instance{ID: "test", Plugin: p.instance()})
 			handler := h.handlerForFlow("http", plugin.Flow{Host: "example.com", Port: 80}, roundTripFunc(func(*http.Request) (*http.Response, error) {
 				return &http.Response{StatusCode: http.StatusOK, Header: make(http.Header), Body: http.NoBody}, nil
 			}), nil)

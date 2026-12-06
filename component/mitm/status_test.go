@@ -23,8 +23,8 @@ func TestStatusSeparatesHTTPFromLifecycle(t *testing.T) {
 		t.Run(fmt.Sprintf("http_disabled=%t", disabled), func(t *testing.T) {
 			plan := plugin.Plan{HTTP: []plugin.HTTPScope{{Scope: testScope("example.test")}}, DNS: []plugin.DNSScope{{Names: []string{"example.test"}}}}
 			host, err := New(Options{DisableHTTP: disabled, Authority: &localca.Authority{}},
-				Instance{ID: "http", Type: "mixed", Plugin: &testPlugin{plan: plan}, Plan: plan},
-				Instance{ID: "worker", Type: "worker", Plugin: &testPlugin{}})
+				Instance{ID: "http", Type: "mixed", Plugin: (&testPlugin{plan: plan}).instance(), Plan: plan},
+				Instance{ID: "worker", Type: "worker", Plugin: (&testPlugin{}).instance()})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -43,13 +43,13 @@ func TestStatusSeparatesHTTPFromLifecycle(t *testing.T) {
 				}
 				status := host.Status().Plugins
 				p := status[0]
-				wantScopes, wantReason := 1, state
+				wantReason := state
 				if disabled {
-					wantScopes, wantReason = 0, "mitm_disabled"
+					wantReason = "mitm_disabled"
 				} else if state == "active" {
 					wantReason = ""
 				}
-				if !p.Enabled || p.State != state || p.DeclaredScopes != 1 || p.Scopes != wantScopes || p.HTTPReason != wantReason || p.HTTPActive != (wantReason == "") {
+				if !p.Enabled || p.State != state || p.HTTPScopes != 1 || p.DNSScopes != 1 || p.HTTPReason != wantReason || p.HTTPActive != (wantReason == "") {
 					t.Fatalf("HTTP status: %+v", p)
 				}
 				if !status[1].Enabled || status[1].State != state || status[1].HTTPActive || status[1].HTTPReason != "no_scopes" {
@@ -87,11 +87,12 @@ func TestLoadIndependentFactoriesAndReports(t *testing.T) {
 	budget := NewBodyMemoryBudget()
 	for _, label := range []string{"first", "second"} {
 		definitions := map[string]plugin.Definition{
-			"example": testDefinition(func(_ context.Context, spec plugin.Spec, services plugin.RuntimeServices) (plugin.Plugin, error) {
+			"example": testDefinition(func(_ context.Context, spec plugin.Spec, services plugin.RuntimeServices) (*plugin.Instance, error) {
 				if spec.Config != section || services.BaseDir != "/fixture" || services.HTTPClient != client || services.Logger.Data["plugin_instance"] != "instance" {
 					t.Fatal("setup did not receive instance-local services")
 				}
-				return &reportingPlugin{Secret: "private-credential", detail: map[string]string{"label": label}}, nil
+				rp := &reportingPlugin{Secret: "private-credential", detail: map[string]string{"label": label}}
+				return &plugin.Instance{Report: rp.Report, State: rp}, nil
 			}),
 		}
 		host, err := loadTestPlugins(t.Context(), definitions, []plugin.Spec{{ID: "instance", Type: "example", Config: section}}, Options{BodyMemory: budget}, plugin.ResourceServices{}, plugin.RuntimeServices{BaseDir: "/fixture", HTTPClient: client})

@@ -19,17 +19,21 @@ type diagnosticTestPlugin struct {
 	wrapped     bool
 }
 
-func (p *diagnosticTestPlugin) ExplainHTTP(ctx context.Context, req plugin.HTTPExplainRequest) plugin.HTTPExplanation {
-	return p.explainHTTP(ctx, req)
+func (p *diagnosticTestPlugin) instance() *plugin.Instance {
+	return &plugin.Instance{
+		BindHTTP: func(plugin.Flow) plugin.HTTPMiddleware {
+			p.wrapped = true
+			return func(ctx context.Context, ex *plugin.HTTPExchange, next plugin.HTTPHandler) (*plugin.HTTPResponse, error) {
+				return next(ctx, ex)
+			}
+		},
+		DNS: func(ctx context.Context, ex *plugin.DNSExchange, next plugin.DNSHandler) (*plugin.DNSResponse, error) {
+			return next(ctx, ex)
+		},
+		ExplainHTTP: p.explainHTTP,
+		ExplainDNS:  p.explainDNS,
+	}
 }
-func (p *diagnosticTestPlugin) ExplainDNS(ctx context.Context, req plugin.DNSExplainRequest) plugin.DNSExplanation {
-	return p.explainDNS(ctx, req)
-}
-func (p *diagnosticTestPlugin) Wrap(_ plugin.Flow, next plugin.Handler) plugin.Handler {
-	p.wrapped = true
-	return next
-}
-func (p *diagnosticTestPlugin) WrapDNS(next plugin.DNSHandler) plugin.DNSHandler { return next }
 
 func TestExplainDNSRewritePreservesCanonicalPacket(t *testing.T) {
 	for _, egress := range []string{"", "path/proxy"} {
@@ -59,7 +63,7 @@ func TestExplainDNSRewritePreservesCanonicalPacket(t *testing.T) {
 			return plugin.DNSExplanation{Complete: true}
 		}}
 		plan := plugin.Plan{DNS: []plugin.DNSScope{{}}}
-		host := &Host{dnsChain: 7, instances: []Instance{{ID: "rewrite", Plugin: rewrite, plan: plan}, {ID: "inspect", Plugin: inspect, plan: plan}}}
+		host := &Host{dnsChain: 7, instances: []Instance{{ID: "rewrite", Plugin: rewrite.instance(), plan: plan}, {ID: "inspect", Plugin: inspect.instance(), plan: plan}}}
 		// Stale API fields must never reconstruct the downstream query.
 		result := host.ExplainDNS(t.Context(), plugin.DNSExplainRequest{
 			Query: dnsReq,
@@ -85,10 +89,10 @@ func TestExplainHTTPScopeMatchesRuntimeChain(t *testing.T) {
 			explained = true
 			return plugin.HTTPExplanation{Complete: true}
 		}}
-		host := &Host{instances: []Instance{{ID: "test", Plugin: p, plan: plugin.Plan{HTTP: scopes}}}}
+		host := &Host{instances: []Instance{{ID: "test", Plugin: p.instance(), plan: plugin.Plan{HTTP: scopes}}}}
 		for _, port := range []uint16{0, 80, 443} {
 			p.wrapped, explained = false, false
-			host.chain(plugin.Flow{Host: "private.example", Port: port}, func(*plugin.Exchange) (*plugin.Response, error) { return nil, nil })
+			host.chain(plugin.Flow{Host: "private.example", Port: port}, func(context.Context, *plugin.HTTPExchange) (*plugin.HTTPResponse, error) { return nil, nil })
 			host.ExplainHTTP(t.Context(), plugin.HTTPExplainRequest{Flow: api.DiagnosticFlow{Destination: api.DiagnosticTarget{IP: "private.example", Port: int(port)}}})
 			if explained != p.wrapped {
 				t.Fatalf("scope mismatch at port %d", port)

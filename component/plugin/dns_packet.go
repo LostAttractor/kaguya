@@ -120,3 +120,24 @@ func (p DNSPacket) Wire() ([]byte, error) {
 	// Pack updates EDNS extended RCODE fields, so it needs its own message.
 	return p.message.Copy().Pack()
 }
+
+// Equal reports whether p and other represent the same DNS packet bytes.
+// It short-circuits identical immutable message pointers or wire slice backings
+// before falling back to wire encoding comparison.
+func (p DNSPacket) Equal(other DNSPacket) bool {
+	if !p.IsWire() && !other.IsWire() && p.message == other.message {
+		return true
+	}
+	if p.IsWire() && other.IsWire() {
+		if len(p.wire) == len(other.wire) && (len(p.wire) == 0 || &p.wire[0] == &other.wire[0]) {
+			return true
+		}
+		return bytes.Equal(p.wire, other.wire)
+	}
+	pw, pErr := p.Wire()
+	ow, oErr := other.Wire()
+	if pErr != nil || oErr != nil {
+		return pErr != nil && oErr != nil
+	}
+	return bytes.Equal(pw, ow)
+}

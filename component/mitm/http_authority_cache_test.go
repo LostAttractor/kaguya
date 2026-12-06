@@ -4,6 +4,7 @@
 package mitm
 
 import (
+	"context"
 	"fmt"
 	"sync"
 	"sync/atomic"
@@ -15,15 +16,15 @@ import (
 
 func TestAuthorityChainsEvictLeastRecentlyUsed(t *testing.T) {
 	builds := make(map[string]int)
-	chainFor := new(Host).chainsForFlow(plugin.Flow{Host: "original.example"}, func(flow plugin.Flow) plugin.Handler {
+	chainFor := new(Host).chainsForFlow(plugin.Flow{Host: "original.example"}, func(flow plugin.Flow) plugin.HTTPHandler {
 		builds[flow.Host]++
-		return func(e *plugin.Exchange) (*plugin.Response, error) {
+		return func(context.Context, *plugin.HTTPExchange) (*plugin.HTTPResponse, error) {
 			return nil, fmt.Errorf("%s", flow.Host)
 		}
 	})
 	check := func(host string) {
 		t.Helper()
-		_, err := chainFor(plugin.Flow{Host: host}).handle(nil)
+		_, err := chainFor(plugin.Flow{Host: host}).handle(t.Context(), nil)
 		if err == nil || err.Error() != host {
 			t.Fatalf("wrong authority chain for %s: %v", host, err)
 		}
@@ -49,13 +50,13 @@ func TestAuthorityChainConstructionDoesNotBlockOtherHosts(t *testing.T) {
 	gate, started := make(chan struct{}), make(chan struct{}, 8)
 	unblock := sync.OnceFunc(func() { close(gate) })
 	var builds atomic.Int32
-	chainFor := new(Host).chainsForFlow(plugin.Flow{Host: "original.example"}, func(flow plugin.Flow) plugin.Handler {
+	chainFor := new(Host).chainsForFlow(plugin.Flow{Host: "original.example"}, func(flow plugin.Flow) plugin.HTTPHandler {
 		if flow.Host == "slow.example" {
 			builds.Add(1)
 			started <- struct{}{}
 			<-gate
 		}
-		return func(*plugin.Exchange) (*plugin.Response, error) { return nil, nil }
+		return func(context.Context, *plugin.HTTPExchange) (*plugin.HTTPResponse, error) { return nil, nil }
 	})
 	var workers sync.WaitGroup
 	defer func() { unblock(); workers.Wait() }()

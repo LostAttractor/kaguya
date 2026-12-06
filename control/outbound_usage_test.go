@@ -342,7 +342,7 @@ routing { dport(80) -> base(skip_while_noalive)
 	routes := planRulesForTest(t, "dport(81) -> plugin_only\ndport(82) -> plugin_sync(skip_while_noalive: false)\ndport(83) -> base")
 	load := func(*http.Client) (PreparedMITM, error) {
 		plan := plugin.Plan{Routes: routes}
-		host, err := mitm.New(mitm.Options{}, mitm.Instance{ID: "test", Plugin: &controlTestPlugin{plan: plan}, Plan: plan})
+		host, err := mitm.New(mitm.Options{}, mitm.Instance{ID: "test", Plugin: (&controlTestPlugin{plan: plan}).instance(), Plan: plan})
 		if err != nil {
 			return PreparedMITM{}, err
 		}
@@ -377,7 +377,7 @@ routing { fallback: direct }
 `)
 	load := func(*http.Client) (PreparedMITM, error) {
 		plan := plugin.Plan{RequiredOutbounds: []string{"script_only"}}
-		host, err := mitm.New(mitm.Options{}, mitm.Instance{ID: "test", Plugin: &controlTestPlugin{plan: plan}, Plan: plan})
+		host, err := mitm.New(mitm.Options{}, mitm.Instance{ID: "test", Plugin: (&controlTestPlugin{plan: plan}).instance(), Plan: plan})
 		if err != nil {
 			return PreparedMITM{}, err
 		}

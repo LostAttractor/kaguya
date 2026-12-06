@@ -41,6 +41,12 @@ func parseAuthority(authority, scheme string) (httpAuthority, bool) {
 	if err != nil || u.User != nil || u.Path != "" || u.RawQuery != "" || u.Fragment != "" || u.Hostname() == "" {
 		return httpAuthority{}, false
 	}
+	if strings.HasPrefix(u.Host, "[") {
+		ip, err := netip.ParseAddr(u.Hostname())
+		if err != nil || !ip.Is6() {
+			return httpAuthority{}, false
+		}
+	}
 	p := u.Port()
 	if p == "" {
 		p = "80"
@@ -89,6 +95,18 @@ func admitRequestAuthority(r *http.Request, scheme string, flow plugin.Flow) (pl
 	if !ok {
 		return flow, "invalid_authority"
 	}
+	if r.ProtoMajor >= 2 {
+		hosts := r.Header["Host"]
+		if len(hosts) > 1 {
+			return flow, "invalid_authority"
+		}
+		if len(hosts) == 1 {
+			headerAuthority, ok := parseAuthority(hosts[0], scheme)
+			if !ok || headerAuthority != authority {
+				return flow, "invalid_authority"
+			}
+		}
+	}
 	if authority.matches(flow.Host, flow.Port) {
 		return flow, ""
 	}
@@ -117,7 +135,7 @@ func requestScheme(r *http.Request, connectionScheme string) string {
 
 // Middleware belongs to each incoming authority, before any plugin rewrite.
 // Retain the original chain and the 32 most recently used coalesced chains.
-func (h *Host) chainsForFlow(original plugin.Flow, terminal func(plugin.Flow) plugin.Handler) func(plugin.Flow) httpChain {
+func (h *Host) chainsForFlow(original plugin.Flow, terminal func(plugin.Flow) plugin.HTTPHandler) func(plugin.Flow) httpChain {
 	originalChain := h.chain(original, terminal(original))
 	chains := lru.New[string, func() httpChain](32)
 	var mu sync.Mutex

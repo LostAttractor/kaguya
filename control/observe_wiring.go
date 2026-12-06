@@ -314,6 +314,7 @@ func convertMITMExchangeEvent(ev *mitm.HTTPExchangeEvent) ObserveL7RecordInput {
 		ResponseBytes:    ev.ResponseBytes,
 		HasRequestBody:   ev.RequestBody != nil && len(ev.RequestBody.Data) > 0,
 		HasResponseBody:  ev.ResponseBody != nil && len(ev.ResponseBody.Data) > 0,
+		Plugins:          slices.Clone(ev.Plugins),
 		PluginMutated:    ev.PluginMutated,
 		LocalResponse:    ev.LocalResponse,
 		TLSClientRandom:  ev.TLSClientRandom,
@@ -450,16 +451,32 @@ func convertMITMPluginSteps(in []mitm.PluginStepTrace) []api.L7PluginStep {
 				diffs[j] = api.L7HeaderDiff{Side: d.Side, Action: d.Action, Name: d.Name}
 			}
 		}
+		var events []api.PluginTraceEvent
+		if len(s.Events) > 0 {
+			events = make([]api.PluginTraceEvent, len(s.Events))
+			for j, ev := range s.Events {
+				events[j] = api.PluginTraceEvent{
+					Name:       ev.Name,
+					OffsetMS:   ev.OffsetMs,
+					Attributes: maps.Clone(ev.Attributes),
+				}
+			}
+		}
 		out[i] = api.L7PluginStep{
 			InstanceID:    s.InstanceID,
 			Type:          s.Type,
 			MatchedScope:  s.MatchedScope,
 			DurationMS:    float64(s.Duration) / float64(time.Millisecond),
 			Action:        s.Action,
+			Rule:          s.Rule,
+			Reason:        s.Reason,
+			Outcome:       s.Outcome,
 			RewrittenURL:  s.RewrittenURL,
 			LocalStatus:   s.LocalStatus,
 			HeaderChanges: diffs,
 			BodyAction:    s.BodyAction,
+			Attributes:    maps.Clone(s.Attributes),
+			Events:        events,
 			Error:         s.Error,
 		}
 	}
@@ -905,6 +922,7 @@ func (c *ControlPlane) syncMITMInspect(cfg config.MITMInspect, published bool) e
 	mitmCfg := mitm.InspectConfig{
 		Enabled:       cfg.Enabled,
 		Scope:         scope,
+		Plugins:       cfg.Plugins,
 		CaptureBody:   cfg.CaptureBody,
 		MaxBodyBytes:  maxBody,
 		RedactHeaders: cfg.RedactHeaders,
@@ -963,7 +981,8 @@ func (c *ControlPlane) currentInspectStatus() api.InspectStatus {
 	omitted := 0
 	if mitmEnabled && host != nil {
 		actual := host.Inspect()
-		active = actual.Enabled && slices.ContainsFunc(actual.Scope, func(rule plugin.HostRule) bool { return !rule.Exclude })
+		active = actual.Active()
+		cfg.Plugins = actual.Plugins
 		if c.core != nil && c.core.domainRegistry != nil {
 			g := c.core.domainRegistry
 			g.mu.Lock()
@@ -993,6 +1012,7 @@ func (c *ControlPlane) RuntimeInspectConfig() config.MITMInspect {
 	return config.MITMInspect{
 		Enabled:       state.Enabled,
 		Host:          state.Hosts,
+		Plugins:       state.Plugins,
 		Ports:         ports,
 		CaptureBody:   state.CaptureBody,
 		MaxBodyBytes:  state.MaxBodyBytes,
@@ -1030,8 +1050,13 @@ func (c *ControlPlane) applyRuntimeInspectConfig(update api.InspectUpdateRequest
 		return api.InspectStatus{}, fmt.Errorf("%w: %v", ErrObserveInvalid, err)
 	}
 
-	if req.Enabled && !slices.ContainsFunc(scope, func(rule plugin.HostRule) bool { return !rule.Exclude }) {
-		return api.InspectStatus{}, fmt.Errorf("%w: configure at least one allowed inspect host before enabling inspection", ErrObserveInvalid)
+	for _, id := range req.Plugins {
+		if !host.HasInspectablePlugin(id) {
+			return api.InspectStatus{}, fmt.Errorf("%w: unknown plugin instance %q or no HTTP scopes", ErrObserveInvalid, id)
+		}
+	}
+	if req.Enabled && len(req.Plugins) == 0 && !slices.ContainsFunc(scope, func(rule plugin.HostRule) bool { return !rule.Exclude }) {
+		return api.InspectStatus{}, fmt.Errorf("%w: configure at least one allowed inspect host or plugin before enabling inspection", ErrObserveInvalid)
 	}
 	redact := true
 	if req.RedactHeaders != nil {
@@ -1048,6 +1073,7 @@ func (c *ControlPlane) applyRuntimeInspectConfig(update api.InspectUpdateRequest
 	mitmCfg := mitm.InspectConfig{
 		Enabled:       req.Enabled,
 		Scope:         scope,
+		Plugins:       req.Plugins,
 		CaptureBody:   req.CaptureBody,
 		MaxBodyBytes:  maxBody,
 		RedactHeaders: redact,

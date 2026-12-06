@@ -45,11 +45,14 @@ func TestCachedTCPFallbackRespectsRouting(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			p, err := configured.Build(t.Context(), plugin.RuntimeServices{})
+			inst, err := configured.BuildFunc()(t.Context(), plugin.RuntimeServices{})
 			if err != nil {
 				t.Fatal(err)
 			}
-			c := p.(*cache.Cache)
+			c, ok := plugin.InstanceState[*cache.Cache](inst)
+			if !ok {
+				t.Fatalf("unexpected cache state %T", inst.State)
+			}
 			warm := false
 			preparations := make(map[string]int)
 			udp, tcp := 0, 0
@@ -185,11 +188,14 @@ func TestRacedAddressesCountOneLookup(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		p, err := configured.Build(t.Context(), plugin.RuntimeServices{})
+		inst, err := configured.BuildFunc()(t.Context(), plugin.RuntimeServices{})
 		if err != nil {
 			t.Fatal(err)
 		}
-		c := p.(*cache.Cache)
+		c, ok := plugin.InstanceState[*cache.Cache](inst)
+		if !ok {
+			t.Fatalf("unexpected cache state %T", inst.State)
+		}
 		request := safetyRequest(dns.TypeA).WithHostHooks(0, nil, func(plugin.DNSPacket) []plugin.DNSUpstreamCache { return []plugin.DNSUpstreamCache{c} })
 		var mu sync.Mutex
 		dialed := make(map[string]int)

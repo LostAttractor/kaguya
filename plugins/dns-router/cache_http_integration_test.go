@@ -70,11 +70,14 @@ func TestHTTPAgeCannotReviveCacheEntries(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				p, err := configured.Build(t.Context(), plugin.RuntimeServices{})
+				inst, err := configured.BuildFunc()(t.Context(), plugin.RuntimeServices{})
 				if err != nil {
 					t.Fatal(err)
 				}
-				c := p.(*cache.Cache)
+				c, ok := plugin.InstanceState[*cache.Cache](inst)
+				if !ok {
+					t.Fatalf("unexpected cache state %T", inst.State)
+				}
 				upstream := &policy.Upstream{Scheme: scheme, Hostname: "example.com", Port: address.Port(), Path: "/dns-query", Ip46: &netutils.Ip46{Ip4: address.Addr()}}
 				request := safetyRequest(dns.TypeA).WithHostHooks(0, nil, func(plugin.DNSPacket) []plugin.DNSUpstreamCache { return []plugin.DNSUpstreamCache{c} })
 				request.Destination = address

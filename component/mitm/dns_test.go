@@ -31,7 +31,7 @@ func (p *blockingDNSObserver) ObserveDNS(_ context.Context, request *plugin.DNSE
 
 func TestDNSObserversHoldHostAdmission(t *testing.T) {
 	p := &blockingDNSObserver{entered: make(chan struct{}), release: make(chan struct{})}
-	h := testHost(t, Options{DisableHTTP: true, DrainTimeout: time.Second}, Instance{ID: "observer", Plugin: p})
+	h := testHost(t, Options{DisableHTTP: true, DrainTimeout: time.Second}, Instance{ID: "observer", Plugin: &plugin.Instance{DNSObserver: p.ObserveDNS, Close: p.Close}})
 	request := plugin.NewDNSExchange(plugin.DNSRequest{DNSPacket: plugin.DNSMessage(new(dns.Msg).SetQuestion("original.example.", dns.TypeA))}, plugin.DNSExchangeOptions{})
 	response := &plugin.DNSResponse{DNSPacket: plugin.DNSMessage(new(dns.Msg).SetReply(request.MessageCopy()))}
 	done := make(chan error, 1)
@@ -81,7 +81,7 @@ func (c *scopedDNSCache) StoreDNSUpstream(_ *plugin.DNSExchange, response *plugi
 func TestDNSUpstreamCacheHonorsScope(t *testing.T) {
 	cache := new(scopedDNSCache)
 	plan := plugin.Plan{DNS: []plugin.DNSScope{{Names: []string{"cached.example"}, Types: []uint16{dns.TypeA}}}}
-	h := testHost(t, Options{DisableHTTP: true}, Instance{ID: "cache", Plugin: cache, Plan: plan})
+	h := testHost(t, Options{DisableHTTP: true}, Instance{ID: "cache", Plugin: &plugin.Instance{DNSCache: cache}, Plan: plan})
 	for _, test := range []struct {
 		name string
 		kind uint16
@@ -115,8 +115,8 @@ func (*dummyDNSResolver) ResolveDNS(context.Context, *plugin.DNSExchange, []stri
 
 func TestNewRejectsDuplicateDNSResolvers(t *testing.T) {
 	_, err := New(Options{DisableHTTP: true},
-		Instance{ID: "r1", Plugin: &dummyDNSResolver{}},
-		Instance{ID: "r2", Plugin: &dummyDNSResolver{}},
+		Instance{ID: "r1", Plugin: &plugin.Instance{DNSResolver: (&dummyDNSResolver{}).ResolveDNS}},
+		Instance{ID: "r2", Plugin: &plugin.Instance{DNSResolver: (&dummyDNSResolver{}).ResolveDNS}},
 	)
 	if err == nil {
 		t.Fatal("accepted duplicate DNSResolver plugins")
@@ -142,19 +142,17 @@ type dnsHookInspector struct {
 	obsCacheHit                   bool
 }
 
-func (p *dnsHookInspector) WrapDNS(next plugin.DNSHandler) plugin.DNSHandler {
-	return func(ctx context.Context, req *plugin.DNSExchange) (*plugin.DNSResponse, error) {
-		p.mwCalled = true
-		p.mwHasResolver = req.HasResolver()
-		p.mwChain = req.Chain
-		// Mutate the middleware copy to ensure ObserveDNS still sees original query metadata.
-		mutated := req.Copy()
-		q := mutated.MessageCopy()
-		q.Question[0].Name = "rewritten.example."
-		mutated.DNSPacket = plugin.DNSMessage(q)
-		mutated.Destination = netip.MustParseAddrPort("203.0.113.53:53")
-		return next(ctx, mutated)
-	}
+func (p *dnsHookInspector) HandleDNS(ctx context.Context, req *plugin.DNSExchange, next plugin.DNSHandler) (*plugin.DNSResponse, error) {
+	p.mwCalled = true
+	p.mwHasResolver = req.HasResolver()
+	p.mwChain = req.Chain
+	// Mutate the middleware copy to ensure ObserveDNS still sees original query metadata.
+	mutated := req.Copy()
+	q := mutated.MessageCopy()
+	q.Question[0].Name = "rewritten.example."
+	mutated.DNSPacket = plugin.DNSMessage(q)
+	mutated.Destination = netip.MustParseAddrPort("203.0.113.53:53")
+	return next(ctx, mutated)
 }
 
 func (p *dnsHookInspector) ObserveDNS(ctx context.Context, req *plugin.DNSExchange, _ *plugin.DNSResponse) {
@@ -180,9 +178,9 @@ func TestObserveDNSBindsHostHooksAndPreservesOriginalRequest(t *testing.T) {
 	inspector := new(dnsHookInspector)
 	plan := plugin.Plan{DNS: []plugin.DNSScope{{Names: []string{"original.example"}, Types: []uint16{dns.TypeA}}}}
 	h := testHost(t, Options{DisableHTTP: true},
-		Instance{ID: "resolver", Plugin: resolver},
-		Instance{ID: "cache", Plugin: cache, Plan: plan},
-		Instance{ID: "inspector", Plugin: inspector, Plan: plan},
+		Instance{ID: "resolver", Plugin: &plugin.Instance{DNSResolver: resolver.ResolveDNS}},
+		Instance{ID: "cache", Plugin: &plugin.Instance{DNSCache: cache}, Plan: plan},
+		Instance{ID: "inspector", Plugin: &plugin.Instance{DNS: inspector.HandleDNS, DNSObserver: inspector.ObserveDNS}, Plan: plan},
 	)
 
 	origDst := netip.MustParseAddrPort("192.0.2.53:53")

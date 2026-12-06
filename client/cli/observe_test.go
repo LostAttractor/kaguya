@@ -786,3 +786,184 @@ func TestObserveCLIL7DetailPrintsRichFields(t *testing.T) {
 		}
 	}
 }
+
+func TestObserveCLIPluginFiltersTracingAndInspectEnableByPlugin(t *testing.T) {
+	now := time.Date(2026, 11, 24, 12, 0, 0, 0, time.UTC)
+	var gotL7Filter api.L7Filter
+	var gotDNSFilter api.DNSFilter
+	var gotInspectReqs []api.InspectUpdateRequest
+	l7Ex := api.L7Exchange{
+		ID: "l7-9", FlowID: 9, StartedAt: now, DurationMS: 12.3, Method: "POST",
+		Host: "youtubei.googleapis.com", Path: "/youtubei/v1/player", URL: "https://youtubei.googleapis.com/youtubei/v1/player",
+		Protocol: "h2", Status: 200, Outcome: "ok", PluginMutated: true, Plugins: []string{"youtube", "surge"},
+	}
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method + " " + r.URL.Path {
+		case "PUT /api/moon/inspect":
+			var req api.InspectUpdateRequest
+			if err := json.UnmarshalRead(r.Body, &req); err != nil {
+				t.Fatal(err)
+			}
+			for _, id := range req.Plugins {
+				if id != "surge" && id != "youtube" {
+					w.WriteHeader(http.StatusBadRequest)
+					_ = json.MarshalWrite(w, map[string]string{"error": "unknown plugin instance or no HTTP scopes"})
+					return
+				}
+			}
+			gotInspectReqs = append(gotInspectReqs, req)
+			_ = json.MarshalWrite(w, api.InspectStatus{Schema: api.ObserveSchemaVersion, MITMEnabled: true, Active: true, Config: req.Apply(api.InspectConfig{})})
+		case "POST /api/moon/l7/query":
+			var req api.L7QueryRequest
+			if err := json.UnmarshalRead(r.Body, &req); err != nil {
+				t.Fatal(err)
+			}
+			gotL7Filter = req.Filter
+			_ = json.MarshalWrite(w, api.L7QueryResponse{Schema: api.ObserveSchemaVersion, ObservedAt: now, Total: 1, Exchanges: []api.L7Exchange{l7Ex}})
+		case "GET /api/moon/l7/l7-9":
+			ex := l7Ex
+			ex.Plugins = []string{"youtube"}
+			_ = json.MarshalWrite(w, api.L7ExchangeDetail{
+				Schema: api.ObserveSchemaVersion, Exchange: ex,
+				PluginSteps: []api.L7PluginStep{{
+					InstanceID: "youtube", Type: "youtube", MatchedScope: "youtubei.googleapis.com", DurationMS: 2.1, Action: "rewrite", BodyAction: "transformed",
+					Rule: "strip-ads", Reason: "removed 2 ad slots", Outcome: "rewritten",
+					Attributes: map[string]string{"client": "IOS", "slots": "2"},
+					Events:     []api.PluginTraceEvent{{Name: "protobuf_patched", OffsetMS: 1.4, Attributes: map[string]string{"bytes": "128"}}},
+				}},
+			})
+		case "POST /api/moon/dns/query":
+			var req api.DNSQueryRequest
+			if err := json.UnmarshalRead(r.Body, &req); err != nil {
+				t.Fatal(err)
+			}
+			gotDNSFilter = req.Filter
+			_ = json.MarshalWrite(w, api.DNSQueryResponse{
+				Schema: api.ObserveSchemaVersion, ObservedAt: now, Total: 1,
+				Queries: []api.DNSQueryRecord{{
+					ID: "dns-9", Timestamp: now, DurationMS: 1.8, Protocol: "plugin", QName: "ads.example.com", QType: "A", RCode: "NOERROR",
+					AnswerIPs: []string{"0.0.0.0"}, Upstream: "dns-router", Plugins: []string{"dns-cache", "dns-router"}, PluginMutated: true,
+					PluginSteps: []api.DNSPluginStep{
+						{InstanceID: "dns-cache", Type: "dns-cache", Stage: "cache", DurationMS: 0.1, Action: "cache_miss", Outcome: "miss"},
+						{InstanceID: "dns-router", Type: "dns-router", Stage: "middleware", DurationMS: 1.5, Action: "local_response", Rule: "adblock-list", Reason: "matched ad domain", Outcome: "blocked", Upstream: "local", Attributes: map[string]string{"list": "easylist"}, Events: []api.PluginTraceEvent{{Name: "rule_match", OffsetMS: 0.9, Attributes: map[string]string{"tier": "1"}}}},
+					},
+				}},
+			})
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer server.Close()
+
+	run := func(args ...string) (string, error) {
+		cmd := NewObserveCommand()
+		var out bytes.Buffer
+		cmd.SetOut(&out)
+		cmd.SetErr(&out)
+		cmd.SetArgs(append(args, "--api", server.URL, "--color", "never"))
+		err := cmd.Execute()
+		return out.String(), err
+	}
+
+	for _, tc := range []struct {
+		name    string
+		args    []string
+		want    []string
+		wantErr string
+		check   func()
+	}{
+		{
+			name: "l7_table_filter", args: []string{"l7", "--plugin", "youtube", "--plugin", "surge"},
+			want: []string{"PLUGINS", "youtube,surge*"},
+			check: func() {
+				if !slices.Equal(gotL7Filter.Plugins, []string{"youtube", "surge"}) {
+					t.Fatalf("L7Filter.Plugins = %v", gotL7Filter.Plugins)
+				}
+			},
+		},
+		{
+			name: "l7_detail_trace", args: []string{"inspect", "show", "l7-9"},
+			want: []string{"youtube*", "outcome=rewritten", "rule=strip-ads", "scope=youtubei.googleapis.com", "reason: removed 2 ad slots", "attrs: client=IOS, slots=2", "event +1.4ms protobuf_patched (bytes=128)"},
+		},
+		{
+			name: "dns_table_filter", args: []string{"dns", "--plugin", "dns-router", "--mutated"},
+			want: []string{"PLUGINS", "dns-cache,dns-router*"},
+			check: func() {
+				if !slices.Equal(gotDNSFilter.Plugins, []string{"dns-router"}) || !gotDNSFilter.MutatedOnly {
+					t.Fatalf("DNSFilter = %+v", gotDNSFilter)
+				}
+			},
+		},
+		{
+			name: "dns_dict_trace", args: []string{"dns", "--plugin", "dns-router", "-o", "dict"},
+			want: []string{"Plugin Steps", "dns-cache [dns-cache/cache] cache_miss (0.1ms) outcome=miss", "dns-router [dns-router/middleware] local_response (1.5ms) outcome=blocked rule=adblock-list upstream=local", "reason: matched ad domain", "attrs: list=easylist", "event +0.9ms rule_match (tier=1)"},
+		},
+		{
+			name: "inspect_enable_plugins", args: []string{"inspect", "enable", "--plugin", "surge", "--plugin", "youtube"},
+			want: []string{"surge, youtube"},
+			check: func() {
+				if len(gotInspectReqs) != 1 || gotInspectReqs[0].Hosts == nil || len(gotInspectReqs[0].Hosts) != 0 ||
+					!slices.Equal(gotInspectReqs[0].Plugins, []string{"surge", "youtube"}) {
+					t.Fatalf("inspect enable --plugin sent %+v", gotInspectReqs)
+				}
+			},
+		},
+		{
+			name: "inspect_enable_add_host_plugin", args: []string{"inspect", "enable", "--add-host", "extra.example.com", "--plugin", "youtube"},
+			check: func() {
+				req := gotInspectReqs[len(gotInspectReqs)-1]
+				if req.Hosts != nil || !slices.Equal(req.AddHosts, []string{"extra.example.com"}) ||
+					!slices.Equal(req.Plugins, []string{"youtube"}) {
+					t.Fatalf("inspect enable --add-host --plugin sent %+v", req)
+				}
+			},
+		},
+		{
+			name: "inspect_enable_explicit_host_replaces_plugins", args: []string{"inspect", "enable", "--host", "extra.example.com"},
+			check: func() {
+				req := gotInspectReqs[len(gotInspectReqs)-1]
+				if !slices.Equal(req.Hosts, []string{"extra.example.com"}) || req.Plugins == nil || len(req.Plugins) != 0 {
+					t.Fatalf("inspect enable --host sent %+v", req)
+				}
+			},
+		},
+		{
+			name: "inspect_enable_explicit_host_with_plugin", args: []string{"inspect", "enable", "--host", "extra.example.com", "--plugin", "surge"},
+			check: func() {
+				req := gotInspectReqs[len(gotInspectReqs)-1]
+				if !slices.Equal(req.Hosts, []string{"extra.example.com"}) || !slices.Equal(req.Plugins, []string{"surge"}) {
+					t.Fatalf("inspect enable --host --plugin sent %+v", req)
+				}
+			},
+		},
+		{name: "inspect_empty_plugin", args: []string{"inspect", "enable", "--plugin", ""}, wantErr: "--plugin requires at least one plugin instance ID"},
+		{name: "inspect_unknown_plugin", args: []string{"inspect", "enable", "--plugin", "missing"}, wantErr: "unknown plugin instance"},
+		{name: "inspect_dns_only_plugin", args: []string{"inspect", "enable", "--plugin", "dns-cache"}, wantErr: "no HTTP scopes"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			beforeInspect := len(gotInspectReqs)
+			out, err := run(tc.args...)
+			if tc.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+					t.Fatalf("got err=%v, want substring %q", err, tc.wantErr)
+				}
+				if len(gotInspectReqs) != beforeInspect {
+					t.Fatalf("unexpected inspect update on error: got %d requests, want %d", len(gotInspectReqs), beforeInspect)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("observe %v failed: %v\n%s", tc.args, err, out)
+			}
+			for _, w := range tc.want {
+				if !strings.Contains(out, w) {
+					t.Fatalf("output missing %q:\n%s", w, out)
+				}
+			}
+			if tc.check != nil {
+				tc.check()
+			}
+		})
+	}
+}

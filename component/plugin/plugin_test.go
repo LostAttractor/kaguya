@@ -288,7 +288,7 @@ func TestResponseSetTrailersOverrideStreaming(t *testing.T) {
 					raw.Trailer = http.Header{"X-Upstream": {"old"}, "Grpc-Status": {"7"}}
 				},
 			}
-			resp := NewResponse(raw, nil)
+			resp := NewHTTPResponse(raw, nil)
 			if tc.override {
 				if err := resp.SetTrailers(tc.trailers); err != nil {
 					t.Fatalf("SetTrailers: %v", err)
@@ -337,7 +337,7 @@ func TestResponseTrailersAfterSnapshot(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			response := NewResponse(raw, membuffer.NewBudget(4096))
+			response := NewHTTPResponse(raw, membuffer.NewBudget(4096))
 			defer response.Close()
 			if tc.assignHead {
 				response.Head.Trailer = tc.want.Clone()

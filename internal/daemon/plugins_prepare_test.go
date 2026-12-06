@@ -23,22 +23,22 @@ func TestPluginPreparationDoesNotConstructInstances(t *testing.T) {
 	builds := 0
 	definition := plugin.Definition{
 		Configure: func(plugin.Spec) (plugin.Configured, error) {
-			return plugin.Configured{
+			return plugin.WithResources(plugin.ResourceOptions{
 				Prepare: func(ctx context.Context, services plugin.ResourceServices) (plugin.Prepared, error) {
 					if services.HTTPClient == nil || ctx.Err() != nil {
 						t.Fatal("resources lost their preparation services")
 					}
 					return plugin.Prepared{
-						Build: func(ctx context.Context, services plugin.RuntimeServices) (plugin.Plugin, error) {
+						Build: func(ctx context.Context, services plugin.RuntimeServices) (*plugin.Instance, error) {
 							builds++
 							if ctx != t.Context() || ctx.Err() != nil || services.HTTPClient != nil {
 								t.Fatal("factory retained the resource context or download client")
 							}
-							return new(deferredTestPlugin), nil
+							return &plugin.Instance{}, nil
 						},
 					}, nil
 				},
-			}, nil
+			}), nil
 		},
 	}
 	conf := mitmConfigForTest(t, `plugins { fixture { type: fixture } }`)

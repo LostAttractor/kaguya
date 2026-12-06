@@ -36,7 +36,9 @@ type reloadWorker struct {
 	ready  chan struct{}
 }
 
-func (p *reloadWorker) Plan() plugin.Plan { return p.plan }
+func (p *reloadWorker) instance() *plugin.Instance {
+	return &plugin.Instance{Worker: p.Run, Close: p.Close, State: p}
+}
 func (p *reloadWorker) Run(ctx context.Context) error {
 	p.state.Store(p.store.Load())
 	p.starts.Add(1)
@@ -142,19 +144,19 @@ func TestDaemonDifferentialReloadKernel(t *testing.T) {
 	var built, persisted atomic.Int32
 	persisted.Store(1)
 	definitions := map[string]plugin.Definition{"fixture": {Configure: func(plugin.Spec) (plugin.Configured, error) {
-		return plugin.Configured{
+		return plugin.WithResources(plugin.ResourceOptions{
 			Prepare: func(context.Context, plugin.ResourceServices) (plugin.Prepared, error) {
 				content, err := os.ReadFile(resourcePath)
 				return plugin.Prepared{
 					Key:  string(content),
 					Plan: plan,
-					Build: func(context.Context, plugin.RuntimeServices) (plugin.Plugin, error) {
+					Build: func(context.Context, plugin.RuntimeServices) (*plugin.Instance, error) {
 						built.Add(1)
-						return &reloadWorker{plan: plan, store: &persisted, ready: make(chan struct{})}, nil
+						return (&reloadWorker{plan: plan, store: &persisted, ready: make(chan struct{})}).instance(), nil
 					},
 				}, err
 			},
-		}, nil
+		}), nil
 	}}}
 	resolver, err := InstallDefaultResolver(conf.Global.SoMarkFromKaguya, conf.Global.DNSResolver)
 	if err != nil {
@@ -194,7 +196,7 @@ func TestDaemonDifferentialReloadKernel(t *testing.T) {
 	if !reflect.DeepEqual(initialStatus.CompiledPlugins, []string{"fixture"}) || len(initialStatus.Plugins) != 1 || !initialStatus.Plugins[0].Enabled {
 		t.Fatalf("initial assembly omitted plugin configuration: %+v", initialStatus)
 	}
-	worker := host.Instances()[0].Plugin.(*reloadWorker)
+	worker, _ := plugin.InstanceState[*reloadWorker](host.Instances()[0].Plugin)
 	<-worker.ready
 	worker.state.Store(2)
 	if result, err := app.reload(t.Context(), false, false); err != nil || result != "No changes" {
@@ -322,7 +324,7 @@ func TestDaemonDifferentialReloadKernel(t *testing.T) {
 	if app.plane != original || app.plane.MITMHost().SameInstances(host) || built.Load() != 2 {
 		t.Fatal("resource change did not replace only the plugin")
 	}
-	worker = app.plane.MITMHost().Instances()[0].Plugin.(*reloadWorker)
+	worker, _ = plugin.InstanceState[*reloadWorker](app.plane.MITMHost().Instances()[0].Plugin)
 	<-worker.ready
 	if worker.state.Load() != 2 {
 		t.Fatal("in-place replacement did not restore the final old-instance state")
@@ -417,7 +419,7 @@ func TestDaemonDifferentialReloadKernel(t *testing.T) {
 	if _, err := app.reload(t.Context(), false, true); err != nil {
 		t.Fatalf("replace routing and plugin instances: %v", err)
 	}
-	worker = app.plane.MITMHost().Instances()[0].Plugin.(*reloadWorker)
+	worker, _ = plugin.InstanceState[*reloadWorker](app.plane.MITMHost().Instances()[0].Plugin)
 	<-worker.ready
 	if built.Load() != 3 || worker.state.Load() != 3 {
 		t.Fatalf("full replacement did not restore final state: built=%d state=%d", built.Load(), worker.state.Load())
@@ -433,7 +435,7 @@ func TestDaemonDifferentialReloadKernel(t *testing.T) {
 	if _, err := app.reload(t.Context(), false, false); err != nil {
 		t.Fatal(err)
 	}
-	worker = app.plane.MITMHost().Instances()[0].Plugin.(*reloadWorker)
+	worker, _ = plugin.InstanceState[*reloadWorker](app.plane.MITMHost().Instances()[0].Plugin)
 	<-worker.ready
 	if built.Load() != 4 || worker.state.Load() != 4 {
 		t.Fatalf("service replacement after routing replacement lost state: built=%d state=%d", built.Load(), worker.state.Load())

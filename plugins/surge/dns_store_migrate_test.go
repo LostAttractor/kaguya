@@ -46,7 +46,7 @@ func TestDNSScriptCacheStoreMigration(t *testing.T) {
 				if scope == testLocalScope {
 					request.SourceOrigin = plugin.SourceLocal
 				}
-				response, err := e.WrapDNS(terminal)(t.Context(), request)
+				response, err := e.HandleDNS(t.Context(), request, terminal)
 				if err != nil {
 					t.Fatal(err)
 				}

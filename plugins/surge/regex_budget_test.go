@@ -57,7 +57,7 @@ func TestRegexBudgetAcrossHTTPDirections(t *testing.T) {
 	r := httptest.NewRequestWithContext(t.Context(), "GET", "https://example.test/", nil)
 	controlledRequest, forward := newTestHostRequest(r, e.options.BodyMemory)
 	t.Cleanup(func() { _ = controlledRequest.Body().Close() })
-	if _, err := e.processRequest(&plugin.Exchange{Request: controlledRequest}); err != nil {
+	if _, err := e.processRequest(&plugin.HTTPExchange{Request: controlledRequest}); err != nil {
 		t.Fatal(err)
 	}
 	r = forward(t)
@@ -70,7 +70,7 @@ func TestRegexBudgetAcrossHTTPDirections(t *testing.T) {
 	}
 	b.spent = regexWorkLimit
 	response := &http.Response{Request: r, StatusCode: 200, Header: make(http.Header), Body: http.NoBody}
-	controlledResponse := plugin.NewResponse(response, e.options.BodyMemory)
+	controlledResponse := plugin.NewHTTPResponse(response, e.options.BodyMemory)
 	t.Cleanup(func() { _ = controlledResponse.Close() })
 	if err := testProcessResponse(e, controlledResponse, nil); !errors.Is(err, errRegexBudget) || response.Header.Get("X-Response") != "" {
 		t.Fatalf("response reset request budget: %v %v", err, response.Header)
@@ -87,9 +87,9 @@ func TestRegexAdmissionPrecedesMatching(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Millisecond)
 	defer cancel()
 	r := httptest.NewRequestWithContext(ctx, "GET", "https://example.test/", nil)
-	controlledRequest := plugin.NewRequest(r, e.options.BodyMemory)
+	controlledRequest := plugin.NewHTTPRequest(r, e.options.BodyMemory)
 	t.Cleanup(func() { _ = controlledRequest.Body().Close() })
-	if _, err := e.processRequest(&plugin.Exchange{Request: controlledRequest}); !errors.Is(err, context.DeadlineExceeded) || r.Header.Get("X-Rewrite") != "" {
+	if _, err := e.processRequest(&plugin.HTTPExchange{Request: controlledRequest}); !errors.Is(err, context.DeadlineExceeded) || r.Header.Get("X-Rewrite") != "" {
 		t.Fatalf("rules ran before admission: %v %v", err, r.Header)
 	}
 }
@@ -102,9 +102,9 @@ func TestRegexAggregateCPUIsBounded(t *testing.T) {
 	url := "https://example.test/" + strings.Repeat("a", 60)
 	r := httptest.NewRequestWithContext(t.Context(), "GET", url, nil)
 	start := time.Now()
-	request := plugin.NewRequest(r, e.options.BodyMemory)
+	request := plugin.NewHTTPRequest(r, e.options.BodyMemory)
 	defer request.Body().Close()
-	_, err := e.processRequest(&plugin.Exchange{Request: request})
+	_, err := e.processRequest(&plugin.HTTPExchange{Request: request})
 	if !errors.Is(err, errRegexBudget) || time.Since(start) > 2*time.Second {
 		t.Fatalf("unbounded HTTP rule work: %v (%v)", err, time.Since(start))
 	}
@@ -222,8 +222,8 @@ func TestRegexUnicodeWordBoundaryFallback(t *testing.T) {
 		{"https://example.com/?word=cat", "yes"},
 	} {
 		r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, tc.url, nil)
-		req := plugin.NewRequest(r, e.options.BodyMemory)
-		if _, err := e.processRequest(&plugin.Exchange{Request: req}); err != nil {
+		req := plugin.NewHTTPRequest(r, e.options.BodyMemory)
+		if _, err := e.processRequest(&plugin.HTTPExchange{Request: req}); err != nil {
 			_ = req.Body().Close()
 			t.Fatalf("url=%q err=%v", tc.url, err)
 		}
@@ -298,7 +298,7 @@ func TestRegexBudgetChargesRE2FastPath(t *testing.T) {
 		r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "https://example.test/item", nil)
 		controlledRequest, forward := newTestHostRequest(r, e.options.BodyMemory)
 		t.Cleanup(func() { _ = controlledRequest.Body().Close() })
-		if _, err := e.processRequest(&plugin.Exchange{Request: controlledRequest}); err != nil {
+		if _, err := e.processRequest(&plugin.HTTPExchange{Request: controlledRequest}); err != nil {
 			t.Fatal(err)
 		}
 		r = forward(t)
@@ -308,7 +308,7 @@ func TestRegexBudgetChargesRE2FastPath(t *testing.T) {
 		}
 		b.operations = regexOperationLimit
 		response := &http.Response{Request: r, StatusCode: http.StatusOK, Header: make(http.Header), Body: http.NoBody}
-		controlledResponse := plugin.NewResponse(response, e.options.BodyMemory)
+		controlledResponse := plugin.NewHTTPResponse(response, e.options.BodyMemory)
 		t.Cleanup(func() { _ = controlledResponse.Close() })
 		if err := testProcessResponse(e, controlledResponse, nil); !errors.Is(err, errRegexBudget) || response.Header.Get("X-Resp") != "" {
 			t.Fatalf("response RE2 rule bypassed shared budget: err=%v header=%v", err, response.Header)

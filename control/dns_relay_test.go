@@ -53,10 +53,13 @@ type relayTestPlugin struct {
 }
 
 func (*relayTestPlugin) Plan() plugin.Plan { return plugin.Plan{DNS: []plugin.DNSScope{{}}} }
-func (p *relayTestPlugin) WrapDNS(next plugin.DNSHandler) plugin.DNSHandler {
-	return func(ctx context.Context, r *plugin.DNSExchange) (*plugin.DNSResponse, error) {
-		p.calls++
-		return next(ctx, r)
+func (p *relayTestPlugin) instance() *plugin.Instance {
+	return &plugin.Instance{
+		DNS: func(ctx context.Context, r *plugin.DNSExchange, next plugin.DNSHandler) (*plugin.DNSResponse, error) {
+			p.calls++
+			return next(ctx, r)
+		},
+		DNSObserver: p.ObserveDNS,
 	}
 }
 func (p *relayTestPlugin) ObserveDNS(context.Context, *plugin.DNSExchange, *plugin.DNSResponse) {
@@ -69,7 +72,7 @@ func (p *relayTestPlugin) ObserveDNS(context.Context, *plugin.DNSExchange, *plug
 func TestDNSObservationDurationEndsAtDelivery(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		p := &relayTestPlugin{afterDelivery: func() { time.Sleep(time.Second) }}
-		host, err := mitm.New(mitm.Options{DisableHTTP: true}, mitm.Instance{ID: "observe", Plugin: p, Plan: p.Plan()})
+		host, err := mitm.New(mitm.Options{DisableHTTP: true}, mitm.Instance{ID: "observe", Plugin: p.instance(), Plan: p.Plan()})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -151,7 +154,7 @@ func TestDNSDeliveryAndMustAfterDNAT(t *testing.T) {
 				registry.memoryLimit = registry.memoryUsed
 			}
 			p := new(relayTestPlugin)
-			host, err := mitm.New(mitm.Options{DisableHTTP: true}, mitm.Instance{ID: "observe", Plugin: p, Plan: p.Plan()})
+			host, err := mitm.New(mitm.Options{DisableHTTP: true}, mitm.Instance{ID: "observe", Plugin: p.instance(), Plan: p.Plan()})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -599,11 +602,14 @@ func (*relayHookInspectorPlugin) Plan() plugin.Plan {
 	return plugin.Plan{DNS: []plugin.DNSScope{{}}}
 }
 
-func (p *relayHookInspectorPlugin) WrapDNS(next plugin.DNSHandler) plugin.DNSHandler {
-	return func(ctx context.Context, r *plugin.DNSExchange) (*plugin.DNSResponse, error) {
-		p.mwHasResolver = r.HasResolver()
-		p.mwChain = r.Chain
-		return next(ctx, r)
+func (p *relayHookInspectorPlugin) instance() *plugin.Instance {
+	return &plugin.Instance{
+		DNS: func(ctx context.Context, r *plugin.DNSExchange, next plugin.DNSHandler) (*plugin.DNSResponse, error) {
+			p.mwHasResolver = r.HasResolver()
+			p.mwChain = r.Chain
+			return next(ctx, r)
+		},
+		DNSObserver: p.ObserveDNS,
 	}
 }
 
@@ -620,8 +626,8 @@ func TestProcessDNSObserverReceivesResolverAndOriginalMetadata(t *testing.T) {
 	matcher, _ := routingMatcherForTest(t, prepareFlowRulesForTest(t, "dip(192.0.2.53) -> dnat('198.51.100.53:1053')", ""))
 	inspector := new(relayHookInspectorPlugin)
 	host, err := mitm.New(mitm.Options{DisableHTTP: true},
-		mitm.Instance{ID: "resolver", Plugin: &relayResolverPlugin{}},
-		mitm.Instance{ID: "inspector", Plugin: inspector, Plan: inspector.Plan()},
+		mitm.Instance{ID: "resolver", Plugin: &plugin.Instance{DNSResolver: (&relayResolverPlugin{}).ResolveDNS}},
+		mitm.Instance{ID: "inspector", Plugin: inspector.instance(), Plan: inspector.Plan()},
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -787,13 +793,15 @@ type dnsRedirectByNamePlugin struct {
 }
 
 func (dnsRedirectByNamePlugin) Plan() plugin.Plan { return plugin.Plan{DNS: []plugin.DNSScope{{}}} }
-func (p dnsRedirectByNamePlugin) WrapDNS(next plugin.DNSHandler) plugin.DNSHandler {
-	return func(ctx context.Context, r *plugin.DNSExchange) (*plugin.DNSResponse, error) {
-		if q, ok := r.Question(); ok && q.Name == p.match {
-			r = r.Copy()
-			r.Destination = p.target
-		}
-		return next(ctx, r)
+func (p dnsRedirectByNamePlugin) instance() *plugin.Instance {
+	return &plugin.Instance{
+		DNS: func(ctx context.Context, r *plugin.DNSExchange, next plugin.DNSHandler) (*plugin.DNSResponse, error) {
+			if q, ok := r.Question(); ok && q.Name == p.match {
+				r = r.Copy()
+				r.Destination = p.target
+			}
+			return next(ctx, r)
+		},
 	}
 }
 
@@ -837,7 +845,7 @@ func TestDNSRelayTCPPoolDoesNotHoldLockAcrossSlowDial(t *testing.T) {
 	matcher, _ := routingMatcherForTest(t, prepareFlowRulesForTest(t, "", ""))
 	host, err := mitm.New(mitm.Options{DisableHTTP: true}, mitm.Instance{
 		ID:     "redirect-fast",
-		Plugin: dnsRedirectByNamePlugin{match: "fast.example.", target: netip.MustParseAddrPort("192.0.2.54:53")},
+		Plugin: dnsRedirectByNamePlugin{match: "fast.example.", target: netip.MustParseAddrPort("192.0.2.54:53")}.instance(),
 		Plan:   plugin.Plan{DNS: []plugin.DNSScope{{}}},
 	})
 	if err != nil {

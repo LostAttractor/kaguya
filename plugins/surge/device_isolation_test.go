@@ -160,9 +160,10 @@ response=type=http-response,pattern=.,script-path=response.js`, map[string]strin
 		request.Header.Set("Cookie", test.cookie)
 		request.Header.Set("X-Device-MAC", testDeviceName)
 		flow := plugin.Flow{Host: "example.com", Port: 443, Source: netip.AddrPortFrom(netip.MustParseAddr(test.ip), 12345), SourceOrigin: plugin.SourceLAN, SourceMAC: test.mac}
-		response, err := e.Wrap(flow, func(exchange *plugin.Exchange) (*plugin.Response, error) {
+		mw := e.BindHTTP(flow)
+		response, err := mw(t.Context(), &plugin.HTTPExchange{Request: plugin.NewHTTPRequest(request, e.options.BodyMemory), Client: http.DefaultClient}, func(_ context.Context, exchange *plugin.HTTPExchange) (*plugin.HTTPResponse, error) {
 			return exchange.NewResponse(&http.Response{StatusCode: 200, Request: exchange.Request.Head, Header: make(http.Header), Body: http.NoBody}), nil
-		})(&plugin.Exchange{Request: plugin.NewRequest(request, e.options.BodyMemory), Client: http.DefaultClient})
+		})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -208,14 +209,14 @@ $done({addresses:["192.0.2.1"],ttl:60});`})
 	if !e.options.Runtime.data.write(t.Context(), testDeviceScope, "secret", "private", false) || !e.options.Runtime.data.write(t.Context(), testLocalScope, "secret", "local", false) {
 		t.Fatal("seed")
 	}
-	handler := e.WrapDNS(func(context.Context, *plugin.DNSExchange) (*plugin.DNSResponse, error) {
+	next := func(context.Context, *plugin.DNSExchange) (*plugin.DNSResponse, error) {
 		t.Fatal("unexpected DNS fallback")
 		return nil, nil
-	})
+	}
 	query := hostDNSRequest(t, "script.test.", dns.TypeA)
 	query.SourceOrigin, query.SourceMAC = plugin.SourceLAN, testDeviceMAC
 	for range 2 {
-		response, err := handler(t.Context(), query)
+		response, err := e.HandleDNS(t.Context(), query, next)
 		if err != nil || response.Cached {
 			t.Fatalf("anonymous DNS cached: %+v %v", response, err)
 		}

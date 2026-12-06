@@ -154,47 +154,45 @@ func TestMITMForwardingIgnoresRequestContextHTTPInsecure(t *testing.T) {
 	var auxInsecureBody string
 	nativePlugin := &testPlugin{
 		plan: plugin.Plan{HTTP: []plugin.HTTPScope{{Scope: testScope("untrusted.example")}}},
-		wrap: func(_ plugin.Flow, next plugin.Handler) plugin.Handler {
-			return func(e *plugin.Exchange) (*plugin.Response, error) {
-				switch e.Request.Head.URL.Path {
-				case "/mitm-with-insecure-ctx":
-					// A native Go plugin attaching WithHTTPInsecure(ctx, true) to the
-					// business request MUST NOT disable upstream TLS verification.
-					e.Request.WithContext(plugin.WithHTTPInsecure(e.Request.Head.Context(), true))
-					return next(e)
-				case "/aux-client":
-					// (1) Auxiliary client without InsecureRoundTripper still rejects untrusted cert
-					// even when context carries WithHTTPInsecure(ctx, true).
-					strictReq, _ := http.NewRequestWithContext(plugin.WithHTTPInsecure(e.Request.Head.Context(), true), "GET", "https://untrusted.example/aux-strict", nil)
-					if resp, err := e.Client.Do(strictReq); err == nil {
-						resp.Body.Close()
-					} else {
-						auxStrictErr = err
-					}
-					// (2) Explicit InsecureRoundTripper succeeds.
-					irt, err := plugin.InsecureRoundTripper(e.Client.Transport)
-					if err != nil {
-						auxInsecureErr = err
-						return e.NewResponse(response("err")), nil
-					}
-					insecReq, _ := http.NewRequestWithContext(e.Request.Head.Context(), "GET", "https://untrusted.example/aux-insecure", nil)
-					resp, err := irt.RoundTrip(insecReq)
-					if err != nil {
-						auxInsecureErr = err
-						return e.NewResponse(response("err")), nil
-					}
-					data, _ := io.ReadAll(resp.Body)
+		http: func(ctx context.Context, e *plugin.HTTPExchange, next plugin.HTTPHandler) (*plugin.HTTPResponse, error) {
+			switch e.Request.Head.URL.Path {
+			case "/mitm-with-insecure-ctx":
+				// A native Go plugin attaching WithHTTPInsecure(ctx, true) to the
+				// business request MUST NOT disable upstream TLS verification.
+				e.Request.WithContext(plugin.WithHTTPInsecure(e.Request.Head.Context(), true))
+				return next(ctx, e)
+			case "/aux-client":
+				// (1) Auxiliary client without InsecureRoundTripper still rejects untrusted cert
+				// even when context carries WithHTTPInsecure(ctx, true).
+				strictReq, _ := http.NewRequestWithContext(plugin.WithHTTPInsecure(e.Request.Head.Context(), true), "GET", "https://untrusted.example/aux-strict", nil)
+				if resp, err := e.Client.Do(strictReq); err == nil {
 					resp.Body.Close()
-					auxInsecureBody = string(data)
-					return e.NewResponse(response("aux-done")), nil
-				default:
-					return next(e)
+				} else {
+					auxStrictErr = err
 				}
+				// (2) Explicit InsecureRoundTripper succeeds.
+				irt, err := plugin.InsecureRoundTripper(e.Client.Transport)
+				if err != nil {
+					auxInsecureErr = err
+					return e.NewResponse(response("err")), nil
+				}
+				insecReq, _ := http.NewRequestWithContext(e.Request.Head.Context(), "GET", "https://untrusted.example/aux-insecure", nil)
+				resp, err := irt.RoundTrip(insecReq)
+				if err != nil {
+					auxInsecureErr = err
+					return e.NewResponse(response("err")), nil
+				}
+				data, _ := io.ReadAll(resp.Body)
+				resp.Body.Close()
+				auxInsecureBody = string(data)
+				return e.NewResponse(response("aux-done")), nil
+			default:
+				return next(ctx, e)
 			}
 		},
 	}
 
-	host := testHost(t, Options{Authority: &localca.Authority{}}, Instance{ID: "native", Type: "test", Plugin: nativePlugin, Plan: nativePlugin.plan})
+	host := testHost(t, Options{Authority: &localca.Authority{}}, Instance{ID: "native", Type: "test", Plugin: nativePlugin.instance(), Plan: nativePlugin.plan})
 	handler, closeHandler := host.Handler("https", "untrusted.example", 443, testUpstream(dial))
 	defer closeHandler()
 
@@ -252,14 +250,12 @@ func TestTCPServeConnPopulatesAndUnmapsFlowAddresses(t *testing.T) {
 			gotCh := make(chan plugin.Flow, 1)
 			capture := &testPlugin{
 				plan: plugin.Plan{HTTP: []plugin.HTTPScope{{Scope: plugin.Scope{{Host: "example.test", Ports: []uint16{80}}}}}},
-				wrap: func(flow plugin.Flow, _ plugin.Handler) plugin.Handler {
-					return func(e *plugin.Exchange) (*plugin.Response, error) {
-						gotCh <- flow
-						return e.NewResponse(response("ok")), nil
-					}
+				http: func(_ context.Context, e *plugin.HTTPExchange, _ plugin.HTTPHandler) (*plugin.HTTPResponse, error) {
+					gotCh <- e.Flow
+					return e.NewResponse(response("ok")), nil
 				},
 			}
-			host := testHost(t, Options{Authority: &localca.Authority{}}, Instance{ID: "capture", Type: "test", Plugin: capture, Plan: capture.plan})
+			host := testHost(t, Options{Authority: &localca.Authority{}}, Instance{ID: "capture", Type: "test", Plugin: capture.instance(), Plan: capture.plan})
 			serverSide, clientSide := net.Pipe()
 			wrapped := addrConn{
 				Conn:   serverSide,

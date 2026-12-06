@@ -35,6 +35,7 @@ type EngineOptions struct {
 	MaxConcurrentScripts int
 	ScriptTimeout        time.Duration
 	Logger               *log.Entry
+	Outcomes             *plugin.OutcomeRecorder
 }
 
 type connHeaderRewrite struct {
@@ -439,41 +440,70 @@ func modulePlan(httpPolicies []string, modules []*Module) plugin.Plan {
 	return plan
 }
 
-func (e *Engine) Wrap(flow plugin.Flow, next plugin.Handler) plugin.Handler {
-	e = e.forConnection(flow.Host, flow.Port)
-	return func(exchange *plugin.Exchange) (response *plugin.Response, err error) {
+// Instance returns the plugin.Instance descriptor exposing Surge's
+// capabilities to the host.
+func (e *Engine) Instance() *plugin.Instance {
+	inst := &plugin.Instance{
+		BindHTTP:         e.BindHTTP,
+		DNS:              e.HandleDNS,
+		DNSAddressPolicy: e.UseDNSAddress,
+		Actions:          e.HandleAction,
+		Report:           e.Report,
+		Health:           e.Health,
+		ExplainHTTP:      e.ExplainHTTP,
+		ExplainDNS:       e.ExplainDNS,
+		Metrics:          e.metrics,
+		Close:            e.Close,
+		State:            e,
+	}
+	if e.tasks != nil {
+		inst.Worker = e.Run
+	}
+	return inst
+}
+
+func (e *Engine) BindHTTP(flow plugin.Flow) plugin.HTTPMiddleware {
+	scoped := e.forConnection(flow.Host, flow.Port)
+	return func(ctx context.Context, exchange *plugin.HTTPExchange, next plugin.HTTPHandler) (response *plugin.HTTPResponse, err error) {
 		request := exchange.Request
-		r := request.Head
-		ctx := r.Context()
-		if _, ok := ctx.Value(scriptScopeKey{}).(func(context.Context) ScriptScope); !ok {
+		if ctx != nil && request.Head.Context() != ctx {
+			exchange.SetRequestContext(ctx)
+		}
+		reqCtx := request.Head.Context()
+		if _, ok := reqCtx.Value(scriptScopeKey{}).(func(context.Context) ScriptScope); !ok {
 			// Resolve once using the first isolated script's execution deadline.
 			var once sync.Once
 			var scope ScriptScope
-			identify := func(ctx context.Context) ScriptScope {
+			activeFlow := exchange.Flow
+			if activeFlow.Host == "" {
+				activeFlow = flow
+			}
+			identify := func(idCtx context.Context) ScriptScope {
 				once.Do(func() {
-					scope = e.identifyScope(ctx, flow.SourceOrigin, flow.Source.Addr(), flow.SourceMAC)
+					scope = scoped.identifyScope(idCtx, activeFlow.SourceOrigin, activeFlow.Source.Addr(), activeFlow.SourceMAC)
 				})
 				return scope
 			}
-			request.WithContext(context.WithValue(ctx, scriptScopeKey{}, identify))
+			exchange.SetRequestContext(context.WithValue(reqCtx, scriptScopeKey{}, identify))
 		}
-		e.traceRequest(r, "request_begin", "protocol", r.Proto)
-		response, err = e.processRequest(exchange)
+		r := request.Head
+		scoped.traceRequest(r, "request_begin", "protocol", r.Proto)
+		response, err = scoped.processRequest(exchange)
 		if err != nil {
-			e.logRequest(r, "Surge request rewrite failed", err)
+			scoped.logRequest(r, "Surge request rewrite failed", err)
 		}
 		if err == nil && response != nil {
-			e.traceRequest(r, "response_local", "status", response.Head.StatusCode)
+			scoped.traceRequest(r, "response_local", "status", response.Head.StatusCode)
 			return response, nil
 		}
 		if err == nil {
-			e.traceRequest(r, "request_forward")
-			response, err = next(exchange)
+			scoped.traceRequest(r, "request_forward")
+			response, err = next(request.Head.Context(), exchange)
 			if err == nil {
-				e.traceRequest(r, "upstream_response", "status", response.Head.StatusCode)
-				err = e.processResponse(request, exchange.Client, response)
+				scoped.traceRequest(r, "upstream_response", "status", response.Head.StatusCode)
+				err = scoped.processResponse(request, exchange.Client, response, exchange.Trace())
 				if err != nil {
-					e.logRequest(r, "Surge response rewrite failed", err)
+					scoped.logRequest(r, "Surge response rewrite failed", err)
 				}
 				if err != nil {
 					_ = response.Close()
@@ -484,10 +514,18 @@ func (e *Engine) Wrap(flow plugin.Flow, next plugin.Handler) plugin.Handler {
 		if errors.Is(err, errScriptAbort) {
 			err = plugin.ErrAbort
 		} else if errors.Is(err, membuffer.ErrTooLarge) {
-			err = &plugin.HTTPError{Status: http.StatusRequestEntityTooLarge, Err: err}
+			err = &plugin.HTTPError{Status: http.StatusRequestEntityTooLarge, Message: "request body exceeds Surge max_body_size", Err: err}
 		}
 		if err != nil {
-			e.traceRequest(r, "request_failed", "reason", traceErrorReason(err))
+			tr := exchange.Trace()
+			if errors.Is(err, plugin.ErrAbort) {
+				tr.SetOutcome("abort")
+				tr.SetReason("script_abort")
+			} else {
+				tr.SetOutcome("error")
+				tr.SetReason(traceErrorReason(err))
+			}
+			scoped.traceRequest(r, "request_failed", "reason", traceErrorReason(err))
 		}
 		return response, err
 	}

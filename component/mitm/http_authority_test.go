@@ -119,28 +119,28 @@ func testDomainFrontingAuthorities(t *testing.T, protocol string, preserve bool)
 	var instances []Instance
 	for _, host := range []string{"example.com", "app.example", "victim.example", "spoof.example"} {
 		p := &testPlugin{plan: plugin.Plan{HTTP: []plugin.HTTPScope{{Scope: testScope(host), PreserveRoute: host == "example.com" && preserve}}}}
-		p.wrap = func(flow plugin.Flow, next plugin.Handler) plugin.Handler {
+		p.bind = func(flow plugin.Flow) plugin.HTTPMiddleware {
 			if flow.Host != host || !flow.Source.IsValid() || !flow.Destination.IsValid() {
 				t.Errorf("incorrect middleware flow for %s: %+v", host, flow)
 			}
 			mu.Lock()
 			wraps[host]++
 			mu.Unlock()
-			return func(e *plugin.Exchange) (*plugin.Response, error) {
+			return func(ctx context.Context, e *plugin.HTTPExchange, next plugin.HTTPHandler) (*plugin.HTTPResponse, error) {
 				e.Request.Head.Header.Add("X-Test-Scope", host)
 				if e.Request.Head.URL.Path == "/rewrite" {
 					e.Request.Head.URL.Host, e.Request.Head.Host = "rewrite.example", "rewrite.example"
 				} else if e.Request.Head.URL.Path == "/pathrewrite" {
 					e.Request.Head.URL.Path, e.Request.Head.URL.RawQuery = "/changed", "rewritten=true"
 				}
-				resp, err := next(e)
+				resp, err := next(ctx, e)
 				if resp != nil {
 					resp.Head.Header.Set("X-Response-Scope", host)
 				}
 				return resp, err
 			}
 		}
-		instances = append(instances, Instance{ID: host, Plugin: p})
+		instances = append(instances, Instance{ID: host, Plugin: p.instance()})
 	}
 	wantProtocol := 2
 	if protocol == "h3" {
@@ -373,8 +373,10 @@ func TestHTTPAuthorityAdmissionBoundaries(t *testing.T) {
 				{Host: "private.example", Ports: []uint16{443}},
 				{Host: "port.example", Ports: []uint16{8443}},
 				{Host: "scope.test", Ports: []uint16{443}},
-			}}}}, wrap: func(_ plugin.Flow, next plugin.Handler) plugin.Handler { return next }}
-			h := testHost(t, Options{Authority: &localca.Authority{}, Logger: logger}, Instance{Plugin: p})
+			}}}}, http: func(ctx context.Context, e *plugin.HTTPExchange, next plugin.HTTPHandler) (*plugin.HTTPResponse, error) {
+				return next(ctx, e)
+			}}
+			h := testHost(t, Options{Authority: &localca.Authority{}, Logger: logger}, Instance{Plugin: p.instance()})
 			port := uint16(443)
 			if test.scheme == "http" {
 				port = 80
@@ -429,16 +431,14 @@ func TestCoalescedAuthorityInitialStreamRaceAndUnobserved(t *testing.T) {
 		var coalOnce sync.Once
 		p := &testPlugin{
 			plan: plugin.Plan{HTTP: []plugin.HTTPScope{{Scope: testScope("example.com", "app.example")}}},
-			wrap: func(flow plugin.Flow, next plugin.Handler) plugin.Handler {
-				return func(ex *plugin.Exchange) (*plugin.Response, error) {
-					if flow.Host == "app.example" {
-						coalOnce.Do(func() { close(coalEntered) })
-					}
-					return next(ex)
+			http: func(ctx context.Context, ex *plugin.HTTPExchange, next plugin.HTTPHandler) (*plugin.HTTPResponse, error) {
+				if ex.Flow.Host == "app.example" {
+					coalOnce.Do(func() { close(coalEntered) })
 				}
+				return next(ctx, ex)
 			},
 		}
-		host := testHost(t, Options{Authority: authority, UpstreamTLSConfig: &tls.Config{RootCAs: upstreamRoots}}, Instance{ID: "p", Plugin: p})
+		host := testHost(t, Options{Authority: authority, UpstreamTLSConfig: &tls.Config{RootCAs: upstreamRoots}}, Instance{ID: "p", Plugin: p.instance()})
 
 		dialStarted := make(chan struct{})
 		releaseDial := make(chan struct{})
@@ -528,12 +528,14 @@ func TestCoalescedAuthorityInitialStreamRaceAndUnobserved(t *testing.T) {
 		var wraps int
 		p := &testPlugin{
 			plan: plugin.Plan{HTTP: []plugin.HTTPScope{{Scope: testScope("example.com", "app.example")}}},
-			wrap: func(_ plugin.Flow, next plugin.Handler) plugin.Handler {
+			bind: func(plugin.Flow) plugin.HTTPMiddleware {
 				wraps++
-				return next
+				return func(ctx context.Context, ex *plugin.HTTPExchange, next plugin.HTTPHandler) (*plugin.HTTPResponse, error) {
+					return next(ctx, ex)
+				}
 			},
 		}
-		host := testHost(t, Options{Authority: authority, UpstreamTLSConfig: &tls.Config{RootCAs: upstreamRoots}, Logger: logger}, Instance{ID: "p", Plugin: p})
+		host := testHost(t, Options{Authority: authority, UpstreamTLSConfig: &tls.Config{RootCAs: upstreamRoots}, Logger: logger}, Instance{ID: "p", Plugin: p.instance()})
 		var dialed string
 		planner := func(r *http.Request) (UpstreamPlan, error) {
 			dialed = r.URL.Hostname()
@@ -601,9 +603,11 @@ func TestCoalescedAuthorityInitialStreamRaceAndUnobserved(t *testing.T) {
 
 		p := &testPlugin{
 			plan: plugin.Plan{HTTP: []plugin.HTTPScope{{Scope: testScope("example.com", "wild.example.com", "victim.example.com")}}},
-			wrap: func(_ plugin.Flow, next plugin.Handler) plugin.Handler { return next },
+			http: func(ctx context.Context, ex *plugin.HTTPExchange, next plugin.HTTPHandler) (*plugin.HTTPResponse, error) {
+				return next(ctx, ex)
+			},
 		}
-		host := testHost(t, Options{Authority: authority, UpstreamTLSConfig: &tls.Config{RootCAs: upstreamRoots}}, Instance{ID: "p", Plugin: p})
+		host := testHost(t, Options{Authority: authority, UpstreamTLSConfig: &tls.Config{RootCAs: upstreamRoots}}, Instance{ID: "p", Plugin: p.instance()})
 		planner := func(r *http.Request) (UpstreamPlan, error) {
 			name := r.URL.Hostname()
 			return UpstreamPlan{Key: name, Dial: func(ctx context.Context, network, _ string) (net.Conn, error) {
@@ -657,20 +661,18 @@ func TestCoalescedAuthorityInitialStreamRaceAndUnobserved(t *testing.T) {
 		go func() { _, _ = pw.Write([]byte("data: ping\n\n")) }()
 		p := &testPlugin{
 			plan: plugin.Plan{HTTP: []plugin.HTTPScope{{Scope: testScope("example.com", "app.example")}}},
-			wrap: func(flow plugin.Flow, next plugin.Handler) plugin.Handler {
-				return func(ex *plugin.Exchange) (*plugin.Response, error) {
-					if flow.Host == "example.com" {
-						return plugin.NewResponse(&http.Response{
-							StatusCode: http.StatusOK,
-							Header:     http.Header{"Content-Type": []string{"text/event-stream"}},
-							Body:       pr,
-						}, nil), nil
-					}
-					return next(ex)
+			http: func(ctx context.Context, ex *plugin.HTTPExchange, next plugin.HTTPHandler) (*plugin.HTTPResponse, error) {
+				if ex.Flow.Host == "example.com" {
+					return plugin.NewHTTPResponse(&http.Response{
+						StatusCode: http.StatusOK,
+						Header:     http.Header{"Content-Type": []string{"text/event-stream"}},
+						Body:       pr,
+					}, nil), nil
 				}
+				return next(ctx, ex)
 			},
 		}
-		host := testHost(t, Options{Authority: authority, UpstreamTLSConfig: &tls.Config{RootCAs: upstreamRoots}}, Instance{ID: "p", Plugin: p})
+		host := testHost(t, Options{Authority: authority, UpstreamTLSConfig: &tls.Config{RootCAs: upstreamRoots}}, Instance{ID: "p", Plugin: p.instance()})
 		planner := func(r *http.Request) (UpstreamPlan, error) {
 			return UpstreamPlan{Key: r.URL.Hostname(), Dial: func(ctx context.Context, network, _ string) (net.Conn, error) {
 				return (&net.Dialer{}).DialContext(ctx, network, upstream.Listener.Addr().String())

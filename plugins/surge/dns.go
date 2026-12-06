@@ -4,11 +4,13 @@
 package surge
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"net"
 	"net/netip"
+	"slices"
 	"strings"
 	"time"
 
@@ -16,16 +18,20 @@ import (
 	dns "github.com/miekg/dns"
 )
 
-func (e *Engine) WrapDNS(next plugin.DNSHandler) plugin.DNSHandler {
-	return func(ctx context.Context, request *plugin.DNSExchange) (*plugin.DNSResponse, error) {
-		if e.dnsIndex != nil && e.dnsIndex.empty {
-			return next(ctx, request)
-		}
-		if !hostDNSPacket(request.DNSPacket) {
-			return next(ctx, request)
-		}
-		return e.resolveHost(ctx, request, next, nil)
+func (e *Engine) HandleDNS(ctx context.Context, request *plugin.DNSExchange, next plugin.DNSHandler) (*plugin.DNSResponse, error) {
+	if e.dnsIndex != nil && e.dnsIndex.empty {
+		tr := request.Trace()
+		tr.SetOutcome("pass")
+		tr.SetReason("no_dns_hosts")
+		return next(ctx, request)
 	}
+	if !hostDNSPacket(request.DNSPacket) {
+		tr := request.Trace()
+		tr.SetOutcome("pass")
+		tr.SetReason("unsupported_dns_question")
+		return next(ctx, request)
+	}
+	return e.resolveHost(ctx, request, next, nil)
 }
 
 func hostDNSPacket(packet plugin.DNSPacket) bool {
@@ -86,16 +92,39 @@ func (e *Engine) resolveHost(ctx context.Context, request *plugin.DNSExchange, n
 	}
 	target := e.findDNSHostTarget(name)
 	if target == nil {
+		if seen == nil {
+			tr := request.Trace()
+			tr.SetOutcome("pass")
+			tr.SetReason("no_host_match")
+		}
 		return next(ctx, request)
 	}
 	module, host := target.module, target.host
 	e.metrics.match("dns_host")
 	if len(host.Addresses) > 0 {
+		if tr := request.Trace(); tr.Enabled() {
+			tr.SetRule(module.Name + ":host")
+			tr.SetAttr("module", module.Name)
+			tr.SetOutcome("local_response")
+			tr.SetReason("host_address")
+			tr.Event("dns_host_address", plugin.TraceAttr{Key: "module", Value: module.Name})
+		}
 		return hostAddressResponse(request, host.Addresses, 60), nil
 	}
 	if host.Alias != "" {
+		if tr := request.Trace(); tr.Enabled() {
+			tr.SetRule(module.Name + ":host_alias")
+			tr.SetAttr("module", module.Name)
+			tr.SetAttr("alias", host.Alias)
+			tr.SetOutcome("alias")
+			tr.SetReason("host_alias")
+			tr.Event("dns_host_alias", plugin.TraceAttr{Key: "module", Value: module.Name}, plugin.TraceAttr{Key: "alias", Value: host.Alias})
+		}
 		cname := &dns.CNAME{Hdr: dns.RR_Header{Name: q.Name, Rrtype: dns.TypeCNAME, Class: dns.ClassINET, Ttl: 60}, Target: host.Alias}
 		if q.Qtype == dns.TypeCNAME {
+			tr := request.Trace()
+			tr.SetOutcome("local_response")
+			tr.SetReason("host_alias_cname")
 			response := hostAddressResponse(request, nil, 60)
 			message := response.MessageCopy()
 			message.Answer = []dns.RR{cname}
@@ -138,6 +167,14 @@ func (e *Engine) resolveHost(ctx context.Context, request *plugin.DNSExchange, n
 	if host.Script != "" {
 		return e.runDNSScript(ctx, module, target.script, host.Script, request, next)
 	}
+	if tr := request.Trace(); tr.Enabled() {
+		tr.SetRule(module.Name + ":host_server")
+		tr.SetAttr("module", module.Name)
+		tr.SetAttr("servers", strings.Join(host.Servers, ","))
+		tr.SetOutcome("upstream_select")
+		tr.SetReason("host_server")
+		tr.Event("dns_host_server", plugin.TraceAttr{Key: "module", Value: module.Name})
+	}
 	return resolveHostServersPreparsed(ctx, request, host.Servers, target.plainServers, target.serverStrings, next)
 }
 
@@ -160,32 +197,43 @@ func resolveHostServers(ctx context.Context, request *plugin.DNSExchange, server
 	return resolveHostServersPreparsed(ctx, request, servers, nil, nil, next)
 }
 
+func isSystemDNSServer(server string) bool {
+	switch server {
+	case "system", "syslib", "force-syslib":
+		return true
+	}
+	return false
+}
+
+func resolveSystemHostServer(ctx context.Context, request *plugin.DNSExchange) (*plugin.DNSResponse, error) {
+	q, _ := request.Question()
+	network := "ip"
+	if q.Qtype == dns.TypeA {
+		network = "ip4"
+	} else if q.Qtype == dns.TypeAAAA {
+		network = "ip6"
+	} else {
+		return resolveSystemDNS(ctx, request)
+	}
+	ips, err := net.DefaultResolver.LookupNetIP(ctx, network, q.Name)
+	if err != nil {
+		if dnsErr, ok := errors.AsType[*net.DNSError](err); ok && dnsErr.IsNotFound {
+			// LookupNetIP collapses NXDOMAIN and NODATA. Retrieve the
+			// protocol response to preserve its rcode and authority.
+			return resolveSystemDNS(ctx, request)
+		}
+		return nil, err
+	}
+	return hostAddressResponse(request, ips, 0), nil
+}
+
 func resolveHostServersPreparsed(ctx context.Context, request *plugin.DNSExchange, servers []string, plainServers []netip.AddrPort, serverStrings []string, next plugin.DNSHandler) (*plugin.DNSResponse, error) {
 	if len(servers) > 16 {
 		return nil, errors.New("Host permits at most 16 DNS servers")
 	}
 	if len(servers) == 1 {
-		switch servers[0] {
-		case "system", "syslib", "force-syslib":
-			q, _ := request.Question()
-			network := "ip"
-			if q.Qtype == dns.TypeA {
-				network = "ip4"
-			} else if q.Qtype == dns.TypeAAAA {
-				network = "ip6"
-			} else {
-				return resolveSystemDNS(ctx, request)
-			}
-			ips, err := net.DefaultResolver.LookupNetIP(ctx, network, q.Name)
-			if err != nil {
-				if dnsErr, ok := errors.AsType[*net.DNSError](err); ok && dnsErr.IsNotFound {
-					// LookupNetIP collapses NXDOMAIN and NODATA. Retrieve the
-					// protocol response to preserve its rcode and authority.
-					return resolveSystemDNS(ctx, request)
-				}
-				return nil, err
-			}
-			return hostAddressResponse(request, ips, 0), nil
+		if isSystemDNSServer(servers[0]) {
+			return resolveSystemHostServer(ctx, request)
 		}
 		// A plain per-domain server assignment just redirects the intercepted
 		// request. More advanced transports are provided by the resolver plugin.
@@ -201,6 +249,32 @@ func resolveHostServersPreparsed(ctx context.Context, request *plugin.DNSExchang
 			redirected.ServerAssigned = true
 			return next(ctx, redirected)
 		}
+	}
+	if slices.ContainsFunc(servers, isSystemDNSServer) {
+		if !request.HasResolver() {
+			for _, server := range servers {
+				if isSystemDNSServer(server) {
+					continue
+				}
+				if _, err := netip.ParseAddrPort(plugin.NormalizeDNSServer(server)); err != nil {
+					return nil, fmt.Errorf("Host server assignment requires a DNS resolver plugin")
+				}
+			}
+		}
+		return plugin.RaceDNSServers(ctx, request, servers, func(ctx context.Context, query *plugin.DNSExchange, server string) (*plugin.DNSResponse, error) {
+			if isSystemDNSServer(server) {
+				return resolveSystemHostServer(ctx, query)
+			}
+			if !query.HasResolver() {
+				target, err := netip.ParseAddrPort(plugin.NormalizeDNSServer(server))
+				if err != nil {
+					return nil, err
+				}
+				query.Destination, query.ServerAssigned = target, true
+				return next(ctx, query)
+			}
+			return query.Resolve(ctx, []string{server})
+		})
 	}
 	if !request.HasResolver() {
 		if len(servers) > 1 {
@@ -258,18 +332,44 @@ func resolveSystemDNS(ctx context.Context, request *plugin.DNSExchange) (*plugin
 	if dial == nil {
 		dial = (&net.Dialer{}).DialContext
 	}
-	conn, err := dial(ctx, request.Network, net.JoinHostPort(conf.Servers[0], conf.Port))
+	network := cmp.Or(request.Network, "udp")
+	port := cmp.Or(conf.Port, "53")
+	query := request.MessageCopy()
+	udpSize := uint16(dns.MinMsgSize)
+	if opt := query.IsEdns0(); opt != nil && opt.UDPSize() > udpSize {
+		udpSize = opt.UDPSize()
+	}
+	var lastErr error
+	for _, server := range conf.Servers {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		resp, err := exchangeSystemDNSServer(ctx, dial, network, net.JoinHostPort(server, port), request, query, udpSize)
+		if err == nil {
+			return resp, nil
+		}
+		lastErr = err
+	}
+	return nil, lastErr
+}
+
+func exchangeSystemDNSServer(ctx context.Context, dial func(context.Context, string, string) (net.Conn, error), network, address string, request *plugin.DNSExchange, query *dns.Msg, udpSize uint16) (*plugin.DNSResponse, error) {
+	conn, err := dial(ctx, network, address)
 	if err != nil {
 		return nil, err
 	}
 	defer conn.Close()
 	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
 	defer stop()
-	message, _, err := (&dns.Client{Net: request.Network}).ExchangeWithConnContext(ctx, request.MessageCopy(), &dns.Conn{Conn: conn})
+	message, _, err := (&dns.Client{Net: network}).ExchangeWithConnContext(ctx, query.Copy(), &dns.Conn{Conn: conn, UDPSize: udpSize})
 	if err != nil {
 		return nil, err
 	}
-	return &plugin.DNSResponse{DNSPacket: plugin.DNSMessage(message), ReceivedAt: time.Now(), Origin: "surge:system"}, nil
+	resp := &plugin.DNSResponse{DNSPacket: plugin.DNSMessage(message), ReceivedAt: time.Now(), Origin: "surge:system"}
+	if err := request.ValidateResponse(resp, true); err != nil {
+		return nil, err
+	}
+	return resp, nil
 }
 
 func (e *Engine) runDNSScript(ctx context.Context, module *Module, script *Script, name string, request *plugin.DNSExchange, next plugin.DNSHandler) (_ *plugin.DNSResponse, err error) {
@@ -294,7 +394,7 @@ func (e *Engine) runDNSScript(ctx context.Context, module *Module, script *Scrip
 		scope = e.identifyScope(ctx, request.SourceOrigin, request.Source.Addr(), request.SourceMAC)
 	}
 	if err := ctx.Err(); err != nil {
-		e.traceScript(nil, script).finish(err)
+		e.traceScript(nil, script, request.Trace()).finish(err)
 		return nil, err
 	}
 	key := dnsScriptKey(script, request)
@@ -303,9 +403,15 @@ func (e *Engine) runDNSScript(ctx context.Context, module *Module, script *Scrip
 		key.generation = e.options.Runtime.data.generation.Load()
 	}
 	if cached := e.dnsCache.get(key, request); cached != nil {
+		if tr := request.Trace(); tr.Enabled() {
+			tr.SetRule("script:" + script.Name)
+			tr.SetAttr("script", script.Name)
+			tr.SetOutcome("cache_hit")
+			tr.SetReason("dns_script_cache")
+		}
 		return cached, nil
 	}
-	execution := e.traceScript(nil, script)
+	execution := e.traceScript(nil, script, request.Trace())
 	execution.scope = scope
 	defer func() { execution.finish(err) }()
 	value, err := func() (DNSResult, error) {

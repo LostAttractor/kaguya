@@ -6,6 +6,8 @@ package tui
 import (
 	"cmp"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 
 	"github.com/LostAttractor/kaguya/api"
@@ -286,8 +288,7 @@ func (a *App) buildL7InspectorLines(width int) []styledLine {
 	}
 	d := a.inspL7
 	ex := d.Exchange
-	plain := DefaultStyle()
-	dim := DefaultStyle().WithFG(ColorGray)
+	plain, dim := DefaultStyle(), DefaultStyle().WithFG(ColorGray)
 	sec := func(title string) styledLine {
 		return styledLine{text: "── " + title + " ──", style: DefaultStyle().WithFG(ColorHiCyan).WithBold()}
 	}
@@ -296,6 +297,12 @@ func (a *App) buildL7InspectorLines(width int) []styledLine {
 	case 0: // Request
 		out := []styledLine{
 			{text: fmt.Sprintf("%s %s %s", ex.Method, ex.URL, ex.Protocol), style: DefaultStyle().WithFG(ColorHiWhite).WithBold()},
+		}
+		if len(ex.Plugins) > 0 || ex.PluginMutated || ex.LocalResponse {
+			out = append(out, styledLine{
+				text:  "Plugins: " + formatTUIPluginTag(ex.Plugins, ex.PluginMutated, ex.LocalResponse),
+				style: DefaultStyle().WithFG(ColorCyan),
+			})
 		}
 		if ex.Error != "" && ex.Status == 0 {
 			out = append(out, styledLine{text: "Error: " + ex.Error, style: DefaultStyle().WithFG(ColorHiRed).WithBold()})
@@ -398,13 +405,25 @@ func (a *App) buildL7InspectorLines(width int) []styledLine {
 		if len(d.PluginSteps) > 0 {
 			out = append(out, sec(fmt.Sprintf("Plugin Steps (%d)", len(d.PluginSteps))))
 			for _, step := range d.PluginSteps {
-				out = append(out, styledLine{
-					text:  fmt.Sprintf("  %s [%s] %s (%.1fms) %s", step.InstanceID, step.Type, step.Action, step.DurationMS, cmp.Or(step.RewrittenURL, step.Error)),
-					style: plain,
-				})
-				for _, diff := range step.HeaderChanges {
-					out = append(out, styledLine{text: fmt.Sprintf("    %s %s header: %s", diff.Side, diff.Action, diff.Name), style: dim})
+				var extras []string
+				if step.MatchedScope != "" {
+					extras = append(extras, "scope="+step.MatchedScope)
 				}
+				if step.LocalStatus > 0 {
+					extras = append(extras, fmt.Sprintf("status=%d", step.LocalStatus))
+				}
+				if step.BodyAction != "" && step.BodyAction != "none" {
+					extras = append(extras, "body="+step.BodyAction)
+				}
+				if step.RewrittenURL != "" {
+					extras = append(extras, step.RewrittenURL)
+				}
+				out = appendTUIPluginStep(out, tuiPluginStep{
+					InstanceID: step.InstanceID, Kind: step.Type, Action: step.Action, DurationMS: step.DurationMS,
+					Outcome: step.Outcome, Rule: step.Rule, Reason: step.Reason, Error: step.Error,
+					Extras: extras, Highlight: step.Action != "pass",
+					Attributes: step.Attributes, HeaderDiffs: step.HeaderChanges, Events: step.Events,
+				})
 			}
 		}
 		return out
@@ -441,6 +460,9 @@ func (a *App) buildDNSInspectorLines() []styledLine {
 		return []styledLine{{text: "No DNS query selected.", style: DefaultStyle().WithFG(ColorGray)}}
 	}
 	plain := DefaultStyle()
+	sec := func(title string) styledLine {
+		return styledLine{text: "── " + title + " ──", style: DefaultStyle().WithFG(ColorHiCyan).WithBold()}
+	}
 	out := []styledLine{
 		{text: fmt.Sprintf("Query:     %s (%s) → %s in %.1fms", q.QName, q.QType, q.RCode, q.DurationMS), style: DefaultStyle().WithFG(ColorHiWhite).WithBold()},
 		{text: fmt.Sprintf("Client:    %s (%s · %s)", cmp.Or(q.Hostname, "-"), cmp.Or(q.ClientIP, "-"), cmp.Or(q.ClientMAC, "-")), style: plain},
@@ -448,6 +470,9 @@ func (a *App) buildDNSInspectorLines() []styledLine {
 	}
 	if q.RuleSummary != "" {
 		out = append(out, styledLine{text: "Rule:      " + q.RuleSummary, style: DefaultStyle().WithFG(ColorCyan)})
+	}
+	if len(q.Plugins) > 0 || q.PluginMutated {
+		out = append(out, styledLine{text: "Plugins:   " + formatTUIPluginTag(q.Plugins, q.PluginMutated, false), style: DefaultStyle().WithFG(ColorCyan)})
 	}
 	if len(q.CNAMEs) > 0 {
 		out = append(out, styledLine{text: "CNAMEs:    " + strings.Join(q.CNAMEs, " → "), style: plain})
@@ -458,7 +483,109 @@ func (a *App) buildDNSInspectorLines() []styledLine {
 	if q.Error != "" {
 		out = append(out, styledLine{text: "Error:     " + q.Error, style: DefaultStyle().WithFG(ColorHiRed)})
 	}
+	if len(q.PluginSteps) > 0 {
+		out = append(out, sec(fmt.Sprintf("Plugin Steps (%d)", len(q.PluginSteps))))
+		for _, step := range q.PluginSteps {
+			kind := step.Stage
+			if step.Type != "" && kind != "" {
+				kind = step.Type + "/" + kind
+			} else if step.Type != "" {
+				kind = step.Type
+			}
+			var extras []string
+			if step.Upstream != "" {
+				extras = append(extras, "upstream="+step.Upstream)
+			}
+			out = appendTUIPluginStep(out, tuiPluginStep{
+				InstanceID: step.InstanceID, Kind: kind, Action: step.Action, DurationMS: step.DurationMS,
+				Outcome: step.Outcome, Rule: step.Rule, Reason: step.Reason, Error: step.Error,
+				Extras: extras, Highlight: step.Action != "pass" && step.Action != "cache_miss" && step.Action != "observe",
+				Attributes: step.Attributes, Events: step.Events,
+			})
+		}
+	}
 	return out
+}
+
+type tuiPluginStep struct {
+	InstanceID, Kind, Action, Outcome, Rule, Reason, Error string
+	DurationMS                                             float64
+	Highlight                                              bool
+	Extras                                                 []string
+	Attributes                                             map[string]string
+	HeaderDiffs                                            []api.L7HeaderDiff
+	Events                                                 []api.PluginTraceEvent
+}
+
+func appendTUIPluginStep(out []styledLine, s tuiPluginStep) []styledLine {
+	dim := DefaultStyle().WithFG(ColorGray)
+	var extras []string
+	if s.Outcome != "" {
+		extras = append(extras, "outcome="+s.Outcome)
+	}
+	if s.Rule != "" {
+		extras = append(extras, "rule="+s.Rule)
+	}
+	extras = append(extras, s.Extras...)
+	if s.Error != "" {
+		extras = append(extras, "err="+s.Error)
+	}
+	line := fmt.Sprintf("  %s [%s] %s (%.1fms)", s.InstanceID, s.Kind, s.Action, s.DurationMS)
+	if len(extras) > 0 {
+		line += " " + strings.Join(extras, " ")
+	}
+	st := DefaultStyle()
+	if s.Error != "" || s.Action == "error" || s.Action == "abort" {
+		st = st.WithFG(ColorHiRed)
+	} else if s.Highlight {
+		st = st.WithFG(ColorCyan)
+	}
+	out = append(out, styledLine{text: line, style: st})
+	if s.Reason != "" {
+		out = append(out, styledLine{text: "    reason: " + s.Reason, style: dim})
+	}
+	if attrStr := formatTUITraceAttrs(s.Attributes); attrStr != "" {
+		out = append(out, styledLine{text: "    attrs: " + attrStr, style: dim})
+	}
+	for _, diff := range s.HeaderDiffs {
+		out = append(out, styledLine{text: fmt.Sprintf("    %s %s header: %s", diff.Side, diff.Action, diff.Name), style: dim})
+	}
+	for _, ev := range s.Events {
+		evLine := fmt.Sprintf("    event +%.1fms %s", ev.OffsetMS, ev.Name)
+		if attrStr := formatTUITraceAttrs(ev.Attributes); attrStr != "" {
+			evLine += " (" + attrStr + ")"
+		}
+		out = append(out, styledLine{text: evLine, style: DefaultStyle().WithFG(ColorYellow)})
+	}
+	return out
+}
+
+func formatTUIPluginTag(plugins []string, mutated, local bool) string {
+	switch {
+	case len(plugins) > 0 && mutated:
+		return strings.Join(plugins, ",") + "*"
+	case len(plugins) > 0 && local:
+		return strings.Join(plugins, ",") + " (local)"
+	case len(plugins) > 0:
+		return strings.Join(plugins, ",")
+	case local:
+		return "local"
+	case mutated:
+		return "mutated"
+	default:
+		return "-"
+	}
+}
+
+func formatTUITraceAttrs(attrs map[string]string) string {
+	if len(attrs) == 0 {
+		return ""
+	}
+	parts := make([]string, 0, len(attrs))
+	for _, key := range slices.Sorted(maps.Keys(attrs)) {
+		parts = append(parts, key+"="+attrs[key])
+	}
+	return strings.Join(parts, ", ")
 }
 
 const maxTUIBodyPreviewBytes = 256 << 10

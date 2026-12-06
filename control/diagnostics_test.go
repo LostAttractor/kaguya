@@ -414,7 +414,10 @@ func (diagnosticResolver) ExplainDNS(context.Context, plugin.DNSExplainRequest) 
 
 func TestDiagnosticsDNSRoutesChosenUpstreamWithOriginalIdentity(t *testing.T) {
 	c := diagnosticPlane(t, "sip(192.0.2.10) && dip(203.0.113.53) && dport(853) -> direct(mark:91)", "")
-	host, err := mitm.New(mitm.Options{}, mitm.Instance{ID: "resolver", Type: "fixture", Plugin: diagnosticResolver{}, Plan: plugin.Plan{DNS: []plugin.DNSScope{{}}}})
+	host, err := mitm.New(mitm.Options{}, mitm.Instance{ID: "resolver", Type: "fixture", Plugin: &plugin.Instance{
+		DNS:        func(context.Context, *plugin.DNSExchange, plugin.DNSHandler) (*plugin.DNSResponse, error) { panic("diagnostics entered DNS execution") },
+		ExplainDNS: diagnosticResolver{}.ExplainDNS,
+	}, Plan: plugin.Plan{DNS: []plugin.DNSScope{{}}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -506,8 +509,11 @@ func TestDiagnosticsDNSCacheReceivesContext(t *testing.T) {
 			dnsCache := new(capturingDiagnosticCache)
 			dnsPlan := plugin.Plan{DNS: []plugin.DNSScope{{}}}
 			host, err := mitm.New(mitm.Options{},
-				mitm.Instance{ID: "cache", Type: "fixture", Plugin: dnsCache, Plan: dnsPlan},
-				mitm.Instance{ID: "middleware", Type: "fixture", Plugin: dnsMiddleware, Plan: dnsPlan},
+				mitm.Instance{ID: "cache", Type: "fixture", Plugin: &plugin.Instance{DNSCache: dnsCache, ExplainDNSCache: dnsCache.ExplainDNSCache}, Plan: dnsPlan},
+				mitm.Instance{ID: "middleware", Type: "fixture", Plugin: &plugin.Instance{
+					DNS:        func(context.Context, *plugin.DNSExchange, plugin.DNSHandler) (*plugin.DNSResponse, error) { panic("diagnostics entered DNS execution") },
+					ExplainDNS: dnsMiddleware.ExplainDNS,
+				}, Plan: dnsPlan},
 			)
 			if err != nil {
 				t.Fatal(err)
@@ -556,7 +562,14 @@ func TestDiagnosticsDNSCacheOfRandomGroup(t *testing.T) {
 		c.outbounds, c.noConnectivityOutbound = plane.outbounds, consts.OutboundBlock
 		cached := plugin.DNSUpstreamKey{Egress: c.dnsEgress(group, group.Dialers[0], false, 0), Endpoint: "dns://resolver.example:53"}
 		dnsPlan := plugin.Plan{DNS: []plugin.DNSScope{{}}}
-		host, err := mitm.New(mitm.Options{}, mitm.Instance{ID: "cache", Type: "fixture", Plugin: diagnosticCache{cached}, Plan: dnsPlan}, mitm.Instance{ID: "resolver", Type: "fixture", Plugin: diagnosticTransports{}, Plan: dnsPlan})
+		dc := diagnosticCache{cached}
+		host, err := mitm.New(mitm.Options{},
+			mitm.Instance{ID: "cache", Type: "fixture", Plugin: &plugin.Instance{DNSCache: dc, ExplainDNSCache: dc.ExplainDNSCache}, Plan: dnsPlan},
+			mitm.Instance{ID: "resolver", Type: "fixture", Plugin: &plugin.Instance{
+				DNS:        func(context.Context, *plugin.DNSExchange, plugin.DNSHandler) (*plugin.DNSResponse, error) { panic("diagnostics entered DNS execution") },
+				ExplainDNS: diagnosticTransports{}.ExplainDNS,
+			}, Plan: dnsPlan},
+		)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -591,7 +604,14 @@ func TestDiagnosticsDNSCacheCoversTransportsSharingAnEgress(t *testing.T) {
 		c.outbounds = []*outbound.DialerGroup{downloadTestGroup(t, "direct", unused), downloadTestGroup(t, "block", unused), proxy}
 		cached := plugin.DNSUpstreamKey{Egress: test.egress, Endpoint: "dns://resolver.example:53"}
 		dnsPlan := plugin.Plan{DNS: []plugin.DNSScope{{}}}
-		host, err := mitm.New(mitm.Options{}, mitm.Instance{ID: "cache", Type: "fixture", Plugin: diagnosticCache{cached}, Plan: dnsPlan}, mitm.Instance{ID: "resolver", Type: "fixture", Plugin: diagnosticTransports{}, Plan: dnsPlan})
+		dc := diagnosticCache{cached}
+		host, err := mitm.New(mitm.Options{},
+			mitm.Instance{ID: "cache", Type: "fixture", Plugin: &plugin.Instance{DNSCache: dc, ExplainDNSCache: dc.ExplainDNSCache}, Plan: dnsPlan},
+			mitm.Instance{ID: "resolver", Type: "fixture", Plugin: &plugin.Instance{
+				DNS:        func(context.Context, *plugin.DNSExchange, plugin.DNSHandler) (*plugin.DNSResponse, error) { panic("diagnostics entered DNS execution") },
+				ExplainDNS: diagnosticTransports{}.ExplainDNS,
+			}, Plan: dnsPlan},
+		)
 		if err != nil {
 			t.Fatal(err)
 		}

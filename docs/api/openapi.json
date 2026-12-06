@@ -681,16 +681,128 @@
         ],
         "type": "object"
       },
+      "PluginInstanceStats": {
+        "properties": {
+          "http_invocations": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "http_mutations": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "http_errors": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "http_avg_ms": {
+            "format": "double",
+            "type": "number"
+          },
+          "dns_invocations": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "dns_mutations": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "dns_errors": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "dns_avg_ms": {
+            "format": "double",
+            "type": "number"
+          },
+          "action_calls": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "action_errors": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "active": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "PluginOperationCount": {
+        "properties": {
+          "operation": {
+            "type": "string"
+          },
+          "outcome": {
+            "type": "string"
+          },
+          "count": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "operation",
+          "outcome",
+          "count"
+        ],
+        "type": "object"
+      },
       "PluginInstanceStatus": {
         "properties": {
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
           "enabled": {
             "description": "Enabled flag from the accepted configuration. Disabled instances are not instantiated and do not prepare resources.",
             "type": "boolean"
           },
-          "declared_scopes": {
-            "description": "Number of HTTP scopes declared by the instantiated plugin. Disabled instances do not evaluate Plan and report zero.",
-            "format": "int64",
-            "type": "integer"
+          "state": {
+            "type": "string"
+          },
+          "capabilities": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "health": {
+            "enum": [
+              "healthy",
+              "degraded",
+              "failed"
+            ],
+            "type": "string"
+          },
+          "health_reason": {
+            "type": "string"
+          },
+          "worker_state": {
+            "enum": [
+              "none",
+              "pending",
+              "running",
+              "stopped",
+              "failed"
+            ],
+            "type": "string"
+          },
+          "worker_error": {
+            "type": "string"
           },
           "http_active": {
             "description": "Effective scopes can participate in HTTP processing. This does not guarantee that a device is intercepted or that background tasks are healthy.",
@@ -700,23 +812,40 @@
             "description": "Empty when HTTP processing is active; otherwise disabled, no_scopes, mitm_disabled, prepared, draining, or unavailable.",
             "type": "string"
           },
+          "http_scopes": {
+            "description": "Number of declared HTTP scopes on this plugin instance.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "http_scope_patterns": {
+            "description": "Display summary of declared HTTP host and port rules. Select the plugin instance ID for capture to preserve its independent scopes.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "dns_scopes": {
+            "description": "Number of declared DNS scopes on this plugin instance.",
+            "format": "int64",
+            "type": "integer"
+          },
           "destination_rules": {
             "format": "int64",
             "type": "integer"
           },
-          "id": {
-            "type": "string"
-          },
-          "scopes": {
-            "description": "Number of effective HTTP scopes after applying the host-wide HTTP enablement setting.",
+          "routes": {
+            "description": "Number of declared early and regular routing rules.",
             "format": "int64",
             "type": "integer"
           },
-          "state": {
-            "type": "string"
+          "stats": {
+            "$ref": "#/components/schemas/PluginInstanceStats"
           },
-          "type": {
-            "type": "string"
+          "operations": {
+            "items": {
+              "$ref": "#/components/schemas/PluginOperationCount"
+            },
+            "type": "array"
           },
           "details": {
             "description": "Administrator-only plugin-defined JSON report, omitted for user and anonymous LAN access. Its schema belongs to the plugin; reports exclude configuration credentials but can contain private script output."
@@ -726,12 +855,7 @@
           "id",
           "type",
           "enabled",
-          "state",
-          "declared_scopes",
-          "http_active",
-          "http_reason",
-          "scopes",
-          "destination_rules"
+          "state"
         ],
         "type": "object"
       },

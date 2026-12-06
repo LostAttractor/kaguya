@@ -72,7 +72,7 @@ func TestBodyViewRequestAndResponseLifetime(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	request, forward := NewHostRequest(&http.Request{}, RequestOptions{Budget: budget})
+	request, forward := NewHostHTTPRequest(&http.Request{}, HTTPRequestOptions{Budget: budget})
 	if err := request.Body().Replace(view); err != nil {
 		t.Fatal(err)
 	}
@@ -94,7 +94,7 @@ func TestBodyViewRequestAndResponseLifetime(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	resp := NewResponse(&http.Response{}, budget)
+	resp := NewHTTPResponse(&http.Response{}, budget)
 	if err := resp.Body().Replace(view); err != nil {
 		t.Fatal(err)
 	}

@@ -29,16 +29,22 @@ func metricRouter(t *testing.T, config string) (*Router, *prometheus.Registry) {
 		t.Fatal(err)
 	}
 	dir := t.TempDir()
-	prepared, err := configured.Prepare(t.Context(), plugin.ResourceServices{BaseDir: dir})
+	prepared, err := configured.PrepareFunc()(t.Context(), plugin.ResourceServices{BaseDir: dir})
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := prepared.Build(t.Context(), plugin.RuntimeServices{BaseDir: dir, Metrics: registry})
+	inst, err := prepared.Build(t.Context(), plugin.RuntimeServices{BaseDir: dir, Metrics: registry})
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := p.(*Router)
-	t.Cleanup(func() { _ = r.Close() })
+	if err := registry.Register(inst.Metrics); err != nil {
+		t.Fatal(err)
+	}
+	r, ok := plugin.InstanceState[*Router](inst)
+	if !ok {
+		t.Fatalf("unexpected instance state: %T", inst.State)
+	}
+	t.Cleanup(func() { _ = inst.Close() })
 	return r, registry
 }
 
@@ -82,7 +88,7 @@ func TestRouterMetricsSeparateFallbackAttempts(t *testing.T) {
 		}
 		return (&net.Dialer{}).DialContext(ctx, network, target)
 	}
-	response, err := r.WrapDNS(nil)(t.Context(), request)
+	response, err := r.HandleDNS(t.Context(), request, nil)
 	if err != nil || response == nil {
 		t.Fatalf("fallback failed: %v", err)
 	}
@@ -121,7 +127,7 @@ routing { request { fallback: first } response { upstream(first) -> second fallb
 	request.DialContext = func(ctx context.Context, network, target, _ string) (net.Conn, error) {
 		return (&net.Dialer{}).DialContext(ctx, network, target)
 	}
-	response, err := r.WrapDNS(nil)(t.Context(), request)
+	response, err := r.HandleDNS(t.Context(), request, nil)
 	if err != nil || response == nil || len(response.MessageCopy().Answer) != 0 {
 		t.Fatalf("family resolution failed: %v %v", response, err)
 	}
@@ -180,7 +186,7 @@ func TestRouterMetricsBypassErrorsAndPolicyRejection(t *testing.T) {
 	r, registry := metricRouter(t, "")
 	request := safetyRequest(dns.TypeA)
 	for _, cause := range []error{errors.New("private upstream error"), context.DeadlineExceeded, context.Canceled} {
-		_, err := r.WrapDNS(func(context.Context, *plugin.DNSExchange) (*plugin.DNSResponse, error) { return nil, cause })(t.Context(), request)
+		_, err := r.HandleDNS(t.Context(), request, func(context.Context, *plugin.DNSExchange) (*plugin.DNSResponse, error) { return nil, cause })
 		if !errors.Is(err, cause) {
 			t.Fatalf("lost error: %v", err)
 		}
@@ -190,7 +196,7 @@ func TestRouterMetricsBypassErrorsAndPolicyRejection(t *testing.T) {
 	assigned := request.Copy()
 	assigned.ServerAssigned = true
 	for _, bypass := range []*plugin.DNSExchange{invalid, assigned} {
-		_, err := r.WrapDNS(func(context.Context, *plugin.DNSExchange) (*plugin.DNSResponse, error) { return nil, nil })(t.Context(), bypass)
+		_, err := r.HandleDNS(t.Context(), bypass, func(context.Context, *plugin.DNSExchange) (*plugin.DNSResponse, error) { return nil, nil })
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -201,7 +207,7 @@ func TestRouterMetricsBypassErrorsAndPolicyRejection(t *testing.T) {
 		}
 	}
 	reject, rejectRegistry := metricRouter(t, "routing { request { fallback: reject } }")
-	response, err := reject.WrapDNS(nil)(t.Context(), request)
+	response, err := reject.HandleDNS(t.Context(), request, nil)
 	if err != nil || response == nil {
 		t.Fatalf("reject failed: %v", err)
 	}

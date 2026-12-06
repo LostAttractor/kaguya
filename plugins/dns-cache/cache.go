@@ -35,6 +35,7 @@ type key struct {
 }
 type cachedResponse struct {
 	wire     []byte
+	hasOPT   bool
 	origin   string
 	protocol string
 	outbound string
@@ -44,6 +45,7 @@ type Cache struct {
 	store    *cachepolicy.Store[key, cachedResponse]
 	fixed    map[string]uint32
 	bypasses atomic.Uint64
+	outcomes *plugin.OutcomeRecorder
 }
 
 func Configure(spec plugin.Spec) (plugin.Configured, error) {
@@ -51,19 +53,26 @@ func Configure(spec plugin.Spec) (plugin.Configured, error) {
 	if err != nil {
 		return plugin.Configured{}, err
 	}
-	return plugin.Configured{
+	return plugin.Static(plugin.StaticOptions{
 		Config: conf,
 		Plan:   dnsPlan(),
-		Build: func(_ context.Context, services plugin.RuntimeServices) (plugin.Plugin, error) {
-			c := &Cache{store: cachepolicy.NewStore[key, cachedResponse](conf.Size, conf.MemoryLimit), fixed: fixed}
-			if services.Metrics != nil {
-				if err := services.Metrics.Register(c); err != nil {
-					return nil, fmt.Errorf("cache metrics: %w", err)
-				}
+		Build: func(_ context.Context, services plugin.RuntimeServices) (*plugin.Instance, error) {
+			c := &Cache{
+				store:    cachepolicy.NewStore[key, cachedResponse](conf.Size, conf.MemoryLimit),
+				fixed:    fixed,
+				outcomes: services.Outcomes,
 			}
-			return c, nil
+			return &plugin.Instance{
+				DNSCache:        c,
+				Worker:          c.Run,
+				Report:          c.Report,
+				Health:          c.Health,
+				ExplainDNSCache: c.ExplainDNSCache,
+				Metrics:         c,
+				State:           c,
+			}, nil
 		},
-	}, nil
+	}), nil
 }
 
 func parseSettings(spec plugin.Spec) (settings, map[string]uint32, error) {
@@ -89,20 +98,25 @@ func parseSettings(spec plugin.Spec) (settings, map[string]uint32, error) {
 
 func dnsPlan() plugin.Plan { return plugin.Plan{DNS: []plugin.DNSScope{{}}} }
 
-func cacheKeyWithMessage(request *plugin.DNSExchange) (key, *dns.Msg, bool) {
+func cacheKeyWithReason(request *plugin.DNSExchange) (key, *dns.Msg, string) {
 	// An answer is attributable only to a known resolver and egress.
 	if request.Egress == "" || request.Upstream == "" {
-		return key{}, nil, false
+		return key{}, nil, "missing_upstream_identity"
 	}
 	message := request.MessageCopy()
 	if !clientCacheEDNS(message) {
-		return key{}, nil, false
+		return key{}, nil, "unsupported_edns"
 	}
 	query, ok := cachepolicy.QueryKey(message)
 	if !ok {
-		return key{}, nil, false
+		return key{}, nil, "uncacheable_query"
 	}
-	return key{upstream: request.UpstreamKey(), query: query}, message, true
+	return key{upstream: request.UpstreamKey(), query: query}, message, ""
+}
+
+func cacheKeyWithMessage(request *plugin.DNSExchange) (key, *dns.Msg, bool) {
+	k, message, reason := cacheKeyWithReason(request)
+	return k, message, reason == ""
 }
 
 func cacheKey(request *plugin.DNSExchange) (key, bool) {
@@ -127,14 +141,31 @@ func clientCacheEDNS(m *dns.Msg) bool {
 }
 
 func (c *Cache) LookupDNSUpstream(request *plugin.DNSExchange) *plugin.DNSResponse {
-	k, query, ok := cacheKeyWithMessage(request)
-	if !ok {
+	tr := request.Trace()
+	k, query, bypassReason := cacheKeyWithReason(request)
+	if bypassReason != "" {
+		tr.SetOutcome("bypass")
+		tr.SetReason(bypassReason)
 		return nil
 	}
 	now := time.Now()
 	if entry, hit := c.store.Lookup(k, now); hit {
+		if tr.Enabled() {
+			ttl := strconv.FormatInt(max(0, int64(entry.Expires.Sub(now)/time.Second)), 10) + "s"
+			tr.SetOutcome("cache_hit")
+			tr.SetReason("cache_hit")
+			tr.SetAttr("upstream", k.upstream.Endpoint)
+			tr.SetAttr("remaining_ttl", ttl)
+			tr.Event("dns_cache_hit",
+				plugin.TraceAttr{Key: "upstream", Value: k.upstream.Endpoint},
+				plugin.TraceAttr{Key: "remaining_ttl", Value: ttl},
+			)
+		}
 		return replayResponse(entry, query, now)
 	}
+	tr.SetOutcome("cache_miss")
+	tr.SetReason("cache_miss")
+	tr.SetAttr("upstream", k.upstream.Endpoint)
 	return nil
 }
 
@@ -145,10 +176,16 @@ func (c *Cache) RecordDNSUpstream(request *plugin.DNSExchange, hit bool) {
 	if !hit {
 		if _, ok := queryKey(request); !ok {
 			c.bypasses.Add(1)
+			c.outcomes.Record("lookup", "bypass")
 			return
 		}
 	}
 	c.store.Record(hit)
+	if hit {
+		c.outcomes.Record("lookup", "hit")
+	} else {
+		c.outcomes.Record("lookup", "miss")
+	}
 }
 
 func replayResponse(entry cachepolicy.Record[cachedResponse], query *dns.Msg, now time.Time) *plugin.DNSResponse {
@@ -159,6 +196,9 @@ func replayResponse(entry cachepolicy.Record[cachedResponse], query *dns.Msg, no
 	elapsed := uint32(max(0, now.Sub(entry.ReceivedAt)/time.Second))
 	cachepolicy.Age(&message, elapsed)
 	cachepolicy.Replay(&message, query)
+	if !entry.Value.hasOPT {
+		cachepolicy.StripOPT(&message)
+	}
 	return &plugin.DNSResponse{
 		DNSPacket:  plugin.DNSMessage(&message),
 		ReceivedAt: entry.ReceivedAt,
@@ -185,13 +225,20 @@ func (c *Cache) StoreDNSUpstream(request *plugin.DNSExchange, response *plugin.D
 		return response
 	}
 	ttl, fixed := c.fixed[dns.CanonicalName(query.Question[0].Name)]
-	if fixed && !cachepolicy.Signed(m) {
+	if fixed && !m.Truncated && len(m.Answer) > 0 && !cachepolicy.Signed(m) {
 		for _, rr := range m.Answer {
 			rr.Header().Ttl = ttl
 		}
 		m.AuthenticatedData = false
 		response = response.Copy()
 		response.DNSPacket = plugin.DNSMessage(m)
+		for _, section := range [][]dns.RR{m.Ns, m.Extra} {
+			for _, rr := range section {
+				if rr.Header().Rrtype != dns.TypeOPT {
+					rr.Header().Ttl = ttl
+				}
+			}
+		}
 	}
 	if fixed && ttl == 0 {
 		return response
@@ -199,6 +246,7 @@ func (c *Cache) StoreDNSUpstream(request *plugin.DNSExchange, response *plugin.D
 	if ttl = cachepolicy.Prepare(query.Question[0].Qtype, m); ttl == 0 {
 		return response
 	}
+	hasOPT := m.IsEdns0() != nil
 	cachepolicy.StripOPT(m)
 	at := response.ReceivedAt
 	expires := at.Add(time.Duration(ttl) * time.Second)
@@ -213,12 +261,29 @@ func (c *Cache) StoreDNSUpstream(request *plugin.DNSExchange, response *plugin.D
 		len(response.Origin) + len(response.Protocol) + len(response.Outbound) + 256
 	cached := cachedResponse{
 		wire:     wire,
+		hasOPT:   hasOPT,
 		origin:   response.Origin,
 		protocol: response.Protocol,
 		outbound: response.Outbound,
 	}
-	c.store.Put(k, cachepolicy.Record[cachedResponse]{Value: cached, ReceivedAt: at, Expires: expires}, bytes)
+	if !c.store.Put(k, cachepolicy.Record[cachedResponse]{Value: cached, ReceivedAt: at, Expires: expires}, bytes) {
+		return response
+	}
+	if tr := request.Trace(); tr.Enabled() {
+		attrs := []plugin.TraceAttr{
+			{Key: "upstream", Value: k.upstream.Endpoint},
+			{Key: "ttl", Value: strconv.FormatUint(uint64(ttl), 10) + "s"},
+		}
+		if fixed {
+			attrs = append(attrs, plugin.TraceAttr{Key: "fixed_ttl", Value: "true"})
+		}
+		tr.Event("dns_cache_store", attrs...)
+	}
 	return response
+}
+
+func (c *Cache) Health() plugin.HealthStatus {
+	return plugin.Healthy()
 }
 
 func (c *Cache) Run(ctx context.Context) error {

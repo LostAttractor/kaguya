@@ -107,6 +107,7 @@ type Runtime struct {
 	pluginInterfaces  plugin.InterfaceMonitor
 	clientNetlink     *clientNetlink
 	keyLog            *keylog.Manager
+	pluginKeyLog      plugin.TLSKeyLogService
 	observeHub        atomic.Pointer[ObserveHub]
 	observeFlowIDs    atomic.Uint64
 }
@@ -134,6 +135,25 @@ func (r *Runtime) KeyLog() *keylog.Manager {
 		r.outboundResources.KeyLog = r.keyLog
 	}
 	return r.keyLog
+}
+
+// PluginKeyLogService returns a stable, comparable plugin.TLSKeyLogService
+// backed by r.KeyLog() so plugin instance reuse checks across reloads observe
+// the same service identity.
+func (r *Runtime) PluginKeyLogService() plugin.TLSKeyLogService {
+	if r == nil {
+		return nil
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.keyLog == nil {
+		r.keyLog = keylog.New()
+		r.outboundResources.KeyLog = r.keyLog
+	}
+	if r.pluginKeyLog == nil {
+		r.pluginKeyLog = plugin.NewTLSKeyLogFunc(r.keyLog.PluginKeyLogFunc())
+	}
+	return r.pluginKeyLog
 }
 
 // ObserveHub returns the active Moon hub, if enabled.
