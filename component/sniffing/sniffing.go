@@ -50,8 +50,8 @@ func NormalizeDomain(host string) string {
 		} else {
 			domain = host
 		}
-		if ip, err := netip.ParseAddr(domain); err == nil && ip.Is6() {
-			return domain
+		if ip, err := netip.ParseAddr(domain); err == nil && ip.Is6() && ip.Zone() == "" {
+			return ip.Unmap().String()
 		}
 		return ""
 	}

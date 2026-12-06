@@ -55,7 +55,7 @@ func (resourceReferences) Optimize(rules []*config_parser.RoutingRule) ([]*confi
 					switch f.Name {
 					case consts.Function_QName:
 						domain = true
-					case consts.Function_DestIp, consts.Function_SourceIp:
+					case consts.Function_DestIp, consts.Function_SourceIp, consts.Function_ResponseIp:
 					default:
 						return nil, fmt.Errorf("unsupported ext function: %s", f.Name)
 					}

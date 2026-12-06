@@ -255,7 +255,7 @@ func (s *Sniffer) SniffTcp() (d string, err error) {
 		d, err = sniffGroup(
 			// Most sniffable traffic is TLS, thus we sniff it first.
 			s.sniffTlsLocked,
-			s.SniffHttp,
+			s.sniffHttpLocked,
 		)
 		if errors.Is(err, ErrNeedMore) {
 			if !s.stream || s.buf.Len() >= streamSniffingMaxBytes {

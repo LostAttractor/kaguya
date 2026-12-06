@@ -56,7 +56,10 @@ func UnpackMessage(payload []byte, msg *dnsmessage.Msg) error {
 	if offset != len(payload) {
 		return fmt.Errorf("%w: %d trailing bytes after DNS message", ErrBadDnsResponse, len(payload)-offset)
 	}
-	return msg.Unpack(payload)
+	if err := msg.Unpack(payload); err != nil {
+		return fmt.Errorf("%w: %w", ErrBadDnsResponse, err)
+	}
+	return nil
 }
 
 func skipWireName(payload []byte, offset int) (int, error) {
@@ -80,8 +83,8 @@ func skipWireName(payload []byte, offset int) (int, error) {
 				return 0, io.ErrUnexpectedEOF
 			}
 			pointer := int(length&0x3f)<<8 | int(payload[offset+1])
-			if pointer >= offset {
-				return 0, errors.New("DNS compression pointer does not point backward")
+			if pointer < 12 || pointer >= offset {
+				return 0, errors.New("DNS compression pointer out of range")
 			}
 			return offset + 2, nil
 		default:

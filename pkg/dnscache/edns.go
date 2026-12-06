@@ -39,6 +39,6 @@ func Replay(response, query *dns.Msg) {
 	response.Id, response.Question = query.Id, slices.Clone(query.Question)
 	StripOPT(response)
 	if opt := query.IsEdns0(); opt != nil {
-		response.SetEdns0(opt.UDPSize(), opt.Do())
+		response.SetEdns0(max(opt.UDPSize(), dns.MinMsgSize), opt.Do())
 	}
 }

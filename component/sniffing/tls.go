@@ -134,8 +134,13 @@ func parseClientHelloExtensions(hello []byte, minVersion uint16) ([]byte, error)
 		!body.Skip(32) || // random
 		!body.ReadUint8LengthPrefixed(&ignored) || // session ID
 		!body.ReadUint16LengthPrefixed(&ignored) || // cipher suites
-		!body.ReadUint8LengthPrefixed(&ignored) || // compression methods
-		!body.ReadUint16LengthPrefixed(&extensions) || !body.Empty() {
+		!body.ReadUint8LengthPrefixed(&ignored) { // compression methods
+		return nil, ErrNotApplicable
+	}
+	if minVersion < 0x0303 && body.Empty() {
+		return nil, nil
+	}
+	if !body.ReadUint16LengthPrefixed(&extensions) || !body.Empty() {
 		return nil, ErrNotApplicable
 	}
 	return extensions, nil

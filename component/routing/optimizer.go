@@ -750,7 +750,7 @@ func (o *DatReaderOptimizer) Optimize(rules []*config_parser.RoutingRule) ([]*co
 					switch f.Name {
 					case consts.Function_Domain, consts.Function_QName:
 						params, err = o.loadGeoSite(filename, code)
-					case consts.Function_DestIp, consts.Function_SourceIp:
+					case consts.Function_DestIp, consts.Function_SourceIp, consts.Function_ResponseIp:
 						params, err = o.loadGeoIp(filename, code)
 					default:
 						return nil, fmt.Errorf("unsupported extension file extraction in function %v", f.Name)

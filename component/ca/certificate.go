@@ -55,7 +55,11 @@ func (a *Authority) serverCertificate(ctx context.Context, host string) (*tls.Ce
 		a.mu.Lock()
 		if entry := a.cache[host]; entry != nil {
 			cert := entry.Value.(cachedCertificate).cert
-			if now.Before(cert.Leaf.NotAfter) {
+			renewAt := cert.Leaf.NotAfter.Add(-5 * time.Minute)
+			if cert.Leaf.NotAfter.Equal(a.certificate.NotAfter) || !renewAt.After(cert.Leaf.NotBefore) {
+				renewAt = cert.Leaf.NotAfter
+			}
+			if !now.Before(cert.Leaf.NotBefore) && now.Before(renewAt) {
 				a.lru.MoveToFront(entry)
 				a.mu.Unlock()
 				return cert, nil

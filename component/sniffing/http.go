@@ -18,7 +18,13 @@ var (
 )
 
 func (s *Sniffer) SniffHttp() (d string, err error) {
-	if s.buf.Len() == 0 {
+	s.readMu.Lock()
+	defer s.readMu.Unlock()
+	return s.sniffHttpLocked()
+}
+
+func (s *Sniffer) sniffHttpLocked() (d string, err error) {
+	if s.buf == nil || s.buf.Len() == 0 {
 		return "", ErrNotApplicable
 	}
 
