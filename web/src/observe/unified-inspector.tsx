@@ -732,6 +732,7 @@ export function UnifiedInspectorContent({
     (!needsRequestBody || Boolean(requestBody?.data));
   const copyHint = copyLoading ? "Waiting for request headers and body to finish loading…"
     : copyReady ? undefined : "Copy requires the complete captured request target, headers, and body.";
+  const copiedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const downloadRaw = useMemo(() => needsBinaryRequestDownload(bodyData?.request), [bodyData?.request]);
 
   async function handleCopyExchange(kind: "curl" | "raw") {
@@ -746,8 +747,14 @@ export function UnifiedInspectorContent({
         return;
       }
       await navigator.clipboard.writeText(message);
+      if (copiedTimerRef.current !== null) {
+        clearTimeout(copiedTimerRef.current);
+      }
       setCopiedAction(kind);
-      setTimeout(() => setCopiedAction(prev => (prev === kind ? null : prev)), 1800);
+      copiedTimerRef.current = setTimeout(() => {
+        copiedTimerRef.current = null;
+        setCopiedAction(prev => (prev === kind ? null : prev));
+      }, 1800);
     } catch {
       // Clipboard may be unavailable in restricted contexts.
     }
@@ -815,6 +822,12 @@ export function UnifiedInspectorContent({
   useEffect(() => {
     setInspectHostFeedback(null);
     setCopiedAction(null);
+    return () => {
+      if (copiedTimerRef.current !== null) {
+        clearTimeout(copiedTimerRef.current);
+        copiedTimerRef.current = null;
+      }
+    };
   }, [flowTargetKey, exchangeId]);
 
   if (!activeFlow && !activeExchange) {

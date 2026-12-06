@@ -584,10 +584,17 @@ function parseIPNetwork(raw: string) {
   if (zone >= 0 && (bits !== undefined || !address.includes(":") || zone === address.length - 1)) return null;
   const ip = parseIPAddress(zone < 0 ? address : address.slice(0, zone), bits === undefined);
   if (!ip) return null;
-  const prefixLen = bits === undefined ? ip.width : Number(bits);
+  let prefixLen = bits === undefined ? ip.width : Number(bits);
   if (prefixLen > ip.width) return null;
-  const shift = BigInt(ip.width - prefixLen);
-  return { prefix: ip.value >> shift, shift, width: ip.width };
+  let value = ip.value;
+  let width = ip.width;
+  if (bits !== undefined && width === 128 && value >> 32n === 0xffffn && prefixLen >= 96) {
+    value &= 0xffffffffn;
+    width = 32;
+    prefixLen -= 96;
+  }
+  const shift = BigInt(width - prefixLen);
+  return { prefix: value >> shift, shift, width };
 }
 
 export function compileIPMatcher(values?: readonly string[]): ((address?: string) => boolean) | null {

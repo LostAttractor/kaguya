@@ -278,7 +278,7 @@ export function DeviceConfigEditor({
       void refreshKnownDevices(request);
     } catch (err) {
       if (!operation.current()) return;
-      setDevice(null);
+      if (saved) setDevice(null);
       const message = saved
         ? `Changes were saved, but the updated settings could not be loaded. Refresh to reload. ${errorMessage(err)}`
         : errorMessage(err);

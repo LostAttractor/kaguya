@@ -8,6 +8,7 @@ import {
   canMatchFlowLocally,
   canMatchDNSLocally,
   canMatchL7Locally,
+  compileIPMatcher,
   exactDomainFilter,
   normalizeIPAddress,
   normalizeDomainPatterns,
@@ -2851,4 +2852,22 @@ test("local filter aligns min_bytes, min_duration_ms, close_reasons, empty rule,
     rcode: "NOERROR",
   };
   assert.equal(matchesDNSQuery(dns, normalizeDNSFilter({ protocol: "udp" })), true);
+});
+
+test("compileIPMatcher matches IPv4-mapped IPv6 CIDRs without matching IPv4 on ::/0", () => {
+  const mappedSubnet = compileIPMatcher(["::ffff:192.0.2.0/120"]);
+  assert.ok(mappedSubnet);
+  assert.equal(mappedSubnet("192.0.2.5"), true);
+  assert.equal(mappedSubnet("::ffff:192.0.2.5"), true);
+  assert.equal(mappedSubnet("192.0.3.5"), false);
+
+  const mappedAllV4 = compileIPMatcher(["::ffff:0:0/96"]);
+  assert.ok(mappedAllV4);
+  assert.equal(mappedAllV4("10.0.0.1"), true);
+  assert.equal(mappedAllV4("2001:db8::1"), false);
+
+  const v6Default = compileIPMatcher(["::/0"]);
+  assert.ok(v6Default);
+  assert.equal(v6Default("2001:db8::1"), true);
+  assert.equal(v6Default("192.0.2.5"), false);
 });

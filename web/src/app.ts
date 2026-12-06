@@ -14,6 +14,7 @@ import { createStatus } from "./status.tsx";
 import { certificateAccessChanged, certificateDevice, certificateIdentity, testCertificate } from "./certificate.ts";
 import { createDiagnostics } from "./diagnostics.tsx";
 import { createClientSets } from "./clients.tsx";
+import { clearKnownDevicesCache } from "./known-devices.ts";
 import { createNavigation } from "./navigation.tsx";
 import { createUpdatedLabel } from "./updated.tsx";
 
@@ -111,7 +112,10 @@ function ensureObserveMounted() {
   const status = byId("observe-loading");
   status.removeAttribute("data-failed");
   const failed = () => {
-    if (observeLoading === loading) status.setAttribute("data-failed", "");
+    if (observeLoading === loading) {
+      observeLoading = null;
+      status.setAttribute("data-failed", "");
+    }
   };
   if (!observeController) {
     void import("./observe/index.tsx").then(({ createObserve }) => {
@@ -243,6 +247,7 @@ function setAccess(session: SessionContext | null, error?: unknown, confirming =
     observeLoading = null;
     pendingObservePaused = null;
   }
+  if (!admin) clearKnownDevicesCache();
   status.setAccess(admin, moonAvailable, identity);
   clientSets.setAccess(admin);
   navigation.setAccess(admin, confirming ? undefined : moonAvailable);
