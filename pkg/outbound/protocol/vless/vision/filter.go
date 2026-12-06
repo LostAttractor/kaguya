@@ -19,7 +19,7 @@ func (c *Conn) filterTLS(p []byte) (bool, bool, int) {
 	index := bytes.Index(p, []byte{22, 3, 3})
 	if index >= 0 && len(p) >= index+6 && p[index+5] == 2 {
 		c.isTLS = true
-		c.remainingServerHello = binary.BigEndian.Uint16(p[index+3:]) + 5
+		c.remainingServerHello = int(binary.BigEndian.Uint16(p[index+3:])) + 5
 		if len(p) > index+43 {
 			sid := int(p[index+43])
 			if len(p) >= index+46+sid {
@@ -31,12 +31,12 @@ func (c *Conn) filterTLS(p []byte) (bool, bool, int) {
 	}
 	if c.remainingServerHello > 0 {
 		start := max(0, index)
-		size := min(int(c.remainingServerHello), len(p)-start)
+		size := min(c.remainingServerHello, len(p)-start)
 		if bytes.Contains(p[start:start+size], tls13SupportedVersions) && c.cipher >= 0x1301 && c.cipher <= 0x1304 {
 			c.enableXTLS = true
 			c.packetsToFilter = 0
 		}
-		c.remainingServerHello -= uint16(size)
+		c.remainingServerHello -= size
 		if c.remainingServerHello == 0 {
 			c.packetsToFilter = 0
 		}

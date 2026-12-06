@@ -46,7 +46,7 @@ type Conn struct {
 	readErr, writeErr         error
 	packetsToFilter           int
 	isTLS, enableXTLS         bool
-	remainingServerHello      uint16
+	remainingServerHello      int
 	cipher                    uint16
 	uplink                    tlsrecord.Cursor
 }

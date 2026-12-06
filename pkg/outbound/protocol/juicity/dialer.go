@@ -37,6 +37,14 @@ func NewDialer(nextDialer netproxy.Dialer, header protocol.Header) (*Dialer, err
 	if err != nil {
 		return nil, fmt.Errorf("parse UUID: %w", err)
 	}
+	var cc string
+	if header.Feature1 != nil {
+		var ok bool
+		cc, ok = header.Feature1.(string)
+		if !ok {
+			return nil, fmt.Errorf("invalid juicity congestion controller: %T", header.Feature1)
+		}
+	}
 	const reservedStreamsCapability = 5
 	return &Dialer{
 		clientRing: newClientRing(func(credit *common.StreamCredit) *clientImpl {
@@ -57,7 +65,7 @@ func NewDialer(nextDialer netproxy.Dialer, header protocol.Header) (*Dialer, err
 					},
 					Uuid:                 id,
 					Password:             header.Password,
-					CongestionController: header.Feature1.(string),
+					CongestionController: cc,
 					CWND:                 10,
 					Ctx:                  ctx,
 					Cancel:               cancel,

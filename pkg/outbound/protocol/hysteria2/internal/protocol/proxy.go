@@ -140,7 +140,7 @@ func ParseUDPMessage(msg []byte) (*UDPMessage, error) {
 	if err != nil {
 		return nil, err
 	}
-	if addrLen == 0 || addrLen > MaxAddressLength || addrLen >= uint64(reader.Len()) {
+	if addrLen == 0 || addrLen > MaxAddressLength || addrLen > uint64(reader.Len()) {
 		return nil, errors.New("invalid UDP address or payload length")
 	}
 	offset := len(msg) - reader.Len()

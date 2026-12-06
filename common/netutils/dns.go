@@ -13,6 +13,7 @@ import (
 	"io"
 	"net"
 	"net/netip"
+	"strings"
 	"sync"
 	"time"
 
@@ -283,7 +284,7 @@ func resolveContext(ctx context.Context, dialer netproxy.Dialer, server netip.Ad
 	result := make(chan error, 1)
 	request := msg.Copy()
 	go func() {
-		if network == "tcp" {
+		if strings.HasPrefix(network, "tcp") {
 			result <- ResolveStream(conn, request)
 		} else {
 			result <- ResolveUDP(ctx, conn, request)

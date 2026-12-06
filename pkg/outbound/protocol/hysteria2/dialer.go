@@ -3,8 +3,10 @@ package hysteria2
 import (
 	"context"
 	"crypto/tls"
+	"fmt"
 	"io"
 	"net"
+	"net/netip"
 	"strconv"
 	"strings"
 	"time"
@@ -40,7 +42,10 @@ type Feature1 struct {
 }
 
 func NewDialer(nextDialer netproxy.Dialer, header protocol.Header) (*Dialer, error) {
-	host, port := parseServerAddrString(header.ProxyAddress)
+	host, port, err := parseServerAddrString(header.ProxyAddress)
+	if err != nil {
+		return nil, err
+	}
 	config := &client.Config{
 		TLSConfig: tls.Config{
 			ServerName:            header.TlsConfig.ServerName,
@@ -61,8 +66,12 @@ func NewDialer(nextDialer netproxy.Dialer, header protocol.Header) (*Dialer, err
 		config.Auth = header.User + ":" + header.Password
 	}
 	if feature := header.Feature1; feature != nil {
-		config.BandwidthConfig = feature.(*Feature1).BandwidthConfig
-		config.UDPHopInterval = feature.(*Feature1).UDPHopInterval
+		f, ok := feature.(*Feature1)
+		if !ok || f == nil {
+			return nil, fmt.Errorf("invalid hysteria2 feature config: %T", feature)
+		}
+		config.BandwidthConfig = f.BandwidthConfig
+		config.UDPHopInterval = f.UDPHopInterval
 	}
 
 	if isPortHoppingPort(port) {
@@ -79,7 +88,7 @@ func NewDialer(nextDialer netproxy.Dialer, header protocol.Header) (*Dialer, err
 			return &udphop.UDPHopAddr{IP: addr.IP, Zone: addr.Zone, Ports: portList, PortStr: port}, nil
 		}
 	} else {
-		if _, err := strconv.ParseUint(port, 10, 16); err != nil {
+		if p, err := strconv.ParseUint(port, 10, 16); err != nil || p == 0 {
 			return nil, udphop.InvalidPortError{PortStr: port}
 		}
 		config.ResolveAddr = func(ctx context.Context) (net.Addr, error) {
@@ -99,12 +108,24 @@ func NewDialer(nextDialer netproxy.Dialer, header protocol.Header) (*Dialer, err
 
 // parseServerAddrString parses server address string.
 // Server address can be in either "host:port" or "host" format (in which case we assume port 443).
-func parseServerAddrString(addrStr string) (host, port string) {
+func parseServerAddrString(addrStr string) (host, port string, err error) {
 	h, p, err := net.SplitHostPort(addrStr)
-	if err != nil {
-		return strings.TrimSuffix(strings.TrimPrefix(addrStr, "["), "]"), "443"
+	if err == nil {
+		if h == "" {
+			return "", "", fmt.Errorf("invalid hysteria2 server address %q", addrStr)
+		}
+		return h, p, nil
 	}
-	return h, p
+	trimmed := strings.TrimSuffix(strings.TrimPrefix(addrStr, "["), "]")
+	if trimmed == "" {
+		return "", "", fmt.Errorf("invalid hysteria2 server address %q", addrStr)
+	}
+	if strings.Contains(trimmed, ":") {
+		if ip, ipErr := netip.ParseAddr(trimmed); ipErr != nil || !ip.Is6() {
+			return "", "", fmt.Errorf("invalid hysteria2 server address %q", addrStr)
+		}
+	}
+	return trimmed, "443", nil
 }
 
 // isPortHoppingPort returns whether the port string is a port hopping port.

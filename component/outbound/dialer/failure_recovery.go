@@ -65,16 +65,16 @@ func (d *pathRuntime) recoveryCheckPlan() (at time.Time, timeout time.Duration) 
 
 // The connectivity worker owns this background waiter; selection requests can
 // join it and consume the same verified result through Check.
-func (c *connectivityChecker) startRecoveryCheck(timeout time.Duration) {
+func (c *connectivityChecker) startRecoveryCheck(timeout time.Duration) bool {
 	c.d.mu.Lock()
 	network := c.d.representativeLocked()
 	if !network.Valid() {
 		c.d.mu.Unlock()
-		return
+		return false
 	}
 	c.d.queueSelectionCheckLocked(network, time.Now().Add(timeout)).waiters++
 	c.d.mu.Unlock()
-	c.startSelectionChecks()
+	return c.startSelectionChecks()
 }
 
 func (d *Dialer) degradationLocked() (bool, time.Duration, time.Duration) {

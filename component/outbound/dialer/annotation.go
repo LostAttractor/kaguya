@@ -17,6 +17,11 @@ import (
 	"github.com/LostAttractor/kaguya/pkg/config_parser"
 )
 
+var (
+	reDefaultPriority     = regexp.MustCompile(`^\s*(\d+)\s*`)
+	reConditionalPriority = regexp.MustCompile(`(\d+)\(([^,]*),([^,]*)\)`)
+)
+
 const (
 	AnnotationKey_AddLatency = "add_latency"
 	AnnotationKey_Priority   = "priority"
@@ -60,8 +65,7 @@ func NewAnnotation(annotation []*config_parser.Param) (*Annotation, error) {
 			anno.AddLatency = latency
 		case AnnotationKey_Priority:
 			// <default priority>; <priority>(<latency_low>,<latency_high>); <more...>
-			reDefault := regexp.MustCompile(`^\s*(\d+)\s*`)
-			defaultMatch := reDefault.FindStringSubmatch(param.Val)
+			defaultMatch := reDefaultPriority.FindStringSubmatch(param.Val)
 			if defaultMatch == nil {
 				return nil, fmt.Errorf("incorrect priority format: %v", param.Val)
 			}
@@ -70,8 +74,7 @@ func NewAnnotation(annotation []*config_parser.Param) (*Annotation, error) {
 				return nil, fmt.Errorf("incorrect priority number: %w", err)
 			}
 			anno.Priority = priority
-			reConditional := regexp.MustCompile(`(\d+)\(([^,]*),([^,]*)\)`)
-			conditionalMatches := reConditional.FindAllStringSubmatch(param.Val, -1)
+			conditionalMatches := reConditionalPriority.FindAllStringSubmatch(param.Val, -1)
 			for _, conditionalMatch := range conditionalMatches {
 				pri, err := strconv.Atoi(conditionalMatch[1])
 				if err != nil {
@@ -93,6 +96,9 @@ func NewAnnotation(annotation []*config_parser.Param) (*Annotation, error) {
 					if err != nil {
 						return nil, fmt.Errorf("incorrect priority high: %w", err)
 					}
+				}
+				if low > high {
+					return nil, fmt.Errorf("incorrect priority range: %v > %v", low, high)
 				}
 				anno.ConditionalPriority = append(anno.ConditionalPriority, &Priority{
 					Pri:  pri,

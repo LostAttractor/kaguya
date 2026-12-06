@@ -43,6 +43,14 @@ func NewDialer(nextDialer netproxy.Dialer, header protocol.Header) (*Dialer, err
 	if header.Flags&protocol.Flags_Tuic_UdpRelayModeQuic > 0 {
 		udpRelayMode = common.QUIC
 	}
+	var cc string
+	if header.Feature1 != nil {
+		var ok bool
+		cc, ok = header.Feature1.(string)
+		if !ok {
+			return nil, fmt.Errorf("invalid tuic congestion controller: %T", header.Feature1)
+		}
+	}
 	// Ring members share one session cache, so a reconnect resumes TLS
 	// without the certificate chain, and with protocol.Flags_Tuic_ReduceRtt in 0-RTT.
 	tlsConfig := header.TlsConfig.Clone()
@@ -69,7 +77,7 @@ func NewDialer(nextDialer netproxy.Dialer, header protocol.Header) (*Dialer, err
 					Uuid:                  id,
 					Password:              header.Password,
 					UdpRelayMode:          udpRelayMode,
-					CongestionController:  header.Feature1.(string),
+					CongestionController:  cc,
 					ReduceRtt:             header.Flags&protocol.Flags_Tuic_ReduceRtt != 0,
 					CWND:                  10,
 					MaxUdpRelayPacketSize: maxDatagramFrameSize,

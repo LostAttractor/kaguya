@@ -44,18 +44,19 @@ func (s *TLSConfig) Build(option *dialer.ExtraOption, upstream dialer.Upstream) 
 		utlsImitate:     option.UtlsImitate,
 		passthroughUdp:  s.PassthroughUdp,
 	}
-	if s.Sni == "" {
+	sni := s.Sni
+	if sni == "" {
 		host, _, err := net.SplitHostPort(s.Host)
 		if err != nil {
 			return netproxy.Layer{}, err
 		}
-		s.Sni = host
+		sni = host
 	}
 	config := &tls.Config{
-		ServerName:         s.Sni,
+		ServerName:         sni,
 		InsecureSkipVerify: s.AllowInsecure || option.AllowInsecure,
 		ClientSessionCache: tls.NewLRUClientSessionCache(8),
-		KeyLogWriter:       outboundcommon.KeyLogWriterForHost(option.KeyLogWriter, s.Sni),
+		KeyLogWriter:       outboundcommon.KeyLogWriterForHost(option.KeyLogWriter, sni),
 	}
 	if len(s.Alpn) > 0 {
 		config.NextProtos = strings.Split(s.Alpn, ",")

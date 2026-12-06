@@ -439,6 +439,9 @@ func (s *earlyStream) stream() trackedStream {
 // the first carrier write, whose write to the early stream returned err.
 func (s *earlyStream) settle(buf []byte, err error) error {
 	replacement, err := s.replace(err)
+	if replacement == nil && errors.Is(err, os.ErrDeadlineExceeded) {
+		_ = s.Close()
+	}
 	close(s.settled)
 	if replacement == nil {
 		return err
@@ -521,6 +524,7 @@ func (s *earlyStream) Close() error {
 	default:
 		close(s.closed)
 	}
+	s.timeout.Set(time.Time{})
 	stream := s.current
 	s.mu.Unlock()
 	return stream.Close()

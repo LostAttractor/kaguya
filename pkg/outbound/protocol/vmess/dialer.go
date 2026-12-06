@@ -31,13 +31,12 @@ func NewDialer(parent netproxy.Dialer, header protocol.Header) (netproxy.Dialer,
 	if _, ok := NewCipherMapper[cipher]; !ok {
 		return nil, fmt.Errorf("unsupported VMess cipher: %s", cipher)
 	}
-	password := header.Password
-	if len(password) < 32 || len(password) > 36 {
-		password = common.StringToUUID5(password)
-	}
-	id, err := uuid.Parse(password)
+	id, err := uuid.Parse(header.Password)
 	if err != nil {
-		return nil, err
+		id, err = uuid.Parse(common.StringToUUID5(header.Password))
+		if err != nil {
+			return nil, err
+		}
 	}
 	return &Dialer{ParentDialer: parent, address: header.ProxyAddress, cipher: cipher, key: commandKey(id), packetAddr: header.Flags&protocol.Flags_VMess_UsePacketAddr != 0}, nil
 }

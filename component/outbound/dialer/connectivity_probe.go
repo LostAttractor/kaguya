@@ -62,9 +62,10 @@ func parseCheckDNSOption(ctx context.Context, dnsHostPort []string, family const
 			if err != nil {
 				return nil, fmt.Errorf("parseCheckDNSOption: invalid IP address: %w", err)
 			}
-			if addr.Is4() || addr.Is4In6() {
+			addr = addr.Unmap()
+			if addr.Is4() && !ip46.Ip4.IsValid() {
 				ip46.Ip4 = addr
-			} else if addr.Is6() {
+			} else if addr.Is6() && !ip46.Ip6.IsValid() {
 				ip46.Ip6 = addr
 			}
 			if ip46.Ip4.IsValid() && ip46.Ip6.IsValid() {

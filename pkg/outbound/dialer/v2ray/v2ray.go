@@ -236,7 +236,7 @@ func (s *V2Ray) Build(option *dialer.ExtraOption, upstream dialer.Upstream) (lay
 		}
 
 		tlsConfig := &cryptotls.Config{
-			ServerName:         s.SNI,
+			ServerName:         sni,
 			InsecureSkipVerify: s.AllowInsecure || option.AllowInsecure,
 			KeyLogWriter:       option.KeyLogWriter,
 		}
@@ -254,7 +254,7 @@ func (s *V2Ray) Build(option *dialer.ExtraOption, upstream dialer.Upstream) (lay
 		config := httpupgrade.Config{Address: proxyAddress, Host: s.Host, Path: s.Path}
 		if s.TLS == "tls" {
 			config.TLSConfig = &cryptotls.Config{
-				ServerName:         s.SNI,
+				ServerName:         sni,
 				InsecureSkipVerify: s.AllowInsecure || option.AllowInsecure,
 				KeyLogWriter:       option.KeyLogWriter,
 			}
@@ -314,10 +314,10 @@ func ParseVlessURL(vless string) (data *V2Ray, err error) {
 	if data.Net == "" || strings.EqualFold(data.Net, "raw") {
 		data.Net = "tcp"
 	}
-	if data.Net == "grpc" {
+	if strings.EqualFold(data.Net, "grpc") {
 		data.Path = q.Get("serviceName")
 	}
-	if data.Net == "meek" {
+	if strings.EqualFold(data.Net, "meek") {
 		data.Path = q.Get("url")
 	}
 	if data.Type == "" {
@@ -437,7 +437,7 @@ func (s *V2Ray) ExportToURL() string {
 	case "vmess":
 		s.V = "2"
 		b, _ := json.Marshal(s, jsonv1.DefaultOptionsV1())
-		return "vmess://" + strings.TrimSuffix(base64.StdEncoding.EncodeToString(b), "=")
+		return "vmess://" + base64.RawStdEncoding.EncodeToString(b)
 	}
 	return ""
 }

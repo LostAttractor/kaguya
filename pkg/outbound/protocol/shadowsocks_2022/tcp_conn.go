@@ -116,7 +116,12 @@ func (c *TCPConn) readResponseHeader() error {
 func validTimestamp(seconds uint64, now time.Time) bool {
 	current := now.Unix()
 	tolerance := int64(ciphers.TimestampTolerance / time.Second)
-	return seconds <= uint64(current+tolerance) && seconds >= uint64(current-tolerance)
+	upper := current + tolerance
+	if upper < 0 {
+		return false
+	}
+	lower := uint64(max(int64(0), current-tolerance))
+	return seconds <= uint64(upper) && seconds >= lower
 }
 
 func (c *TCPConn) Close() error {

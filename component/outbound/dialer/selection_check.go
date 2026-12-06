@@ -223,14 +223,20 @@ func (c *connectivityChecker) startSelectionChecks() bool {
 		}
 		if err := queued.ctx.Err(); err != nil {
 			queued.err = err
-			close(queued.done)
 			c.d.checks.selection[network] = nil
+			close(queued.done)
+			if queued.cancel != nil {
+				queued.cancel()
+			}
 			continue
 		}
 		// A representative success after the request satisfies it.
 		if c.d.aliveLocked(queued.network) && !c.d.health.measuredAt.Before(queued.requestedAt) {
-			close(queued.done)
 			c.d.checks.selection[network] = nil
+			close(queued.done)
+			if queued.cancel != nil {
+				queued.cancel()
+			}
 			continue
 		}
 		flights = append(flights, queued)
@@ -376,6 +382,9 @@ func (c *connectivityChecker) finishSelectionCheck(result checkResult) {
 	}
 	close(flight.done)
 	c.d.mu.Unlock()
+	if flight.cancel != nil {
+		flight.cancel()
+	}
 }
 
 func (d *pathRuntime) applySelectionCheckLocked(result checkResult, before pathView) appliedCheck {

@@ -255,11 +255,17 @@ func (c *connectivityChecker) dispatch() {
 	if !c.healthAt.IsZero() && !c.healthAt.After(now) {
 		c.healthAt = time.Time{}
 		if recoveryTimeout > 0 {
-			c.startRecoveryCheck(recoveryTimeout)
+			if c.startRecoveryCheck(recoveryTimeout) {
+				return
+			}
+			// Re-evaluate deadlines if recovery check did not start a probe.
+			if status.CheckEnabled && c.d.awaitingRecovery() {
+				c.healthAt = now.Add(c.recoveryRetryDelay(now))
+			}
 		} else {
 			c.start(c.requestedCheckKind())
+			return
 		}
-		return
 	}
 	if !capacityAt.IsZero() && !capacityAt.After(now) {
 		c.start(checkCapacity)

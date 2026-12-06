@@ -247,7 +247,7 @@ func ParseSip003Opts(opts string) Sip003Opts {
 			sip003Opts.Obfs = a[1]
 		case "obfs-path", "obfs-uri", "path":
 			if !strings.HasPrefix(a[1], "/") {
-				a[1] += "/"
+				a[1] = "/" + a[1]
 			}
 			sip003Opts.Path = a[1]
 		case "obfs-host", "host":
@@ -271,6 +271,9 @@ func ParseSip003(plugin string) Sip003 {
 
 func (s *Sip003) String() string {
 	list := []string{s.Name}
+	if s.Opts.Tls != "" {
+		list = append(list, "tls")
+	}
 	if s.Opts.Obfs != "" {
 		list = append(list, "obfs="+s.Opts.Obfs)
 	}
@@ -287,7 +290,7 @@ func (s *Shadowsocks) ExportToURL() string {
 	// sip002
 	u := &url.URL{
 		Scheme:   "ss",
-		User:     url.User(strings.TrimSuffix(base64.URLEncoding.EncodeToString([]byte(s.Cipher+":"+s.Password)), "=")),
+		User:     url.User(base64.RawURLEncoding.EncodeToString([]byte(s.Cipher + ":" + s.Password))),
 		Host:     net.JoinHostPort(s.Server, strconv.Itoa(s.Port)),
 		Fragment: s.Name,
 	}

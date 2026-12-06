@@ -5,6 +5,7 @@ import (
 	"crypto/tls"
 	"fmt"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/LostAttractor/kaguya/pkg/outbound/common"
@@ -49,13 +50,24 @@ func parseAnytlsURL(link string) (*Anytls, string, error) {
 	if err != nil {
 		return nil, "", fmt.Errorf("parse AnyTLS proxy URL: %w", err.(*url.Error).Err)
 	}
+	if u.Hostname() == "" || u.Port() == "" {
+		return nil, "", fmt.Errorf("parse AnyTLS proxy URL: missing host or port")
+	}
+	if port, err := strconv.ParseUint(u.Port(), 10, 16); err != nil || port == 0 {
+		return nil, "", fmt.Errorf("parse AnyTLS proxy URL: invalid port %q", u.Port())
+	}
+	auth := u.User.Username()
+	if pass, ok := u.User.Password(); ok {
+		auth += ":" + pass
+	}
 	q := u.Query()
+	insecure, _ := strconv.ParseBool(q.Get("insecure"))
 	antls := &Anytls{
 		link:     link,
-		Auth:     u.User.Username(),
+		Auth:     auth,
 		Host:     u.Host,
 		Sni:      cmp.Or(q.Get("sni"), u.Hostname()),
-		Insecure: q.Get("insecure") == "1",
+		Insecure: insecure,
 	}
 	return antls, u.Fragment, nil
 }
