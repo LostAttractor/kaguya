@@ -1375,15 +1375,19 @@ try {
       }).map(el => el.dataset.nodeId).sort();
     })()`;
     // Expanded 221-node overview enters Canvas card proxy LOD (>100 visible cards) with lean DOM.
-    await until(`${canvas}.dataset.cardLod === "canvas" && ${settled}`);
+    const refreshDone = `!document.querySelector('[aria-label="Refresh topology"]')?.disabled`;
+    await until(`${canvas}.dataset.cardLod === "canvas" && ${refreshDone} && ${settled}`);
     assert.ok(await js<number>(`${canvas}.querySelectorAll('[data-node-id]').length`) <= 20, "Canvas LOD keeps dense overview DOM lean");
-    assert.ok(await js(`(() => {
+    await until(`(() => {
+      if (!(${settled})) return false;
       const w = ${world}, scale = Number(${canvas}.dataset.scale);
       const edge = w.querySelector("[data-edge-canvas]");
-      return Math.abs(parseFloat(getComputedStyle(w).scale) - scale) < 0.001 &&
+      const cssScale = getComputedStyle(w).scale;
+      const worldScale = cssScale === "none" ? 1 : parseFloat(cssScale);
+      return Math.abs(worldScale - scale) < 0.001 &&
         Number(getComputedStyle(w).zoom) === 1 &&
         Math.abs(edge.getBoundingClientRect().width / parseFloat(edge.style.width) - scale) < 0.001;
-    })()`), "the fitted overview paints at the same scale as its visible connectors");
+    })()`);
 
     // Hovering & clicking a Canvas LOD proxy card inside the LAN frame mounts its interactive HTML card via AABB hit-testing.
     const lanHit = await js<{ x: number; y: number } | null>(`(() => {
