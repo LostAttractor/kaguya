@@ -939,11 +939,7 @@ func (h *ObserveHub) runSubscriberLoop(ctx context.Context, sub *observeSubscrib
 			return sharedSnapshot
 		}
 		if stream := sub.topology; stream != nil {
-			var snapFn func() observeFlowSnapshot
-			if includeFlowSnapshot {
-				snapFn = getSnapshot
-			}
-			if next := h.topologyForStream(stream, snapFn); next != nil && next != lastTopology {
+			if next := h.topologyForStream(stream, getSnapshot); next != nil && next != lastTopology {
 				if sub.trySend(api.ObserveStreamEvent{
 					Seq:        h.nextEventSeq.Add(1),
 					Type:       "topology",

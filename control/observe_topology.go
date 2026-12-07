@@ -56,6 +56,282 @@ type topologyPortAcc struct {
 	active     int64
 }
 
+type smallStringCounter struct {
+	firstKey   string
+	firstCount uint64
+	more       map[string]uint64
+}
+
+func (c *smallStringCounter) add(key string, delta uint64) {
+	if key == "" || delta == 0 {
+		return
+	}
+	if c.more != nil {
+		c.more[key] += delta
+		return
+	}
+	if c.firstCount == 0 {
+		c.firstKey = key
+		c.firstCount = delta
+		return
+	}
+	if c.firstKey == key {
+		c.firstCount += delta
+		return
+	}
+	c.more = make(map[string]uint64, 4)
+	c.more[c.firstKey] = c.firstCount
+	c.more[key] = delta
+	c.firstKey = ""
+	c.firstCount = 0
+}
+
+func (c *smallStringCounter) addPrefixed(prefix, body string) {
+	if body == "" {
+		return
+	}
+	if c.more == nil && c.firstCount > 0 &&
+		len(c.firstKey) == len(prefix)+len(body) &&
+		strings.HasPrefix(c.firstKey, prefix) &&
+		c.firstKey[len(prefix):] == body {
+		c.firstCount++
+		return
+	}
+	c.add(prefix+body, 1)
+}
+
+func (c *smallStringCounter) merge(src *smallStringCounter) {
+	if src.more != nil {
+		for k, v := range src.more {
+			c.add(k, v)
+		}
+		return
+	}
+	if src.firstCount > 0 {
+		c.add(src.firstKey, src.firstCount)
+	}
+}
+
+func (c *smallStringCounter) top() string {
+	if c.more == nil {
+		return c.firstKey
+	}
+	var best string
+	var bestCount uint64
+	for k, cnt := range c.more {
+		if cnt > bestCount || (cnt == bestCount && (best == "" || k < best)) {
+			best = k
+			bestCount = cnt
+		}
+	}
+	return best
+}
+
+func (c *smallStringCounter) topN(limit int) []string {
+	if limit <= 0 {
+		return nil
+	}
+	if c.more == nil {
+		if c.firstCount == 0 {
+			return nil
+		}
+		return []string{c.firstKey}
+	}
+	if len(c.more) == 0 {
+		return nil
+	}
+	type pair struct {
+		key   string
+		count uint64
+	}
+	items := make([]pair, 0, len(c.more))
+	for k, cnt := range c.more {
+		items = append(items, pair{key: k, count: cnt})
+	}
+	slices.SortFunc(items, func(a, b pair) int {
+		return cmp.Or(
+			cmp.Compare(b.count, a.count),
+			cmp.Compare(a.key, b.key),
+		)
+	})
+	if len(items) > limit {
+		items = items[:limit]
+	}
+	out := make([]string, len(items))
+	for i, it := range items {
+		out[i] = it.key
+	}
+	return out
+}
+
+type smallIntCounter struct {
+	firstKey   int
+	firstCount uint64
+	more       map[int]uint64
+}
+
+func (c *smallIntCounter) add(key int, delta uint64) {
+	if key == 0 || delta == 0 {
+		return
+	}
+	if c.more != nil {
+		c.more[key] += delta
+		return
+	}
+	if c.firstCount == 0 {
+		c.firstKey = key
+		c.firstCount = delta
+		return
+	}
+	if c.firstKey == key {
+		c.firstCount += delta
+		return
+	}
+	c.more = make(map[int]uint64, 4)
+	c.more[c.firstKey] = c.firstCount
+	c.more[key] = delta
+	c.firstKey = 0
+	c.firstCount = 0
+}
+
+func (c *smallIntCounter) top() int {
+	if c.more == nil {
+		return c.firstKey
+	}
+	var best int
+	var bestCount uint64
+	for k, cnt := range c.more {
+		if cnt > bestCount || (cnt == bestCount && (best == 0 || k < best)) {
+			best = k
+			bestCount = cnt
+		}
+	}
+	return best
+}
+
+type smallPortCounter struct {
+	inline [2]topologyPortAcc
+	n      uint8 // 0..2 inline; 3 means spilled to extra (+ optional index)
+	extra  []topologyPortAcc
+	index  map[topologyPortKey]int
+}
+
+func updatePortAccL7(pa *topologyPortAcc, l7 string, prio int) {
+	if l7 != "" && (prio > pa.l7Priority || (prio == pa.l7Priority && (pa.l7 == "" || l7 < pa.l7))) {
+		pa.l7 = l7
+		pa.l7Priority = prio
+	}
+}
+
+func (p *smallPortCounter) add(port int, proto string, flows uint64, active int64, l7 string, prio int) {
+	if p.n <= 2 {
+		for i := range int(p.n) {
+			pa := &p.inline[i]
+			if pa.port == port && pa.protocol == proto {
+				pa.flows += flows
+				pa.active += active
+				updatePortAccL7(pa, l7, prio)
+				return
+			}
+		}
+		if p.n < 2 {
+			pa := &p.inline[p.n]
+			*pa = topologyPortAcc{port: port, protocol: proto, l7: l7, l7Priority: prio, flows: flows, active: active}
+			p.n++
+			return
+		}
+		p.extra = make([]topologyPortAcc, 3, 4)
+		p.extra[0] = p.inline[0]
+		p.extra[1] = p.inline[1]
+		p.extra[2] = topologyPortAcc{port: port, protocol: proto, l7: l7, l7Priority: prio, flows: flows, active: active}
+		p.n = 3
+		return
+	}
+	if p.index != nil {
+		key := topologyPortKey{port: port, protocol: proto}
+		if idx, ok := p.index[key]; ok {
+			pa := &p.extra[idx]
+			pa.flows += flows
+			pa.active += active
+			updatePortAccL7(pa, l7, prio)
+			return
+		}
+		p.index[key] = len(p.extra)
+		p.extra = append(p.extra, topologyPortAcc{port: port, protocol: proto, l7: l7, l7Priority: prio, flows: flows, active: active})
+		return
+	}
+	for i := range p.extra {
+		pa := &p.extra[i]
+		if pa.port == port && pa.protocol == proto {
+			pa.flows += flows
+			pa.active += active
+			updatePortAccL7(pa, l7, prio)
+			return
+		}
+	}
+	p.extra = append(p.extra, topologyPortAcc{port: port, protocol: proto, l7: l7, l7Priority: prio, flows: flows, active: active})
+	if len(p.extra) > 16 {
+		p.index = make(map[topologyPortKey]int, len(p.extra)*2)
+		for i := range p.extra {
+			p.index[topologyPortKey{port: p.extra[i].port, protocol: p.extra[i].protocol}] = i
+		}
+	}
+}
+
+func (p *smallPortCounter) merge(src *smallPortCounter) {
+	if src.n == 0 {
+		return
+	}
+	if src.n <= 2 {
+		for i := range int(src.n) {
+			s := &src.inline[i]
+			p.add(s.port, s.protocol, s.flows, s.active, s.l7, s.l7Priority)
+		}
+		return
+	}
+	for i := range src.extra {
+		s := &src.extra[i]
+		p.add(s.port, s.protocol, s.flows, s.active, s.l7, s.l7Priority)
+	}
+}
+
+func (p *smallPortCounter) topN(limit int) []api.TopologyPort {
+	if p.n == 0 || limit <= 0 {
+		return nil
+	}
+	var src []topologyPortAcc
+	if p.n <= 2 {
+		src = p.inline[:p.n]
+	} else {
+		src = p.extra
+	}
+	ports := make([]api.TopologyPort, len(src))
+	for i := range src {
+		pa := &src[i]
+		ports[i] = api.TopologyPort{
+			Port:        pa.port,
+			Protocol:    pa.protocol,
+			L7:          pa.l7,
+			Flows:       pa.flows,
+			ActiveFlows: pa.active,
+		}
+	}
+	if len(ports) > 1 {
+		slices.SortFunc(ports, func(a, b api.TopologyPort) int {
+			return cmp.Or(
+				cmp.Compare(b.ActiveFlows, a.ActiveFlows),
+				cmp.Compare(b.Flows, a.Flows),
+				cmp.Compare(a.Port, b.Port),
+				cmp.Compare(a.Protocol, b.Protocol),
+			)
+		})
+	}
+	if len(ports) > limit {
+		ports = ports[:limit]
+	}
+	return ports
+}
+
 type topologyNodeAcc struct {
 	node         api.TopologyNode
 	l7Flows      uint64
@@ -67,19 +343,19 @@ type topologyNodeAcc struct {
 
 	// Source / directional interface metadata
 	clientSets   map[string]struct{}
-	sourceIPs    map[string]uint64
-	ifaces       map[string]uint64
-	bridgePorts  map[string]uint64
-	bridgeVLANs  map[int]uint64
-	egressIfaces map[string]uint64
+	sourceIPs    smallStringCounter
+	ifaces       smallStringCounter
+	bridgePorts  smallStringCounter
+	bridgeVLANs  smallIntCounter
+	egressIfaces smallStringCounter
 
 	// Outbound metadata
 	outGroup  string
 	datapaths uint8
 
 	// Destination / MITM metadata
-	ports map[topologyPortKey]*topologyPortAcc
-	rules map[string]uint64
+	ports smallPortCounter
+	rules smallStringCounter
 }
 
 type topologyEdgeKey struct {
@@ -95,11 +371,11 @@ type ObserveNodeHealth struct {
 
 type topologyEdgeAcc struct {
 	edge         api.TopologyEdge
-	ruleCounts   map[string]uint64
-	ports        map[topologyPortKey]*topologyPortAcc
-	ifaces       map[string]uint64
-	bridgePorts  map[string]uint64
-	egressIfaces map[string]uint64
+	ruleCounts   smallStringCounter
+	ports        smallPortCounter
+	ifaces       smallStringCounter
+	bridgePorts  smallStringCounter
+	egressIfaces smallStringCounter
 	latencySum   float64
 	latencyCount uint64
 }
@@ -342,10 +618,62 @@ func buildObserveTopologyWithFilter(
 	cutoff, _ := observeAggregateTimeRange(filter, winDur, isAll, now)
 	flows := collectWindowFlows(activeFlows, recentFlows, filter, l7Store, keylogMgr, cutoff, now)
 
-	nodesByID := make(map[string]*topologyNodeAcc)
-	edges := make(map[topologyEdgeKey]*topologyEdgeAcc)
-	contractedEdges := make(map[topologyEdgeKey]*topologyEdgeAcc)
+	estNodes := min(max(len(flows)/4, 16), 256)
+	estEdges := min(max(len(flows)/2, 16), 512)
+	nodesByID := make(map[string]*topologyNodeAcc, estNodes)
+	edges := make(map[topologyEdgeKey]*topologyEdgeAcc, estEdges)
+	contractedEdges := make(map[topologyEdgeKey]*topologyEdgeAcc, max(estEdges/2, 8))
 	ifaceAcc := newTopologyInterfaceAccumulator(baseInterfaces)
+
+	type policyCacheKey struct {
+		hasRule    bool
+		generation uint32
+		policy     string
+		ruleID     string
+		expr       string
+		reason     string
+	}
+	policyCache := make(map[policyCacheKey]*topologyNodeAcc, 16)
+	resolvePolicyNode := func(f *api.FlowRecord) *topologyNodeAcc {
+		var key policyCacheKey
+		if f.Rule != nil && (f.Rule.Expression != "" || f.Rule.Policy != "") {
+			key = policyCacheKey{
+				hasRule:    true,
+				generation: f.Rule.Generation,
+				policy:     f.Rule.Policy,
+				ruleID:     f.Rule.RuleID,
+				expr:       f.Rule.Expression,
+			}
+		} else {
+			key.reason = f.Reason
+		}
+		if acc, ok := policyCache[key]; ok {
+			return acc
+		}
+		acc := ensureTopologyNode(nodesByID, topologyPolicyNode(f))
+		policyCache[key] = acc
+		return acc
+	}
+
+	type srcCacheKey struct {
+		origin string
+		proc   string
+		mac    string
+		host   string
+		ip     string
+	}
+	srcCache := make(map[srcCacheKey]*topologyNodeAcc, 16)
+	resolveSourceNode := func(f *api.FlowRecord) *topologyNodeAcc {
+		key := srcCacheKey{origin: f.Origin, proc: f.ProcessName, mac: f.MAC, host: f.Hostname, ip: f.SourceIP}
+		if acc, ok := srcCache[key]; ok {
+			return acc
+		}
+		acc := ensureTopologyNode(nodesByID, topologySourceNode(f))
+		srcCache[key] = acc
+		return acc
+	}
+
+	var mitmGateway *topologyNodeAcc
 
 	for _, f := range flows {
 		active := strings.EqualFold(f.State, "active")
@@ -367,8 +695,8 @@ func buildObserveTopologyWithFilter(
 			continue
 		}
 
-		srcNode := ensureTopologyNode(nodesByID, topologySourceNode(f))
-		polNode := ensureTopologyNode(nodesByID, topologyPolicyNode(f))
+		srcNode := resolveSourceNode(f)
+		polNode := resolvePolicyNode(f)
 		dstNode := ensureTopologyNode(nodesByID, topologyDestNode(f))
 
 		accumulateNodeMetrics(srcNode, f, active, now)
@@ -381,7 +709,10 @@ func buildObserveTopologyWithFilter(
 
 		addTopologyEdge(edges, srcNode.node.ID, polNode.node.ID, f, active)
 		if isObservedMITMFlow(f) {
-			mitmNode := ensureTopologyNode(nodesByID, topologyMITMGatewayNode())
+			if mitmGateway == nil {
+				mitmGateway = ensureTopologyNode(nodesByID, topologyMITMGatewayNode())
+			}
+			mitmNode := mitmGateway
 			accumulateNodeMetrics(mitmNode, f, active, now)
 			accumulateMITMMeta(mitmNode, f, active)
 			addTopologyEdge(edges, polNode.node.ID, mitmNode.node.ID, f, active)
@@ -572,16 +903,16 @@ func finalizeTopologyEdges(edges map[topologyEdgeKey]*topologyEdgeAcc, remap map
 		e.edge.ID = key.source + "->" + key.target
 		e.edge.Source = key.source
 		e.edge.Target = key.target
-		e.edge.Rules = topCountedStrings(e.ruleCounts, maxTopologyEdgeRules)
-		e.edge.Ports = topTopologyPorts(e.ports, maxTopologyEdgePorts)
+		e.edge.Rules = e.ruleCounts.topN(maxTopologyEdgeRules)
+		e.edge.Ports = e.ports.topN(maxTopologyEdgePorts)
 		if e.edge.Interface == "" {
-			e.edge.Interface = topCountedString(e.ifaces)
+			e.edge.Interface = e.ifaces.top()
 		}
 		if e.edge.BridgePort == "" {
-			e.edge.BridgePort = topCountedString(e.bridgePorts)
+			e.edge.BridgePort = e.bridgePorts.top()
 		}
 		if e.edge.EgressInterface == "" {
-			e.edge.EgressInterface = topCountedString(e.egressIfaces)
+			e.edge.EgressInterface = e.egressIfaces.top()
 		}
 		if e.latencyCount > 0 {
 			e.edge.LatencyMS = e.latencySum / float64(e.latencyCount)
@@ -626,18 +957,11 @@ func mergeCollapsedTopologyEdges(edges map[topologyEdgeKey]*topologyEdgeAcc, rem
 		cur.edge.Verdict = mergeMixedTag(cur.edge.Verdict, e.edge.Verdict)
 		cur.edge.Datapath = mergeMixedTag(cur.edge.Datapath, e.edge.Datapath)
 		cur.edge.Direction = mergeMixedTag(cur.edge.Direction, e.edge.Direction)
-		mergeCountMap(&cur.ifaces, e.ifaces)
-		mergeCountMap(&cur.bridgePorts, e.bridgePorts)
-		mergeCountMap(&cur.egressIfaces, e.egressIfaces)
-		if len(e.ruleCounts) > 0 {
-			if cur.ruleCounts == nil {
-				cur.ruleCounts = make(map[string]uint64, len(e.ruleCounts))
-			}
-			for r, cnt := range e.ruleCounts {
-				cur.ruleCounts[r] += cnt
-			}
-		}
-		mergeTopologyPorts(&cur.ports, e.ports)
+		cur.ifaces.merge(&e.ifaces)
+		cur.bridgePorts.merge(&e.bridgePorts)
+		cur.egressIfaces.merge(&e.egressIfaces)
+		cur.ruleCounts.merge(&e.ruleCounts)
+		cur.ports.merge(&e.ports)
 	}
 
 	return mergedEdges
@@ -801,36 +1125,20 @@ func accumulateNodeMetrics(acc *topologyNodeAcc, f *api.FlowRecord, active bool,
 }
 
 func accumulateNodeInterfaces(acc *topologyNodeAcc, f *api.FlowRecord, inbound bool) {
-	ingress := flowIngressInterface(f)
-	if ingress != "" {
-		if acc.ifaces == nil {
-			acc.ifaces = make(map[string]uint64, 2)
-		}
-		acc.ifaces[ingress]++
+	if ingress := flowIngressInterface(f); ingress != "" {
+		acc.ifaces.add(ingress, 1)
 	}
 	if bp := strings.TrimSpace(f.BridgePort); bp != "" {
-		if acc.bridgePorts == nil {
-			acc.bridgePorts = make(map[string]uint64, 2)
-		}
-		acc.bridgePorts[bp]++
+		acc.bridgePorts.add(bp, 1)
 	}
 	if f.BridgeVLAN > 0 {
-		if acc.bridgeVLANs == nil {
-			acc.bridgeVLANs = make(map[int]uint64, 2)
-		}
-		acc.bridgeVLANs[f.BridgeVLAN]++
+		acc.bridgeVLANs.add(f.BridgeVLAN, 1)
 	}
 	if eg := strings.TrimSpace(f.EgressInterface); eg != "" {
-		if acc.egressIfaces == nil {
-			acc.egressIfaces = make(map[string]uint64, 2)
-		}
-		acc.egressIfaces[eg]++
+		acc.egressIfaces.add(eg, 1)
 	}
 	if inbound && acc.node.Column == "destination" && f.EgressInterface != "" {
-		if acc.ifaces == nil {
-			acc.ifaces = make(map[string]uint64, 2)
-		}
-		acc.ifaces[strings.TrimSpace(f.EgressInterface)]++
+		acc.ifaces.add(strings.TrimSpace(f.EgressInterface), 1)
 	}
 }
 
@@ -852,28 +1160,16 @@ func accumulateInboundTargetMeta(acc *topologyNodeAcc, f *api.FlowRecord) {
 	}
 	if isForwardedInbound(f) {
 		if ip := strings.TrimSpace(f.DestIP); ip != "" {
-			if acc.sourceIPs == nil {
-				acc.sourceIPs = make(map[string]uint64, 2)
-			}
-			acc.sourceIPs[ip]++
+			acc.sourceIPs.add(ip, 1)
 		}
 		if eg := strings.TrimSpace(f.EgressInterface); eg != "" {
-			if acc.ifaces == nil {
-				acc.ifaces = make(map[string]uint64, 2)
-			}
-			acc.ifaces[eg]++
+			acc.ifaces.add(eg, 1)
 		}
 		if bp := strings.TrimSpace(f.BridgePort); bp != "" {
-			if acc.bridgePorts == nil {
-				acc.bridgePorts = make(map[string]uint64, 2)
-			}
-			acc.bridgePorts[bp]++
+			acc.bridgePorts.add(bp, 1)
 		}
 		if f.BridgeVLAN > 0 {
-			if acc.bridgeVLANs == nil {
-				acc.bridgeVLANs = make(map[int]uint64, 2)
-			}
-			acc.bridgeVLANs[f.BridgeVLAN]++
+			acc.bridgeVLANs.add(f.BridgeVLAN, 1)
 		}
 	}
 }
@@ -890,16 +1186,10 @@ func accumulateSourceMeta(acc *topologyNodeAcc, f *api.FlowRecord) {
 		}
 	}
 	if ip := strings.TrimSpace(f.SourceIP); ip != "" {
-		if acc.sourceIPs == nil {
-			acc.sourceIPs = make(map[string]uint64, 2)
-		}
-		acc.sourceIPs[ip]++
+		acc.sourceIPs.add(ip, 1)
 	}
 	if iface := strings.TrimSpace(f.Interface); iface != "" {
-		if acc.ifaces == nil {
-			acc.ifaces = make(map[string]uint64, 2)
-		}
-		acc.ifaces[iface]++
+		acc.ifaces.add(iface, 1)
 	}
 }
 
@@ -919,7 +1209,7 @@ func accumulateOutboundMeta(acc *topologyNodeAcc, f *api.FlowRecord) {
 	}
 }
 
-func accumulateTopologyPort(ports *map[topologyPortKey]*topologyPortAcc, f *api.FlowRecord, active bool) {
+func accumulateTopologyPort(ports *smallPortCounter, f *api.FlowRecord, active bool) {
 	if f.DestPort <= 0 {
 		return
 	}
@@ -927,117 +1217,54 @@ func accumulateTopologyPort(ports *map[topologyPortKey]*topologyPortAcc, f *api.
 	if proto == "" {
 		return
 	}
-	key := topologyPortKey{port: f.DestPort, protocol: proto}
-	if *ports == nil {
-		*ports = make(map[topologyPortKey]*topologyPortAcc, 4)
-	}
-	pa := (*ports)[key]
-	if pa == nil {
-		pa = &topologyPortAcc{port: f.DestPort, protocol: proto}
-		(*ports)[key] = pa
-	}
-	pa.flows++
+	var act int64
 	if active {
-		pa.active++
+		act = 1
 	}
-	if l7, prio := inferTopologyPortL7(f, proto); l7 != "" {
-		if prio > pa.l7Priority || (prio == pa.l7Priority && (pa.l7 == "" || l7 < pa.l7)) {
-			pa.l7 = l7
-			pa.l7Priority = prio
-		}
-	}
+	l7, prio := inferTopologyPortL7(f, proto)
+	ports.add(f.DestPort, proto, 1, act, l7, prio)
 }
 
-func mergeTopologyPorts(dst *map[topologyPortKey]*topologyPortAcc, src map[topologyPortKey]*topologyPortAcc) {
-	if len(src) == 0 {
+func addDestRuleTag(rules *smallStringCounter, f *api.FlowRecord) {
+	if f.Rule == nil {
 		return
 	}
-	if *dst == nil {
-		*dst = make(map[topologyPortKey]*topologyPortAcc, len(src))
+	if expr := strings.TrimSpace(f.Rule.Expression); expr != "" {
+		rules.addPrefixed("rule:", expr)
+		return
 	}
-	for k, spa := range src {
-		dpa := (*dst)[k]
-		if dpa == nil {
-			cp := *spa
-			(*dst)[k] = &cp
-			continue
-		}
-		dpa.flows += spa.flows
-		dpa.active += spa.active
-		if spa.l7 != "" {
-			if spa.l7Priority > dpa.l7Priority || (spa.l7Priority == dpa.l7Priority && (dpa.l7 == "" || spa.l7 < dpa.l7)) {
-				dpa.l7 = spa.l7
-				dpa.l7Priority = spa.l7Priority
-			}
-		}
+	if pol := strings.TrimSpace(f.Rule.Policy); pol != "" {
+		rules.addPrefixed("policy:", pol)
 	}
-}
-
-func topTopologyPorts(portMap map[topologyPortKey]*topologyPortAcc, limit int) []api.TopologyPort {
-	if len(portMap) == 0 || limit <= 0 {
-		return nil
-	}
-	ports := make([]api.TopologyPort, 0, len(portMap))
-	for _, pa := range portMap {
-		ports = append(ports, api.TopologyPort{
-			Port:        pa.port,
-			Protocol:    pa.protocol,
-			L7:          pa.l7,
-			Flows:       pa.flows,
-			ActiveFlows: pa.active,
-		})
-	}
-	slices.SortFunc(ports, func(a, b api.TopologyPort) int {
-		return cmp.Or(
-			cmp.Compare(b.ActiveFlows, a.ActiveFlows),
-			cmp.Compare(b.Flows, a.Flows),
-			cmp.Compare(a.Port, b.Port),
-			cmp.Compare(a.Protocol, b.Protocol),
-		)
-	})
-	if len(ports) > limit {
-		ports = ports[:limit]
-	}
-	return ports
 }
 
 func accumulateMITMMeta(acc *topologyNodeAcc, f *api.FlowRecord, active bool) {
 	accumulateTopologyPort(&acc.ports, f, active)
-	if ruleTag := flowDestRuleTag(f); ruleTag != "" {
-		if acc.rules == nil {
-			acc.rules = make(map[string]uint64, 4)
-		}
-		acc.rules[ruleTag]++
-	}
+	addDestRuleTag(&acc.rules, f)
 }
 
 func accumulateDestMeta(acc *topologyNodeAcc, f *api.FlowRecord, active bool) {
 	accumulateTopologyPort(&acc.ports, f, active)
-	if ruleTag := flowDestRuleTag(f); ruleTag != "" {
-		if acc.rules == nil {
-			acc.rules = make(map[string]uint64, 4)
-		}
-		acc.rules[ruleTag]++
-	}
+	addDestRuleTag(&acc.rules, f)
 }
 
 func (acc *topologyNodeAcc) finalizeMetadata() {
 	if acc.node.Interface == "" {
-		acc.node.Interface = topCountedString(acc.ifaces)
+		acc.node.Interface = acc.ifaces.top()
 	}
 	if acc.node.BridgePort == "" {
-		acc.node.BridgePort = topCountedString(acc.bridgePorts)
+		acc.node.BridgePort = acc.bridgePorts.top()
 	}
 	if acc.node.BridgeVLAN == 0 {
-		acc.node.BridgeVLAN = topCountedInt(acc.bridgeVLANs)
+		acc.node.BridgeVLAN = acc.bridgeVLANs.top()
 	}
 	if acc.node.EgressInterface == "" {
-		acc.node.EgressInterface = topCountedString(acc.egressIfaces)
+		acc.node.EgressInterface = acc.egressIfaces.top()
 	}
 	switch acc.node.Column {
 	case "source":
 		if acc.node.Kind == "inbound" {
-			acc.node.Ports = topTopologyPorts(acc.ports, maxTopologyNodePorts)
+			acc.node.Ports = acc.ports.topN(maxTopologyNodePorts)
 			var tags []string
 			if asTag := formatGeoASTag(acc.node.Geo); asTag != "" {
 				tags = appendUniqueTag(tags, asTag)
@@ -1048,11 +1275,11 @@ func (acc *topologyNodeAcc) finalizeMetadata() {
 			acc.node.Tags = tags
 			break
 		}
-		primaryIP := topCountedString(acc.sourceIPs)
+		primaryIP := acc.sourceIPs.top()
 		if primaryIP == acc.node.Label || primaryIP == acc.node.Sublabel {
 			primaryIP = ""
 		}
-		primaryIface := topCountedString(acc.ifaces)
+		primaryIface := acc.ifaces.top()
 		if primaryIface == acc.node.Label || primaryIface == acc.node.Sublabel || primaryIface == primaryIP {
 			primaryIface = ""
 		}
@@ -1087,9 +1314,9 @@ func (acc *topologyNodeAcc) finalizeMetadata() {
 		acc.node.Tags = tags
 
 	case "mitm":
-		acc.node.Ports = topTopologyPorts(acc.ports, maxTopologyNodePorts)
+		acc.node.Ports = acc.ports.topN(maxTopologyNodePorts)
 		var tags []string
-		for _, ruleTag := range topCountedStrings(acc.rules, maxTopologyNodeTags) {
+		for _, ruleTag := range acc.rules.topN(maxTopologyNodeTags) {
 			tags = appendUniqueTag(tags, ruleTag)
 		}
 		acc.node.Tags = tags
@@ -1117,7 +1344,7 @@ func (acc *topologyNodeAcc) finalizeMetadata() {
 		acc.node.Tags = tags
 
 	case "destination":
-		acc.node.Ports = topTopologyPorts(acc.ports, maxTopologyNodePorts)
+		acc.node.Ports = acc.ports.topN(maxTopologyNodePorts)
 
 		asTag := formatGeoASTag(acc.node.Geo)
 		hasMITM := acc.node.MITMFlows > 0
@@ -1129,7 +1356,7 @@ func (acc *topologyNodeAcc) finalizeMetadata() {
 			reserved++
 		}
 		var tags []string
-		for _, ruleTag := range topCountedStrings(acc.rules, maxTopologyNodeTags-reserved) {
+		for _, ruleTag := range acc.rules.topN(maxTopologyNodeTags - reserved) {
 			tags = appendUniqueTag(tags, ruleTag)
 		}
 		if asTag != "" && len(tags) < maxTopologyNodeTags {
@@ -1215,19 +1442,6 @@ func inferTopologyPortL7(f *api.FlowRecord, proto string) (string, int) {
 	return "", 0
 }
 
-func flowDestRuleTag(f *api.FlowRecord) string {
-	if f.Rule == nil {
-		return ""
-	}
-	if expr := strings.TrimSpace(f.Rule.Expression); expr != "" {
-		return "rule:" + expr
-	}
-	if pol := strings.TrimSpace(f.Rule.Policy); pol != "" {
-		return "policy:" + pol
-	}
-	return ""
-}
-
 func flowEdgeRuleLabel(f *api.FlowRecord) string {
 	if f.Rule != nil {
 		if expr := strings.TrimSpace(f.Rule.Expression); expr != "" {
@@ -1263,46 +1477,6 @@ func appendUniqueTag(tags []string, tag string) []string {
 	return append(tags, tag)
 }
 
-func topCountedString(counts map[string]uint64) string {
-	var best string
-	var bestCount uint64
-	for k, c := range counts {
-		if c > bestCount || (c == bestCount && (best == "" || k < best)) {
-			best = k
-			bestCount = c
-		}
-	}
-	return best
-}
-
-func topCountedStrings(counts map[string]uint64, limit int) []string {
-	if len(counts) == 0 || limit <= 0 {
-		return nil
-	}
-	type pair struct {
-		key   string
-		count uint64
-	}
-	items := make([]pair, 0, len(counts))
-	for k, c := range counts {
-		items = append(items, pair{key: k, count: c})
-	}
-	slices.SortFunc(items, func(a, b pair) int {
-		return cmp.Or(
-			cmp.Compare(b.count, a.count),
-			cmp.Compare(a.key, b.key),
-		)
-	})
-	if len(items) > limit {
-		items = items[:limit]
-	}
-	out := make([]string, len(items))
-	for i, it := range items {
-		out[i] = it.key
-	}
-	return out
-}
-
 func addTopologyEdge(edges map[topologyEdgeKey]*topologyEdgeAcc, src, dst string, f *api.FlowRecord, active bool) {
 	key := topologyEdgeKey{source: src, target: dst}
 	dir := flowDirection(f)
@@ -1322,22 +1496,13 @@ func addTopologyEdge(edges map[topologyEdgeKey]*topologyEdgeAcc, src, dst string
 		acc.edge.Direction = mergeMixedTag(acc.edge.Direction, dir)
 	}
 	if iface := flowIngressInterface(f); iface != "" {
-		if acc.ifaces == nil {
-			acc.ifaces = make(map[string]uint64, 2)
-		}
-		acc.ifaces[iface]++
+		acc.ifaces.add(iface, 1)
 	}
 	if bp := strings.TrimSpace(f.BridgePort); bp != "" {
-		if acc.bridgePorts == nil {
-			acc.bridgePorts = make(map[string]uint64, 2)
-		}
-		acc.bridgePorts[bp]++
+		acc.bridgePorts.add(bp, 1)
 	}
 	if eg := strings.TrimSpace(f.EgressInterface); eg != "" {
-		if acc.egressIfaces == nil {
-			acc.egressIfaces = make(map[string]uint64, 2)
-		}
-		acc.egressIfaces[eg]++
+		acc.egressIfaces.add(eg, 1)
 	}
 	e := &acc.edge
 	e.TotalFlows++
@@ -1359,10 +1524,7 @@ func addTopologyEdge(edges map[topologyEdgeKey]*topologyEdgeAcc, src, dst string
 		acc.latencyCount++
 	}
 	if rule := flowEdgeRuleLabel(f); rule != "" {
-		if acc.ruleCounts == nil {
-			acc.ruleCounts = make(map[string]uint64, 4)
-		}
-		acc.ruleCounts[rule]++
+		acc.ruleCounts.add(rule, 1)
 	}
 	accumulateTopologyPort(&acc.ports, f, active)
 }
@@ -1713,30 +1875,6 @@ func topologyInboundTargetNode(f *api.FlowRecord) api.TopologyNode {
 		Sublabel:  ip,
 		Origin:    "local",
 		Direction: "inbound",
-	}
-}
-
-func topCountedInt(counts map[int]uint64) int {
-	var best int
-	var bestCount uint64
-	for k, c := range counts {
-		if c > bestCount || (c == bestCount && (best == 0 || k < best)) {
-			best = k
-			bestCount = c
-		}
-	}
-	return best
-}
-
-func mergeCountMap(dst *map[string]uint64, src map[string]uint64) {
-	if len(src) == 0 {
-		return
-	}
-	if *dst == nil {
-		*dst = make(map[string]uint64, len(src))
-	}
-	for k, c := range src {
-		(*dst)[k] += c
 	}
 }
 
