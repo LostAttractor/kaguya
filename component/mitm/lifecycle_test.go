@@ -66,9 +66,11 @@ func tcpDrainClient(t testing.TB, h *Host, roots *x509.CertPool, protocol string
 }
 
 func TestMITMDrain(t *testing.T) {
+	t.Parallel()
 	for _, protocol := range []string{"http", "h2", "h3"} {
 		for _, complete := range []bool{true, false} {
 			t.Run(fmt.Sprintf("%s/complete=%t", protocol, complete), func(t *testing.T) {
+				t.Parallel()
 				authority, roots := http3TestAuthority(t)
 				started, release, canceled := make(chan struct{}), make(chan struct{}), make(chan struct{})
 				p := &testPlugin{plan: plugin.Plan{HTTP: []plugin.HTTPScope{{Scope: testScope("example.com")}}}, http: func(_ context.Context, e *plugin.HTTPExchange, _ plugin.HTTPHandler) (*plugin.HTTPResponse, error) {

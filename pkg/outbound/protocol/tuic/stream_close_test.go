@@ -155,6 +155,7 @@ func TestCloseAfterCloseWriteKeepsUpload(t *testing.T) {
 // Close without CloseWrite abandons the upload: it wakes a Write blocked on
 // flow control, and the peer sees the stream reset.
 func TestCloseWithoutCloseWriteResets(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 	f := newCloseFixture(t, ctx, quic.Config{})
@@ -188,6 +189,7 @@ func TestCloseWithoutCloseWriteResets(t *testing.T) {
 // A retired path whose peer never reads its last stream closes the
 // connection after netproxy.CloseLinger.
 func TestRetiredCloseWaitIsBounded(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithTimeout(t.Context(), 3*netproxy.CloseLinger)
 	defer cancel()
 	f := newCloseFixture(t, ctx, quic.Config{})
@@ -212,6 +214,7 @@ func TestRetiredCloseWaitIsBounded(t *testing.T) {
 // A peer at QUIC's stream limit cannot return credit. A retired path still
 // waits within CloseLinger so an unread upload is not cut by connection close.
 func TestRetiredCloseWaitsForUnlimitedCredit(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithTimeout(t.Context(), 3*netproxy.CloseLinger)
 	defer cancel()
 	f := newCloseFixture(t, ctx, quic.Config{MaxIncomingStreams: 1 << 60, MaxIncomingUniStreams: 1 << 60})
@@ -254,6 +257,7 @@ func TestRetiredCloseWaitsForUnlimitedCredit(t *testing.T) {
 // A failed member closes its connection at once, even with a stream the peer
 // has not finished, and the retired ring then waits for nothing.
 func TestFailedMemberClosesAtOnce(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 	f := newCloseFixture(t, ctx, quic.Config{})

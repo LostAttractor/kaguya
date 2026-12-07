@@ -397,8 +397,10 @@ func TestDomainRegistryCompactionInterrupted(t *testing.T) {
 // recover every pair at or above the deadline last made durable for it, and
 // within one renewal interval above the latest deadline it had in memory.
 func TestDomainRegistryJournalRandomHistory(t *testing.T) {
+	t.Parallel()
 	for seed := range uint64(16) {
 		t.Run(fmt.Sprint(seed), func(t *testing.T) {
+			t.Parallel()
 			rng := rand.New(rand.NewPCG(seed, 1))
 			const window = 30 * time.Minute
 			g, _ := newTestRegistry(64, window)

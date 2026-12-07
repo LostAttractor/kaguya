@@ -43,7 +43,7 @@ jobs:
           mv build/ebpf-test/kernel.test build/ebpf-test/bpf-tests-clang-${{ inputs.llvm }}
 
       - name: Link the daemon with the generated BPF objects
-        run: GOWORK=off CC="$CLANG" make kaguya WEBUI=n PLUGINS_CONFIG=plugins.cfg.example
+        run: GOWORK=off make kaguya WEBUI=n SURGE_RUNTIME=nodejs PLUGINS_CONFIG=plugins.cfg.example
 
       - name: Save BPF tests
         uses: actions/upload-artifact@v7

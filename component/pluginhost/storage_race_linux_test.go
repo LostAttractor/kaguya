@@ -40,9 +40,11 @@ func swapStoragePaths(t *testing.T, path, replacement string) {
 }
 
 func TestStorageNamespaceReplacementIsolation(t *testing.T) {
-	ctx := t.Context()
+	t.Parallel()
 	for _, operation := range []string{"Get", "Put", "Delete"} {
 		t.Run(operation, func(t *testing.T) {
+			t.Parallel()
+			ctx := t.Context()
 			base := t.TempDir()
 			one, two := testStorage(t, base, "fixture", "one"), testStorage(t, base, "fixture", "two")
 			if err := one.Put(ctx, "value", []byte("one")); err != nil {
@@ -77,6 +79,7 @@ func TestStorageNamespaceReplacementIsolation(t *testing.T) {
 }
 
 func TestStorageValueReplacementRejectsSymlink(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	base := t.TempDir()
 	storage := testStorage(t, base, "fixture", "one")
