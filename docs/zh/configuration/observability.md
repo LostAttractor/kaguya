@@ -2,7 +2,7 @@
 
 [English](../../en/configuration/observability.md) | [简体中文](./observability.md)
 
-**Moon** 是 Kaguya 内置的实时 L4/L7/DNS 可观测性子系统，驱动 `kaguya observe`（别名 `kaguya moon`）、终端交互式控制台（`observe ui`）以及 Web 面板中的 **Observe** 工作台（代号 **Pancake**）。所有 Moon 接口均严格要求**管理员（admin）**权限。
+**Moon** 是 Kaguya 内置的实时 L4/L7/DNS 可观测性子系统，驱动 `kaguya observe`（别名 `kaguya moon`）、终端交互式控制台（`kaguya ui`）以及 Web 面板中的 **Observe** 工作台（代号 **Pancake**）。所有 Moon 接口均严格要求**管理员（admin）**权限。
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../../assets/moon-observability-dark.svg">
@@ -46,8 +46,12 @@ observability {
 ![Moon 交互式终端运行演示](https://kaguya-assets.lostattractor.net/demos/v1/demo-moon-tui.webp)
 
 ```sh
-# 启动交互式终端流量面板（支持 L4 流、L7 报文、DNS 与多维排行切换）：
-sudo kaguya observe ui
+# 启动交互式终端控制台（默认进入轻量 Control/Overview，按需切换 Observe 视图）：
+sudo kaguya ui
+sudo kaguya ui --view flows
+
+# 查看或动态调整 Observe 运行时开关（别名 settings / caps）：
+sudo kaguya observe settings
 
 # 使用 Kaguya 规则表达式、插件筛选或维度参数实时追踪连接、DNS 与七层报文：
 sudo kaguya observe flows -f -e 'domain(suffix: github.com) && l4proto(tcp)'
@@ -59,7 +63,7 @@ sudo kaguya observe export flows --format csv -o flows.csv
 sudo kaguya observe export l7 --format har --include-bodies -o capture.har
 ```
 
-在 Web 面板中打开 **Observe**（`#observe/topology` 查看实时拓扑与流日志，`#observe/traffic` 查看多维统计与 2D/3D 全球流量地球仪）；流搜索栏支持结构化标签（如 `outbound:proxy`、`-country:CN`）和完整 Kaguya 匹配表达式，L7 与 DNS 子筛选栏则提供独立的 Plugin 输入框与 Mutated 开关（在交互式终端 `observe ui` 中，快捷搜索同样支持 `plugin:surge` 与 `mutated` 标签）。
+在 Web 面板中打开 **Observe**（`#observe/topology` 查看实时拓扑与流日志，`#observe/traffic` 查看多维统计与 2D/3D 全球流量地球仪）；流搜索栏支持结构化标签（如 `outbound:proxy`、`-country:CN`）和完整 Kaguya 匹配表达式，L7 与 DNS 子筛选栏则提供独立的 Plugin 输入框与 Mutated 开关（在交互式终端 `kaguya ui` 中，快捷搜索同样支持 `plugin:surge` 与 `mutated` 标签）。
 
 七层报文（`L7PluginStep`）与 DNS 记录（`DNSPluginStep`、`plugin_mutated`）均会携带插件通过 `TraceRecorder` 记录的结构化执行步骤（命中规则 `rule`、原因 `reason`、结果 `outcome`、自动脱敏的有界属性 `attributes` 及带相对耗时的事件 `events`），即使未开启正文抓包也会保留。
 

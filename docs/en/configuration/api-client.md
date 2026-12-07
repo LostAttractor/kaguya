@@ -12,12 +12,14 @@ export KAGUYA_API_CA="$HOME/.config/kaguya/kaguya-ca.pem"
 export KAGUYA_API_KEY_FILE="$HOME/.config/kaguya/admin.key"
 
 kaguya-client status -v
-kaguya-client selector set proxy "HK 01"
-kaguya-client observe ui
+kaguya-client status --watch                  # Live dashboard refresh (or --watch --json for NDJSON)
+kaguya-client selector -i                     # Interactive group/node picker on TTY
+kaguya-client selector set proxy "HK 01"      # Scriptable non-interactive switch
+kaguya-client ui                              # Unified TUI (defaults to Control; --view flows|l7|dns|stats|topology)
 kaguya-client explain route https://example.com --resolve
 ```
 
-Connection flags (`--api`, `--api-ca`, `--api-key-file`, `--timeout`) override the corresponding `KAGUYA_API_*` environment variables.
+Connection flags (`--api`, `--api-ca`, `--api-key-file`, `--timeout`) override the corresponding `KAGUYA_API_*` environment variables. Pass `--non-interactive` (or set `KAGUYA_NON_INTERACTIVE=1` / `CI=1`) in scripts to disable prompts, TUI launches, and terminal spinners.
 
 ## Embedded & External Web UI
 

@@ -2,7 +2,7 @@
 
 [English](./observability.md) | [简体中文](../../zh/configuration/observability.md)
 
-**Moon** is Kaguya's real-time L4/L7/DNS observability subsystem, powering `kaguya observe` (alias `kaguya moon`), the interactive terminal console (`observe ui`), and the **Observe** workspace (codename **Pancake**) in the Network Panel Web UI. All Moon endpoints require **administrator** access.
+**Moon** is Kaguya's real-time L4/L7/DNS observability subsystem, powering `kaguya observe` (alias `kaguya moon`), the interactive terminal console (`kaguya ui`), and the **Observe** workspace (codename **Pancake**) in the Network Panel Web UI. All Moon endpoints require **administrator** access.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../../assets/moon-observability-dark.svg">
@@ -46,8 +46,12 @@ observability {
 ![Moon Interactive TUI demo](https://kaguya-assets.lostattractor.net/demos/v1/demo-moon-tui.webp)
 
 ```sh
-# Interactive terminal UI (flows, L7 exchanges, DNS, stats):
-sudo kaguya observe ui
+# Interactive terminal UI (defaults to lightweight Control/Overview; loads Observe on demand):
+sudo kaguya ui
+sudo kaguya ui --view flows
+
+# Runtime Observe settings / capabilities (alias: settings, caps):
+sudo kaguya observe settings
 
 # Stream live flows, DNS queries, or L7 exchanges with plugin attribution filters:
 sudo kaguya observe flows -f -e 'domain(suffix: github.com) && l4proto(tcp)'
@@ -59,7 +63,7 @@ sudo kaguya observe export flows --format csv -o flows.csv
 sudo kaguya observe export l7 --format har --include-bodies -o capture.har
 ```
 
-In the Web UI, open **Observe** (`#observe/topology` for Live Topology & Traffic Log, `#observe/traffic` for Traffic Rankings & 2D/3D World Globe). Flow filter inputs accept structured tokens (`outbound:proxy`, `-country:CN`) and Kaguya rule predicates (`domain(suffix:example.com) && dport(443)`), while the L7 and DNS sub-filter strips provide dedicated Plugin inputs and Mutated toggles (in the interactive TUI `observe ui`, quick-filter search also accepts `plugin:surge` and `mutated` tokens).
+In the Web UI, open **Observe** (`#observe/topology` for Live Topology & Traffic Log, `#observe/traffic` for Traffic Rankings & 2D/3D World Globe). Flow filter inputs accept structured tokens (`outbound:proxy`, `-country:CN`) and Kaguya rule predicates (`domain(suffix:example.com) && dport(443)`), while the L7 and DNS sub-filter strips provide dedicated Plugin inputs and Mutated toggles (in the interactive TUI `kaguya ui`, quick-filter search also accepts `plugin:surge` and `mutated` tokens).
 
 Both L7 exchanges (`L7PluginStep`) and DNS records (`DNSPluginStep`, `plugin_mutated`) carry structured per-plugin trace steps recorded through `TraceRecorder` (`rule`, `reason`, `outcome`, bounded auto-redacted `attributes`, and timed `events`), preserved even when body capture is off.
 

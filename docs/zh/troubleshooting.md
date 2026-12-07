@@ -23,7 +23,7 @@
 
    ```sh
    sudo kaguya status --verbose
-   sudo kaguya observe ui
+   sudo kaguya ui --view flows
    ```
 
 4. **导出脱敏诊断归档**：

@@ -12,12 +12,14 @@ export KAGUYA_API_CA="$HOME/.config/kaguya/kaguya-ca.pem"
 export KAGUYA_API_KEY_FILE="$HOME/.config/kaguya/admin.key"
 
 kaguya-client status -v
-kaguya-client selector set proxy "HK 01"
-kaguya-client observe ui
+kaguya-client status --watch                  # 实时动态刷新（配合 --json 输出 NDJSON）
+kaguya-client selector -i                     # TTY 下交互式筛选切换出站组与节点
+kaguya-client selector set proxy "HK 01"      # 适合自动化的非交互切换
+kaguya-client ui                              # 统一终端控制台（默认 Control；--view flows|l7|dns|stats|topology）
 kaguya-client explain route https://example.com --resolve
 ```
 
-命令行参数（`--api`、`--api-ca`、`--api-key-file`、`--timeout`）可随时覆盖同名 `KAGUYA_API_*` 环境变量。
+命令行参数（`--api`、`--api-ca`、`--api-key-file`、`--timeout`）可随时覆盖同名 `KAGUYA_API_*` 环境变量。脚本与自动化场景可传入 `--non-interactive`（或设置 `KAGUYA_NON_INTERACTIVE=1` / `CI=1`）禁用交互提示、TUI 与终端动画。
 
 ## 内嵌与外部静态托管 Web 界面
 

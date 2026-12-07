@@ -23,7 +23,7 @@
 
    ```sh
    sudo kaguya status --verbose
-   sudo kaguya observe ui
+   sudo kaguya ui --view flows
    ```
 
 4. **Collect a redacted support bundle**:

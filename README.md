@@ -38,7 +38,7 @@ Kaguya supports transparent gateway-side MITM across **HTTP/1.1, HTTP/2, and HTT
 
 Powered by **Moon** — *...and **Pancake**!* — both the terminal interface and the embedded Web UI expose the same core observability workflows:
 
-- **Web Console (`Pancake`) & Terminal UI (`kaguya observe ui`)**: The embedded Cloudflare Kumo Web console provides live device-to-destination topology, an interactive 2D/3D global traffic map, and multi-dimensional rankings; the interactive terminal UI (`kaguya observe ui`) delivers full live Flows, L7, DNS, and Stats workspaces — both sharing the same unified filtering (`outbound:proxy -country:CN` or full Kaguya routing expressions).
+- **Web Console (`Pancake`) & Terminal UI (`kaguya ui`)**: The embedded Cloudflare Kumo Web console provides live device-to-destination topology, an interactive 2D/3D global traffic map, and multi-dimensional rankings; the interactive terminal UI (`kaguya ui`, defaulting to lightweight Control/Overview and loading Flows, L7, DNS, Stats, and Topology on demand via `--view` or hotkeys) delivers the same core workspaces — both sharing unified filtering (`outbound:proxy -country:CN` or full Kaguya routing expressions).
 - **On-Demand HTTPS / H2 / H3 Inspection (`observe inspect`)**: Capture L7 request/response headers and bodies for specific hosts at runtime without editing config or restarting. Sensitive headers (`Authorization`, `Cookie`, API keys) are redacted by default, and captures export to **HAR, CSV, or JSONL**.
 - **Zero-Disk Wireshark Decryption (`observe keylog`)**: Stream live TLS 1.2/1.3 session secrets directly from memory into Wireshark without writing key files to router storage.
 - **Route Dry-Run (`kaguya explain`)**: Query the running daemon against any URL, domain, IP, or client MAC to inspect the exact policy, DNAT, DNS, and MITM plugin match without sending target traffic or mutating state.
@@ -47,7 +47,7 @@ Powered by **Moon** — *...and **Pancake**!* — both the terminal interface an
 
 [![Pancake Web Console live demo](https://kaguya-assets.lostattractor.net/demos/v1/demo-pancake-web-preview.webp)](https://kaguya-assets.lostattractor.net/demos/v1/demo-pancake-web.webp)
 
-**Moon Interactive TUI (`kaguya observe ui`)** (live flows, quick filtering, decrypted HTTP/3 MITM timings & plugins, DNS, and stats):
+**Moon Interactive TUI (`kaguya ui --view flows`)** (live flows, quick filtering, decrypted HTTP/3 MITM timings & plugins, DNS, and stats):
 
 ![Moon Interactive TUI demo](https://kaguya-assets.lostattractor.net/demos/v1/demo-moon-tui.webp)
 
@@ -98,9 +98,9 @@ sudo chmod 0600 /etc/kaguya/config.kaguya
 sudo kaguya validate -c /etc/kaguya/config.kaguya
 sudo kaguya run -c /etc/kaguya/config.kaguya
 
-# 3. In another terminal, dry-run a routing decision and open the Moon TUI
+# 3. In another terminal, dry-run a routing decision and open the interactive console
 sudo kaguya explain route https://example.com --resolve
-sudo kaguya observe ui
+sudo kaguya ui
 ```
 
 ### NixOS (Flake)

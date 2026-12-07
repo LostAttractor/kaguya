@@ -38,7 +38,7 @@ Kaguya 在网关侧支持覆盖 **HTTP/1.1、HTTP/2 与 HTTP/3 (QUIC)** 的透�
 
 由 **Moon** ...And **Pancake**! 驱动，终端 CLI/TUI 与内嵌 Web 界面提供同级别的可观测能力与交互体验：
 
-- **Web 控制台（`Pancake`）与交互式终端界面（`kaguya observe ui`）**：内置基于 Cloudflare Kumo 的 Web 控制台提供局域网设备到目标站点的实时拓扑、2D/3D 全球流量地图与多维排行；交互式终端 TUI（`kaguya observe ui`）提供完整的实时 Flows、L7、DNS 与 Stats 工作区——两者共享同一套过滤语法（快捷标签 `outbound:proxy -country:CN` 与完整路由表达式）。
+- **Web 控制台（`Pancake`）与交互式终端界面（`kaguya ui`）**：内置基于 Cloudflare Kumo 的 Web 控制台提供局域网设备到目标站点的实时拓扑、2D/3D 全球流量地图与多维排行；交互式终端 TUI（`kaguya ui`，默认打开轻量 Control/Overview 工作区，按需通过 `--view` 或快捷键切换至 Flows、L7、DNS、Stats 与 Topology）提供同级工作区——两者共享同一套过滤语法（快捷标签 `outbound:proxy -country:CN` 与完整路由表达式）。
 - **按需 HTTPS / H2 / H3 七层抓包（`observe inspect`）**：运行中随时为指定域名开启请求/响应头与正文捕获，无需修改配置或重启服务；`Authorization`、`Cookie` 等敏感头默认脱敏，支持直接导出为 **HAR、CSV 或 JSONL**。
 - **零落盘 Wireshark 实时解密（`observe keylog`）**：直接从内存流式拉取 TLS 1.2/1.3 会话密钥供本地 Wireshark 解密，不在路由器存储中留下密钥文件。
 - **路由静态诊断（`kaguya explain`）**：在不发送目标流量、不改动缓存状态的前提下，针对运行中的配置模拟任意 URL、域名、IP 或设备 MAC 的匹配过程，直接给出命中的策略、DNAT、DNS 与 MITM 插件链路。
@@ -47,7 +47,7 @@ Kaguya 在网关侧支持覆盖 **HTTP/1.1、HTTP/2 与 HTTP/3 (QUIC)** 的透�
 
 [![Pancake Web 控制台运行演示](https://kaguya-assets.lostattractor.net/demos/v1/demo-pancake-web-preview.webp)](https://kaguya-assets.lostattractor.net/demos/v1/demo-pancake-web.webp)
 
-**Moon 交互式终端界面（`kaguya observe ui`）**（实时连接流、交互过滤、HTTP/3 MITM 解密与插件耗时瀑布图、DNS 与多维统计）：
+**Moon 交互式终端界面（`kaguya ui --view flows`）**（实时连接流、交互过滤、HTTP/3 MITM 解密与插件耗时瀑布图、DNS 与多维统计）：
 
 ![Moon 交互式终端运行演示](https://kaguya-assets.lostattractor.net/demos/v1/demo-moon-tui.webp)
 
@@ -98,9 +98,9 @@ sudo chmod 0600 /etc/kaguya/config.kaguya
 sudo kaguya validate -c /etc/kaguya/config.kaguya
 sudo kaguya run -c /etc/kaguya/config.kaguya
 
-# 3. 在另一个终端模拟路由匹配并打开 Moon 交互式终端界面
+# 3. 在另一个终端模拟路由匹配并打开交互式终端控制台
 sudo kaguya explain route https://example.com --resolve
-sudo kaguya observe ui
+sudo kaguya ui
 ```
 
 ### NixOS (Flake)
