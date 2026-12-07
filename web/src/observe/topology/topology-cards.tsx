@@ -206,7 +206,7 @@ export const ZoneGroupFrameSvg = memo(function ZoneGroupFrameSvg({
         data-parent-group-id={group.parentGroupId}
         data-bridge-port={group.bridgePortName}
         style={{
-          transform: `translate3d(${group.x}px, ${group.y}px, 0)`,
+          transform: `translate(${group.x}px, ${group.y}px)`,
           opacity: dimmed ? 0.1 : 1,
         }}
         className={`pointer-events-none ${disableMotion ? "" : "hubble-highlight-fade"}`}
@@ -248,7 +248,7 @@ export const ZoneGroupFrameSvg = memo(function ZoneGroupFrameSvg({
         data-parent-group-id={group.parentGroupId}
         data-site-subframe={siteName}
         style={{
-          transform: `translate3d(${group.x}px, ${group.y}px, 0)`,
+          transform: `translate(${group.x}px, ${group.y}px)`,
           opacity: dimmed ? 0.1 : 1,
         }}
         className={`pointer-events-none ${disableMotion ? "" : "hubble-highlight-fade"}`}
@@ -339,7 +339,7 @@ export const ZoneGroupFrameSvg = memo(function ZoneGroupFrameSvg({
         data-parent-group-id={group.parentGroupId}
         data-geo-zone={group.geoCode}
         style={{
-          transform: `translate3d(${group.x}px, ${group.y}px, 0)`,
+          transform: `translate(${group.x}px, ${group.y}px)`,
           opacity: dimmed ? 0.1 : 1,
         }}
         className={`pointer-events-none ${disableMotion ? "" : "hubble-highlight-fade"}`}
@@ -392,7 +392,7 @@ export const ZoneGroupFrameSvg = memo(function ZoneGroupFrameSvg({
       data-interface={group.interfaceName}
       data-bridge-expanded={group.isBridge ? String(Boolean(group.bridgeExpanded)) : undefined}
       style={{
-        transform: `translate3d(${group.x}px, ${group.y}px, 0)`,
+        transform: `translate(${group.x}px, ${group.y}px)`,
         opacity: dimmed ? 0.14 : 1,
       }}
       className={`group/zone ${disableMotion ? "" : "hubble-highlight-fade"}`}
@@ -671,7 +671,7 @@ export const HubbleServiceCard = memo(function HubbleServiceCard({
           top: 0,
           width: item.width,
           height: item.height,
-          transform: `translate3d(${item.x}px, ${item.y}px, 0)`,
+          transform: `translate(${item.x}px, ${item.y}px)`,
           contain: "layout style paint",
         }}
         onPointerDown={e => onPointerDown(item, e)}
@@ -785,7 +785,7 @@ export const HubbleServiceCard = memo(function HubbleServiceCard({
           top: 0,
           width: item.width,
           height: item.height,
-          transform: `translate3d(${item.x}px, ${item.y}px, 0)`,
+          transform: `translate(${item.x}px, ${item.y}px)`,
           contain: "layout style paint",
           "--node-route": routeColor,
           "--node-endpoint": identityColor,

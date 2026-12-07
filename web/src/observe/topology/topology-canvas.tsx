@@ -446,8 +446,15 @@ export const TopologyCanvas = memo(function TopologyCanvas({
     }
     if (!gestureActiveRef.current) return;
     gestureActiveRef.current = false;
-    if (worldRef.current) worldRef.current.style.transform = "";
     const settled = transformRef.current;
+    if (worldRef.current) {
+      // Update base pose atomically with clearing gesture transform so React's async
+      // commit never paints a 1-frame snap-back to the pre-gesture coordinates.
+      worldRef.current.style.left = `${settled.x}px`;
+      worldRef.current.style.top = `${settled.y}px`;
+      worldRef.current.style.scale = settled.scale === 1 ? "" : String(settled.scale);
+      worldRef.current.style.transform = "";
+    }
     setGestureCardTransform(null);
     setTransform(settled);
   }, [stopWheelGlide]);
@@ -671,6 +678,9 @@ export const TopologyCanvas = memo(function TopologyCanvas({
         scale: target.scale * matrix.a,
       };
     }
+    world.style.left = `${current.x}px`;
+    world.style.top = `${current.y}px`;
+    world.style.scale = current.scale === 1 ? "" : String(current.scale);
     motion.cancel();
     cameraAnimation.current = null;
     cameraFlightRef.current = null;
@@ -690,6 +700,9 @@ export const TopologyCanvas = memo(function TopologyCanvas({
         (Math.hypot(from.x - next.x, from.y - next.y) > 2 || Math.abs(from.scale - next.scale) > 0.005)
       ) {
         const durationMs = 240;
+        world.style.left = `${next.x}px`;
+        world.style.top = `${next.y}px`;
+        world.style.scale = next.scale === 1 ? "" : String(next.scale);
         const motion = world.animate(
           [
             {
@@ -2458,7 +2471,6 @@ export const TopologyCanvas = memo(function TopologyCanvas({
               left: transform.x,
               top: transform.y,
               scale: transform.scale === 1 ? undefined : transform.scale,
-              willChange: panning || zooming ? "transform" : undefined,
               transformOrigin: "0 0",
             }}
           >

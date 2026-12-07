@@ -7241,7 +7241,7 @@ try {
     // Wheel zoom (plain mouse wheel + Ctrl/trackpad pinch) zooms topology canvas without leaking to page scroll.
     try {
       await js('document.querySelector(\'[aria-label="Reset zoom to 100%"]\').click()');
-      await until('document.querySelector(".topology-canvas-wrap").dataset.scale === "1.000"');
+      await until('document.querySelector(".topology-canvas-wrap").dataset.scale === "1.000" && !document.querySelector(".hubble-world").getAnimations({subtree:true}).some(a => a.id === "topology-camera")');
       const wheelBefore = await js<{ x: number; y: number; scale: number; scrollY: number; scrollable: boolean }>(`(() => {
         const spacer = document.createElement("div");
         spacer.id = "__wheel-scroll-spacer";
