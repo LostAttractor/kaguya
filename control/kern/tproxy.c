@@ -3848,16 +3848,26 @@ static __always_inline int do_reply_path(struct __sk_buff *skb, u32 link_h_len,
 	return TCX_NEXT;
 }
 
+__noinline int do_lan_egress_impl(struct __sk_buff *skb __arg_ctx, __u32 link_h_len)
+{
+	return do_reply_path(skb, link_h_len, false);
+}
+
+__noinline int do_wan_ingress_impl(struct __sk_buff *skb __arg_ctx, __u32 link_h_len)
+{
+	return do_reply_path(skb, link_h_len, true);
+}
+
 SEC("tc/lan_egress_l2")
 int lan_egress_l2(struct __sk_buff *skb)
 {
-	return do_reply_path(skb, ETH_HLEN, false);
+	return do_lan_egress_impl(skb, ETH_HLEN);
 }
 
 SEC("tc/lan_egress_l3")
 int lan_egress_l3(struct __sk_buff *skb)
 {
-	return do_reply_path(skb, 0, false);
+	return do_lan_egress_impl(skb, 0);
 }
 
 SEC("tc/lan_ingress_l2")
@@ -3875,13 +3885,13 @@ int lan_ingress_l3(struct __sk_buff *skb)
 SEC("tc/wan_ingress_l2")
 int tproxy_wan_ingress_l2(struct __sk_buff *skb)
 {
-	return do_reply_path(skb, ETH_HLEN, true);
+	return do_wan_ingress_impl(skb, ETH_HLEN);
 }
 
 SEC("tc/wan_ingress_l3")
 int tproxy_wan_ingress_l3(struct __sk_buff *skb)
 {
-	return do_reply_path(skb, 0, true);
+	return do_wan_ingress_impl(skb, 0);
 }
 
 // We cannot modify the dest address here.
@@ -4130,7 +4140,7 @@ static int __noinline get_real_comm_step(__u32 index,
 }
 
 /// Parse command line arguments to get the real command name and tgid.
-static __always_inline void get_pid_pname(struct pid_pname *pid_pname)
+static __noinline void get_pid_pname(struct pid_pname *pid_pname)
 {
 	int ret;
 
