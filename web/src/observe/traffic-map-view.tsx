@@ -9,8 +9,9 @@ import {
   GlobeHemisphereWestIcon,
   MapTrifoldIcon,
 } from "@phosphor-icons/react";
-import { Component, lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { Component, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { StatusBanner } from "../notice.tsx";
 import { SegmentedControl, SkeletonChart } from "../primitives.tsx";
 import { TimeWindowPicker } from "../time-window.tsx";
@@ -115,12 +116,63 @@ export default function TrafficMapView({
     }
   }, [active, mapMode]);
 
+  const rootRef = useRef<HTMLDivElement>(null);
+  const mapTransitionRef = useRef<{ finished: Promise<void>; skipTransition?: () => void } | null>(null);
+  const mapTransitionSeqRef = useRef(0);
+
+  useEffect(() => () => {
+    mapTransitionRef.current?.skipTransition?.();
+    mapTransitionRef.current = null;
+  }, []);
+
   const setMapMode = useCallback(
     (next: MapMode) => {
-      setUncontrolledMapMode(next);
-      onTrafficSettingsChange?.({ mapMode: next });
+      if (next === mapMode) return;
+      const apply = () => {
+        setUncontrolledMapMode(next);
+        onTrafficSettingsChange?.({ mapMode: next });
+      };
+      const doc = typeof document !== "undefined"
+        ? (document as Document & {
+          startViewTransition?: (cb: () => void | Promise<void>) => {
+            ready?: Promise<void>;
+            updateCallbackDone?: Promise<void>;
+            finished: Promise<void>;
+            skipTransition?: () => void;
+          };
+        })
+        : null;
+      const prefersReducedMotion =
+        typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+      const root = rootRef.current;
+      if (prefersReducedMotion || !doc?.startViewTransition || !root) {
+        apply();
+        return;
+      }
+      mapTransitionRef.current?.skipTransition?.();
+      const seq = ++mapTransitionSeqRef.current;
+      root.dataset.mapTransitioning = "true";
+      try {
+        const transition = doc.startViewTransition(async () => {
+          flushSync(apply);
+          // Let passive paint effects draw the newly mounted 2D/3D canvas before the snapshot.
+          await new Promise<void>(resolve => window.setTimeout(resolve, 0));
+        });
+        mapTransitionRef.current = transition;
+        void transition.ready?.catch(() => {});
+        void transition.updateCallbackDone?.catch(() => {});
+        void transition.finished.catch(() => {}).finally(() => {
+          if (mapTransitionSeqRef.current === seq) {
+            delete root.dataset.mapTransitioning;
+            if (mapTransitionRef.current === transition) mapTransitionRef.current = null;
+          }
+        });
+      } catch {
+        delete root.dataset.mapTransitioning;
+        apply();
+      }
     },
-    [onTrafficSettingsChange],
+    [mapMode, onTrafficSettingsChange],
   );
   const setArcBudget = useCallback(
     (next: ArcBudgetMode) => {
@@ -483,10 +535,10 @@ export default function TrafficMapView({
   const mapCard = (
     <LayerCard
       render={<section aria-labelledby="traffic-map-title" />}
-      className="ui-card-fade flex min-w-0 flex-col"
+      className="traffic-map-card ui-card-fade flex min-w-0 flex-col"
     >
       <LayerCard.Secondary className="flex-wrap items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2">
+        <div className="traffic-map-title flex min-w-0 items-center gap-2">
           <h2 id="traffic-map-title" className={`${cardTitle} shrink-0`}>
             {scoped ? "Filtered Traffic Map" : "Global Traffic Map"}
           </h2>
@@ -495,7 +547,7 @@ export default function TrafficMapView({
             {arcs.length === 1 ? "route" : "routes"}
           </Badge>
         </div>
-        <div className="ml-auto flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+        <div className="traffic-map-controls ml-auto flex shrink-0 flex-wrap items-center justify-end gap-1.5">
           <SegmentedControl
             ariaLabel="Visible route limit"
             value={arcBudget}
@@ -556,10 +608,10 @@ export default function TrafficMapView({
   const seriesCard = (
     <LayerCard
       render={<section aria-labelledby="traffic-series-title" />}
-      className="ui-card-cascade ui-card-cascade-2 flex min-w-0 flex-1 flex-col"
+      className="traffic-series-card ui-card-cascade ui-card-cascade-2 flex min-w-0 flex-1 flex-col"
     >
       <LayerCard.Secondary className="flex-wrap justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="traffic-series-title flex flex-wrap items-center gap-2">
           <h2 id="traffic-series-title" className={cardTitle}>
             {chartMode === "activity" ? `Flow Activity (${state.window})` : `Transfer Rate (${state.window})`}
           </h2>
@@ -574,7 +626,7 @@ export default function TrafficMapView({
             <span className="text-xs text-kumo-subtle tabular-nums">{stats.step_seconds}s buckets</span>
           )}
         </div>
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="traffic-series-controls flex flex-wrap items-center gap-2.5">
           <span className="flex flex-wrap gap-2.5 text-xs text-kumo-subtle">
             {activeLegend.map(item => (
               <span key={item.key} className="inline-flex items-center gap-1.5">
@@ -649,7 +701,7 @@ export default function TrafficMapView({
   ].filter((note): note is string => Boolean(note));
 
   return (
-    <div className="traffic-map-view grid w-full gap-3">
+    <div ref={rootRef} className="traffic-map-view grid w-full gap-3">
       <FilterBar store={store} contextControls={contextControls} compactMobile />
 
       {error && (
@@ -677,17 +729,21 @@ export default function TrafficMapView({
       {/* Row 1: Crisp 6-column KPI ribbon (balanced density across 1280px–2560px with zero stretched empty boxes!) */}
       {kpiStrip}
 
-      {/* Row 2: Hero Dashboard — Stable side-by-side layout across both 3D Globe and 2D Map (zero layout shift) */}
+      {/* Row 2: Hero Dashboard — Adaptive proportions: near-square 3D Globe split, panoramic 2D Map (wide split at 2xl, full-width stacked below) */}
       <div
-        data-map-layout="globe-split"
+        data-map-layout={mapMode === "globe" ? "globe-split" : "2d-adaptive"}
         data-map-mode={mapMode}
-        className="grid grid-cols-1 items-stretch gap-3 lg:grid-cols-[minmax(480px,54%)_minmax(0,1fr)] xl:grid-cols-[minmax(560px,54%)_minmax(0,1fr)] 2xl:grid-cols-[minmax(640px,52%)_minmax(0,1fr)]"
+        className={
+          mapMode === "globe"
+            ? "grid grid-cols-1 items-stretch gap-3 lg:grid-cols-[minmax(440px,46%)_minmax(0,1fr)] xl:grid-cols-[clamp(520px,44%,640px)_minmax(0,1fr)] 2xl:grid-cols-[clamp(580px,38%,680px)_minmax(0,1fr)]"
+            : "grid grid-cols-1 items-stretch gap-3 2xl:grid-cols-[clamp(1000px,65%,1380px)_minmax(0,1fr)]"
+        }
       >
         {mapCard}
         {seriesCard}
       </div>
 
-      <section aria-label="Traffic rankings" className="ui-card-cascade ui-card-cascade-3 min-w-0 gap-3 md:columns-2 xl:columns-3">
+      <section aria-label="Traffic rankings" className="traffic-rankings ui-card-cascade ui-card-cascade-3 min-w-0 gap-3 md:columns-2 xl:columns-3">
         <TopBreakdownCard
           title="Top Proxy Nodes"
           icon={TOP_CATEGORY_ICONS.nodes}

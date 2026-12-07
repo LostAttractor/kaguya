@@ -1146,15 +1146,17 @@ function MapHoverTooltip({
   );
 }
 
-function RouteTickerOverlay({
+function RouteTicker({
   routes,
   routerOrigin,
   selectedCountry,
+  variant,
   onSelectCountry,
 }: {
   routes: readonly ObserveTrafficArc[];
   routerOrigin: LocalRouterOrigin;
   selectedCountry: string | null;
+  variant: "overlay" | "docked";
   onSelectCountry: (countryCode: string | null) => void;
 }) {
   const [hovered, setHovered] = useState(false);
@@ -1189,48 +1191,74 @@ function RouteTickerOverlay({
     return ordered.slice(0, 3);
   }, [routes, hovered]);
 
+  const isOverlay = variant === "overlay";
+  const renderRouteButton = (route: ObserveTrafficArc) => {
+    const cc = trafficArcPeerCountry(route);
+    const peerCity = trafficArcPeerCity(route);
+    const peerLabel = peerCity ? `${peerCity}, ${cc}` : cc;
+    const isSelected = selectedCountry === cc;
+    const [from, to] = route.direction === "inbound" ? [peerLabel, "Local"] : ["Local", peerLabel];
+    const hopText = route.via_node_name
+      ? `${from} → ${route.via_node_name} → ${to}`
+      : `${from} → ${to}${route.verdict === "direct" ? " (Direct)" : ""}`;
+    return (
+      <button
+        key={trafficArcKey(route)}
+        type="button"
+        aria-pressed={isSelected}
+        title={hopText}
+        onClick={() => onSelectCountry(isSelected ? null : cc)}
+        className={
+          isOverlay
+            ? `flex min-h-6 min-w-0 shrink-0 cursor-pointer items-center justify-between gap-1.5 rounded px-1.5 py-0.5 text-left leading-tight transition-colors outline-none focus-visible:ring-2 focus-visible:ring-kumo-brand ${
+                isSelected ? "bg-kumo-info-tint text-kumo-info" : "text-kumo-default hover:bg-kumo-tint"
+              }`
+            : `flex min-h-[22px] min-w-0 cursor-pointer items-center justify-between gap-2 rounded-md px-2 py-0.5 text-left leading-tight transition-colors outline-none pointer-coarse:min-h-10 focus-visible:ring-2 focus-visible:ring-kumo-brand ${
+                isSelected
+                  ? "bg-kumo-info-tint text-kumo-info ring-1 ring-inset ring-kumo-info/30"
+                  : "bg-kumo-control/60 text-kumo-default ring-1 ring-inset ring-kumo-hairline/70 hover:bg-kumo-tint"
+              }`
+        }
+      >
+        <span className="min-w-0 flex-1 truncate font-medium">{hopText}</span>
+        <span className="shrink-0 font-mono text-[10px] text-kumo-subtle tabular-nums">
+          {route.active_flows > 0 ? `${route.active_flows} live` : bytes(route.upload_bytes + route.download_bytes)}
+        </span>
+      </button>
+    );
+  };
+
   return (
     <div
-      className="world-map-route-ticker absolute bottom-2.5 left-2.5 z-10 hidden min-h-[7rem] w-56 max-w-[calc(100%-13.5rem)] flex-col gap-0.5 overflow-hidden rounded-lg bg-kumo-control/90 px-2.5 py-1.5 text-[11px] ring-1 ring-inset ring-kumo-line backdrop-blur-xs md:flex"
+      className={
+        isOverlay
+          ? "world-map-route-ticker absolute bottom-2.5 left-2.5 z-10 hidden min-h-[6.5rem] w-52 max-w-[calc(100%-13.5rem)] flex-col gap-0.5 overflow-hidden rounded-lg bg-kumo-control/88 px-2.5 py-1.5 text-[11px] ring-1 ring-inset ring-kumo-line backdrop-blur-xs md:flex"
+          : "world-map-route-ticker mt-2 flex min-w-0 flex-col gap-0.5 overflow-hidden rounded-lg bg-kumo-recessed/50 px-2.5 py-1 text-[11px] ring-1 ring-inset ring-kumo-hairline"
+      }
       aria-label="Top traffic routes"
       onPointerEnter={() => setHovered(true)}
       onPointerLeave={() => setHovered(false)}
     >
-      <div className="flex h-4 min-w-0 shrink-0 items-center justify-between gap-2 text-[10px] font-semibold tracking-wide text-kumo-subtle uppercase">
-        <span className="min-w-0 flex-1 truncate">Live Routes</span>
-        <span className="shrink-0">{routerOrigin.countryCode || "Local"}</span>
+      <div
+        className={
+          isOverlay
+            ? "flex h-4 min-w-0 shrink-0 items-center justify-between gap-2 text-[10px] font-semibold tracking-wide text-kumo-subtle uppercase"
+            : "world-map-route-ticker-head flex h-4 min-w-0 shrink-0 items-center justify-between gap-2 text-[10px] font-semibold tracking-wide text-kumo-subtle uppercase"
+        }
+      >
+        <span className={isOverlay ? "min-w-0 flex-1 truncate" : "truncate"}>Live Routes</span>
+        <span className="shrink-0 font-mono">{routerOrigin.countryCode || "Local"}</span>
       </div>
       {stableRoutes.length === 0 ? (
-        <div className="flex flex-1 items-center text-[10.5px] text-kumo-subtle">
+        <div className={`flex flex-1 items-center text-[10.5px] text-kumo-subtle ${isOverlay ? "" : "min-h-[22px]"}`}>
           No active routes
         </div>
+      ) : isOverlay ? (
+        stableRoutes.map(renderRouteButton)
       ) : (
-        stableRoutes.map(route => {
-          const cc = trafficArcPeerCountry(route);
-          const peerCity = trafficArcPeerCity(route);
-          const peerLabel = peerCity ? `${peerCity}, ${cc}` : cc;
-          const isSelected = selectedCountry === cc;
-          const [from, to] = route.direction === "inbound" ? [peerLabel, "Local"] : ["Local", peerLabel];
-          const hopText = route.via_node_name
-            ? `${from} → ${route.via_node_name} → ${to}`
-            : `${from} → ${to}${route.verdict === "direct" ? " (Direct)" : ""}`;
-          return (
-            <button
-              key={trafficArcKey(route)}
-              type="button"
-              aria-pressed={isSelected}
-              onClick={() => onSelectCountry(isSelected ? null : cc)}
-              className={`flex min-h-6 min-w-0 shrink-0 cursor-pointer items-center justify-between gap-1.5 rounded px-1.5 py-0.5 text-left leading-tight transition-colors outline-none focus-visible:ring-2 focus-visible:ring-kumo-brand ${
-                isSelected ? "bg-kumo-info-tint text-kumo-info" : "text-kumo-default hover:bg-kumo-tint"
-              }`}
-            >
-              <span className="min-w-0 flex-1 truncate font-medium">{hopText}</span>
-              <span className="shrink-0 font-mono text-[10px] text-kumo-subtle tabular-nums">
-                {route.active_flows > 0 ? `${route.active_flows} live` : bytes(route.upload_bytes + route.download_bytes)}
-              </span>
-            </button>
-          );
-        })
+        <div className="world-map-route-ticker-items min-w-0">
+          {stableRoutes.map(renderRouteButton)}
+        </div>
       )}
     </div>
   );
@@ -3649,8 +3677,8 @@ function InteractiveGlobeCanvas({
           const rb = routerLabelBounds.current;
           exclusions.push({ left: rb.left - 6, top: rb.top - 16, right: rb.right + 6, bottom: rb.bottom + 6 });
         }
-        if (state.showRouteTicker && state.width >= 768) {
-          exclusions.push({ left: 0, top: state.height - 130, right: 244, bottom: state.height });
+        if (state.showRouteTicker && state.width >= 480) {
+          exclusions.push({ left: 0, top: state.height - 120, right: 224, bottom: state.height });
         }
         exclusions.push({ left: state.width - 216, top: state.height - 54, right: state.width, bottom: state.height });
         if (state.isFullscreen) {
@@ -3754,6 +3782,7 @@ function InteractiveGlobeCanvas({
       renderGlobeFrame(now);
       rafId = requestAnimationFrame(tick);
     };
+    renderGlobeFrame(performance.now());
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
   }, [shouldRunLoop, renderGlobeFrame]);
@@ -3962,6 +3991,7 @@ function InteractiveGlobeCanvas({
   return (
     <div
       ref={wrapRef}
+      data-map-stage="true"
       data-zoom={zoom.toFixed(2)}
       data-arcs-visible={rankedVisibleCount}
       data-arcs-total={allArcs.length}
@@ -3969,7 +3999,7 @@ function InteractiveGlobeCanvas({
       className={`world-map-globe-stage relative w-full overflow-hidden rounded-lg bg-kumo-recessed/50 ring-1 ring-inset ring-kumo-hairline select-none ${
         isFullscreen ? "min-h-0 flex-1 touch-none overscroll-contain"
           : compact ? "mx-auto aspect-square max-w-[390px] touch-pan-y"
-          : "h-[380px] touch-pan-y lg:h-[420px] xl:h-[450px]"
+          : "h-[380px] touch-pan-y sm:h-[420px] lg:h-[440px] xl:h-[490px] 2xl:h-[540px]"
       }`}
       onMouseDown={e => {
         if (e.button === 1) e.preventDefault();
@@ -4020,10 +4050,11 @@ function InteractiveGlobeCanvas({
       />
 
       {showRouteTicker && (
-        <RouteTickerOverlay
+        <RouteTicker
           routes={topLiveRoutes}
           routerOrigin={routerOrigin}
           selectedCountry={selectedCountry}
+          variant="overlay"
           onSelectCountry={onSelectCountry}
         />
       )}
@@ -4094,7 +4125,7 @@ export function WorldMap({
     onHoverCountryChange?.(hoveredCountryCode);
   }, [hoveredCountryCode, onHoverCountryChange]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const canvas = containerRef.current?.querySelector("canvas");
     if (!canvas) return;
     const intersection = new IntersectionObserver(entries => setInViewport(entries[entries.length - 1]!.isIntersecting));
@@ -4114,6 +4145,7 @@ export function WorldMap({
       resolution.addEventListener("change", onDensityChange, { once: true });
     };
     resolution.addEventListener("change", onDensityChange, { once: true });
+    measure();
     resize.observe(canvas);
     intersection.observe(canvas);
     return () => {
@@ -4211,7 +4243,7 @@ export function WorldMap({
   const [map2DDragging, setMap2DDragging] = useState(false);
 
   // Reset hover when switching between 3D Globe and 2D Map, and eagerly preload WebGL2 chunk on Globe mount.
-  useEffect(() => {
+  useLayoutEffect(() => {
     setHover(null);
     setGlobeHoveredCountry(null);
     if (mode !== "2d") {
@@ -5169,9 +5201,6 @@ export function WorldMap({
           bottom: routerBounds2D.bottom + 6,
         });
       }
-      if (!st.compact && st.size.width >= 768) {
-        exclusions2D.push({ left: 0, top: st.size.height - 130, right: 244, bottom: st.size.height });
-      }
       exclusions2D.push({ left: st.size.width - 216, top: st.size.height - 54, right: st.size.width, bottom: st.size.height });
       if (st.isFullscreen) {
         exclusions2D.push({ left: 0, top: 0, right: 64, bottom: 64 });
@@ -5203,6 +5232,7 @@ export function WorldMap({
       drawCanvas2D(ts);
       rafId = requestAnimationFrame(tick);
     };
+    drawCanvas2D(performance.now());
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
   }, [shouldAnimate2D, drawCanvas2D]);
@@ -5437,7 +5467,8 @@ export function WorldMap({
     ));
   });
 
-  const showRouteTicker = (!compact || isFullscreen) && size.width >= 380;
+  const showGlobeOverlayTicker = (!compact || isFullscreen) && size.width >= 380;
+  const showDocked2DTicker = !compact || isFullscreen;
   const fullscreenShellClass = isFallbackFullscreen
     ? "fixed inset-0 z-50 flex flex-col bg-kumo-base p-4"
     : isFullscreen
@@ -5450,7 +5481,7 @@ export function WorldMap({
         key="map-mode-globe"
         ref={containerRef}
         data-map-fullscreen={isFullscreen ? "true" : "false"}
-        className={`world-map-globe${compact ? "" : " ui-map-mode-enter"} select-none ${fullscreenShellClass}`}
+        className={`world-map-shell world-map-globe${compact ? "" : " ui-map-mode-enter"} select-none ${fullscreenShellClass}`}
       >
         <InteractiveGlobeCanvas
           countries={countries}
@@ -5477,7 +5508,7 @@ export function WorldMap({
           width={size.width}
           height={size.height}
           pixelRatio={size.pixelRatio}
-          showRouteTicker={showRouteTicker}
+          showRouteTicker={showGlobeOverlayTicker}
           compact={compact}
           isFullscreen={isFullscreen}
           hoveredCountryCode={effectiveHoveredCountry}
@@ -5504,10 +5535,11 @@ export function WorldMap({
       key="map-mode-2d"
       ref={containerRef}
       data-map-fullscreen={isFullscreen ? "true" : "false"}
-      className={`world-map-2d${compact ? "" : " ui-map-mode-enter"} select-none ${fullscreenShellClass}`}
+      className={`world-map-shell world-map-2d${compact ? "" : " ui-map-mode-enter"} select-none ${fullscreenShellClass}`}
     >
       <div
         ref={map2DWrapRef}
+        data-map-stage="true"
         data-zoom={map2DTransform.zoom.toFixed(2)}
         data-arcs-visible={rankedArcs.visible.length}
         data-arcs-total={rankedArcs.totalCount}
@@ -5518,7 +5550,11 @@ export function WorldMap({
           if (e.button === 1) e.preventDefault();
         }}
         className={`relative w-full overflow-hidden rounded-lg bg-kumo-recessed/40 ring ring-kumo-hairline ${
-          isFullscreen ? "min-h-0 flex-1 touch-none overscroll-contain" : "h-[380px] touch-pan-y lg:h-[420px] xl:h-[450px]"
+          isFullscreen
+            ? "min-h-0 flex-1 touch-none overscroll-contain"
+            : compact
+              ? "h-[300px] touch-pan-y sm:h-[340px]"
+              : "h-[280px] touch-pan-y sm:h-[340px] lg:h-[420px] xl:h-[470px] 2xl:h-[502px]"
         }`}
       >
         {/* Single offscreen-cached Canvas 2D layer: static base map blitted from offscreen canvas + live arcs/pins on top */}
@@ -5552,15 +5588,6 @@ export function WorldMap({
           }`}
         />
 
-        {showRouteTicker && (
-          <RouteTickerOverlay
-            routes={topLiveRoutes}
-            routerOrigin={routerOrigin}
-            selectedCountry={selectedCountry}
-            onSelectCountry={onSelectCountry}
-          />
-        )}
-
         <MapCameraToolbar
           zoom={map2DTransform.zoom}
           minZoom={MAP2D_MIN_ZOOM}
@@ -5577,6 +5604,16 @@ export function WorldMap({
           <MapHoverTooltip hover={hover} routerOrigin={routerOrigin} width={size.width} height={size.height} />
         )}
       </div>
+
+      {showDocked2DTicker && (
+        <RouteTicker
+          routes={topLiveRoutes}
+          routerOrigin={routerOrigin}
+          selectedCountry={selectedCountry}
+          variant="docked"
+          onSelectCountry={onSelectCountry}
+        />
+      )}
 
       <MapLegendStrip
         routerOrigin={routerOrigin}

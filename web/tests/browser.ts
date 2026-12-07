@@ -3281,7 +3281,7 @@ try {
     await until('Boolean(document.querySelector(\'[aria-label="Map projection mode"]\'))');
     await js(`[...document.querySelectorAll('[aria-label="Map projection mode"] button')].find(b => b.textContent.includes('2D')).click()`);
     const map = 'document.querySelector(".traffic-map-view .world-map-2d [data-zoom]")';
-    await until(`${map}?.dataset.zoom === "1.00"`);
+    await until(`${map}?.dataset.zoom === "1.00" && !document.querySelector(".traffic-map-view")?.dataset.mapTransitioning`);
     const canvas = `${map}.querySelector("canvas")`;
     await js(`${canvas}.scrollIntoView({ block: "center" })`);
     const rect = await js<{ left: number; top: number; width: number; height: number }>(`${canvas}.getBoundingClientRect().toJSON()`);

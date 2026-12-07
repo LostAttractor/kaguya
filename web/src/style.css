@@ -315,8 +315,128 @@ label, [data-kumo-component="Empty"] * { user-select: text; }
   from { opacity: 0; }
   to { opacity: 1; }
 }
+@keyframes uiMapStageOut {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+@keyframes uiMapStageIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
 .ui-map-mode-enter {
   animation: uiMapModeEnter 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Container-aware docked Live Routes strip below the map canvas (zero canvas occlusion). */
+.world-map-shell { container: world-map / inline-size; }
+.world-map-route-ticker-items {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.25rem;
+}
+@container world-map (min-width: 44rem) {
+  .world-map-route-ticker {
+    flex-direction: row;
+    align-items: center;
+    gap: 0.625rem;
+  }
+  .world-map-route-ticker-head {
+    width: auto;
+    border-right: 1px solid var(--color-kumo-hairline);
+    padding-right: 0.625rem;
+  }
+  .world-map-route-ticker-items {
+    flex: 1 1 0%;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.375rem;
+  }
+}
+
+/* Scoped View Transitions for silky 3D Globe <-> 2D Map morphing (active only during mode switch). */
+:root:has(.traffic-map-view[data-map-transitioning="true"]) { view-transition-name: none; }
+.traffic-map-view[data-map-transitioning="true"] .traffic-map-card { view-transition-name: traffic-map-card; }
+.traffic-map-view[data-map-transitioning="true"] .traffic-map-title { view-transition-name: traffic-map-title; }
+.traffic-map-view[data-map-transitioning="true"] .traffic-map-controls { view-transition-name: traffic-map-controls; }
+.traffic-map-view[data-map-transitioning="true"] [data-map-stage="true"] { view-transition-name: traffic-map-stage; }
+.traffic-map-view[data-map-transitioning="true"] .traffic-series-card { view-transition-name: traffic-series-card; }
+.traffic-map-view[data-map-transitioning="true"] .traffic-series-title { view-transition-name: traffic-series-title; }
+.traffic-map-view[data-map-transitioning="true"] .traffic-series-controls { view-transition-name: traffic-series-controls; }
+.traffic-map-view[data-map-transitioning="true"] .traffic-rankings { view-transition-name: traffic-rankings; }
+@media (prefers-reduced-motion: no-preference) {
+  @supports (view-transition-name: none) {
+    .traffic-map-view .ui-map-mode-enter {
+      animation: none;
+    }
+  }
+}
+
+::view-transition,
+::view-transition-group(*),
+::view-transition-image-pair(*),
+::view-transition-old(*),
+::view-transition-new(*) {
+  pointer-events: none;
+}
+::view-transition-group(traffic-map-card),
+::view-transition-group(traffic-map-title),
+::view-transition-group(traffic-map-controls),
+::view-transition-group(traffic-map-stage),
+::view-transition-group(traffic-series-card),
+::view-transition-group(traffic-series-title),
+::view-transition-group(traffic-series-controls),
+::view-transition-group(traffic-rankings) {
+  animation-duration: 360ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+::view-transition-group(traffic-map-card),
+::view-transition-group(traffic-map-title),
+::view-transition-group(traffic-map-controls),
+::view-transition-group(traffic-map-stage) {
+  z-index: 2;
+}
+::view-transition-group(traffic-series-card),
+::view-transition-group(traffic-series-title),
+::view-transition-group(traffic-series-controls),
+::view-transition-group(traffic-rankings) {
+  z-index: 1;
+}
+::view-transition-group(traffic-map-stage) {
+  overflow: clip;
+  border-radius: 0.5rem;
+  background-color: color-mix(in srgb, var(--color-kumo-recessed) 50%, var(--color-kumo-base));
+}
+::view-transition-old(traffic-map-stage),
+::view-transition-new(traffic-map-stage) {
+  height: 100%;
+  width: 100%;
+  object-fit: contain;
+  object-position: center;
+}
+::view-transition-old(traffic-map-stage) {
+  animation: uiMapStageOut 150ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+::view-transition-new(traffic-map-stage) {
+  animation: uiMapStageIn 280ms cubic-bezier(0.22, 1, 0.36, 1) 60ms both;
+}
+::view-transition-old(traffic-map-title),
+::view-transition-new(traffic-map-title),
+::view-transition-old(traffic-map-controls),
+::view-transition-new(traffic-map-controls),
+::view-transition-old(traffic-series-title),
+::view-transition-new(traffic-series-title),
+::view-transition-old(traffic-series-controls),
+::view-transition-new(traffic-series-controls) {
+  height: 100%;
+  width: 100%;
+  object-fit: contain;
+}
+::view-transition-old(traffic-map-card),
+::view-transition-old(traffic-series-card) {
+  animation: uiMapStageOut 120ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+::view-transition-new(traffic-map-card),
+::view-transition-new(traffic-series-card) {
+  animation: uiMapStageIn 240ms cubic-bezier(0.22, 1, 0.36, 1) 70ms both;
 }
 .ui-card-cascade {
   animation: uiCardCascade 540ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
@@ -343,9 +463,31 @@ label, [data-kumo-component="Empty"] * { user-select: text; }
   .ui-row-enter,
   .ui-card-cascade,
   .ui-card-fade,
-  .ui-bar-reveal,
-  .ui-map-mode-enter {
+  .ui-bar-reveal {
     animation: none !important;
+  }
+  .ui-map-mode-enter {
+    animation: uiMapModeEnter 140ms ease-out;
+  }
+  ::view-transition-group(traffic-map-card),
+  ::view-transition-group(traffic-map-title),
+  ::view-transition-group(traffic-map-controls),
+  ::view-transition-group(traffic-map-stage),
+  ::view-transition-group(traffic-series-card),
+  ::view-transition-group(traffic-series-title),
+  ::view-transition-group(traffic-series-controls),
+  ::view-transition-group(traffic-rankings) {
+    animation-duration: 0ms !important;
+  }
+  ::view-transition-old(traffic-map-stage),
+  ::view-transition-new(traffic-map-stage) {
+    animation-duration: 160ms !important;
+  }
+  ::view-transition-old(traffic-map-card),
+  ::view-transition-new(traffic-map-card),
+  ::view-transition-old(traffic-series-card),
+  ::view-transition-new(traffic-series-card) {
+    animation-duration: 0ms !important;
   }
 }
 
