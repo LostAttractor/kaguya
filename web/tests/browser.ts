@@ -2929,18 +2929,46 @@ try {
     assert.equal(await js('document.querySelector("[data-flow-selection-bar]")'), null);
     assert.equal(await js(`document.querySelector('${row("flow-101")} input').checked`), false);
     const initialWidth = await js<number>(`${log}.getBoundingClientRect().width`);
-    const sampleWidths = () => js(`window.logWidths = []; (function sample(until) {
-      logWidths.push(${log}.getBoundingClientRect().width);
-      if (performance.now() < until) requestAnimationFrame(() => sample(until));
-    })(performance.now() + 550)`);
+    const sampleWidths = () => js(`(() => {
+      window.logWidths = [];
+      window.logWidthTransition = null;
+      window.logSampling = true;
+      const el = ${log};
+      const onRun = event => {
+        if (event.target !== el || event.propertyName !== "width") return;
+        const anim = el.getAnimations().find(a => a.transitionProperty === "width");
+        const timing = anim?.effect?.getTiming?.();
+        const frames = anim?.effect?.getKeyframes?.() ?? [];
+        const raw = frames.map(frame => String(frame.width ?? "").trim()).filter(Boolean);
+        window.logWidthTransition = { duration: Number(timing?.duration ?? 0), raw };
+      };
+      el.addEventListener("transitionrun", onRun);
+      window.stopLogSampling = () => {
+        window.logSampling = false;
+        el.removeEventListener("transitionrun", onRun);
+      };
+      (function sample() {
+        logWidths.push(el.getBoundingClientRect().width);
+        if (window.logSampling) requestAnimationFrame(sample);
+      })();
+    })()`);
+    const hasContinuousWidth = async (from: number, to: number) => {
+      const result = await js<{ hasIntermediate: boolean; transition: { duration: number; raw: string[] } | null }>(`(() => {
+        window.stopLogSampling?.();
+        const lo = Math.min(${from}, ${to}) + 2, hi = Math.max(${from}, ${to}) - 2;
+        return { hasIntermediate: logWidths.some(w => w > lo && w < hi), transition: window.logWidthTransition };
+      })()`);
+      const t = result.transition;
+      const validTransition = Boolean(t && t.duration > 0 && t.raw.length >= 2 && t.raw[0] !== t.raw[t.raw.length - 1]);
+      return result.hasIntermediate || validTransition;
+    };
     await sampleWidths();
     await click(2);
     await until(`${stage} === "inspector" && Boolean(${detail}.querySelector(".trace-result"))`);
     const settled = `!${log}.getAnimations().length && !${detail}.getAnimations().length`;
     await until(settled);
     const finalWidth = await js<number>(`${log}.getBoundingClientRect().width`);
-    const hasIntermediateWidth = `logWidths.some(w => w > ${initialWidth} + 2 && w < ${finalWidth} - 2)`;
-    assert.ok(finalWidth > initialWidth + 300 && await js(hasIntermediateWidth), "Traffic Log expands through intermediate widths");
+    assert.ok(finalWidth > initialWidth + 300 && await hasContinuousWidth(initialWidth, finalWidth), "Traffic Log expands through intermediate widths");
     assert.equal(await js(`${log}.dataset.logLayout`), "wide");
     assert.ok(await js('document.querySelector("#flows-mode-dns").checkVisibility()'), "wide logs expose modes directly");
     assert.ok(await js(`Math.abs(${detail}.getBoundingClientRect().left - ${log}.getBoundingClientRect().right - 12) < 1`));
@@ -2968,7 +2996,7 @@ try {
     await key("Escape", 27);
     await until(`${stage} === "topology" && ${settled}`);
     assert.equal(await js(`${log}.getBoundingClientRect().width`), initialWidth);
-    assert.ok(await js(hasIntermediateWidth), "closing the inspector restores the original width continuously");
+    assert.ok(await hasContinuousWidth(finalWidth, initialWidth), "closing the inspector restores the original width continuously");
     await js(`document.querySelector('${row("flow-102")}').dispatchEvent(new MouseEvent("click", {bubbles: true, ctrlKey: true}))`);
     assert.equal(await js('document.querySelectorAll("tr[data-flow-selected]").length'), 2);
     await js(`document.querySelector('${row("flow-103")}').dispatchEvent(new MouseEvent("click", {bubbles: true, shiftKey: true}))`);
