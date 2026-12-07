@@ -30,6 +30,7 @@ import {
   allocateStableSlots,
   forkTopologyPlacement,
   computeGpuGestureTransform,
+  computeSmartTooltipPlacement,
   evaluateCameraFlight,
   hitTestLayoutNode,
   latchGridCols,
@@ -5531,4 +5532,108 @@ it("does not pin anchored outbound cards back into a newly inserted MITM column"
   assert.ok(mitmCard.x + mitmCard.width < hubCard.x, "MITM sits strictly left of outbound hub (no backwards edge loop)");
   assert.ok(hubCard.x + hubCard.width < dstCard.x, "outbound hub sits strictly left of destination");
   assert.equal(countEdgeCardIntersections(expanded), 0, "zero edge-card intersections after MITM tier insertion");
+});
+
+it("computeSmartTooltipPlacement dynamically places the spotlight detail card into unobstructed canvas space", () => {
+  const src = makeNode("src:lan:nas", "source", "device", "NAS", {
+    origin: "lan",
+    active_flows: 22,
+    total_flows: 40,
+  });
+  const hub = makeNode("out:lightsail", "outbound", "outbound", "lightsail", {
+    active_flows: 18,
+    total_flows: 30,
+  });
+  const direct = makeNode("out:direct", "outbound", "direct", "direct (kernel)", {
+    active_flows: 4,
+    total_flows: 10,
+  });
+  const dsts = Array.from({ length: 6 }, (_, i) =>
+    makeNode(`dst:domain:svc-${i}.example.com`, "destination", "domain", `svc-${i}.example.com`, {
+      active_flows: 3,
+      total_flows: 5,
+    }),
+  );
+
+  const layout = computeTopologyLayout(
+    {
+      nodes: [src, hub, direct, ...dsts],
+      edges: [
+        makeEdge(src.id, hub.id, { verdict: "proxy", active_flows: 18 }),
+        makeEdge(src.id, direct.id, { verdict: "direct", datapath: "kernel", active_flows: 4 }),
+        ...dsts.map(d => makeEdge(hub.id, d.id, { verdict: "proxy", active_flows: 3 })),
+      ],
+    },
+    { availableWidth: 1440, availableHeight: 900 },
+  );
+
+  const highlight = computeHighlightedSubgraph(layout, { nodeId: src.id });
+  const target = layout.nodeById.get(src.id)!;
+  const transform = { x: 160, y: 260, scale: 0.72 };
+  const tipW = 320;
+  const tipH = 190;
+  const topInset = 44;
+  const bottomLimit = 830;
+
+  const anchorRect = {
+    x: target.x * transform.scale + transform.x,
+    y: target.y * transform.scale + transform.y,
+    width: target.width * transform.scale,
+    height: target.height * transform.scale,
+  };
+
+  const placed = computeSmartTooltipPlacement({
+    viewW: 1440,
+    viewH: 900,
+    topInset,
+    bottomLimit,
+    tipW,
+    tipH,
+    anchorRect,
+    layout,
+    transform,
+    highlight,
+    spotlightArcs: layout.logicalEdges,
+    targetNodeId: src.id,
+  });
+
+  // Must stay strictly inside HUD-safe viewport bounds.
+  assert.ok(placed.x >= 12 && placed.x + tipW <= 1440 - 12, "card stays within horizontal safe margins");
+  assert.ok(placed.y >= topInset && placed.y + tipH <= bottomLimit, "card stays clear of top HUD and bottom footer");
+
+  // With generous open canvas above (y < 260), card MUST find a completely unobstructed spot.
+  assert.equal(placed.obstacleScore, 0, "card lands in a completely unobstructed canvas region");
+
+  // Must NOT overlap the target node card or any highlighted node card.
+  for (const n of layout.nodes) {
+    if (!highlight.nodeIds.has(n.node.id)) continue;
+    const nx = n.x * transform.scale + transform.x;
+    const ny = n.y * transform.scale + transform.y;
+    const nw = n.width * transform.scale;
+    const nh = n.height * transform.scale;
+    const overlaps =
+      placed.x < nx + nw && placed.x + tipW > nx && placed.y < ny + nh && placed.y + tipH > ny;
+    assert.equal(overlaps, false, `detail card must not overlap highlighted node ${n.node.id}`);
+  }
+
+  // Hysteresis keeps the placement stable across minor updates when previous spot remains clear.
+  const stable = computeSmartTooltipPlacement({
+    viewW: 1440,
+    viewH: 900,
+    topInset,
+    bottomLimit,
+    tipW,
+    tipH,
+    anchorRect: { ...anchorRect, x: anchorRect.x + 4, y: anchorRect.y + 4 },
+    layout,
+    transform,
+    highlight,
+    spotlightArcs: layout.logicalEdges,
+    targetNodeId: src.id,
+    previous: { x: placed.x, y: placed.y },
+  });
+  assert.ok(
+    Math.hypot(stable.x - placed.x, stable.y - placed.y) <= 24,
+    "hysteresis avoids jitter when previous spot remains clear",
+  );
 });

@@ -55,7 +55,6 @@ import {
 import {
   computeFitTransform,
   computeSegmentsBounds,
-  computeTooltipTransform,
   HOVER_LEAVE_GRACE_MS,
   markerScale,
   MAX_SCALE,
@@ -68,6 +67,7 @@ import {
 } from "./topology-palette.ts";
 import {
   computeGpuGestureTransform,
+  computeSmartTooltipPlacement,
   evaluateCameraFlight,
   hitTestLayoutNode,
   needsCanvasCardOverview,
@@ -341,6 +341,11 @@ export const TopologyCanvas = memo(function TopologyCanvas({
   const cameraFlightRef = useRef<CameraFlightState | null>(null);
   const edgeCanvasRedrawRef = useRef<((mode?: boolean | "settle") => void) | null>(null);
   const tooltipRef = useRef<HTMLDivElement>(null);
+  const tooltipPosRef = useRef<{ targetKey: string; x: number; y: number } | null>(null);
+  const tooltipLastHeightRef = useRef(196);
+  const tooltipMountedRef = useRef(false);
+  const tooltipEdgePointerRef = useRef<{ x: number; y: number } | null>(null);
+  const updateEdgeTooltipRef = useRef<((sx: number, sy: number) => void) | null>(null);
   const tooltipId = useId();
   const keyboardHintId = useId();
 
@@ -1546,7 +1551,14 @@ export const TopologyCanvas = memo(function TopologyCanvas({
       const sy = event.clientY - rect.top;
       pointerPosRef.current = { x: sx, y: sy };
       if (tooltipRef.current && sizeRef.current.width > 0) {
-        tooltipRef.current.style.transform = computeTooltipTransform(sx, sy, sizeRef.current.width, sizeRef.current.height);
+        const curHover = hoverTargetRef.current;
+        if (curHover && curHover.kind !== "node") {
+          const prevPtr = tooltipEdgePointerRef.current;
+          if (!prevPtr || Math.hypot(sx - prevPtr.x, sy - prevPtr.y) >= 28) {
+            tooltipEdgePointerRef.current = { x: sx, y: sy };
+            updateEdgeTooltipRef.current?.(sx, sy);
+          }
+        }
       }
       const last = lastPointerRef.current;
       const movedDist = Number.isFinite(last.x)
@@ -2140,12 +2152,124 @@ export const TopologyCanvas = memo(function TopologyCanvas({
     onLayoutAnchorsChange,
   ]);
 
+  const resolveTooltipPosition = useCallback(
+    (
+      target: ResolvedHover,
+      tr: Transform,
+      tipW: number,
+      tipH: number,
+      pointer: { x: number; y: number },
+    ) => {
+      const targetKey =
+        target.kind === "node" && target.node
+          ? `node:${target.node.node.id}`
+          : target.kind === "edge" && target.edge
+            ? `edge:${target.edge.edge.id}`
+            : target.kind === "trunk" && target.trunk
+              ? `trunk:${target.trunk.id}`
+              : "";
+      let anchorRect: { x: number; y: number; width: number; height: number };
+      if (target.kind === "node" && target.node) {
+        const n = target.node;
+        anchorRect = {
+          x: n.x * tr.scale + tr.x,
+          y: n.y * tr.scale + tr.y,
+          width: n.width * tr.scale,
+          height: n.height * tr.scale,
+        };
+      } else {
+        const midpoint =
+          target.kind === "edge"
+            ? target.edge?.midpoint
+            : target.kind === "trunk"
+              ? target.trunk?.midpoint
+              : undefined;
+        const hasPointer = pointer.x > 0 || pointer.y > 0;
+        const ax = hasPointer ? pointer.x : midpoint ? midpoint.x * tr.scale + tr.x : size.width / 2;
+        const ay = hasPointer ? pointer.y : midpoint ? midpoint.y * tr.scale + tr.y : size.height / 2;
+        anchorRect = { x: ax - 12, y: ay - 12, width: 24, height: 24 };
+      }
+      const previous =
+        tooltipPosRef.current && tooltipPosRef.current.targetKey === targetKey
+          ? { x: tooltipPosRef.current.x, y: tooltipPosRef.current.y }
+          : null;
+      const placed = computeSmartTooltipPlacement({
+        viewW: size.width,
+        viewH: size.height,
+        topInset: size.topInset,
+        bottomLimit: size.diagramHeight,
+        tipW,
+        tipH,
+        anchorRect,
+        layout,
+        transform: tr,
+        highlight,
+        spotlightArcs,
+        targetNodeId: target.kind === "node" ? target.node?.node.id : undefined,
+        targetEdgeId: target.kind === "edge" ? target.edge?.edge.id : undefined,
+        targetTrunkId: target.kind === "trunk" ? target.trunk?.id : undefined,
+        previous,
+      });
+      return { targetKey, x: placed.x, y: placed.y };
+    },
+    [size.width, size.height, size.topInset, size.diagramHeight, layout, highlight, spotlightArcs],
+  );
+
+  useLayoutEffect(() => {
+    updateEdgeTooltipRef.current = (sx: number, sy: number) => {
+      const el = tooltipRef.current;
+      if (!el || !hover || hover.kind === "node" || size.width <= 0) return;
+      const tipW = el.offsetWidth || Math.min(336, Math.max(220, size.width - 24));
+      const tipH = el.offsetHeight || tooltipLastHeightRef.current;
+      if (tipH > 0) tooltipLastHeightRef.current = tipH;
+      const tr = evaluateCameraFlight(cameraFlightRef.current, performance.now()) ?? transformRef.current;
+      const placed = resolveTooltipPosition(hover, tr, tipW, tipH, { x: sx, y: sy });
+      tooltipPosRef.current = placed;
+      el.style.transition = reducedMotion ? "none" : "transform 180ms cubic-bezier(0.22, 1, 0.36, 1)";
+      el.style.transform = `translate3d(${placed.x}px, ${placed.y}px, 0)`;
+    };
+  }, [hover, size.width, reducedMotion, resolveTooltipPosition]);
+
   const tooltipStyle = useMemo(() => {
     if (!hover || size.width <= 0) return undefined;
+    const tipW = tooltipRef.current?.offsetWidth || Math.min(336, Math.max(220, size.width - 24));
+    const tipH = tooltipRef.current?.offsetHeight || tooltipLastHeightRef.current;
+    const tr = evaluateCameraFlight(cameraFlightRef.current, performance.now()) ?? transform;
+    const placed = resolveTooltipPosition(hover, tr, tipW, tipH, pointerPosRef.current);
     return {
-      transform: computeTooltipTransform(pointerPosRef.current.x, pointerPosRef.current.y, size.width, size.height),
+      transform: `translate3d(${placed.x}px, ${placed.y}px, 0)`,
     };
-  }, [hover, size.width, size.height]);
+  }, [hover, size.width, transform, resolveTooltipPosition]);
+
+  useLayoutEffect(() => {
+    const el = tooltipRef.current;
+    if (!hover || dragging || contextMenu || !el || size.width <= 0) {
+      tooltipMountedRef.current = false;
+      tooltipPosRef.current = null;
+      tooltipEdgePointerRef.current = null;
+      return;
+    }
+    const tipW = el.offsetWidth || Math.min(336, Math.max(220, size.width - 24));
+    const tipH = el.offsetHeight || tooltipLastHeightRef.current;
+    if (tipH > 0) tooltipLastHeightRef.current = tipH;
+    const tr = evaluateCameraFlight(cameraFlightRef.current, performance.now()) ?? transform;
+    const placed = resolveTooltipPosition(hover, tr, tipW, tipH, pointerPosRef.current);
+    tooltipPosRef.current = placed;
+    if (!tooltipMountedRef.current) {
+      el.style.transition = "none";
+      el.style.transform = `translate3d(${placed.x}px, ${placed.y}px, 0)`;
+      tooltipMountedRef.current = true;
+      if (reducedMotion) return;
+      const raf = requestAnimationFrame(() => {
+        if (tooltipRef.current === el && tooltipMountedRef.current) {
+          el.style.transition = "transform 180ms cubic-bezier(0.22, 1, 0.36, 1)";
+        }
+      });
+      return () => cancelAnimationFrame(raf);
+    }
+    el.style.transition = reducedMotion ? "none" : "transform 180ms cubic-bezier(0.22, 1, 0.36, 1)";
+    el.style.transform = `translate3d(${placed.x}px, ${placed.y}px, 0)`;
+  }, [hover, dragging, contextMenu, size.width, transform, reducedMotion, resolveTooltipPosition]);
 
   const allExpanded =
     (expandedColumns.size >= layout.activeColumns.length || hasExpandedLimits) &&

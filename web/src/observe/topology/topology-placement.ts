@@ -1,4 +1,13 @@
-import type { LayoutGroupFrame, LayoutNode, Point2D } from "./topology-layout.ts";
+import type {
+  CanvasTransform2D,
+  CubicBezierSegment,
+  HighlightedSubgraph,
+  LayoutEdge,
+  LayoutGroupFrame,
+  LayoutNode,
+  Point2D,
+  TopologyLayout,
+} from "./topology-layout.ts";
 
 interface Box extends Point2D {
   width: number;
@@ -676,4 +685,352 @@ export function stabilizeTopologyPlacement(
   }
   rememberPositions();
   return moved;
+}
+
+export interface TooltipRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface SmartTooltipInput {
+  viewW: number;
+  viewH: number;
+  topInset?: number;
+  bottomLimit?: number;
+  tipW: number;
+  tipH: number;
+  anchorRect: TooltipRect;
+  layout: TopologyLayout;
+  transform: CanvasTransform2D;
+  highlight: HighlightedSubgraph;
+  spotlightArcs?: readonly LayoutEdge[];
+  targetNodeId?: string;
+  targetEdgeId?: string;
+  targetTrunkId?: string;
+  previous?: { x: number; y: number } | null;
+}
+
+export interface SmartTooltipPlacement {
+  x: number;
+  y: number;
+  obstacleScore: number;
+}
+
+const TOOLTIP_CURVE_SAMPLES = [0.14, 0.28, 0.42, 0.56, 0.7, 0.84] as const;
+
+function rectOverlapArea(
+  ax: number,
+  ay: number,
+  aw: number,
+  ah: number,
+  bx: number,
+  by: number,
+  bw: number,
+  bh: number,
+): number {
+  const ox = Math.min(ax + aw, bx + bw) - Math.max(ax, bx);
+  if (ox <= 0) return 0;
+  const oy = Math.min(ay + ah, by + bh) - Math.max(ay, by);
+  return oy > 0 ? ox * oy : 0;
+}
+
+function sampleCurveSegmentsToScreen(
+  segments: readonly CubicBezierSegment[],
+  scale: number,
+  tx: number,
+  ty: number,
+  viewW: number,
+  viewH: number,
+  out: number[],
+): void {
+  const pad = 20;
+  for (let i = 0; i < segments.length; i++) {
+    const s = segments[i]!;
+    const x1 = s.x1 * scale + tx;
+    const y1 = s.y1 * scale + ty;
+    const cx1 = s.cx1 * scale + tx;
+    const cy1 = s.cy1 * scale + ty;
+    const cx2 = s.cx2 * scale + tx;
+    const cy2 = s.cy2 * scale + ty;
+    const x2 = s.x2 * scale + tx;
+    const y2 = s.y2 * scale + ty;
+    const minX = Math.min(x1, cx1, cx2, x2);
+    const maxX = Math.max(x1, cx1, cx2, x2);
+    const minY = Math.min(y1, cy1, cy2, y2);
+    const maxY = Math.max(y1, cy1, cy2, y2);
+    if (maxX < -pad || minX > viewW + pad || maxY < -pad || minY > viewH + pad) continue;
+    for (let k = 0; k < TOOLTIP_CURVE_SAMPLES.length; k++) {
+      const t = TOOLTIP_CURVE_SAMPLES[k]!;
+      const mt = 1 - t;
+      const mt2 = mt * mt;
+      const t2 = t * t;
+      const px = mt2 * mt * x1 + 3 * mt2 * t * cx1 + 3 * mt * t2 * cx2 + t2 * t * x2;
+      const py = mt2 * mt * y1 + 3 * mt2 * t * cy1 + 3 * mt * t2 * cy2 + t2 * t * y2;
+      if (px >= -pad && px <= viewW + pad && py >= -pad && py <= viewH + pad) {
+        out.push(px, py);
+      }
+    }
+  }
+}
+
+/**
+ * Dynamically place a floating detail card in the cleanest unobstructed viewport region
+ * near the hovered/focused target, avoiding the target itself, highlighted spotlight nodes,
+ * spotlight arcs/edges, dimmed cards, group headers, and top/bottom HUD chrome.
+ */
+export function computeSmartTooltipPlacement(input: SmartTooltipInput): SmartTooltipPlacement {
+  const {
+    viewW,
+    viewH,
+    topInset = 12,
+    bottomLimit,
+    tipW,
+    tipH,
+    anchorRect,
+    layout,
+    transform,
+    highlight,
+    spotlightArcs,
+    targetNodeId,
+    targetEdgeId,
+    targetTrunkId,
+    previous,
+  } = input;
+
+  const margin = 12;
+  const minX = margin;
+  const maxX = Math.max(minX, Math.floor(viewW - tipW - margin));
+  const minY = Math.max(margin, Math.ceil(topInset));
+  const effectiveBottom = Math.min(viewH - margin, bottomLimit ?? viewH - margin);
+  const maxY = Math.max(minY, Math.floor(effectiveBottom - tipH));
+
+  const clampX = (x: number) => Math.round(Math.max(minX, Math.min(maxX, x)));
+  const clampY = (y: number) => Math.round(Math.max(minY, Math.min(maxY, y)));
+
+  const { x: tx, y: ty, scale } = transform;
+  const targetPad = 12;
+  const targetBox: TooltipRect = {
+    x: anchorRect.x - targetPad,
+    y: anchorRect.y - targetPad,
+    width: anchorRect.width + targetPad * 2,
+    height: anchorRect.height + targetPad * 2,
+  };
+
+  // Project visible nodes into screen space, split into highlighted vs dimmed obstacles.
+  const hiNodes: TooltipRect[] = [];
+  const dimNodes: TooltipRect[] = [];
+  for (const n of layout.nodes) {
+    if (n.node.id === targetNodeId) continue;
+    const isHi = highlight.active && highlight.nodeIds.has(n.node.id);
+    const pad = isHi ? 6 : 4;
+    const sx = n.x * scale + tx - pad;
+    const sy = n.y * scale + ty - pad;
+    const sw = n.width * scale + pad * 2;
+    const sh = n.height * scale + pad * 2;
+    if (sx + sw < minX || sx > viewW || sy + sh < minY || sy > effectiveBottom) continue;
+    (isHi ? hiNodes : dimNodes).push({ x: sx, y: sy, width: sw, height: sh });
+  }
+
+  // Project visible group headers and frames.
+  const groupHeaders: TooltipRect[] = [];
+  const groupBodies: TooltipRect[] = [];
+  for (const g of layout.groups) {
+    const sx = g.x * scale + tx;
+    const sy = g.y * scale + ty;
+    const sw = g.width * scale;
+    const sh = g.height * scale;
+    if (sx + sw < minX || sx > viewW || sy + sh < minY || sy > effectiveBottom) continue;
+    groupBodies.push({ x: sx, y: sy, width: sw, height: sh });
+    groupHeaders.push({ x: sx, y: sy, width: sw, height: Math.min(sh, Math.max(18, 28 * scale)) });
+  }
+
+  // Sample active spotlight / highlighted curves into screen-space points (capped for O(1) cost).
+  const curveSegmentsList: Array<readonly CubicBezierSegment[]> = [];
+  const seenCurveIds = new Set<string>();
+  const pushCurve = (
+    id: string,
+    item: Pick<LayoutEdge, "segments" | "x1" | "y1" | "cx1" | "cy1" | "cx2" | "cy2" | "x2" | "y2">,
+  ) => {
+    if (seenCurveIds.has(id)) return;
+    seenCurveIds.add(id);
+    if (item.segments.length > 0) {
+      curveSegmentsList.push(item.segments);
+    } else {
+      curveSegmentsList.push([
+        { x1: item.x1, y1: item.y1, cx1: item.cx1, cy1: item.cy1, cx2: item.cx2, cy2: item.cy2, x2: item.x2, y2: item.y2 },
+      ]);
+    }
+  };
+
+  if (highlight.active) {
+    if (spotlightArcs?.length) {
+      for (const arc of spotlightArcs) pushCurve(`e:${arc.edge.id}`, arc);
+    }
+    for (const e of layout.edges) {
+      if (highlight.edgeIds.has(e.edge.id) || e.edge.id === targetEdgeId) pushCurve(`e:${e.edge.id}`, e);
+    }
+    for (const tr of layout.trunks) {
+      if (highlight.trunkIds.has(tr.id) || tr.id === targetTrunkId) pushCurve(`t:${tr.id}`, tr);
+    }
+  } else {
+    for (const e of layout.edges) pushCurve(`e:${e.edge.id}`, e);
+    for (const tr of layout.trunks) pushCurve(`t:${tr.id}`, tr);
+  }
+
+  const curvePts: number[] = [];
+  const maxSampledCurves = 80;
+  const curveStride = curveSegmentsList.length > maxSampledCurves ? Math.ceil(curveSegmentsList.length / maxSampledCurves) : 1;
+  for (let i = 0; i < curveSegmentsList.length; i += curveStride) {
+    sampleCurveSegmentsToScreen(curveSegmentsList[i]!, scale, tx, ty, viewW, viewH, curvePts);
+  }
+
+  const cardArea = Math.max(1, tipW * tipH);
+  const anchorCx = anchorRect.x + anchorRect.width / 2;
+  const anchorCy = anchorRect.y + anchorRect.height / 2;
+  const diag = Math.max(1, Math.hypot(viewW, viewH));
+  const curveHitPad = 10;
+  const curvePtWeight = highlight.active ? 18 : 4;
+  const curveCap = highlight.active ? 260 : 60;
+
+  const evaluate = (x: number, y: number): { total: number; obstacleScore: number } => {
+    let obs = 0;
+
+    // 1. Target rect (never cover the hovered node / pointer)
+    const targetOverlap = rectOverlapArea(x, y, tipW, tipH, targetBox.x, targetBox.y, targetBox.width, targetBox.height);
+    if (targetOverlap > 0) {
+      obs += 450 + (600 * targetOverlap) / cardArea;
+    }
+
+    // 2. Highlighted spotlight nodes
+    for (let i = 0; i < hiNodes.length; i++) {
+      const r = hiNodes[i]!;
+      const area = rectOverlapArea(x, y, tipW, tipH, r.x, r.y, r.width, r.height);
+      if (area > 0) obs += 35 + (140 * area) / cardArea;
+    }
+
+    // 3. Spotlight / highlighted curve points
+    if (curvePts.length > 0) {
+      const rx1 = x - curveHitPad;
+      const ry1 = y - curveHitPad;
+      const rx2 = x + tipW + curveHitPad;
+      const ry2 = y + tipH + curveHitPad;
+      let hits = 0;
+      for (let i = 0; i < curvePts.length; i += 2) {
+        const px = curvePts[i]!;
+        const py = curvePts[i + 1]!;
+        if (px >= rx1 && px <= rx2 && py >= ry1 && py <= ry2) {
+          hits++;
+          if (hits * curvePtWeight >= curveCap) break;
+        }
+      }
+      if (hits > 0) obs += Math.min(curveCap, hits * curvePtWeight);
+    }
+
+    // 4. Dimmed nodes (prefer truly open canvas over dimmed cards)
+    for (let i = 0; i < dimNodes.length; i++) {
+      const r = dimNodes[i]!;
+      const area = rectOverlapArea(x, y, tipW, tipH, r.x, r.y, r.width, r.height);
+      if (area > 0) obs += 3.5 + (18 * area) / cardArea;
+    }
+
+    // 5. Group headers & frames
+    for (let i = 0; i < groupHeaders.length; i++) {
+      const r = groupHeaders[i]!;
+      if (rectOverlapArea(x, y, tipW, tipH, r.x, r.y, r.width, r.height) > 0) obs += 4.5;
+    }
+    for (let i = 0; i < groupBodies.length; i++) {
+      const r = groupBodies[i]!;
+      const area = rectOverlapArea(x, y, tipW, tipH, r.x, r.y, r.width, r.height);
+      if (area > 0) obs += 1.2 + (3.5 * area) / cardArea;
+    }
+
+    // Distance tie-breaker (gentle so zero-overlap pockets win over closer cluttered spots)
+    const cx = x + tipW / 2;
+    const cy = y + tipH / 2;
+    let total = obs + (Math.hypot(cx - anchorCx, cy - anchorCy) / diag) * 6.5;
+
+    // Slight preference for placing above/middle rather than hugging the bottom chrome when tied
+    if (maxY > minY && y > minY + (maxY - minY) * 0.85) total += 0.15;
+
+    // Stability bonus for staying close to previous placement of the same target
+    if (previous && Math.hypot(x - previous.x, y - previous.y) <= 24) {
+      total -= 0.9;
+    }
+
+    return { total, obstacleScore: obs };
+  };
+
+  // Generate anchor-adjacent + viewport-wide open-space candidates.
+  const seen = new Set<number>();
+  let bestX = clampX(anchorCx - tipW / 2);
+  let bestY = clampY(anchorRect.y - tipH - 16);
+  let bestEval = evaluate(bestX, bestY);
+
+  const consider = (rawX: number, rawY: number) => {
+    const x = clampX(rawX);
+    const y = clampY(rawY);
+    const key = ((x >> 3) << 12) | (y >> 3);
+    if (seen.has(key)) return;
+    seen.add(key);
+    const res = evaluate(x, y);
+    if (res.total < bestEval.total) {
+      bestX = x;
+      bestY = y;
+      bestEval = res;
+    }
+  };
+
+  // 1. Anchor-relative ring (tight + escape steps)
+  const ax = anchorRect.x;
+  const ay = anchorRect.y;
+  const aw = anchorRect.width;
+  const ah = anchorRect.height;
+  for (const gap of [16, 48, 108, 180]) {
+    consider(ax + aw / 2 - tipW / 2, ay - tipH - gap);
+    consider(ax, ay - tipH - gap);
+    consider(ax + aw - tipW, ay - tipH - gap);
+    consider(ax + aw / 2 - tipW / 2, ay + ah + gap);
+    consider(ax, ay + ah + gap);
+    consider(ax + aw - tipW, ay + ah + gap);
+  }
+  for (const gap of [16, 56]) {
+    consider(ax + aw + gap, ay + ah / 2 - tipH / 2);
+    consider(ax + aw + gap, ay - tipH * 0.45);
+    consider(ax + aw + gap, ay + ah - tipH * 0.55);
+    consider(ax - tipW - gap, ay + ah / 2 - tipH / 2);
+    consider(ax - tipW - gap, ay - tipH * 0.45);
+    consider(ax - tipW - gap, ay + ah - tipH * 0.55);
+  }
+
+  // 2. Viewport-wide grid scan to discover open canvas pockets anywhere on screen
+  const cols = 9;
+  const rows = 6;
+  const spanX = maxX - minX;
+  const spanY = maxY - minY;
+  for (let r = 0; r < rows; r++) {
+    const gy = minY + (spanY * r) / (rows - 1);
+    for (let c = 0; c < cols; c++) {
+      const gx = minX + (spanX * c) / (cols - 1);
+      consider(gx, gy);
+    }
+  }
+
+  // 3. Previous spot for smooth stability across 1Hz live refreshes
+  if (previous) {
+    consider(previous.x, previous.y);
+  }
+
+  // 4. Local micro-refinement around the best pocket so the card sits snugly without overlapping
+  const baseBestX = bestX;
+  const baseBestY = bestY;
+  for (const dy of [-48, -24, 0, 24, 48]) {
+    for (const dx of [-48, -24, 0, 24, 48]) {
+      if (dx === 0 && dy === 0) continue;
+      consider(baseBestX + dx, baseBestY + dy);
+    }
+  }
+
+  return { x: bestX, y: bestY, obstacleScore: bestEval.obstacleScore };
 }
