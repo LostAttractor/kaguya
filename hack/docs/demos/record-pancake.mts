@@ -297,14 +297,13 @@ try {
   let frames: TimedFrame[] = [];
   let frameAssets!: { maskPng: string; borderPng: string };
 
-  await withChromePage({ extraArgs: WEBGL_CHROME_ARGS, startupTimeoutMs: 45_000 }, async (page) => {
+  await withChromePage({ width: W, height: H, extraArgs: WEBGL_CHROME_ARGS, startupTimeoutMs: 45_000 }, async (page) => {
     const { call, js } = page;
     await call("Runtime.enable");
     await call("Animation.enable");
     await call("Page.addScriptToEvaluateOnNewDocument", {
       source: `localStorage.setItem("kaguya.colorMode", ${JSON.stringify(theme)});\n${DETERMINISTIC_CLOCK_SCRIPT}`,
     });
-    await call("Emulation.setDeviceMetricsOverride", { width: W, height: H, deviceScaleFactor: 1, mobile: false });
     await call("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: theme }] });
 
     await call("Page.navigate", { url: `${server!.origin}/#observe/topology` });
@@ -344,9 +343,6 @@ try {
     inputPattern,
     outputPath: outWebp,
     fps: FPS,
-    preset: "text",
-    quality: 80,
-    compressionLevel: 6,
     roundedOverlay: frameAssets,
   });
   console.log(`Encoded ${totalSeqFrames} 60fps frames into ${outWebp}`);

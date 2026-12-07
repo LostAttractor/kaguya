@@ -9,6 +9,8 @@ import { join } from "node:path";
 import { cdp } from "../../../../web/tests/cdp.ts";
 
 export interface ChromeSessionOptions {
+  width: number;
+  height: number;
   /** Extra Chromium flags (e.g. SwiftShader WebGL or --ignore-certificate-errors). */
   extraArgs?: string[];
   /** Startup timeout in milliseconds (default 30_000). */
@@ -94,6 +96,9 @@ export async function withChromePage<T>(
 
     const { call, js } = cdp(socket);
     await call("Page.enable");
+    await call("Emulation.setDeviceMetricsOverride", {
+      width: opts.width, height: opts.height, deviceScaleFactor: 2, mobile: false,
+    });
     const frameId = (await call("Page.getFrameTree")).frameTree.frame.id;
     return await fn({ call, js, frameId });
   } finally {

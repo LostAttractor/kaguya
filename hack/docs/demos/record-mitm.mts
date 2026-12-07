@@ -864,9 +864,8 @@ window.__renderAt = function(frameIdx) {
 
 const workDir = await mkdtemp(join(tmpdir(), "kaguya-mitm-demo-"));
 try {
-  await withChromePage({}, async ({ call, js, frameId }) => {
+  await withChromePage({ width: W, height: H }, async ({ call, js, frameId }) => {
     await call("Emulation.setDefaultBackgroundColorOverride", { color: { r: 0, g: 0, b: 0, a: 0 } });
-    await call("Emulation.setDeviceMetricsOverride", { width: W, height: H, deviceScaleFactor: 1, mobile: false });
     await call("Page.setDocumentContent", { frameId, html });
 
     for (let i = 0; i < TOTAL_FRAMES; i++) {
@@ -888,9 +887,6 @@ try {
     inputPattern,
     outputPath: outWebp,
     fps: FPS,
-    preset: "text",
-    quality: 90,
-    compressionLevel: 5,
   });
   console.log("Encoded:", outWebp);
 

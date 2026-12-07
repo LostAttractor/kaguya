@@ -1,6 +1,6 @@
 # Documentation Demo Generators
 
-Generate the documentation demos as 60fps animated WebP files in `build/demos/`, with optional MP4 exports.
+Generate the documentation demos as 60fps animated WebP files in `build/demos/`. Chromium captures two pixels per CSS pixel on each axis. The full-size WebP files use lossless RGB encoding to preserve small text and colored lines. Optional MP4 exports use the original viewport dimensions.
 
 To publish an updated demo, upload the WebP to the `kaguya-assets` R2 bucket under a new key such as `demos/v3/demo-mitm-l7.webp`, with content type `image/webp`. Use its public URL on `https://kaguya-assets.lostattractor.net` in both READMEs and the English and Chinese configuration guides. Keep previously published keys so older revisions can still display their demos.
 
@@ -19,8 +19,8 @@ To publish an updated demo, upload the WebP to the `kaguya-assets` R2 bucket und
 node --run generate-demos
 
 # Create the smaller inline Pancake animation after rendering the full-size WebP
-ffmpeg -i build/demos/demo-pancake-web.webp -vf 'fps=30,scale=960:-1:flags=lanczos' \
-  -c:v libwebp_anim -quality 72 -compression_level 5 -loop 0 build/demos/demo-pancake-web-preview.webp
+ffmpeg -i build/demos/demo-pancake-web.webp -vf 'fps=30,scale=1440:-1:flags=lanczos,format=yuva420p' \
+  -c:v libwebp_anim -quality 76 -compression_level 5 -loop 0 build/demos/demo-pancake-web-preview.webp
 
 # Regenerate a subset into a scratch directory with MP4 copies + preview PNGs
 node hack/docs/demos/generate.mjs --only mitm,tui --out-dir /tmp/kaguya-webp --mp4-dir /tmp/kaguya-mp4 --preview-dir /tmp/kaguya-previews

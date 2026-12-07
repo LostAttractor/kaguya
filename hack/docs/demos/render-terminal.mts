@@ -222,9 +222,8 @@ const shellHtml = `<!doctype html><html><head><meta charset="utf-8"><style>
 const workDir = await mkdtemp(join(tmpdir(), "kaguya-term-render-"));
 try {
   const timedFrames: TimedFrame[] = [];
-  await withChromePage({}, async ({ call, js, frameId }) => {
+  await withChromePage({ width: winW, height: winH }, async ({ call, js, frameId }) => {
     await call("Emulation.setDefaultBackgroundColorOverride", { color: { r: 0, g: 0, b: 0, a: 0 } });
-    await call("Emulation.setDeviceMetricsOverride", { width: winW, height: winH, deviceScaleFactor: 1, mobile: false });
     await call("Page.setDocumentContent", { frameId, html: shellHtml });
 
     for (let idx = 0; idx < frames.length; idx++) {
@@ -255,9 +254,6 @@ try {
     inputPattern,
     outputPath: outWebp,
     fps: 60,
-    lossless: true,
-    quality: 90,
-    compressionLevel: 5,
   });
   console.log("Encoded:", outWebp);
 

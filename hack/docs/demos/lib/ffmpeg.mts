@@ -35,12 +35,6 @@ export interface WebPEncodeOptions {
   inputPattern: string;
   outputPath: string;
   fps?: number;
-  lossless?: boolean;
-  quality?: number;
-  preset?: "default" | "picture" | "photo" | "drawing" | "icon" | "text";
-  compressionLevel?: number;
-  filterComplex?: string;
-  extraInputs?: string[];
   roundedOverlay?: { maskPng: string; borderPng: string };
 }
 
@@ -48,31 +42,20 @@ export function encodeWebP(opts: WebPEncodeOptions): void {
   mkdirSync(dirname(opts.outputPath), { recursive: true });
   const fps = opts.fps ?? 60;
   const args = ["-y", "-framerate", String(fps), "-i", opts.inputPattern];
-  for (const extra of opts.extraInputs ?? []) {
-    args.push("-i", extra);
-  }
-  let filterComplex = opts.filterComplex;
-  if (opts.roundedOverlay && !filterComplex) {
-    args.push("-i", opts.roundedOverlay.maskPng, "-i", opts.roundedOverlay.borderPng);
-    filterComplex =
-      "[0:v]format=rgba[v];[1:v]format=gray[m];[v][m]alphamerge=eof_action=repeat[rounded];[rounded][2:v]overlay=0:0:eof_action=repeat,format=yuva420p[out]";
-  }
-  if (filterComplex) {
-    args.push("-filter_complex", filterComplex, "-map", "[out]");
-  } else {
-    args.push("-pix_fmt", opts.lossless ? "bgra" : "yuva420p");
+  if (opts.roundedOverlay) {
+    args.push(
+      "-i", opts.roundedOverlay.maskPng, "-i", opts.roundedOverlay.borderPng,
+      "-filter_complex",
+      "[0:v]format=rgba[v];[1:v]format=gray[m];[v][m]alphamerge=eof_action=repeat[rounded];[rounded][2:v]overlay=0:0:eof_action=repeat:format=rgb[out]",
+      "-map", "[out]",
+    );
   }
   args.push(
+    "-pix_fmt", "bgra",
     "-c:v", "libwebp_anim",
-    "-lossless", opts.lossless ? "1" : "0",
-    "-quality", String(opts.quality ?? 90),
-    "-compression_level", String(opts.compressionLevel ?? 5),
-    "-loop", "0",
+    "-lossless", "1", "-quality", "90", "-compression_level", "5",
+    "-loop", "0", opts.outputPath,
   );
-  if (!opts.lossless && opts.preset) {
-    args.push("-preset", opts.preset);
-  }
-  args.push(opts.outputPath);
   execFileSync("ffmpeg", args, { stdio: "inherit" });
 }
 
@@ -95,23 +78,26 @@ export async function encodeMP4(opts: MP4EncodeOptions): Promise<void> {
   const evenH = Math.ceil(opts.height / 2) * 2;
   const args = ["-y", "-framerate", String(fps), "-i", opts.inputPattern];
 
-  let filter: string;
+  const filters: string[] = [];
+  let foreground = "[0:v]";
   if (opts.roundedOverlay) {
     args.push("-i", opts.roundedOverlay.maskPng, "-i", opts.roundedOverlay.borderPng);
-    filter = [
-      `color=c=${opts.bgColor}:s=${evenW}x${evenH}:r=${fps}[bg]`,
+    filters.push(
       `[0:v]format=rgba[v]`,
       `[1:v]format=gray[m]`,
       `[v][m]alphamerge=eof_action=repeat[rounded]`,
       `[rounded][2:v]overlay=0:0:eof_action=repeat[framed]`,
-      `[bg][framed]overlay=0:0:shortest=1,format=yuv420p[out]`,
-    ].join(";");
-  } else {
-    filter = `color=c=${opts.bgColor}:s=${evenW}x${evenH}:r=${fps}[bg];[bg][0:v]overlay=0:0:shortest=1,format=yuv420p[out]`;
+    );
+    foreground = "[framed]";
   }
+  filters.push(
+    `${foreground}scale=${opts.width}:${opts.height}:flags=lanczos[fg]`,
+    `color=c=${opts.bgColor}:s=${evenW}x${evenH}:r=${fps}[bg]`,
+    "[bg][fg]overlay=0:0:shortest=1,format=yuv420p[out]",
+  );
 
   args.push(
-    "-filter_complex", filter,
+    "-filter_complex", filters.join(";"),
     "-map", "[out]",
     "-c:v", "libx264",
     "-crf", String(opts.crf ?? 14),
@@ -134,13 +120,6 @@ export async function renderRoundedFrameAssets(
   radius = 12,
   borderColor = "rgba(139,148,158,0.28)",
 ): Promise<{ maskPng: string; borderPng: string }> {
-  await page.call("Emulation.setDeviceMetricsOverride", {
-    width,
-    height,
-    deviceScaleFactor: 1,
-    mobile: false,
-  });
-
   await page.call("Emulation.setDefaultBackgroundColorOverride", { color: { r: 0, g: 0, b: 0, a: 1 } });
   await page.call("Page.setDocumentContent", {
     frameId: page.frameId,
