@@ -1152,11 +1152,12 @@ try {
     await page("#observe/topology");
     const canvas = 'document.querySelector(".topology-canvas-wrap")';
     const world = `${canvas}.querySelector(".hubble-world")`;
+    const overlay = `${canvas}.querySelector("[data-topology-loading-overlay]")`;
     await until(`window.closedInitialStream && window.releaseSnapshot && ${canvas}?.textContent.includes("Loading live topology…") && !!${world}`);
-    assert.equal(await js(`${world}.checkVisibility({ visibilityProperty: true })`), false,
-      "flow rows alone cannot reveal a partial first scene while REST is pending");
+    assert.equal(await js(`Boolean(${overlay}?.checkVisibility()) && ${world}.parentElement.inert === true`), true,
+      "flow rows alone stay blurred behind the loading overlay while REST is pending");
     await js("window.releaseSnapshot()");
-    await until(`${world}?.checkVisibility({ visibilityProperty: true })`);
+    await until(`${world}?.checkVisibility({ visibilityProperty: true }) && !${overlay}`);
   }, { init: `(() => {
     const fetch = window.fetch;
     window.fetch = function(url, options) {
@@ -1177,7 +1178,7 @@ try {
     const canvas = 'document.querySelector(".topology-canvas-wrap")';
     const animates = `${canvas}?.querySelector('[data-pulse-canvas="base"]')?.dataset.pulseAnimating === "true"`;
     const status = `${canvas}.querySelector('[role=status]').textContent`;
-    const graphVisible = `${canvas}.querySelector(".hubble-world")?.checkVisibility({ visibilityProperty: true })`;
+    const graphVisible = `(${canvas}.querySelector(".hubble-world")?.checkVisibility({ visibilityProperty: true }) && !${canvas}.hasAttribute("data-topology-loading"))`;
     const failed = 'document.querySelector("#observe-live-workspace").textContent.includes("Topology snapshot refresh failed")';
     await until(`${canvas}?.textContent.includes("Loading live topology…") && !!document.querySelector("tr[data-flow-id]")`);
     assert.equal(await js(`${canvas}.querySelectorAll('[data-node-id]').length`), 0);
@@ -1333,7 +1334,7 @@ try {
     await page("#observe/topology", () => { observeMock.topology = deriveTopologyFromFlows(flows, "15m", 1); });
     const canvas = 'document.querySelector(".topology-canvas-wrap")';
     const expand = `${canvas}?.querySelector('[aria-label="Expand all hidden nodes"]')`;
-    await until(`Boolean(${expand}) && ${canvas}.querySelector(".hubble-world")?.checkVisibility({ visibilityProperty: true })`);
+    await until(`Boolean(${expand}) && ${canvas}.querySelector(".hubble-world")?.checkVisibility({ visibilityProperty: true }) && !${canvas}.hasAttribute("data-topology-loading")`);
     const recordProxyPaint = () => js(`(() => {
       const ctx = ${canvas}.querySelector("[data-edge-canvas]").getContext("2d");
       const clear = ctx.clearRect.bind(ctx), rect = ctx.roundRect.bind(ctx), text = ctx.fillText.bind(ctx);
@@ -1367,7 +1368,8 @@ try {
     assert.ok(await js(`(() => {
       const w = ${world}, scale = Number(${canvas}.dataset.scale);
       const edge = w.querySelector("[data-edge-canvas]");
-      return Math.abs(Number(getComputedStyle(w).zoom) - scale) < 0.001 &&
+      return Math.abs(parseFloat(getComputedStyle(w).scale) - scale) < 0.001 &&
+        Number(getComputedStyle(w).zoom) === 1 &&
         Math.abs(edge.getBoundingClientRect().width / parseFloat(edge.style.width) - scale) < 0.001;
     })()`), "the fitted overview paints at the same scale as its visible connectors");
 
@@ -1439,16 +1441,19 @@ try {
     assert.ok(held.some(id => !zoomed.includes(id)), "the held pointer reveals new cards");
     assert.deepEqual(held, await js<string[]>(visible), "releasing the pointer adds no missing cards");
 
-    const wheel = await js<string[]>(`(async () => {
+    const mounted = `[...${canvas}.querySelectorAll('[data-node-id]')].map(el => el.dataset.nodeId).sort()`;
+    const wheelMounted = await js<string[]>(`(async () => {
       for (let i = 0; i < 3; i++) ${canvas}.dispatchEvent(new WheelEvent("wheel", {
         deltaY: 100, clientX: ${start.x}, clientY: ${start.y}, bubbles: true, cancelable: true,
       }));
       await new Promise(requestAnimationFrame);
-      return ${visible};
+      return ${mounted};
     })()`);
+    assert.ok(await js(`Boolean(${world}.style.transform)`), "wheel zoom glides smoothly before settling");
     await until(settled);
-    assert.ok(wheel.some(id => !held.includes(id)), "zooming out brings new cards into view");
-    assert.deepEqual(wheel, await js<string[]>(visible), "wheel zoom-out reveals cards before the gesture settles");
+    const wheelVisible = await js<string[]>(visible);
+    assert.ok(wheelVisible.some(id => !held.includes(id)), "zooming out brings new cards into view");
+    assert.ok(wheelVisible.every(id => wheelMounted.includes(id)), "wheel zoom-out prefetches newly visible cards before the smooth glide settles");
 
     const scaleBefore = await js<number>(`Number(${canvas}.dataset.scale)`);
     await js(`(() => {
@@ -1498,7 +1503,7 @@ try {
     await call("Emulation.setDeviceMetricsOverride", { width: 1200, height: 700, deviceScaleFactor: 1, mobile: false });
     await call("Emulation.setTouchEmulationEnabled", { enabled: true });
     await page("#observe/topology");
-    await until(`Boolean(${expand}) && ${canvas}.querySelector(".hubble-world")?.checkVisibility({ visibilityProperty: true })`);
+    await until(`Boolean(${expand}) && ${canvas}.querySelector(".hubble-world")?.checkVisibility({ visibilityProperty: true }) && !${canvas}.hasAttribute("data-topology-loading")`);
     await recordProxyPaint();
     await js(`${expand}.click()`);
     await until(`Number(${canvas}.dataset.scale) < 0.27 && ${canvas}.dataset.cardLod === "canvas" && ${settled}`);
@@ -1534,7 +1539,7 @@ try {
       await call("Emulation.setTouchEmulationEnabled", { enabled: false });
     }
     // Overlap two resting destinations. The upper painted label must receive input.
-    await until(`${world}.checkVisibility({ visibilityProperty: true }) && ${settled}`);
+    await until(`${world}.checkVisibility({ visibilityProperty: true }) && ${settled} && ${layoutSettled(".topology-split")}`);
     const [from, to] = await destinationCenters();
     assert.ok(from && to, "two destination cards are visible");
     await call("Input.dispatchMouseEvent", { type: "mouseMoved", x: from.x, y: from.y });
@@ -1597,11 +1602,15 @@ try {
     await until(`${settled} && ${contained}`);
     const scale = await js<number>(`Number(${canvas}.dataset.scale)`);
     assert.ok(scale > 0 && scale < 0.45, `full extent must fit even below 45%, got ${scale}`);
-    for (let i = 0; i < 20; i++) await zoomIn();
-    await until(`Number(${canvas}.dataset.scale) > 2`);
-    assert.ok(await js(`Math.abs(Number(getComputedStyle(${world}).zoom) - Number(${canvas}.dataset.scale)) < 0.001 &&
+    await zoomIn();
+    assert.ok(await js(`${world}.getAnimations().some(a => a.id === "topology-camera")`),
+      "zoom button animates smoothly instead of snapping");
+    for (let i = 0; i < 19; i++) await zoomIn();
+    await until(`${settled} && Number(${canvas}.dataset.scale) > 2`);
+    assert.ok(await js(`Math.abs(parseFloat(getComputedStyle(${world}).scale) - Number(${canvas}.dataset.scale)) < 0.001 &&
+      Number(getComputedStyle(${world}).zoom) === 1 &&
       getComputedStyle(${world}).transform === "none" && getComputedStyle(${world}).willChange === "auto"`),
-      "text and SVG paint at the requested zoom after magnification");
+      "text and SVG scale uniformly via CSS scale without zoom reflow and paint at native resolution at rest");
     await fit();
     assert.ok(await js(`${world}.getAnimations().some(a => a.id === "topology-camera")`));
     await until(settled);
@@ -1679,6 +1688,7 @@ try {
     await page("#observe/topology");
     const root = 'document.querySelector(".topology-canvas-wrap")';
     const world = `${root}.querySelector(".hubble-world")`;
+    const overlay = `${root}.querySelector("[data-topology-loading-overlay]")`;
     const visible = '.checkVisibility({ visibilityProperty: true, opacityProperty: true })';
     await until("window.waitedForTrafficDraw === true");
     await js(`(async () => {
@@ -1686,16 +1696,47 @@ try {
       edges.dispatchEvent(new Event("contextlost"));
       await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     })()`);
-    assert.equal(await js(`${world}${visible}`), false, "a failed edge layer still waits for the traffic frame");
+    assert.equal(await js(`${root}.hasAttribute("data-topology-loading")`), true, "a failed edge layer still waits for the traffic frame");
     await js(`${root}.querySelector("[data-edge-canvas]").dispatchEvent(new Event("contextrestored"))`);
-    assert.ok(await js(`${root}.textContent.includes("Loading live topology…") && !${world}${visible} &&
-      !${root}.querySelector("canvas[data-pulse-canvas=base]")${visible}`),
-      "cards, wires and the traffic canvas stay hidden while the GPU is preparing the first frame");
+    assert.ok(await js(`${root}.textContent.includes("Loading live topology…") && Boolean(${overlay}${visible}) &&
+      getComputedStyle(${overlay}).backdropFilter.includes("blur") &&
+      Boolean(${world}${visible}) && ${world}.parentElement.inert === true`),
+      "already-rendered cards and wires show softly blurred under the loading overlay while the GPU prepares the first frame");
     await elementShot(".topology-canvas-wrap", "live-first-frame-loading");
     await js("window.releaseTrafficDraw = true");
     await until("window.firstVisibleGraph !== undefined");
-    assert.ok(await js("window.firstVisibleGraph"), "the first visible graph includes fitted cards, rasterized edges and measured traffic");
+    assert.ok(await js("window.firstVisibleGraph"), "the first interactive graph includes fitted cards, rasterized edges and measured traffic");
     await elementShot(".topology-canvas-wrap", "live-first-frame-complete");
+    // Simulate browser tab GC/eviction while hidden, then returning to foreground:
+    // WebGL re-enters the blurred loading overlay and recovers live traffic automatically.
+    await js(`(() => {
+      Object.defineProperty(document, "hidden", { configurable: true, value: true });
+      document.dispatchEvent(new Event("visibilitychange"));
+      const gl = document.querySelector('[data-pulse-canvas="base"]').getContext("webgl2");
+      window.gcLostExt = gl.getExtension("WEBGL_lose_context");
+      window.gcLostExt.loseContext();
+    })()`);
+    await js(`(() => {
+      delete document.hidden;
+      document.dispatchEvent(new Event("visibilitychange"));
+    })()`);
+    await until(`Boolean(${overlay}?.checkVisibility({ visibilityProperty: true, opacityProperty: true })) && ${root}.textContent.includes("Restoring live traffic…") && Boolean(${world}${visible})`);
+    await until(`!${overlay} && ${root}.querySelector('[data-pulse-canvas="base"]')?.dataset.pulseAnimating === "true"`);
+    // Page Lifecycle resume after a hidden tab must re-fence the WebGL frame even though activeRef was false while hidden.
+    await js(`(() => {
+      window.releaseTrafficDraw = false;
+      Object.defineProperty(document, "hidden", { configurable: true, value: true });
+      document.dispatchEvent(new Event("visibilitychange"));
+    })()`);
+    await until(`${root}.querySelector('[data-pulse-canvas="base"]')?.dataset.pulseAnimating === "false"`);
+    await js(`(() => {
+      delete document.hidden;
+      document.dispatchEvent(new Event("resume"));
+      document.dispatchEvent(new Event("visibilitychange"));
+    })()`);
+    await until(`Boolean(${overlay}?.checkVisibility({ visibilityProperty: true, opacityProperty: true })) && ${root}.textContent.includes("Restoring live traffic…")`);
+    await js("window.releaseTrafficDraw = true");
+    await until(`!${overlay} && ${root}.querySelector('[data-pulse-canvas="base"]')?.dataset.pulseAnimating === "true"`);
     assert.equal(await js('document.querySelector("#status-view").childElementCount'), 0, "a direct Live visit defers the Overview panel");
     assert.equal(await js('document.querySelector("#diagnostic-view").childElementCount'), 0, "a direct Live visit defers the Explain form");
     await js(`document.querySelector('#page-navigation a[href="#overview"]').click()`);
@@ -1712,7 +1753,7 @@ try {
     function sample() {
       const root = document.querySelector(".topology-canvas-wrap");
       const visible = el => el?.checkVisibility({ opacityProperty: true, visibilityProperty: true });
-      if (!visible(root?.querySelector("[data-node-id]"))) {
+      if (!root || root.hasAttribute("data-topology-loading") || !visible(root.querySelector("[data-node-id]"))) {
         requestAnimationFrame(sample);
         return;
       }
@@ -1789,6 +1830,7 @@ try {
     const refresh = `document.querySelector('[aria-label="Refresh topology"]')`;
     const label = (text: string) => `document.querySelector('[data-node-id="${source}"]')?.textContent.includes("${text}")`;
     await until(`${label("Idle fixture")} && document.querySelector(".hubble-world")?.checkVisibility({ visibilityProperty: true })
+      && !document.querySelector(".topology-canvas-wrap")?.hasAttribute("data-topology-loading")
       && ${refresh} && !${refresh}.disabled && !(${pulse})`);
     const status = 'document.querySelector(".topology-canvas-wrap [role=status]")';
     assert.equal(await js(`${status}.textContent`), "No measured traffic on visible routes");
@@ -1932,7 +1974,7 @@ try {
     const snapshot = await currentTopology();
     const read = () => js<{ card: number[]; frame: number[]; camera: string }>(`(() => {
       const rect = selector => { const r = document.querySelector(selector).getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; };
-      return { card: rect('${card}'), frame: rect('${frame}'), camera: ["left", "top", "zoom"].map(k => document.querySelector(".hubble-world").style[k]).join(" ") };
+      return { card: rect('${card}'), frame: rect('${frame}'), camera: ["left", "top", "scale"].map(k => document.querySelector(".hubble-world").style[k]).join(" ") };
     })()`);
     const stationary = async (before: Awaited<ReturnType<typeof read>>) => {
       const after = await read();
@@ -1944,7 +1986,7 @@ try {
     };
     await js("document.fonts.ready.then(() => true)");
     await until('!document.querySelector(".hubble-world").getAnimations({subtree:true}).some(a => a.id === "topology-camera" || a.id === "topology-placement")');
-    await until(`document.querySelector('${card}')?.checkVisibility({ visibilityProperty: true })`);
+    await until(`document.querySelector('${card}')?.checkVisibility({ visibilityProperty: true }) && !document.querySelector(".topology-canvas-wrap").hasAttribute("data-topology-loading")`);
     const original = await read();
     const x = original.card[0]! + original.card[2]! / 2, y = original.card[1]! + original.card[3]! / 2;
     await call("Input.dispatchMouseEvent", { type: "mouseMoved", x: 0, y: 0 });
@@ -2549,7 +2591,7 @@ try {
       call("Input.dispatchTouchEvent", { type, touchPoints: points });
     try {
       await page("#observe/topology");
-      await until(`Boolean(${canvas}) && ${node}?.checkVisibility({ visibilityProperty: true }) && Number(${canvas}.dataset.scale) < 1 && Number(${canvas}.dataset.scale) >= 0.5`);
+      await until(`Boolean(${canvas}) && !${canvas}.hasAttribute("data-topology-loading") && ${node}?.checkVisibility({ visibilityProperty: true }) && Number(${canvas}.dataset.scale) < 1 && Number(${canvas}.dataset.scale) >= 0.5`);
       await js(`${canvas}.scrollIntoView({block:"center"})`);
       await until(`!${world}.getAnimations({subtree:true}).some(a => a.id === "topology-camera" || a.id === "topology-placement")`);
       assert.ok(await js(`(() => {
@@ -2622,7 +2664,7 @@ try {
       })()`);
       await touch("touchStart", [{id: 4, ...zoomIn}]);
       await touch("touchEnd", []);
-      await until(`Number(${canvas}.dataset.scale) > ${zoomBeforeButton} * 1.2`);
+      await until(`Number(${canvas}.dataset.scale) > ${zoomBeforeButton} * 1.2 && !${world}.getAnimations({subtree:true}).some(a => a.id === "topology-camera" || a.id === "topology-placement")`);
       assert.ok(Math.abs(panEnd.x - panStart.x - 90) < 2 && Math.abs(panEnd.y - panStart.y - 14) < 2,
         `one finger on open space pans in screen pixels (${panEnd.x-panStart.x}, ${panEnd.y-panStart.y})`);
       const wire = await js<{x: number; y: number; id: string}>(`(() => {
@@ -2956,9 +2998,9 @@ try {
     await call("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
     await page("#observe/topology");
     const graph = 'document.querySelector(".topology-canvas-wrap")';
-    await until(`!!${graph}?.querySelector("[data-edge-hit]")`);
+    await until(`!!${graph}?.querySelector("[data-edge-hit]") && !${graph}.hasAttribute("data-topology-loading")`);
     for (let i = 0; i < 6; i++) await js(`${graph}.querySelector('[aria-label="Zoom in"]').click()`);
-    await until(`Number(${graph}.dataset.scale) > 1.4`);
+    await until(`Number(${graph}.dataset.scale) > 1.4 && !${graph}.querySelector(".hubble-world").getAnimations().some(a => a.id === "topology-camera")`);
     for (const selector of ["[data-edge-hit],[data-trunk-hit]", "[data-node-id] button"]) {
       const ready = await js(`(() => {
         const graph = ${graph}, view = graph.getBoundingClientRect();
@@ -2986,7 +3028,7 @@ try {
     await page("#observe/topology");
     const graph = 'document.querySelector(".topology-canvas-wrap")';
     const button = `${graph}?.querySelector('[data-node-id] button[aria-pressed]')`;
-    await until(`${button}?.checkVisibility({ visibilityProperty: true })`);
+    await until(`${button}?.checkVisibility({ visibilityProperty: true }) && !${graph}.hasAttribute("data-topology-loading")`);
     for (let i = 0; i < 12 && await js(`Number(${graph}.dataset.scale) >= 0.52`); i++)
       await js(`${graph}.querySelector('[aria-label="Zoom out"]').click()`);
     await until(`Number(${graph}.dataset.scale) < 0.52`);
@@ -3007,7 +3049,7 @@ try {
   await test("keyboard inspection restores the topology node", async () => {
     await page("#observe/topology");
     const node = '.topology-canvas-wrap [data-node-id="src:dev:02:00:00:00:00:10"] > button[aria-pressed]';
-    await until(`document.querySelector(${JSON.stringify(node)})?.checkVisibility({ visibilityProperty: true })`);
+    await until(`document.querySelector(${JSON.stringify(node)})?.checkVisibility({ visibilityProperty: true }) && !document.querySelector(".topology-canvas-wrap")?.hasAttribute("data-topology-loading")`);
     await js('document.querySelector(".topology-canvas-wrap").focus()');
     await key("Tab", 9);
     assert.equal(await js('document.activeElement.textContent'), "Jump to traffic log");
@@ -8459,7 +8501,7 @@ try {
     const highlighted = 'document.querySelectorAll("tr[data-flow-highlighted=true]")';
     const card = (id: string) => `document.querySelector('[data-node-id="${id}"] > button[aria-pressed]')`;
     const clickCard = async (id: string, clickCount = 1) => {
-      await until(`${card(id)}?.checkVisibility({ visibilityProperty: true })`);
+      await until(`${card(id)}?.checkVisibility({ visibilityProperty: true }) && !document.querySelector(".topology-canvas-wrap")?.hasAttribute("data-topology-loading")`);
       const point = await js<{ x: number; y: number }>(`(() => {
         const el = ${card(id)}.parentElement, r = el.getBoundingClientRect();
         const x = r.left + r.width / 2, y = r.top + r.height / 2;

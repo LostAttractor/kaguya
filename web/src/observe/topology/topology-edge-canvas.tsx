@@ -166,7 +166,7 @@ export interface TopologyEdgeCanvasProps {
   cardProxies?: readonly CardProxyInput[];
   dragging: boolean;
   /** Populated with an imperative redraw hook for 120–240Hz zero-React-render pan/zoom gestures. */
-  redrawRef?: MutableRefObject<((force?: boolean) => void) | null>;
+  redrawRef?: MutableRefObject<((mode?: boolean | "settle") => void) | null>;
 }
 
 export const TopologyEdgeCanvas = memo(function TopologyEdgeCanvas({
@@ -194,7 +194,7 @@ export const TopologyEdgeCanvas = memo(function TopologyEdgeCanvas({
   const labelCache = useRef(new Map<string, string>());
   const dragRaster = useRef<DragCardRaster | null>(null);
   const raster = useRef<RasterWindow | null>(null);
-  const draw = useCallback((force = false) => {
+  const draw = useCallback((mode: boolean | "settle" = false) => {
     const canvas = canvasRef.current;
     const ctx = contextRef.current;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -224,8 +224,8 @@ export const TopologyEdgeCanvas = memo(function TopologyEdgeCanvas({
     const right = Math.max((width - start.x) / start.scale, (width - pose.x) / scale);
     const bottom = Math.max((height - start.y) / start.scale, (height - pose.y) / scale);
     const old = raster.current;
-    if (!force && old && old.flight === flight && dpr === old.dpr &&
-      scale >= old.scale * 0.8 && scale <= old.scale * 1.25 &&
+    if (mode !== true && old && old.flight === flight && dpr === old.dpr &&
+      (mode === "settle" ? scale === old.scale : scale >= old.scale * 0.8 && scale <= old.scale * 1.25) &&
       left >= old.left && right <= old.right && top >= old.top && bottom <= old.bottom) return;
 
     const margin = overscan / scale;

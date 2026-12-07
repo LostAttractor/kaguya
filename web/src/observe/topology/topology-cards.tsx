@@ -43,8 +43,8 @@ function FrameHeading({
 }) {
   const nested = group.kind === "geo_subframe" || group.kind === "bridge_port_subframe";
   // Restrained structural hierarchy: band headers (`11px`) and nested shelf/port headers (`10.5px`)
-  // stay cleanly subordinate to service card titles (`13px` / `14.5px` in overview), while gently
-  // scaling at extreme zoom-out (`scale < 0.68`) so screen text remains >= 7px readable.
+  // stay cleanly subordinate to service card titles (`13px`), while gently scaling at extreme
+  // zoom-out (`scale < 0.71`) so screen text remains >= 7px readable.
   const clampedScale = Math.max(0.35, Math.min(scale, 1));
   const fontSize = nested
     ? Math.min(15.5, Math.max(10.5, 7.4 / clampedScale))
@@ -692,13 +692,13 @@ export const HubbleServiceCard = memo(function HubbleServiceCard({
               </span>
             ) : null}
           </div>
-          <div className="truncate text-[10px] leading-tight text-kumo-default/80 group-data-[distant]/map:hidden">
+          <div className="truncate text-[10px] leading-tight text-kumo-default/80">
             Click to expand more {node.column}s
           </div>
         </div>
         <div className="shrink-0 text-right font-mono text-[10px] font-medium leading-tight text-kumo-default/85 tabular-nums">
           <div className="truncate">{node.active_flows > 0 ? `${node.active_flows.toLocaleString()} live` : `${node.total_flows.toLocaleString()}`}</div>
-          <div className="truncate text-sky-700 dark:text-sky-300 group-data-[distant]/map:hidden">
+          <div className="truncate text-sky-700 dark:text-sky-300">
             {totalRate > 0 ? rate(totalRate) : bytes(totalBytes)}
           </div>
         </div>
@@ -892,7 +892,7 @@ export const HubbleServiceCard = memo(function HubbleServiceCard({
                 aria-hidden
               />
             )}
-            <span className="min-w-0 flex-1 truncate text-[13px] font-semibold leading-snug text-kumo-default group-data-[overview]/map:text-[14.5px]">
+            <span className="min-w-0 flex-1 truncate text-[13px] font-semibold leading-snug text-kumo-default">
               {item.displayLabel}
             </span>
             <div className="relative flex shrink-0 items-center">
@@ -925,10 +925,7 @@ export const HubbleServiceCard = memo(function HubbleServiceCard({
                       <span className="inline-block size-1.5 rounded-full bg-emerald-500" aria-hidden />
                     )}
                     {node.active_flows > 0 ? (
-                      <span>
-                        {node.active_flows}
-                        <span className="group-data-[overview]/map:sr-only"> live</span>
-                      </span>
+                      <span>{node.active_flows} live</span>
                     ) : (
                       node.total_flows
                     )}
@@ -957,29 +954,29 @@ export const HubbleServiceCard = memo(function HubbleServiceCard({
                   <span
                     key={`${p.protocol}:${p.port}:${p.l7 || ""}`}
                     data-port-row={`${p.port}/${p.protocol}`}
-                    className="inline-flex shrink-0 items-center rounded bg-kumo-recessed px-1 py-0.5 font-mono text-[10px] font-medium leading-none text-kumo-subtle ring-1 ring-kumo-hairline/80 group-data-[overview]/map:text-[11px] group-data-[overview]/map:not-first:hidden"
+                    className="inline-flex shrink-0 items-center rounded bg-kumo-recessed px-1 py-0.5 font-mono text-[10px] font-medium leading-none text-kumo-subtle ring-1 ring-kumo-hairline/80"
                   >
                     {p.port}/{p.protocol.toUpperCase()}
                   </span>
                 ))}
               </div>
             ) : (
-              <span className="min-w-0 flex-1 truncate text-[10.5px] leading-snug text-kumo-subtle group-data-[overview]/map:text-[11.5px]">
+              <span className="min-w-0 flex-1 truncate text-[10.5px] leading-snug text-kumo-subtle">
                 {item.displaySublabel || node.geo?.country_code || routeSummary || "\u00A0"}
               </span>
             )}
-            <span className="ml-auto flex shrink-0 gap-1 font-mono text-[10.5px] font-medium leading-none tabular-nums group-data-[overview]/map:text-[11px]">
+            <span className="ml-auto flex shrink-0 gap-1 font-mono text-[10.5px] font-medium leading-none tabular-nums">
               {isCooling ? (
                 <span className="text-slate-500 dark:text-slate-400">0 B/s</span>
               ) : (
                 <>
                   {(showBoth || upload > download) && (
-                    <span className={`text-violet-700 dark:text-violet-300 ${downloadLeads ? "group-data-[overview]/map:hidden" : ""}`}>
+                    <span className="text-violet-700 dark:text-violet-300">
                       ↑{formatTraffic(upload)}
                     </span>
                   )}
                   {(showBoth || (downloadLeads && download > 0)) && (
-                    <span className={`text-blue-700 dark:text-sky-300 ${downloadLeads ? "" : "group-data-[overview]/map:hidden"}`}>
+                    <span className="text-blue-700 dark:text-sky-300">
                       ↓{formatTraffic(download)}
                     </span>
                   )}
@@ -1022,7 +1019,7 @@ export const HubbleServiceCard = memo(function HubbleServiceCard({
           }}
           className={canvasFace
             ? "pointer-events-none absolute right-2 bottom-1 z-20 rounded bg-kumo-control px-1.5 text-[10px] text-kumo-default opacity-0 focus-visible:pointer-events-auto focus-visible:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100"
-            : "relative z-20 flex h-[20px] w-full shrink-0 cursor-pointer items-center justify-between gap-1.5 overflow-hidden border-t border-sky-500/25 bg-sky-500/[0.08] px-2.5 text-left font-mono text-[10px] leading-snug text-sky-700 transition-colors hover:bg-sky-500/[0.16] group-data-[distant]/map:hidden dark:border-sky-400/25 dark:bg-sky-400/[0.1] dark:text-sky-200 dark:hover:bg-sky-400/[0.18]"}
+            : "relative z-20 flex h-[20px] w-full shrink-0 cursor-pointer items-center justify-between gap-1.5 overflow-hidden border-t border-sky-500/25 bg-sky-500/[0.08] px-2.5 text-left font-mono text-[10px] leading-snug text-sky-700 transition-colors hover:bg-sky-500/[0.16] dark:border-sky-400/25 dark:bg-sky-400/[0.1] dark:text-sky-200 dark:hover:bg-sky-400/[0.18]"}
         >
           {!canvasFace && <span className="min-w-0 flex-1 truncate">{item.foldedSubdomainPreview || item.foldedSite}</span>}
           <span className="shrink-0 font-semibold tabular-nums opacity-90">
@@ -1032,10 +1029,10 @@ export const HubbleServiceCard = memo(function HubbleServiceCard({
       ) : (
         !canvasFace && item.footerTag && (
           <div
-            className="flex h-[20px] shrink-0 items-center overflow-hidden border-t border-kumo-hairline bg-kumo-recessed/70 px-2.5 group-data-[distant]/map:hidden"
+            className="flex h-[20px] shrink-0 items-center overflow-hidden border-t border-kumo-hairline bg-kumo-recessed/70 px-2.5"
             title={item.footerTagTitle ?? item.footerTag}
           >
-            <span className="block max-w-full truncate font-mono text-[10px] leading-snug text-kumo-subtle group-data-[overview]/map:text-[11px]">
+            <span className="block max-w-full truncate font-mono text-[10px] leading-snug text-kumo-subtle">
               {item.footerTag}
             </span>
           </div>

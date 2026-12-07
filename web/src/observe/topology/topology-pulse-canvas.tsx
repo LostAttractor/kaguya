@@ -1,5 +1,5 @@
 import { useCommittedRef, watchTopologyPixelRatio } from "./topology-canvas-state.ts";
-import { useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import type { CubicBezierSegment, LayoutEdge, LayoutNode, LayoutTrunk } from "./topology-layout.ts";
 import type { ThemePalette, Transform } from "./topology-palette.ts";
 import { evaluateCameraFlight, type CameraFlightState } from "./topology-placement.ts";
@@ -85,22 +85,32 @@ function getLUT(geom: LayoutEdge | LayoutTrunk): PathLUT {
   return lut;
 }
 
-function sampleLUT(lut: PathLUT, t: number, out: { x: number; y: number }) {
-  const n = lut.count;
-  const clamped = t <= 0 ? 0 : t >= 1 ? 1 : t;
+function findLUTIndex(lut: PathLUT, clamped: number): number {
   let lo = 0;
-  let hi = n - 1;
+  let hi = lut.count - 1;
   while (lo + 1 < hi) {
     const mid = (lo + hi) >> 1;
     if (lut.cumDist[mid]! <= clamped) lo = mid;
     else hi = mid;
   }
+  return lo;
+}
+
+function writeLUTSample(
+  lut: PathLUT,
+  lo: number,
+  clamped: number,
+  outXs: Float32Array,
+  outYs: Float32Array,
+  idx: number,
+) {
+  const hi = Math.min(lut.count - 1, lo + 1);
   const d0 = lut.cumDist[lo]!;
   const d1 = lut.cumDist[hi]!;
   const span = d1 - d0;
   const frac = span > 1e-6 ? (clamped - d0) / span : 0;
-  out.x = lut.xs[lo]! + (lut.xs[hi]! - lut.xs[lo]!) * frac;
-  out.y = lut.ys[lo]! + (lut.ys[hi]! - lut.ys[lo]!) * frac;
+  outXs[idx] = lut.xs[lo]! + (lut.xs[hi]! - lut.xs[lo]!) * frac;
+  outYs[idx] = lut.ys[lo]! + (lut.ys[hi]! - lut.ys[lo]!) * frac;
 }
 
 // Geometry and rate-derived timings change with the snapshot, never with the frame clock.
@@ -148,9 +158,18 @@ const TRANSIT_PORT_DECAY_TAU_MS = 380;
 const ARRIVAL_DECAY_TAU_MS = 520;
 const CARD_SWEEP_DURATION_MS = 540;
 const MAX_HOPS_PER_PULSE = 8;
-const HOP_DURATION_MIN_MS = 220;
-const HOP_DURATION_MAX_MS = 350;
-const TAIL_ABSORB_MS = 64;
+const HOP_DURATION_MIN_MS = 230;
+const HOP_DURATION_MAX_MS = 360;
+const TAIL_ABSORB_MS = 68;
+const HIDDEN_CONTEXT_RECOVERY_MS = 500;
+const POST_WAKE_LOSS_GRACE_MS = 1500;
+const MAX_CANVAS_RECOVERY_ATTEMPTS = 3;
+
+// Gentle S-curve glide: gathers energy out of a port, stretches briskly across the curve, and eases into arrival.
+function easeOrganicGlide(u: number): number {
+  const clamped = u <= 0 ? 0 : u >= 1 ? 1 : u;
+  return clamped - 0.045 * Math.sin(Math.PI * 2 * clamped);
+}
 
 function crossedPhase(prevPhase: number, nextPhase: number, triggerPhase: number): boolean {
   if (nextPhase >= 1) {
@@ -189,6 +208,8 @@ export function TopologyPulseCanvas({
   onRenderStateChange,
 }: TopologyPulseCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [canvasKey, setCanvasKey] = useState(0);
+  const [recoveryEpoch, setRecoveryEpoch] = useState(0);
   const [renderer, setRenderer] = useState<TopologyWebGLPulseRenderer | null>(null);
   const [lost, setLost] = useState(false);
   const prepared = useMemo(() => prepareLayer(pulses, shouldAnimate, spotlightLayer), [pulses, shouldAnimate, spotlightLayer]);
@@ -199,14 +220,56 @@ export function TopologyPulseCanvas({
     if (pulsesRef.current !== prepared) transferPulsePhases(pulsesRef.current.packets, prepared.packets);
     pulsesRef.current = prepared;
   }, [prepared]);
+  const activeRef = useCommittedRef(active);
+  const lostRef = useCommittedRef(lost);
+  const rendererRef = useCommittedRef(renderer);
   const nodeByIdRef = useCommittedRef(nodeById);
   const paletteRef = useCommittedRef(palette);
   const highlightActiveRef = useCommittedRef(highlightActive);
   const canvasSizeRef = useCommittedRef({ width, height });
 
+  const lostWhileHiddenRef = useRef(false);
+  const wasHiddenRef = useRef(false);
+  const returnedVisibleAtRef = useRef(0);
+  const needsFirstFrameFenceRef = useRef(true);
+  const recoveryAttemptsRef = useRef(0);
+  const recoveryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const transitsRef = useRef<Map<string, HubTransitState>>(new Map());
   const arrivalsRef = useRef<Map<string, ArrivalPresence>>(new Map());
   const lastFrameRef = useRef(0);
+
+  const clearRecoveryTimer = useCallback(() => {
+    if (recoveryTimerRef.current !== null) {
+      clearTimeout(recoveryTimerRef.current);
+      recoveryTimerRef.current = null;
+    }
+  }, []);
+
+  const scheduleCanvasRecovery = useCallback(() => {
+    if (recoveryTimerRef.current !== null) return;
+    recoveryTimerRef.current = setTimeout(() => {
+      recoveryTimerRef.current = null;
+      if (typeof document !== "undefined" && document.hidden) return;
+      if (!activeRef.current) return;
+      const curRenderer = rendererRef.current;
+      const stillLost = lostRef.current || Boolean(curRenderer?.context.isContextLost());
+      if (!stillLost) return;
+      if (recoveryAttemptsRef.current >= MAX_CANVAS_RECOVERY_ATTEMPTS) {
+        if (canvasRef.current) canvasRef.current.dataset.renderer = "unavailable";
+        onRenderStateChange("unavailable");
+        return;
+      }
+      recoveryAttemptsRef.current += 1;
+      lostWhileHiddenRef.current = false;
+      needsFirstFrameFenceRef.current = true;
+      onRenderStateChange("pending");
+      setLost(false);
+      setRenderer(null);
+      setCanvasKey(k => k + 1);
+    }, HIDDEN_CONTEXT_RECOVERY_MS);
+  }, [onRenderStateChange]);
+
+  useEffect(() => clearRecoveryTimer, [clearRecoveryTimer]);
 
   // Allocate the context on first traffic and reuse it across idle periods.
   useLayoutEffect(() => {
@@ -214,6 +277,7 @@ export function TopologyPulseCanvas({
     if (!active && shouldAnimate) onRenderStateChange("unavailable");
     if (!canvas || !active || renderer) return;
     let canceled = false;
+    needsFirstFrameFenceRef.current = true;
     onRenderStateChange("pending");
     void import("./topology-webgl.ts").then(({ TopologyWebGLPulseRenderer }) => {
       if (canceled) return;
@@ -222,7 +286,7 @@ export function TopologyPulseCanvas({
       else onRenderStateChange("unavailable");
     }).catch(() => { if (!canceled) onRenderStateChange("unavailable"); });
     return () => { canceled = true; };
-  }, [active, shouldAnimate, renderer, onRenderStateChange]);
+  }, [active, shouldAnimate, renderer, canvasKey, onRenderStateChange]);
 
   useLayoutEffect(() => {
     const canvas = canvasRef.current;
@@ -230,11 +294,28 @@ export function TopologyPulseCanvas({
     const onLost = (event: Event) => {
       event.preventDefault();
       renderer.handleContextLost();
-      canvas.dataset.renderer = "unavailable";
-      onRenderStateChange("unavailable");
+      needsFirstFrameFenceRef.current = true;
+      const justReturnedFromHidden =
+        returnedVisibleAtRef.current > 0 && performance.now() - returnedVisibleAtRef.current < POST_WAKE_LOSS_GRACE_MS;
+      const hiddenLoss =
+        (typeof document !== "undefined" && document.hidden) || !activeRef.current || justReturnedFromHidden;
+      lostWhileHiddenRef.current = hiddenLoss;
+      if (hiddenLoss) {
+        onRenderStateChange("pending");
+        if (!(typeof document !== "undefined" && document.hidden) && activeRef.current) {
+          scheduleCanvasRecovery();
+        }
+      } else {
+        canvas.dataset.renderer = "unavailable";
+        onRenderStateChange("unavailable");
+      }
       setLost(true);
     };
     const onRestored = () => {
+      clearRecoveryTimer();
+      recoveryAttemptsRef.current = 0;
+      lostWhileHiddenRef.current = false;
+      needsFirstFrameFenceRef.current = true;
       renderer.handleContextRestored();
       onRenderStateChange("pending");
       setLost(false);
@@ -242,11 +323,70 @@ export function TopologyPulseCanvas({
     canvas.addEventListener("webglcontextlost", onLost);
     canvas.addEventListener("webglcontextrestored", onRestored);
     return () => {
+      clearRecoveryTimer();
       canvas.removeEventListener("webglcontextlost", onLost);
       canvas.removeEventListener("webglcontextrestored", onRestored);
       renderer.dispose();
     };
-  }, [renderer, onRenderStateChange]);
+  }, [renderer, canvasKey, clearRecoveryTimer, onRenderStateChange, scheduleCanvasRecovery]);
+
+  // Detect browser GC / tab suspension / bfcache restoration and re-verify or recreate the WebGL context.
+  useEffect(() => {
+    if (!renderer) return;
+    const handleResume = (event?: Event) => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      const glLost = lostRef.current || renderer.context.isContextLost();
+      if (glLost) {
+        if (lostWhileHiddenRef.current || !lostRef.current) {
+          lostWhileHiddenRef.current = true;
+          needsFirstFrameFenceRef.current = true;
+          if (activeRef.current) onRenderStateChange("pending");
+          if (!lostRef.current) {
+            renderer.handleContextLost();
+            setLost(true);
+          }
+          scheduleCanvasRecovery();
+        }
+        return;
+      }
+      const persisted = event?.type === "pageshow" && (event as PageTransitionEvent).persisted;
+      if (persisted || event?.type === "resume") {
+        // Always re-fence on bfcache/freeze wake even if activeRef is still false before React commits tabHidden=false.
+        needsFirstFrameFenceRef.current = true;
+        if (activeRef.current) {
+          onRenderStateChange("pending");
+          setRecoveryEpoch(v => v + 1);
+        }
+      }
+    };
+    const onVisibility = () => {
+      if (document.hidden) {
+        wasHiddenRef.current = true;
+        return;
+      }
+      if (wasHiddenRef.current) {
+        wasHiddenRef.current = false;
+        returnedVisibleAtRef.current = performance.now();
+      }
+      handleResume();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    document.addEventListener("resume", handleResume);
+    window.addEventListener("pageshow", handleResume);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      document.removeEventListener("resume", handleResume);
+      window.removeEventListener("pageshow", handleResume);
+    };
+  }, [renderer, onRenderStateChange, scheduleCanvasRecovery]);
+
+  // When returning to foreground with an active layer whose context was evicted while hidden, begin recovery.
+  useLayoutEffect(() => {
+    if (!active || !renderer || !lost || !lostWhileHiddenRef.current) return;
+    if (typeof document !== "undefined" && document.hidden) return;
+    onRenderStateChange("pending");
+    scheduleCanvasRecovery();
+  }, [active, renderer, lost, onRenderStateChange, scheduleCanvasRecovery]);
 
   useLayoutEffect(() => {
     if (!renderer || lost) return;
@@ -272,8 +412,14 @@ export function TopologyPulseCanvas({
       canvas.removeAttribute("data-pulse-arrivals");
       return;
     }
-    onRenderStateChange("pending");
-    let firstFrame = true;
+    let firstFrame = needsFirstFrameFenceRef.current;
+    if (firstFrame) {
+      onRenderStateChange("pending");
+    } else {
+      canvas.dataset.renderer = "webgl2";
+      canvas.dataset.pulseAnimating = "true";
+      onRenderStateChange("ready");
+    }
     let fence: WebGLSync | null = null;
     const gl = glRenderer.context;
     let rafId = 0;
@@ -295,7 +441,6 @@ export function TopologyPulseCanvas({
       b: 0,
       alpha: 0,
     };
-    const pt = { x: 0, y: 0 };
     const cardPos = { x: 0, y: 0 };
     const sampleXs = new Float32Array(RIBBON_SAMPLES);
     const sampleYs = new Float32Array(RIBBON_SAMPLES);
@@ -330,20 +475,17 @@ export function TopologyPulseCanvas({
       const span = Math.abs(headT - tailT);
       if (span < 1e-4) return;
 
-      const count = RIBBON_SAMPLES;
       const steps = RIBBON_SAMPLES - 1;
+      const lastIdx = lut.count - 1;
+      const clampedTail = tailT <= 0 ? 0 : tailT >= 1 ? 1 : tailT;
+      const clampedHead = headT <= 0 ? 0 : headT >= 1 ? 1 : headT;
+      let lo = findLUTIndex(lut, clampedTail);
+      writeLUTSample(lut, lo, clampedTail, sampleXs, sampleYs, 0);
+      writeLUTSample(lut, findLUTIndex(lut, clampedHead), clampedHead, sampleXs, sampleYs, steps);
 
-      for (let k = 0; k <= steps; k++) {
-        const frac = k / steps;
-        const sampleT = tailT + (headT - tailT) * frac;
-        sampleLUT(lut, sampleT, pt);
-        sampleXs[k] = pt.x;
-        sampleYs[k] = pt.y;
-      }
-
-      // Viewport AABB cull in screen space
-      const hxScreen = ox + sampleXs[count - 1]! * scale;
-      const hyScreen = oy + sampleYs[count - 1]! * scale;
+      // Viewport AABB cull in screen space before sampling interior ribbon points.
+      const hxScreen = ox + sampleXs[steps]! * scale;
+      const hyScreen = oy + sampleYs[steps]! * scale;
       const txScreen = ox + sampleXs[0]! * scale;
       const tyScreen = oy + sampleYs[0]! * scale;
       if (
@@ -353,6 +495,20 @@ export function TopologyPulseCanvas({
         Math.min(hyScreen, tyScreen) > cssH + 96
       ) {
         return;
+      }
+
+      const deltaT = (headT - tailT) / steps;
+      const forward = deltaT >= 0;
+      const cumDist = lut.cumDist;
+      for (let k = 1; k < steps; k++) {
+        const rawT = tailT + deltaT * k;
+        const clamped = rawT <= 0 ? 0 : rawT >= 1 ? 1 : rawT;
+        if (forward) {
+          while (lo + 1 < lastIdx && cumDist[lo + 1]! <= clamped) lo++;
+        } else {
+          while (lo > 0 && cumDist[lo]! > clamped) lo--;
+        }
+        writeLUTSample(lut, lo, clamped, sampleXs, sampleYs, k);
       }
 
       const laneOffsetWorld = computeDirectionalLaneOffset(reverse, orbRadiusWorld);
@@ -381,8 +537,8 @@ export function TopologyPulseCanvas({
       if (showHeadTip) {
         orbScratch.x = ribbonBuf.headX;
         orbScratch.y = ribbonBuf.headY;
-        orbScratch.dx = sampleXs[count - 1]! - sampleXs[count - 2]!;
-        orbScratch.dy = sampleYs[count - 1]! - sampleYs[count - 2]!;
+        orbScratch.dx = sampleXs[steps]! - sampleXs[steps - 1]!;
+        orbScratch.dy = sampleYs[steps]! - sampleYs[steps - 1]!;
         orbScratch.radius = orbRadiusWorld;
         orbScratch.r = headRgb.r;
         orbScratch.g = headRgb.g;
@@ -436,8 +592,8 @@ export function TopologyPulseCanvas({
         const { desc, travelLuts, hopDurs, rateFactor, totalMs, headRgb, tailRgb } = packet;
         const hopCount = travelLuts.length;
         const orbRadiusWorld = baseOrbWorld * (0.96 + 0.16 * rateFactor);
-        const wakeHeadHalfWorld = orbRadiusWorld * 1.06;
-        const wakeTailHalfWorld = orbRadiusWorld * 0.36;
+        const wakeHeadHalfWorld = orbRadiusWorld * 1.34;
+        const wakeTailHalfWorld = orbRadiusWorld * 0.22;
         let phase = packet.phase;
 
         const rgb = tailRgb;
@@ -551,18 +707,19 @@ export function TopologyPulseCanvas({
           const hopDur = hopDurs[h]!;
           const beatDur = h < hopCount - 1 ? HUB_TRANSIT_MS : TAIL_ABSORB_MS;
           const trailLenWorld = spotlightLayer
-            ? Math.min(lut.totalLength * 0.64, 96 + 44 * rateFactor)
-            : Math.min(lut.totalLength * 0.56, 72 + 42 * rateFactor);
+            ? Math.min(lut.totalLength * 0.72, 118 + 54 * rateFactor)
+            : Math.min(lut.totalLength * 0.66, 92 + 52 * rateFactor);
           const tailSpan = trailLenWorld / Math.max(24, lut.totalLength);
 
           if (elapsedMs < cursorMs + hopDur) {
-            const u = (elapsedMs - cursorMs) / hopDur;
+            const rawU = (elapsedMs - cursorMs) / hopDur;
+            const u = easeOrganicGlide(rawU);
             const headT = desc.reverse ? 1 - u : u;
-            const tailU = Math.max(0, u - tailSpan);
+            const tailU = easeOrganicGlide(Math.max(0, rawU - tailSpan));
             const tailT = desc.reverse ? 1 - tailU : tailU;
             // Smooth entry & exit taper over the first/last ~8% so light glides out of and into card ports cleanly
-            const emergeAlpha = u < 0.08 ? u / 0.08 : 1;
-            const exitAlpha = u > 0.92 ? 0.35 + 0.65 * ((1 - u) / 0.08) : 1;
+            const emergeAlpha = rawU < 0.08 ? rawU / 0.08 : 1;
+            const exitAlpha = rawU > 0.92 ? 0.35 + 0.65 * ((1 - rawU) / 0.08) : 1;
             const alphaScale = (desc.blocked ? 0.76 : 1) * emergeAlpha * exitAlpha;
             emitPulseSegment(
               lut,
@@ -624,10 +781,19 @@ export function TopologyPulseCanvas({
         }
       }
 
+      const flashPadWorld = 32 / safeScale + 24;
+      const visMinX = -ox / scale - flashPadWorld;
+      const visMinY = -oy / scale - flashPadWorld;
+      const visMaxX = (cssW - ox) / scale + flashPadWorld;
+      const visMaxY = (cssH - oy) / scale + flashPadWorld;
+      const isCardVisible = (x: number, y: number, w: number, h: number) =>
+        x + w >= visMinX && x <= visMaxX && y + h >= visMinY && y <= visMaxY;
+
       for (const [nodeId, amb] of ambient) {
         const card = nodes.get(nodeId);
         if (!card) continue;
         resolveAnimatedCardPosition(card.node.id, card.x, card.y, nowMs, cardPos);
+        if (!isCardVisible(cardPos.x, cardPos.y, card.width, card.height)) continue;
         flashScratch.x = cardPos.x;
         flashScratch.y = cardPos.y;
         flashScratch.width = card.width;
@@ -638,7 +804,7 @@ export function TopologyPulseCanvas({
         flashScratch.r = amb.r;
         flashScratch.g = amb.g;
         flashScratch.b = amb.b;
-        flashScratch.alpha = amb.strength * (pal.isDark ? 0.30 : 0.20);
+        flashScratch.alpha = amb.strength * (pal.isDark ? 0.28 : 0.14);
         glRenderer.pushCardFlash(flashScratch);
       }
       // A transit lights the entry port, sweeps across the card, and lights the exit port.
@@ -649,6 +815,7 @@ export function TopologyPulseCanvas({
           continue;
         }
         resolveAnimatedCardPosition(card.node.id, card.x, card.y, nowMs, cardPos);
+        if (!isCardVisible(cardPos.x, cardPos.y, card.width, card.height)) continue;
         const midY = cardPos.y + card.height * 0.5;
         const portR = Math.min(card.height * 0.46, 22);
         for (let wi = 0; wi < trState.waves.length; wi++) {
@@ -697,6 +864,7 @@ export function TopologyPulseCanvas({
           continue;
         }
         resolveAnimatedCardPosition(card.node.id, card.x, card.y, nowMs, cardPos);
+        if (!isCardVisible(cardPos.x, cardPos.y, card.width, card.height)) continue;
         const midY = cardPos.y + card.height * 0.5;
         const washR = Math.min(card.height * 0.48, 24);
         flashScratch.x = cardPos.x;
@@ -733,6 +901,14 @@ export function TopologyPulseCanvas({
 
     const tick = (nowMs: number) => {
       if (firstFrame) {
+        if (gl.isContextLost()) {
+          lostWhileHiddenRef.current = true;
+          glRenderer.handleContextLost();
+          onRenderStateChange("pending");
+          setLost(true);
+          scheduleCanvasRecovery();
+          return;
+        }
         if (!fence) {
           if (canvasSizeRef.current.width <= 0 || canvasSizeRef.current.height <= 0) {
             rafId = requestAnimationFrame(tick);
@@ -744,6 +920,14 @@ export function TopologyPulseCanvas({
         }
         const wait = fence ? gl.clientWaitSync(fence, 0, 0) : gl.WAIT_FAILED;
         if (wait === gl.WAIT_FAILED) {
+          if (gl.isContextLost()) {
+            lostWhileHiddenRef.current = true;
+            glRenderer.handleContextLost();
+            onRenderStateChange("pending");
+            setLost(true);
+            scheduleCanvasRecovery();
+            return;
+          }
           canvas.dataset.renderer = "unavailable";
           onRenderStateChange("unavailable");
           return;
@@ -752,11 +936,23 @@ export function TopologyPulseCanvas({
           gl.deleteSync(fence);
           fence = null;
           firstFrame = false;
+          needsFirstFrameFenceRef.current = false;
+          recoveryAttemptsRef.current = 0;
           canvas.dataset.renderer = "webgl2";
           canvas.dataset.pulseAnimating = "true";
           onRenderStateChange("ready");
         }
       } else {
+        if (gl.isContextLost()) {
+          if (returnedVisibleAtRef.current > 0 && performance.now() - returnedVisibleAtRef.current < POST_WAKE_LOSS_GRACE_MS) {
+            lostWhileHiddenRef.current = true;
+            glRenderer.handleContextLost();
+            onRenderStateChange("pending");
+            setLost(true);
+            scheduleCanvasRecovery();
+          }
+          return;
+        }
         renderFrame(nowMs);
       }
       rafId = requestAnimationFrame(tick);
@@ -767,8 +963,8 @@ export function TopologyPulseCanvas({
       if (fence) gl.deleteSync(fence);
       canvas.dataset.pulseAnimating = "false";
     };
-  }, [active, renderer, lost, spotlightLayer, liveTransformRef, cameraFlightRef, onRenderStateChange]);
+  }, [active, renderer, lost, recoveryEpoch, spotlightLayer, liveTransformRef, cameraFlightRef, onRenderStateChange, scheduleCanvasRecovery]);
 
-  return <canvas ref={canvasRef} aria-hidden="true" data-pulse-canvas={spotlightLayer ? "spotlight" : "base"}
+  return <canvas key={canvasKey} ref={canvasRef} aria-hidden="true" data-pulse-canvas={spotlightLayer ? "spotlight" : "base"}
     data-pulse-count={layerCount} className={`pointer-events-none absolute inset-0 size-full ${className}`} />;
 }

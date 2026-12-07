@@ -339,7 +339,7 @@ export const TopologyCanvas = memo(function TopologyCanvas({
   const worldRef = useRef<HTMLDivElement>(null);
   const cameraAnimation = useRef<Animation | null>(null);
   const cameraFlightRef = useRef<CameraFlightState | null>(null);
-  const edgeCanvasRedrawRef = useRef<((force?: boolean) => void) | null>(null);
+  const edgeCanvasRedrawRef = useRef<((mode?: boolean | "settle") => void) | null>(null);
   const tooltipRef = useRef<HTMLDivElement>(null);
   const tooltipId = useId();
   const keyboardHintId = useId();
@@ -372,13 +372,18 @@ export const TopologyCanvas = memo(function TopologyCanvas({
   const transformRef = useRef<Transform>(transform);
   const gestureActiveRef = useRef(false);
   const gestureRafRef = useRef<number | null>(null);
+  const wheelTargetRef = useRef<Transform | null>(null);
+  const wheelRectRef = useRef<{ left: number; top: number } | null>(null);
+  const wheelAnimRafRef = useRef<number | null>(null);
+  const wheelAnimLastMsRef = useRef(0);
+  const wheelTauMsRef = useRef(68);
   const [gestureCardTransform, setGestureCardTransform] = useState<Transform | null>(null);
   const cardTransform = gestureCardTransform ?? transform;
   const cardTransformRef = useRef<Transform | null>(null);
   const cullCards = layout.nodes.length > CARD_CULL_MIN_NODES;
   useLayoutEffect(() => {
     if (cullCards && cardTransformRef.current === null && gestureActiveRef.current) {
-      setGestureCardTransform(transformRef.current);
+      setGestureCardTransform(wheelTargetRef.current ?? transformRef.current);
     }
     cardTransformRef.current = cullCards ? cardTransform : null;
   }, [cardTransform, cullCards]);
@@ -387,34 +392,54 @@ export const TopologyCanvas = memo(function TopologyCanvas({
     if (!gestureActiveRef.current) transformRef.current = transform;
   }, [transform]);
 
+  const stopWheelGlide = useCallback(() => {
+    if (wheelAnimRafRef.current !== null) {
+      cancelAnimationFrame(wheelAnimRafRef.current);
+      wheelAnimRafRef.current = null;
+    }
+    wheelTargetRef.current = null;
+    wheelRectRef.current = null;
+  }, []);
+
+  const syncWorldGesturePose = useCallback((prefetchPose?: Transform) => {
+    const world = worldRef.current;
+    if (!world) return;
+    const base = committedTransformRef.current;
+    const cur = transformRef.current;
+    const mounted = cardTransformRef.current;
+    if (mounted) {
+      const target = prefetchPose ?? cur;
+      const { width, height } = sizeRef.current;
+      const ratio = mounted.scale / target.scale;
+      const left = mounted.x - target.x * ratio;
+      const top = mounted.y - target.y * ratio;
+      const overrun = Math.max(-left, -top, left + width * ratio - width, top + height * ratio - height);
+      // Mount before painting a jump that skips the prefetch margin.
+      if (overrun >= CARD_CULL_OVERSCAN_PX) flushSync(() => setGestureCardTransform(target));
+      else if (overrun >= CARD_CULL_OVERSCAN_PX / 2) setGestureCardTransform(target);
+    }
+    world.style.transform = computeGpuGestureTransform(base, cur).css;
+    edgeCanvasRedrawRef.current?.();
+  }, []);
+
   const applyGpuGestureTransform = useCallback((next: Transform) => {
     transformRef.current = next;
     gestureActiveRef.current = true;
     if (gestureRafRef.current === null) {
       gestureRafRef.current = requestAnimationFrame(() => {
         gestureRafRef.current = null;
-        const world = worldRef.current;
-        if (!world) return;
-        const base = committedTransformRef.current;
-        const cur = transformRef.current;
-        const mounted = cardTransformRef.current;
-        if (mounted) {
-          const { width, height } = sizeRef.current;
-          const ratio = mounted.scale / cur.scale;
-          const left = mounted.x - cur.x * ratio;
-          const top = mounted.y - cur.y * ratio;
-          const overrun = Math.max(-left, -top, left + width * ratio - width, top + height * ratio - height);
-          // Mount before painting a jump that skips the prefetch margin.
-          if (overrun >= CARD_CULL_OVERSCAN_PX) flushSync(() => setGestureCardTransform(cur));
-          else if (overrun >= CARD_CULL_OVERSCAN_PX / 2) setGestureCardTransform(cur);
-        }
-        world.style.transform = computeGpuGestureTransform(base, cur).css;
-        edgeCanvasRedrawRef.current?.();
+        syncWorldGesturePose();
       });
     }
-  }, []);
+  }, [syncWorldGesturePose]);
 
   const commitGpuGestureTransform = useCallback(() => {
+    stopWheelGlide();
+    if (zoomEndTimerRef.current !== null) {
+      clearTimeout(zoomEndTimerRef.current);
+      zoomEndTimerRef.current = null;
+    }
+    setZooming(false);
     if (gestureRafRef.current !== null) {
       cancelAnimationFrame(gestureRafRef.current);
       gestureRafRef.current = null;
@@ -425,7 +450,7 @@ export const TopologyCanvas = memo(function TopologyCanvas({
     const settled = transformRef.current;
     setGestureCardTransform(null);
     setTransform(settled);
-  }, []);
+  }, [stopWheelGlide]);
 
   const zoomEndTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const userInteractedRef = useRef(false);
@@ -438,6 +463,7 @@ export const TopologyCanvas = memo(function TopologyCanvas({
   const lastFitViewportRef = useRef(size);
 
   const activeRef = useCommittedRef(active);
+  const reducedMotionRef = useCommittedRef(reducedMotion);
   const sizeRef = useCommittedRef(size);
   const layoutBoundsRef = useCommittedRef(layout.bounds);
   const pointerPosRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
@@ -469,12 +495,13 @@ export const TopologyCanvas = memo(function TopologyCanvas({
   useEffect(
     () => () => {
       cancelHoverClear();
+      stopWheelGlide();
       if (zoomEndTimerRef.current !== null) clearTimeout(zoomEndTimerRef.current);
       if (gestureRafRef.current !== null) cancelAnimationFrame(gestureRafRef.current);
       cameraAnimation.current?.cancel();
       cameraFlightRef.current = null;
     },
-    [cancelHoverClear],
+    [cancelHoverClear, stopWheelGlide],
   );
 
   const lastReportedHoverNodeIdRef = useRef<string | null>(null);
@@ -530,6 +557,7 @@ export const TopologyCanvas = memo(function TopologyCanvas({
     let topHudH = topHudRef.current ? topHudRef.current.offsetHeight : 0;
 
     const commit = () => {
+      wheelRectRef.current = null;
       if (!activeRef.current || containerW < 120 || containerH < 120) return;
       const nextW = Math.floor(containerW);
       const nextH = Math.floor(containerH);
@@ -766,10 +794,13 @@ export const TopologyCanvas = memo(function TopologyCanvas({
 
   useLayoutEffect(() => {
     if (!reducedMotion) return;
+    if (wheelTargetRef.current) transformRef.current = wheelTargetRef.current;
+    commitGpuGestureTransform();
     cameraAnimation.current?.cancel();
     cameraAnimation.current = null;
+    cameraFlightRef.current = null;
     if (worldRef.current) cancelTopologyReflowAnimations(worldRef.current);
-  }, [reducedMotion]);
+  }, [reducedMotion, commitGpuGestureTransform]);
 
   useLayoutEffect(() => {
     if (inspectingItem || hoveredFlow) stopCamera();
@@ -1214,10 +1245,13 @@ export const TopologyCanvas = memo(function TopologyCanvas({
   const animateSpotlight = shouldAnimate && datapathPulses.some(pulse => pulse.spotlight);
   const drawingUnavailable = edgesUnavailable || (animateBase && baseRenderState === "unavailable") ||
     (animateSpotlight && spotlightRenderState === "unavailable");
-  const awaitingDraw = (animateBase && baseRenderState === "pending") ||
-    (animateSpotlight && spotlightRenderState === "pending");
+  const awaitingBaseDraw = animateBase && baseRenderState === "pending";
+  const awaitingDraw = awaitingBaseDraw || (animateSpotlight && spotlightRenderState === "pending");
   const hasGraph = layout.nodes.length > 0;
   const preparingScene = hasGraph && !sceneVisible;
+  // Re-enter the blurred loading state whenever the primary WebGL traffic layer is initializing
+  // or recovering (e.g. after browser tab GC/resume or context restore), without interrupting hover spotlights.
+  const loadingGraphOverlay = preparingScene || (hasGraph && awaitingBaseDraw);
   const readyToReveal = preparingScene && active && inViewport && !tabHidden && size.width > 0 && size.height > 0 &&
     !awaitingSnapshot && !awaitingDraw;
   useLayoutEffect(() => {
@@ -1253,14 +1287,43 @@ export const TopologyCanvas = memo(function TopologyCanvas({
     return ids;
   }, [shouldAnimate, datapathPulses, baseRenderState, spotlightRenderState]);
 
-  // Native non-passive wheel zoom around cursor with GPU-composited RAF batching.
+  // Native non-passive wheel zoom around cursor with critically-damped GPU-composited smoothing.
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
 
+    const stepWheelGlide = (nowMs: number) => {
+      wheelAnimRafRef.current = null;
+      const target = wheelTargetRef.current;
+      if (!target) return;
+      const dt = Math.min(48, Math.max(4, nowMs - wheelAnimLastMsRef.current));
+      wheelAnimLastMsRef.current = nowMs;
+      const cur = transformRef.current;
+      const blend = 1 - Math.exp(-dt / wheelTauMsRef.current);
+      const nextScale = cur.scale + (target.scale - cur.scale) * blend;
+      const nextX = cur.x + (target.x - cur.x) * blend;
+      const nextY = cur.y + (target.y - cur.y) * blend;
+      const converged =
+        Math.abs(target.scale - nextScale) < 0.0008 &&
+        Math.hypot(target.x - nextX, target.y - nextY) < 0.25;
+      if (converged) {
+        transformRef.current = target;
+        commitGpuGestureTransform();
+        return;
+      }
+      transformRef.current = { x: nextX, y: nextY, scale: nextScale };
+      gestureActiveRef.current = true;
+      syncWorldGesturePose(target);
+      wheelAnimRafRef.current = requestAnimationFrame(stepWheelGlide);
+    };
+
     const handleNativeWheel = (event: WheelEvent) => {
       const target = event.target as Element | null;
       if (target?.closest("[data-topology-context-menu], [data-wheel-scrollable='true']")) return;
+      if (target?.closest("[data-topology-loading-overlay]")) {
+        event.preventDefault();
+        return;
+      }
       const pinch = event.ctrlKey || event.metaKey;
       event.preventDefault();
 
@@ -1268,27 +1331,14 @@ export const TopologyCanvas = memo(function TopologyCanvas({
         event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? Math.max(240, sizeRef.current.height) : 1;
       const deltaY = event.deltaY * scaleMult;
       if (deltaY === 0) return;
-      const prev = cameraAnimation.current ? stopCamera() : transformRef.current;
+      const prev = wheelTargetRef.current ?? (cameraAnimation.current ? stopCamera() : transformRef.current);
       const limit = pinch ? 80 : 100;
       const distance = Math.max(-limit, Math.min(limit, deltaY));
       const factor = Math.exp(-distance * (pinch ? 0.0045 : Math.log(1.12) / 100));
       const nextScale = Math.max(minZoomRef.current, Math.min(MAX_SCALE, prev.scale * factor));
       if (nextScale === prev.scale) return;
 
-      if (zoomEndTimerRef.current === null) {
-        setContextMenu(null);
-        setZooming(true);
-      } else {
-        clearTimeout(zoomEndTimerRef.current);
-      }
-      userInteractedRef.current = true;
-      zoomEndTimerRef.current = setTimeout(() => {
-        zoomEndTimerRef.current = null;
-        setZooming(false);
-        commitGpuGestureTransform();
-      }, 130);
-
-      const rect = el.getBoundingClientRect();
+      const rect = wheelRectRef.current ?? el.getBoundingClientRect();
       const sx = event.clientX - rect.left;
       const sy = event.clientY - rect.top;
       const worldX = (sx - prev.x) / prev.scale;
@@ -1308,12 +1358,49 @@ export const TopologyCanvas = memo(function TopologyCanvas({
         pan.origX += next.x - prev.x;
         pan.origY += next.y - prev.y;
       }
-      applyGpuGestureTransform(next);
+
+      userInteractedRef.current = true;
+      if (reducedMotionRef.current || pan.active) {
+        stopWheelGlide();
+        if (zoomEndTimerRef.current === null) {
+          setContextMenu(null);
+          setZooming(true);
+        } else {
+          clearTimeout(zoomEndTimerRef.current);
+        }
+        zoomEndTimerRef.current = setTimeout(() => {
+          zoomEndTimerRef.current = null;
+          setZooming(false);
+          commitGpuGestureTransform();
+        }, 130);
+        applyGpuGestureTransform(next);
+        return;
+      }
+
+      if (zoomEndTimerRef.current !== null) {
+        clearTimeout(zoomEndTimerRef.current);
+        zoomEndTimerRef.current = null;
+      }
+      if (!wheelTargetRef.current) {
+        wheelRectRef.current = { left: rect.left, top: rect.top };
+        setContextMenu(null);
+        setZooming(true);
+      }
+      wheelTargetRef.current = next;
+      wheelTauMsRef.current = pinch ? 32 : 64;
+      gestureActiveRef.current = true;
+      if (wheelAnimRafRef.current === null) {
+        wheelAnimLastMsRef.current = performance.now();
+        wheelAnimRafRef.current = requestAnimationFrame(stepWheelGlide);
+      }
     };
 
     el.addEventListener("wheel", handleNativeWheel, { passive: false });
-    return () => el.removeEventListener("wheel", handleNativeWheel);
-  }, [applyGpuGestureTransform, commitGpuGestureTransform, stopCamera]);
+    return () => {
+      el.removeEventListener("wheel", handleNativeWheel);
+      stopWheelGlide();
+    };
+  }, [applyGpuGestureTransform, commitGpuGestureTransform, stopCamera, stopWheelGlide, syncWorldGesturePose]);
 
   const beginViewportPan = useCallback(
     (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -1866,29 +1953,23 @@ export const TopologyCanvas = memo(function TopologyCanvas({
 
   const zoomBy = useCallback(
     (factor: number) => {
-      stopCamera();
+      // Accumulate rapid + / - button or keyboard taps onto the active target while gliding from the current pose.
+      const base = wheelTargetRef.current ?? cameraFlightRef.current?.to ?? transformRef.current;
       userInteractedRef.current = true;
-      setZooming(true);
-      if (zoomEndTimerRef.current !== null) clearTimeout(zoomEndTimerRef.current);
-      zoomEndTimerRef.current = setTimeout(() => {
-        zoomEndTimerRef.current = null;
-        setZooming(false);
-      }, 160);
-      setTransform(prev => {
-        const nextScale = Math.max(minZoomRef.current, Math.min(MAX_SCALE, prev.scale * factor));
-        const cx = size.width / 2;
-        const cy = size.height / 2;
-        const wx = (cx - prev.x) / prev.scale;
-        const wy = (cy - prev.y) / prev.scale;
-        return clampTopologyTransform(
-          { scale: nextScale, x: cx - wx * nextScale, y: cy - wy * nextScale },
-          layout.bounds,
-          size.width,
-          size.height,
-        );
-      });
+      const nextScale = Math.max(minZoomRef.current, Math.min(MAX_SCALE, base.scale * factor));
+      const cx = size.width / 2;
+      const cy = size.height / 2;
+      const wx = (cx - base.x) / base.scale;
+      const wy = (cy - base.y) / base.scale;
+      const next = clampTopologyTransform(
+        { scale: nextScale, x: cx - wx * nextScale, y: cy - wy * nextScale },
+        layout.bounds,
+        size.width,
+        size.height,
+      );
+      moveCamera(next, true);
     },
-    [size.width, size.height, layout.bounds, stopCamera],
+    [size.width, size.height, layout.bounds, moveCamera],
   );
 
   const isViewNonDefault = useMemo(() => {
@@ -1907,19 +1988,19 @@ export const TopologyCanvas = memo(function TopologyCanvas({
   }, [moveCamera, defaultFitTransform, size]);
 
   const resetZoom = useCallback(() => {
-    stopCamera();
     userInteractedRef.current = true;
     const x = Math.round((size.width - layout.bounds.width) / 2);
     const y = Math.round((size.height - layout.bounds.height) / 2);
-    setTransform(
+    moveCamera(
       clampTopologyTransform(
         { x: Math.max(14, x), y: Math.max(14, y), scale: 1 },
         layout.bounds,
         size.width,
         size.height,
       ),
+      true,
     );
-  }, [size.width, size.height, layout.bounds, stopCamera]);
+  }, [size.width, size.height, layout.bounds, moveCamera]);
 
   const handleRelayout = useCallback(() => {
     userInteractedRef.current = false;
@@ -2058,7 +2139,7 @@ export const TopologyCanvas = memo(function TopologyCanvas({
     !layout.columns.some(c => c.hiddenCount > 0);
 
   useLayoutEffect(() => {
-    edgeCanvasRedrawRef.current?.(true);
+    edgeCanvasRedrawRef.current?.("settle");
   }, [transform]);
 
   const { visibleLayoutNodes, strictlyOnScreenCount } = useMemo(() => {
@@ -2211,10 +2292,7 @@ export const TopologyCanvas = memo(function TopologyCanvas({
     hasProxyCardsRef.current = sceneVisible && cardProxies.length > 0;
   }, [hitTestNodes, sceneVisible, cardProxies.length]);
 
-  // Paint the dense overview at its displayed size. Rich cards retain their full-size layout when fitted.
-  const shrinkCards = transform.scale < 1 && !isCanvasOverview;
-  const paintZoom = shrinkCards ? 1 : transform.scale;
-
+  const headingScale = transform.scale >= 0.71 ? 1 : transform.scale <= 0.47 ? 0.47 : transform.scale;
   const showLoading = preparingScene || (loading && !paused);
 
   return (
@@ -2225,8 +2303,6 @@ export const TopologyCanvas = memo(function TopologyCanvas({
       data-dest-group-by={layout.destGroupBy}
       data-card-lod={isCanvasOverview ? "canvas" : "dom"}
       data-scale={transform.scale.toFixed(3)}
-      data-overview={transform.scale < 0.8 || undefined}
-      data-distant={transform.scale < 0.42 || undefined}
       data-dragging={draggingNodeId ?? draggingGroupId ?? undefined}
       data-manual-positions={hasManualPositions ? "true" : "false"}
       data-hover-node={hover?.kind === "node" ? hover.node?.node.id : undefined}
@@ -2238,6 +2314,7 @@ export const TopologyCanvas = memo(function TopologyCanvas({
       data-selected-trunk={primarySelectedTrunkId ?? undefined}
       data-spotlight-active={highlight.active ? "true" : "false"}
       data-transfer-motion={shouldAnimate || undefined}
+      data-topology-loading={loadingGraphOverlay ? "true" : undefined}
       tabIndex={0}
       aria-label="Live traffic topology service map across sources, outbounds, and destinations"
       aria-describedby={cullCards ? keyboardHintId : undefined}
@@ -2344,7 +2421,7 @@ export const TopologyCanvas = memo(function TopologyCanvas({
           </span>
         )}
         <div role="status" className="mr-auto empty:hidden">
-          {!preparingScene && motionStatus && (layout.nodes.length > 0 || paused || disconnected) && (
+          {!loadingGraphOverlay && motionStatus && (layout.nodes.length > 0 || paused || disconnected) && (
             <span className="inline-flex items-center gap-1.5 rounded-md bg-kumo-control px-2 py-1 text-xs text-kumo-subtle ring ring-kumo-hairline">
               {motionStatus === "Loading live traffic…" &&
                 <CircleNotchIcon size={13} className="motion-safe:animate-spin" aria-hidden />}
@@ -2358,7 +2435,7 @@ export const TopologyCanvas = memo(function TopologyCanvas({
           </div>
         )}
       </div>
-      {(!hasGraph || preparingScene) && (
+      {!hasGraph && (
         <div role="status" className="pointer-events-none absolute inset-0 grid place-content-center p-4">
           <Empty
             size="sm"
@@ -2371,18 +2448,17 @@ export const TopologyCanvas = memo(function TopologyCanvas({
         </div>
       )}
       {hasGraph && (
-        <div className={`pointer-events-none absolute inset-0 ${preparingScene ? "invisible" : ""}`} inert={preparingScene}>
+        <div className="pointer-events-none absolute inset-0" inert={loadingGraphOverlay}>
           <div
             ref={worldRef}
             className="hubble-world pointer-events-none absolute z-[2]"
             style={{
               width: layout.bounds.width,
               height: layout.bounds.height,
-              left: transform.x / paintZoom,
-              top: transform.y / paintZoom,
-              zoom: paintZoom,
-              scale: shrinkCards ? transform.scale : undefined,
-              willChange: transform.scale < 1 ? "transform" : undefined,
+              left: transform.x,
+              top: transform.y,
+              scale: transform.scale === 1 ? undefined : transform.scale,
+              willChange: panning || zooming ? "transform" : undefined,
               transformOrigin: "0 0",
             }}
           >
@@ -2424,7 +2500,7 @@ export const TopologyCanvas = memo(function TopologyCanvas({
                     <ZoneGroupFrameSvg
                       key={group.id}
                       group={group}
-                      scale={transform.scale}
+                      scale={headingScale}
                       layout={layout}
                       palette={palette}
                       dimmed={frameDimmed}
@@ -2895,6 +2971,25 @@ export const TopologyCanvas = memo(function TopologyCanvas({
               className="z-[26]"
             />
           )}
+        </div>
+      )}
+      {loadingGraphOverlay && (
+        <div
+          role="status"
+          data-topology-loading-overlay="true"
+          className="pointer-events-auto absolute inset-0 z-[28] grid place-content-center bg-kumo-base/45 p-4 backdrop-blur-[5px] dark:bg-kumo-base/55"
+        >
+          <div className="inline-flex items-center gap-3 rounded-xl bg-kumo-control/95 px-4 py-3 text-left shadow-md ring ring-kumo-line">
+            <CircleNotchIcon size={20} className="shrink-0 text-kumo-brand motion-safe:animate-spin" aria-hidden />
+            <div className="min-w-0">
+              <div className="text-sm font-medium text-kumo-default">
+                {preparingScene ? "Loading live topology…" : "Restoring live traffic…"}
+              </div>
+              <div className="text-xs text-kumo-subtle">
+                {awaitingSnapshot ? "Waiting for topology snapshot" : "Preparing WebGL traffic layer"}
+              </div>
+            </div>
+          </div>
         </div>
       )}
 
