@@ -341,7 +341,7 @@ func TestAuditDNSSummaryRespectsDeviceExclusions(t *testing.T) {
 		ClientIP: "10.0.0.10", ClientMAC: "aa:bb:cc:dd:ee:01", DurationMS: 10,
 	}, nil)
 	h.RecordDNSQuery(api.DNSQueryRecord{
-		Timestamp: now, QName: "bad.example.com", QType: "A", RCode: "NXDOMAIN",
+		Timestamp: now, QName: "bad.example.com", QType: "A", RCode: "SERVFAIL",
 		ClientIP: "10.0.0.20", ClientMAC: "aa:bb:cc:dd:ee:02", DurationMS: 20,
 	}, nil)
 

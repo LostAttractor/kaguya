@@ -196,6 +196,15 @@ func TestObserveZeroRetentionRollingDNSStats(t *testing.T) {
 		RCode:      "NXDOMAIN",
 		Upstream:   "local",
 	}, nil)
+	hub.RecordDNSQuery(api.DNSQueryRecord{
+		Timestamp:  now,
+		DurationMS: 60.0,
+		Protocol:   "udp",
+		QName:      "broken.example.com",
+		QType:      "A",
+		RCode:      "SERVFAIL",
+		Upstream:   "local",
+	}, nil)
 
 	st, err := hub.Stats(ctx, api.ObserveStatsRequest{Window: "1m"})
 	if err != nil {
@@ -204,13 +213,13 @@ func TestObserveZeroRetentionRollingDNSStats(t *testing.T) {
 	if st.DNS == nil {
 		t.Fatal("expected rolling DNS stats even when FlowHistorySize == 0")
 	}
-	if st.DNS.Queries != 2 || st.DNS.CacheHits != 1 || st.DNS.Errors != 1 {
+	if st.DNS.Queries != 3 || st.DNS.CacheHits != 1 || st.DNS.Errors != 1 {
 		t.Fatalf("unexpected rolling DNS summary: %+v", st.DNS)
 	}
-	if st.DNS.ByRCode["NOERROR"] != 1 || st.DNS.ByRCode["NXDOMAIN"] != 1 {
+	if st.DNS.ByRCode["NOERROR"] != 1 || st.DNS.ByRCode["NXDOMAIN"] != 1 || st.DNS.ByRCode["SERVFAIL"] != 1 {
 		t.Fatalf("unexpected ByRCode: %+v", st.DNS.ByRCode)
 	}
-	if st.DNS.ByUpstream["cloudflare"] != 1 || st.DNS.ByUpstream["local"] != 1 {
+	if st.DNS.ByUpstream["cloudflare"] != 1 || st.DNS.ByUpstream["local"] != 2 {
 		t.Fatalf("unexpected ByUpstream: %+v", st.DNS.ByUpstream)
 	}
 }

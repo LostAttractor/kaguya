@@ -37,7 +37,8 @@ function summarizeTabDNS(rows: readonly DNSQueryRecord[]): ObserveDNSSummary | u
   let totalMs = 0;
   for (const q of rows) {
     if (q.cache_hit) cacheHits++;
-    if (q.error || (q.rcode && q.rcode.toUpperCase() !== "NOERROR")) errors++;
+    const rcodeUpper = q.rcode?.toUpperCase();
+    if (q.error || (rcodeUpper && rcodeUpper !== "NOERROR" && rcodeUpper !== "NXDOMAIN")) errors++;
     if (q.rcode) byRcode[q.rcode] = (byRcode[q.rcode] ?? 0) + 1;
     const up = q.upstream || q.protocol;
     if (up) byUpstream[up] = (byUpstream[up] ?? 0) + 1;

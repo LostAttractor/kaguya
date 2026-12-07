@@ -81,7 +81,7 @@ import type {
   L7Filter,
   ObserveStore,
 } from "./types.ts";
-import { dnsRcodeBadgeMeta, formatClock, formatTimeMs, VERDICT_BADGE_META } from "./ui-shared.ts";
+import { dnsRcodeBadgeMeta, formatClock, formatTimeMs, isDNSErrorRCode, VERDICT_BADGE_META } from "./ui-shared.ts";
 import { DNSPluginStepsTimeline } from "./plugin-trace-timeline.tsx";
 
 function parsePluginListInput(raw: string): string[] | undefined {
@@ -2999,7 +2999,7 @@ const FlowRow = memo(function FlowRow({
                   data-copy-field="DNS status" data-copy-value={[flow.dns_rcode, flow.dns_upstream].filter(Boolean).join(" · ") || String(flow.dns_count)}
                   title={`Correlated DNS (${flow.dns_count})${flow.dns_rcode ? ` · ${flow.dns_rcode}` : ""}${flow.dns_upstream ? ` · ${flow.dns_upstream}` : ""}`}
                   className={`min-w-0 truncate rounded px-1 py-0 font-mono text-[9.5px] font-semibold ${
-                    flow.dns_rcode && flow.dns_rcode.toUpperCase() !== "NOERROR"
+                    isDNSErrorRCode(flow.dns_rcode)
                       ? "bg-kumo-danger-tint text-kumo-danger"
                       : "bg-kumo-recessed text-kumo-badge-neutral-subtle ring ring-kumo-hairline"
                   }`}
@@ -3234,7 +3234,7 @@ const FlowRow = memo(function FlowRow({
               data-copy-field="DNS status" data-copy-value={[flow.dns_rcode, flow.dns_upstream].filter(Boolean).join(" · ") || String(flow.dns_count)}
               title={`Correlated DNS (${flow.dns_count})${flow.dns_rcode ? ` · ${flow.dns_rcode}` : ""}${flow.dns_upstream ? ` · ${flow.dns_upstream}` : ""}`}
               className={`inline-flex shrink-0 items-center rounded px-1 py-0.5 font-mono text-[10px] font-semibold ${
-                flow.dns_rcode && flow.dns_rcode.toUpperCase() !== "NOERROR"
+                isDNSErrorRCode(flow.dns_rcode)
                   ? "bg-kumo-danger-tint text-kumo-danger"
                   : "bg-kumo-recessed text-kumo-badge-neutral-subtle ring ring-kumo-hairline"
               }`}

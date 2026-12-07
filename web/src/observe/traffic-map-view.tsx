@@ -43,6 +43,7 @@ import { canMatchFlowLocally, filterKey, filterToChips } from "./filter.ts";
 import { TAB_RANKING_COVERAGE } from "./session-stats.ts";
 import { useTabStats } from "./use-tab-stats.ts";
 import { useObserveSelector } from "./store.ts";
+import { isDNSErrorRCode } from "./ui-shared.ts";
 import type {
   NodeGeo,
   TrafficMapViewProps,
@@ -795,12 +796,15 @@ export default function TrafficMapView({
                   <span className="text-[11px] font-medium text-kumo-subtle">Response Codes</span>
                   {dnsRCodeEntries.map(([rcode, count]) => {
                     const pct = Math.max(2, Math.round((count * 100) / Math.max(1, stats.dns!.queries)));
+                    const upperRCode = rcode.toUpperCase();
                     const barCls =
-                      rcode === "NOERROR"
+                      upperRCode === "NOERROR"
                         ? "bg-kumo-success"
-                        : rcode === "SERVFAIL"
-                          ? "bg-kumo-danger"
-                          : "bg-kumo-warning";
+                        : upperRCode === "NXDOMAIN"
+                          ? "bg-kumo-badge-neutral"
+                          : isDNSErrorRCode(upperRCode)
+                            ? "bg-kumo-danger"
+                            : "bg-kumo-warning";
                     return (
                       <div key={rcode} className="grid gap-0.5">
                         <div className="flex items-center justify-between gap-2 tabular-nums">

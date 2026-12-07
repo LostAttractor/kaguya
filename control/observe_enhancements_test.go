@@ -523,7 +523,7 @@ func TestObserveStatsAttributionAndTopologyHealth(t *testing.T) {
 		},
 	})
 
-	// Record DNS queries (one cached NOERROR, one NXDOMAIN error).
+	// Record DNS queries (one cached NOERROR, one non-error NXDOMAIN, one SERVFAIL error).
 	h.RecordDNSQuery(api.DNSQueryRecord{
 		Timestamp:  time.Now().UTC(),
 		QName:      "api.example.com",
@@ -540,6 +540,14 @@ func TestObserveStatsAttributionAndTopologyHealth(t *testing.T) {
 		RCode:      "NXDOMAIN",
 		Upstream:   "udp://1.1.1.1:53",
 		DurationMS: 26,
+	}, nil)
+	h.RecordDNSQuery(api.DNSQueryRecord{
+		Timestamp:  time.Now().UTC(),
+		QName:      "broken.example.com",
+		QType:      "A",
+		RCode:      "SERVFAIL",
+		Upstream:   "udp://1.1.1.1:53",
+		DurationMS: 32,
 	}, nil)
 
 	// Record a healthy MITM flow + a failed userspace dial flow.
@@ -599,7 +607,7 @@ func TestObserveStatsAttributionAndTopologyHealth(t *testing.T) {
 	if len(stats.TopRules) == 0 || stats.TopRules[0].Label != "domain(suffix:example.com)" || stats.TopRules[0].Sublabel != "proxy" || stats.TopRules[0].Flows != 2 {
 		t.Fatalf("unexpected TopRules: %+v", stats.TopRules)
 	}
-	if stats.DNS == nil || stats.DNS.Queries != 2 || stats.DNS.Errors != 1 || stats.DNS.CacheHits != 1 || stats.DNS.ByRCode["NXDOMAIN"] != 1 {
+	if stats.DNS == nil || stats.DNS.Queries != 3 || stats.DNS.Errors != 1 || stats.DNS.CacheHits != 1 || stats.DNS.ByRCode["NXDOMAIN"] != 1 || stats.DNS.ByRCode["SERVFAIL"] != 1 {
 		t.Fatalf("unexpected DNS summary: %+v", stats.DNS)
 	}
 

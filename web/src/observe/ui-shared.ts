@@ -34,10 +34,16 @@ export const VERDICT_BADGE_META: Record<
   mitm: { variant: "warning", warningText: true },
 };
 
+export function isDNSErrorRCode(rcode?: string | null): boolean {
+  const upper = rcode?.trim().toUpperCase();
+  return Boolean(upper && upper !== "NOERROR" && upper !== "OK" && upper !== "NXDOMAIN");
+}
+
 export function dnsRcodeBadgeMeta(rcode: string): { variant: BadgeVariant; warningText: boolean } {
   const upper = rcode.trim().toUpperCase();
   if (upper === "NOERROR" || upper === "OK") return { variant: "success", warningText: false };
-  if (upper === "NXDOMAIN" || upper === "SERVFAIL" || upper === "REFUSED" || upper === "FORMERR") {
+  if (upper === "NXDOMAIN") return { variant: "secondary", warningText: false };
+  if (upper === "SERVFAIL" || upper === "REFUSED" || upper === "FORMERR" || upper === "ERROR") {
     return { variant: "error", warningText: false };
   }
   return { variant: "warning", warningText: true };

@@ -406,7 +406,7 @@ func (s *ObserveDNSStore) SummarizeWindow(start, end time.Time, filter *Compiled
 			continue
 		}
 		summary.Queries++
-		if rec.Error != "" || (rec.RCode != "" && !strings.EqualFold(rec.RCode, "NOERROR")) {
+		if isDNSError(rec.Error, rec.RCode) {
 			summary.Errors++
 		}
 		if rec.CacheHit {

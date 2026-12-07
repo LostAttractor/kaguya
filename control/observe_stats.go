@@ -417,6 +417,15 @@ func (a *ObserveStatsAggregator) clearDNSSamples() {
 	a.dnsMu.Unlock()
 }
 
+// isDNSError reports whether a DNS query failed resolution rather than returning a valid
+// positive (NOERROR) or authoritative negative (NXDOMAIN) response.
+func isDNSError(errMsg, rcode string) bool {
+	if errMsg != "" {
+		return true
+	}
+	return rcode != "" && !strings.EqualFold(rcode, "NOERROR") && !strings.EqualFold(rcode, "NXDOMAIN")
+}
+
 // RecordDNSQuery updates fixed-memory rolling DNS metric rings so DNS stats
 // remain accurate even when FlowHistorySize == 0 (pure streaming mode).
 func (a *ObserveStatsAggregator) RecordDNSQuery(rec *api.DNSQueryRecord) {
@@ -427,7 +436,7 @@ func (a *ObserveStatsAggregator) RecordDNSQuery(rec *api.DNSQueryRecord) {
 	if ts.IsZero() {
 		ts = time.Now()
 	}
-	errored := rec.Error != "" || (rec.RCode != "" && !strings.EqualFold(rec.RCode, "NOERROR"))
+	errored := isDNSError(rec.Error, rec.RCode)
 	a.dnsMu.Lock()
 	a.ring1mDNS.record(ts, errored, rec.CacheHit, rec.DurationMS, rec.RCode, rec.Upstream)
 	a.ring15mDNS.record(ts, errored, rec.CacheHit, rec.DurationMS, rec.RCode, rec.Upstream)

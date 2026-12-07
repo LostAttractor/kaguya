@@ -187,6 +187,21 @@ test("withTabClosedFlows merges local DNS queries into zero-retention stats.dns"
       upstream: "local",
     },
   });
+  history.receive({
+    seq: 3,
+    type: "dns",
+    timestamp: "2026-05-01T12:00:03Z",
+    dns: {
+      id: "d3",
+      timestamp: "2026-05-01T12:00:03Z",
+      duration_ms: 20,
+      protocol: "udp",
+      qname: "missing.example",
+      qtype: "A",
+      rcode: "NXDOMAIN",
+      upstream: "local",
+    },
+  });
 
   const server: ObserveStatsResponse = {
     schema: 1,
@@ -226,13 +241,14 @@ test("withTabClosedFlows merges local DNS queries into zero-retention stats.dns"
   };
 
   const merged = withTabClosedFlows(server, history, {}, 10);
-  assert.equal(merged.dns?.queries, 2);
+  assert.equal(merged.dns?.queries, 3);
   assert.equal(merged.dns?.cache_hits, 1);
   assert.equal(merged.dns?.errors, 1);
   assert.equal(merged.dns?.by_rcode?.NOERROR, 1);
   assert.equal(merged.dns?.by_rcode?.SERVFAIL, 1);
+  assert.equal(merged.dns?.by_rcode?.NXDOMAIN, 1);
   assert.equal(merged.dns?.by_upstream?.quad9, 1);
-  assert.equal(merged.summary.dns_queries, 2);
+  assert.equal(merged.summary.dns_queries, 3);
   history.close();
 });
 
