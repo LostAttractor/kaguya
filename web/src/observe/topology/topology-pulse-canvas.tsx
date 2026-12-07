@@ -162,8 +162,9 @@ const HOP_DURATION_MIN_MS = 230;
 const HOP_DURATION_MAX_MS = 360;
 const TAIL_ABSORB_MS = 68;
 const HIDDEN_CONTEXT_RECOVERY_MS = 500;
-const POST_WAKE_LOSS_GRACE_MS = 1500;
+const POST_WAKE_LOSS_GRACE_MS = 4000;
 const MAX_CANVAS_RECOVERY_ATTEMPTS = 3;
+const MAX_EMPTY_FIRST_FRAMES = 3;
 
 // Gentle S-curve glide: gathers energy out of a port, stretches briskly across the curve, and eases into arrival.
 function easeOrganicGlide(u: number): number {
@@ -182,6 +183,8 @@ export interface TopologyPulseCanvasProps {
   width: number;
   height: number;
   shouldAnimate: boolean;
+  /** Pre-load the WebGL2 module, context, and shaders while idle so traffic starts immediately. */
+  warmUp?: boolean;
   pulses: readonly DatapathPulse[];
   nodeById: ReadonlyMap<string, LayoutNode>;
   palette: ThemePalette;
@@ -197,6 +200,7 @@ export function TopologyPulseCanvas({
   width,
   height,
   shouldAnimate,
+  warmUp = false,
   pulses,
   nodeById,
   palette,
@@ -230,8 +234,10 @@ export function TopologyPulseCanvas({
 
   const lostWhileHiddenRef = useRef(false);
   const wasHiddenRef = useRef(false);
+  const wasInactiveRef = useRef(true);
   const returnedVisibleAtRef = useRef(0);
   const needsFirstFrameFenceRef = useRef(true);
+  const unavailableRef = useRef(false);
   const recoveryAttemptsRef = useRef(0);
   const recoveryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const transitsRef = useRef<Map<string, HubTransitState>>(new Map());
@@ -261,6 +267,7 @@ export function TopologyPulseCanvas({
       }
       recoveryAttemptsRef.current += 1;
       lostWhileHiddenRef.current = false;
+      unavailableRef.current = false;
       needsFirstFrameFenceRef.current = true;
       onRenderStateChange("pending");
       setLost(false);
@@ -271,22 +278,37 @@ export function TopologyPulseCanvas({
 
   useEffect(() => clearRecoveryTimer, [clearRecoveryTimer]);
 
-  // Allocate the context on first traffic and reuse it across idle periods.
+  // Pre-warm or allocate the WebGL2 context once visible and reuse it across idle periods.
   useLayoutEffect(() => {
     const canvas = canvasRef.current;
-    if (!active && shouldAnimate) onRenderStateChange("unavailable");
-    if (!canvas || !active || renderer) return;
+    if (unavailableRef.current) {
+      if (active) onRenderStateChange("unavailable");
+      return;
+    }
+    if (!canvas || (!active && !warmUp) || renderer) return;
     let canceled = false;
     needsFirstFrameFenceRef.current = true;
-    onRenderStateChange("pending");
+    if (active) onRenderStateChange("pending");
     void import("./topology-webgl.ts").then(({ TopologyWebGLPulseRenderer }) => {
       if (canceled) return;
       const next = TopologyWebGLPulseRenderer.create(canvas);
-      if (next) setRenderer(next);
-      else onRenderStateChange("unavailable");
-    }).catch(() => { if (!canceled) onRenderStateChange("unavailable"); });
+      if (next) {
+        unavailableRef.current = false;
+        setRenderer(next);
+      } else {
+        unavailableRef.current = true;
+        canvas.dataset.renderer = "unavailable";
+        onRenderStateChange("unavailable");
+      }
+    }).catch(() => {
+      if (!canceled) {
+        unavailableRef.current = true;
+        canvas.dataset.renderer = "unavailable";
+        onRenderStateChange("unavailable");
+      }
+    });
     return () => { canceled = true; };
-  }, [active, shouldAnimate, renderer, canvasKey, onRenderStateChange]);
+  }, [active, warmUp, renderer, canvasKey, onRenderStateChange]);
 
   useLayoutEffect(() => {
     const canvas = canvasRef.current;
@@ -373,10 +395,12 @@ export function TopologyPulseCanvas({
     document.addEventListener("visibilitychange", onVisibility);
     document.addEventListener("resume", handleResume);
     window.addEventListener("pageshow", handleResume);
+    window.addEventListener("focus", handleResume);
     return () => {
       document.removeEventListener("visibilitychange", onVisibility);
       document.removeEventListener("resume", handleResume);
       window.removeEventListener("pageshow", handleResume);
+      window.removeEventListener("focus", handleResume);
     };
   }, [renderer, onRenderStateChange, scheduleCanvasRecovery]);
 
@@ -405,6 +429,7 @@ export function TopologyPulseCanvas({
     const canvas = canvasRef.current, glRenderer = renderer;
     if (!canvas || !glRenderer || lost) return;
     if (!active) {
+      wasInactiveRef.current = true;
       glRenderer.clear();
       lastFrameRef.current = 0;
       transitsRef.current.clear();
@@ -412,6 +437,37 @@ export function TopologyPulseCanvas({
       canvas.removeAttribute("data-pulse-arrivals");
       return;
     }
+    let fence: WebGLSync | null = null;
+    const gl = glRenderer.context;
+    const handleDetectedContextLoss = (lostWhileInactive = false) => {
+      glRenderer.handleContextLost();
+      needsFirstFrameFenceRef.current = true;
+      canvas.dataset.pulseAnimating = "false";
+      const justReturnedFromHidden =
+        returnedVisibleAtRef.current > 0 && performance.now() - returnedVisibleAtRef.current < POST_WAKE_LOSS_GRACE_MS;
+      const hiddenOrWakeLoss =
+        lostWhileInactive ||
+        (typeof document !== "undefined" && document.hidden) ||
+        !activeRef.current ||
+        justReturnedFromHidden ||
+        lostWhileHiddenRef.current;
+      lostWhileHiddenRef.current = hiddenOrWakeLoss;
+      if (hiddenOrWakeLoss) {
+        onRenderStateChange("pending");
+        setLost(true);
+        scheduleCanvasRecovery();
+      } else {
+        canvas.dataset.renderer = "unavailable";
+        onRenderStateChange("unavailable");
+        setLost(true);
+      }
+    };
+    const returningFromInactive = wasInactiveRef.current;
+    if (gl.isContextLost()) {
+      handleDetectedContextLoss(returningFromInactive);
+      return;
+    }
+    wasInactiveRef.current = false;
     let firstFrame = needsFirstFrameFenceRef.current;
     if (firstFrame) {
       onRenderStateChange("pending");
@@ -420,8 +476,7 @@ export function TopologyPulseCanvas({
       canvas.dataset.pulseAnimating = "true";
       onRenderStateChange("ready");
     }
-    let fence: WebGLSync | null = null;
-    const gl = glRenderer.context;
+    let emptyFirstFrames = 0;
     let rafId = 0;
     let lastArrivalAttr = -1;
     const transits = transitsRef.current;
@@ -549,7 +604,7 @@ export function TopologyPulseCanvas({
       }
     };
 
-    const renderFrame = (nowMs: number) => {
+    const renderFrame = (nowMs: number): { rendered: boolean; drewVisible: boolean } => {
       const prevFrame = lastFrameRef.current;
       const dtMs = prevFrame > 0 ? Math.min(80, Math.max(0, nowMs - prevFrame)) : 16.67;
       const continuous = prevFrame > 0 && nowMs - prevFrame < 250;
@@ -565,7 +620,7 @@ export function TopologyPulseCanvas({
       const scale = tr.scale;
       const cssW = canvasSizeRef.current.width;
       const cssH = canvasSizeRef.current.height;
-      if (cssW <= 0 || cssH <= 0 || scale <= 0) return;
+      if (cssW <= 0 || cssH <= 0 || scale <= 0) return { rendered: false, drewVisible: false };
 
       glRenderer.beginFrame();
 
@@ -889,43 +944,45 @@ export function TopologyPulseCanvas({
         warmthScratch.alpha = arrState.energy * (pal.isDark ? 0.72 : 0.50);
         glRenderer.pushPortWarmth(warmthScratch);
       }
-      glRenderer.endFrame(ox, oy, scale, nowMs / 1000);
+      const result = glRenderer.endFrame(ox, oy, scale, nowMs / 1000);
       const activeGlowCount = transits.size + arrivals.size;
       if (!spotlightLayer && activeGlowCount !== lastArrivalAttr) {
         lastArrivalAttr = activeGlowCount;
         canvas.setAttribute("data-pulse-arrivals", String(activeGlowCount));
       }
 
-      lastFrameRef.current = nowMs;
+      if (result.rendered) lastFrameRef.current = nowMs;
+      return result;
     };
 
     const tick = (nowMs: number) => {
       if (firstFrame) {
         if (gl.isContextLost()) {
-          lostWhileHiddenRef.current = true;
-          glRenderer.handleContextLost();
-          onRenderStateChange("pending");
-          setLost(true);
-          scheduleCanvasRecovery();
+          handleDetectedContextLoss();
           return;
         }
         if (!fence) {
-          if (canvasSizeRef.current.width <= 0 || canvasSizeRef.current.height <= 0) {
+          if (canvasSizeRef.current.width <= 0 || canvasSizeRef.current.height <= 0 || !glRenderer.isReadyToDraw()) {
             rafId = requestAnimationFrame(tick);
             return;
           }
-          renderFrame(nowMs);
+          const frame = renderFrame(nowMs);
+          if (!frame.rendered) {
+            rafId = requestAnimationFrame(tick);
+            return;
+          }
+          if (!frame.drewVisible && emptyFirstFrames < MAX_EMPTY_FIRST_FRAMES) {
+            emptyFirstFrames += 1;
+            rafId = requestAnimationFrame(tick);
+            return;
+          }
           fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
           gl.flush();
         }
         const wait = fence ? gl.clientWaitSync(fence, 0, 0) : gl.WAIT_FAILED;
         if (wait === gl.WAIT_FAILED) {
           if (gl.isContextLost()) {
-            lostWhileHiddenRef.current = true;
-            glRenderer.handleContextLost();
-            onRenderStateChange("pending");
-            setLost(true);
-            scheduleCanvasRecovery();
+            handleDetectedContextLoss();
             return;
           }
           canvas.dataset.renderer = "unavailable";
@@ -935,6 +992,10 @@ export function TopologyPulseCanvas({
         if (wait !== gl.TIMEOUT_EXPIRED) {
           gl.deleteSync(fence);
           fence = null;
+          if (gl.isContextLost()) {
+            handleDetectedContextLoss();
+            return;
+          }
           firstFrame = false;
           needsFirstFrameFenceRef.current = false;
           recoveryAttemptsRef.current = 0;
@@ -944,13 +1005,7 @@ export function TopologyPulseCanvas({
         }
       } else {
         if (gl.isContextLost()) {
-          if (returnedVisibleAtRef.current > 0 && performance.now() - returnedVisibleAtRef.current < POST_WAKE_LOSS_GRACE_MS) {
-            lostWhileHiddenRef.current = true;
-            glRenderer.handleContextLost();
-            onRenderStateChange("pending");
-            setLost(true);
-            scheduleCanvasRecovery();
-          }
+          handleDetectedContextLoss();
           return;
         }
         renderFrame(nowMs);

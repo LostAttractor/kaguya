@@ -1749,6 +1749,21 @@ try {
     await until(`Boolean(${overlay}?.checkVisibility({ visibilityProperty: true, opacityProperty: true })) && ${root}.textContent.includes("Restoring live traffic…")`);
     await js("window.releaseTrafficDraw = true");
     await until(`!${overlay} && ${root}.querySelector('[data-pulse-canvas="base"]')?.dataset.pulseAnimating === "true"`);
+    // Silent context loss (isContextLost() === true with no webglcontextlost event) while inactive must
+    // still enter the blurred recovery overlay and recreate the canvas instead of sticking in "ready".
+    await js(`(() => {
+      Object.defineProperty(document, "hidden", { configurable: true, value: true });
+      document.dispatchEvent(new Event("visibilitychange"));
+    })()`);
+    await until(`${root}.querySelector('[data-pulse-canvas="base"]')?.dataset.pulseAnimating === "false"`);
+    await js(`(() => {
+      const gl = document.querySelector('[data-pulse-canvas="base"]').getContext("webgl2");
+      gl.isContextLost = () => true;
+      delete document.hidden;
+      document.dispatchEvent(new Event("visibilitychange"));
+    })()`);
+    await until(`Boolean(${overlay}?.checkVisibility({ visibilityProperty: true, opacityProperty: true })) && ${root}.textContent.includes("Restoring live traffic…")`);
+    await until(`!${overlay} && ${root}.querySelector('[data-pulse-canvas="base"]')?.dataset.pulseAnimating === "true"`);
     assert.equal(await js('document.querySelector("#status-view").childElementCount'), 0, "a direct Live visit defers the Overview panel");
     assert.equal(await js('document.querySelector("#diagnostic-view").childElementCount'), 0, "a direct Live visit defers the Explain form");
     await js(`document.querySelector('#page-navigation a[href="#overview"]').click()`);

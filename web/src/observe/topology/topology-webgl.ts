@@ -856,6 +856,28 @@ export class TopologyWebGLPulseRenderer {
     this.flashMesh.visible = false;
     this.flashMesh.renderOrder = 4;
     this.scene.add(this.flashMesh);
+    this.precompileShaders();
+  }
+
+  private precompileShaders() {
+    if (this.contextLost || this.context.isContextLost()) return;
+    const prev = [this.wakeMesh.visible, this.orbMesh.visible, this.warmthMesh.visible, this.flashMesh.visible] as const;
+    this.wakeMesh.visible = true;
+    this.orbMesh.visible = true;
+    this.warmthMesh.visible = true;
+    this.flashMesh.visible = true;
+    try {
+      this.renderer.compile(this.scene, this.camera);
+    } finally {
+      this.wakeMesh.visible = prev[0];
+      this.orbMesh.visible = prev[1];
+      this.warmthMesh.visible = prev[2];
+      this.flashMesh.visible = prev[3];
+    }
+  }
+
+  isReadyToDraw(): boolean {
+    return !this.contextLost && this.width > 0 && this.height > 0 && !this.context.isContextLost();
   }
 
   static create(canvas: HTMLCanvasElement): TopologyWebGLPulseRenderer | null {
@@ -903,6 +925,7 @@ export class TopologyWebGLPulseRenderer {
     const savedTheme = this.isDark;
     this.isDark = !savedTheme;
     this.setTheme(savedTheme);
+    this.precompileShaders();
   }
 
   setTheme(isDark: boolean) {
@@ -1130,8 +1153,10 @@ export class TopologyWebGLPulseRenderer {
     this.flashCount = i + 1;
   }
 
-  endFrame(ox: number, oy: number, scale: number, timeSec: number) {
-    if (this.contextLost || this.width <= 0 || this.height <= 0 || scale <= 0) return;
+  endFrame(ox: number, oy: number, scale: number, timeSec: number): { rendered: boolean; drewVisible: boolean } {
+    if (this.contextLost || this.width <= 0 || this.height <= 0 || scale <= 0) {
+      return { rendered: false, drewVisible: false };
+    }
     syncOrthoCamera(this.camera, this.width, this.height, ox, oy, scale);
     const pixelWorld = 1 / Math.max(0.2, scale);
     this.filamentMaterial.uniforms.uTime!.value = timeSec;
@@ -1178,7 +1203,14 @@ export class TopologyWebGLPulseRenderer {
     this.flashGeo.instanceCount = this.flashCount;
     this.flashMesh.visible = this.flashCount > 0;
 
+    const drewVisible =
+      hasWake ||
+      this.orbCount > 0 ||
+      this.warmthCount > 0 ||
+      this.flashCount > 0 ||
+      Boolean(this.filamentMesh?.visible);
     this.renderer.render(this.scene, this.camera);
+    return { rendered: true, drewVisible };
   }
 
   get context() {

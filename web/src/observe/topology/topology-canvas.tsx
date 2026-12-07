@@ -3081,6 +3081,7 @@ export const TopologyCanvas = memo(function TopologyCanvas({
             width={size.width}
             height={size.height}
             shouldAnimate={animateBase}
+            warmUp={active && inViewport && !paused && !reducedMotion && !tabHidden && size.width > 0 && size.height > 0 && hasGraph}
             pulses={datapathPulses}
             nodeById={layout.nodeById}
             palette={palette}
