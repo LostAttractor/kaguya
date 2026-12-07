@@ -86,6 +86,25 @@ type ObserveHubOptions struct {
 	FlowHistorySize int
 }
 
+// ObserveMemoryBudgets carries optional runtime-derived bounds for Observe
+// stores when running under a constrained memory budget. Zero fields restore
+// each store's default capacity.
+type ObserveMemoryBudgets struct {
+	L7MaxExchanges  int
+	L7MaxBodyBudget int64
+	DNSMaxRecords   int
+}
+
+// ApplyMemoryBudgets scales Observe L7 and DNS ring bounds to fit the active
+// daemon memory budget.
+func (h *ObserveHub) ApplyMemoryBudgets(b ObserveMemoryBudgets) {
+	if h == nil {
+		return
+	}
+	h.L7Store.SetLimits(b.L7MaxExchanges, b.L7MaxBodyBudget)
+	h.DNSStore.SetMaxRecords(b.DNSMaxRecords)
+}
+
 // ObserveKernelFlowEventType identifies kernel telemetry event types ingested
 // into ObserveHub.
 type ObserveKernelFlowEventType uint8

@@ -51,7 +51,8 @@ func Run(conf *config.Config, geoDirs []string, definitions map[string]plugin.De
 	if options.Startup == nil || options.Startup.lock == nil {
 		return errors.New("daemon requires startup resources and the instance lock")
 	}
-	configureMemoryLimit()
+	memBudgets := configureMemoryProfile()
+	defer releaseMemoryProfileHandles()
 	startup := options.Startup
 	ctx := startup.ctx
 	defer startup.cancel(context.Canceled)
@@ -169,6 +170,7 @@ func Run(conf *config.Config, geoDirs []string, definitions map[string]plugin.De
 		return err
 	}
 	moon.Commit()
+	datapath.ObserveHub().ApplyMemoryBudgets(memBudgets.Observe)
 	if incoming != nil {
 		op := incoming.manifest.Operation
 		app.operations.records[op.ID] = &operationRecord{status: op, request: api.OperationRequest{Kind: "reload"}}

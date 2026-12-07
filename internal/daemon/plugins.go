@@ -70,7 +70,7 @@ func loadMITM(ctx context.Context, conf *config.Config, authority *localca.Autho
 	logger := log.NewEntry(log.StandardLogger())
 	options := mitm.Options{
 		DisableHTTP:       !m.Enabled,
-		BufferMemoryLimit: m.BufferMemoryLimit,
+		BufferMemoryLimit: effectiveMITMBufferMemoryLimit(m.BufferMemoryLimit, currentMemoryBudgets()),
 		Authority:         authority,
 		Logger:            logger,
 		Metrics:           metrics,

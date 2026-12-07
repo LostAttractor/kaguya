@@ -116,6 +116,42 @@ func NewObserveDNSStore(cfg ObserveDNSStoreConfig) *ObserveDNSStore {
 	return &ObserveDNSStore{maxRecords: maxRec}
 }
 
+// SetMaxRecords updates the DNS ring capacity dynamically, evicting oldest
+// records if needed and compacting live entries. Values <= 0 restore default.
+func (s *ObserveDNSStore) SetMaxRecords(maxRecords int) {
+	if s == nil {
+		return
+	}
+	if maxRecords <= 0 {
+		maxRecords = defaultDNSMaxRecords
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.maxRecords == maxRecords {
+		return
+	}
+	for s.count > maxRecords {
+		s.evictOldestLocked()
+	}
+	if s.ring != nil && len(s.ring) != maxRecords {
+		next := make([]*dnsStoredRecord, maxRecords)
+		n := 0
+		for i := 0; i < s.count; i++ {
+			rec := s.ring[(s.head+i)%len(s.ring)]
+			if rec == nil {
+				continue
+			}
+			next[n] = rec
+			n++
+		}
+		s.ring = next
+		s.head = 0
+		s.count = n
+		s.size.Store(int64(n))
+	}
+	s.maxRecords = maxRecords
+}
+
 func normalizeDNSName(raw string) string {
 	return strings.ToLower(strings.TrimSuffix(strings.TrimSpace(raw), "."))
 }

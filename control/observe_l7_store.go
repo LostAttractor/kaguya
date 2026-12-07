@@ -208,6 +208,47 @@ func NewObserveL7Store(cfg ObserveL7StoreConfig) *ObserveL7Store {
 	}
 }
 
+// SetLimits updates ring capacity and retained body byte budget dynamically.
+// Existing entries beyond the new bounds are evicted oldest-first while
+// preserving chronological ring order and indexes. Values <= 0 restore defaults.
+func (s *ObserveL7Store) SetLimits(maxExchanges int, maxBodyBudget int64) {
+	if s == nil {
+		return
+	}
+	if maxExchanges <= 0 {
+		maxExchanges = defaultL7MaxExchanges
+	}
+	if maxBodyBudget <= 0 {
+		maxBodyBudget = defaultL7MaxBodyBudget
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.maxExchanges == maxExchanges && s.maxBodyBudget == maxBodyBudget {
+		return
+	}
+	s.maxBodyBudget = maxBodyBudget
+	for s.count > maxExchanges || (s.count > 0 && s.budgetUsed > s.maxBodyBudget) {
+		s.evictOldestLocked()
+	}
+	if s.ring != nil && len(s.ring) != maxExchanges {
+		next := make([]*l7StoredRecord, maxExchanges)
+		n := 0
+		for i := 0; i < s.count; i++ {
+			rec := s.ring[(s.head+i)%len(s.ring)]
+			if rec == nil {
+				continue
+			}
+			rec.ringIdx = n
+			next[n] = rec
+			n++
+		}
+		s.ring = next
+		s.head = 0
+		s.count = n
+	}
+	s.maxExchanges = maxExchanges
+}
+
 // Record stores an L7 exchange and its optional raw request/response body
 // bytes, evicting oldest records as needed to stay strictly within both
 // MaxExchanges and MaxBodyBudget. It returns the persisted L7Exchange summary

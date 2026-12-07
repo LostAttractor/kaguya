@@ -163,6 +163,7 @@ func (a *application) apply(ctx context.Context, next *config.Config, suspend, a
 		effective = new(*next)
 		effective.MITM.Inspect = active
 	}
+	memBudgets := configureMemoryProfile()
 	var prepared control.PreparedMITM
 	load := func(client *http.Client) (control.PreparedMITM, error) {
 		return loadMITM(loadCtx, effective, certificates.Authority(), client, a.workerClient, plugins, previous, a.geoDirs, a.datapath, &a.pluginMetrics, a.geoIP)
@@ -210,6 +211,7 @@ func (a *application) apply(ctx context.Context, next *config.Config, suspend, a
 		}
 		if result, err := a.replaceServices(ctx, next, inputs, server, certificates, &prepared, pauseAPI, preserveInspect); result != "" || err != nil {
 			if err == nil {
+				a.datapath.ObserveHub().ApplyMemoryBudgets(memBudgets.Observe)
 				refresh.Commit()
 			}
 			return result, err
@@ -247,6 +249,7 @@ func (a *application) apply(ctx context.Context, next *config.Config, suspend, a
 		_ = a.geoIP.Reload(a.geoDirs)
 	}
 	a.accept(next, inputs, server, true, observe)
+	a.datapath.ObserveHub().ApplyMemoryBudgets(memBudgets.Observe)
 	if !suspend {
 		refresh.Commit()
 	}

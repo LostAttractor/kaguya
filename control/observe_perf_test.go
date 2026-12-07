@@ -270,3 +270,91 @@ func BenchmarkBuildObserveTopology(b *testing.B) {
 		}
 	}
 }
+
+func TestObserveHubApplyMemoryBudgetsEvictsAndCompacts(t *testing.T) {
+	t.Parallel()
+	h := NewObserveHub(ObserveHubOptions{FlowHistorySize: 16})
+	defer h.Close()
+	now := time.Now()
+
+	// Seed 6 L7 exchanges and 6 DNS records, with wrap-around head > 0.
+	h.ApplyMemoryBudgets(ObserveMemoryBudgets{
+		L7MaxExchanges:  4,
+		L7MaxBodyBudget: 1 << 20,
+		DNSMaxRecords:   4,
+	})
+	for i := 1; i <= 6; i++ {
+		h.L7Store.Record(ObserveL7RecordInput{
+			Detail: api.L7ExchangeDetail{
+				Exchange: api.L7Exchange{
+					FlowID:    uint64(i),
+					Host:      fmt.Sprintf("svc-%d.example.com", i),
+					Method:    "GET",
+					Path:      fmt.Sprintf("/%d", i),
+					StartedAt: now.Add(time.Duration(i) * time.Millisecond),
+				},
+			},
+		})
+		h.DNSStore.Record(api.DNSQueryRecord{
+			QName:     fmt.Sprintf("dns-%d.example.com", i),
+			QType:     "A",
+			ClientIP:  "192.168.1.10",
+			AnswerIPs: []string{fmt.Sprintf("198.51.100.%d", i)},
+			Timestamp: now.Add(time.Duration(i) * time.Millisecond),
+		}, nil)
+	}
+
+	// Shrink both rings while head > 0 and verify oldest entries are evicted cleanly.
+	h.ApplyMemoryBudgets(ObserveMemoryBudgets{
+		L7MaxExchanges:  2,
+		L7MaxBodyBudget: 64 << 10,
+		DNSMaxRecords:   2,
+	})
+	l7Resp, err := h.L7Store.Query(api.L7QueryRequest{Limit: 10}, now.Add(time.Second))
+	if err != nil {
+		t.Fatalf("L7 Query: %v", err)
+	}
+	if len(l7Resp.Exchanges) != 2 {
+		t.Fatalf("L7 exchanges after shrink = %d, want 2", len(l7Resp.Exchanges))
+	}
+	if l7Resp.Exchanges[0].Host != "svc-6.example.com" || l7Resp.Exchanges[1].Host != "svc-5.example.com" {
+		t.Fatalf("unexpected remaining L7 hosts: %q, %q", l7Resp.Exchanges[0].Host, l7Resp.Exchanges[1].Host)
+	}
+	dnsResp, err := h.DNSStore.Query(api.DNSQueryRequest{Limit: 10}, now.Add(time.Second))
+	if err != nil {
+		t.Fatalf("DNS Query: %v", err)
+	}
+	if len(dnsResp.Queries) != 2 {
+		t.Fatalf("DNS records after shrink = %d, want 2", len(dnsResp.Queries))
+	}
+	if dnsResp.Queries[0].QName != "dns-6.example.com" || dnsResp.Queries[1].QName != "dns-5.example.com" {
+		t.Fatalf("unexpected remaining DNS qnames: %q, %q", dnsResp.Queries[0].QName, dnsResp.Queries[1].QName)
+	}
+
+	// Recording after compaction must continue working without panics or lost entries.
+	h.L7Store.Record(ObserveL7RecordInput{
+		Detail: api.L7ExchangeDetail{
+			Exchange: api.L7Exchange{
+				FlowID:    7,
+				Host:      "svc-7.example.com",
+				Method:    "GET",
+				Path:      "/7",
+				StartedAt: now.Add(7 * time.Millisecond),
+			},
+		},
+	})
+	h.DNSStore.Record(api.DNSQueryRecord{
+		QName:     "dns-7.example.com",
+		QType:     "A",
+		ClientIP:  "192.168.1.10",
+		Timestamp: now.Add(7 * time.Millisecond),
+	}, nil)
+	l7Resp, err = h.L7Store.Query(api.L7QueryRequest{Limit: 10}, now.Add(time.Second))
+	if err != nil || len(l7Resp.Exchanges) != 2 || l7Resp.Exchanges[0].Host != "svc-7.example.com" {
+		t.Fatalf("unexpected L7 records after post-shrink write: %+v, err=%v", l7Resp.Exchanges, err)
+	}
+	dnsResp, err = h.DNSStore.Query(api.DNSQueryRequest{Limit: 10}, now.Add(time.Second))
+	if err != nil || len(dnsResp.Queries) != 2 || dnsResp.Queries[0].QName != "dns-7.example.com" {
+		t.Fatalf("unexpected DNS records after post-shrink write: %+v, err=%v", dnsResp.Queries, err)
+	}
+}
