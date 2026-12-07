@@ -1011,10 +1011,12 @@ static __always_inline int skb_load_const(const struct __sk_buff *skb,
 	return bpf_skb_load_bytes(skb, offset, dst, len);
 }
 
-static __noinline int
-parse_transport_pkt(const struct __sk_buff *skb, __u32 link_h_len,
+__noinline int
+parse_transport_pkt(struct __sk_buff *skb __arg_ctx, __u32 link_h_len,
 		    struct parsed_pkt *pkt)
 {
+	if (!pkt)
+		return -EINVAL;
 	struct ethhdr *ethh = &pkt->ethh;
 	struct l3_hdr *l3h = &pkt->l3h;
 	struct l4_hdr *l4h = &pkt->l4h;
@@ -2928,6 +2930,8 @@ static __noinline void fill_route_params(
 	__be16 protocol = skb->protocol;
 	__u32 ifindex = skb->ifindex;
 
+	if (!pid_pname && is_wan)
+		pid_pname = socket_owner(skb);
 	__builtin_memset(params, 0, sizeof(*params));
 	params->sport = pkt->l4h.udph.source;
 	params->dport = pkt->l4h.udph.dest;
@@ -2984,10 +2988,14 @@ static __always_inline void fill_route_metadata(struct routing_result *result,
 	__builtin_memcpy(result->mac, params->mac, sizeof(result->mac));
 }
 
-static __always_inline int do_tproxy_first_fragment(
-	struct __sk_buff *skb, struct ingress_scratch *scratch,
-	bool is_wan, int parse_ret, struct pid_pname *pid_pname)
+__noinline int do_tproxy_first_fragment(struct __sk_buff *skb __arg_ctx,
+					struct ingress_scratch *scratch,
+					__u32 flags)
 {
+	if (!scratch)
+		return TCX_DROP;
+	bool is_wan = flags & 1;
+	int parse_ret = flags >> 1;
 	struct parsed_pkt *pkt = scratch_pkt(scratch);
 	__u8 l4proto = pkt->l4proto;
 
@@ -3063,7 +3071,7 @@ static __always_inline int do_tproxy_first_fragment(
 
 	struct route_params *params = &scratch->params;
 
-	fill_route_params(skb, scratch, pid_pname, is_wan);
+	fill_route_params(skb, scratch, NULL, is_wan);
 
 	__s64 route_result = route(params, &scratch->state);
 
@@ -3229,12 +3237,133 @@ static __noinline int handle_inbound_udp_reply(struct __sk_buff *skb,
 	return 0;
 }
 
-// Routing and redirect the packet back.
-static __always_inline int do_tproxy_unfragmented(
-	struct __sk_buff *skb, struct ingress_scratch *scratch,
-	bool is_wan, u32 link_h_len, bool mac_in_headroom, int parse_ret,
-	struct pid_pname *pid_pname)
+enum direct_tproxy_meta_bits {
+	DIRECT_META_IS_WAN = 1ULL << 0,
+	DIRECT_META_EXEMPT = 1ULL << 1,
+	DIRECT_META_NEW_DECISION = 1ULL << 2,
+	DIRECT_META_TRAFFIC_ORIGIN_SHIFT = 8,
+	DIRECT_META_ORIGINAL_OUTBOUND_SHIFT = 16,
+	DIRECT_META_DEBUG_REASON_SHIFT = 24,
+	DIRECT_META_PROTOCOL_SHIFT = 32,
+};
+
+__noinline int finish_direct_tproxy(struct __sk_buff *skb __arg_ctx,
+				    struct ingress_scratch *scratch,
+				    __u32 fallback, __u64 direct_meta)
 {
+	if (!scratch)
+		return TCX_DROP;
+	struct parsed_pkt *pkt = scratch_pkt(scratch);
+	struct tuples *tuples = &scratch->tuples;
+	struct tuples_key *routing_tuples_key = &tuples->five;
+	struct routing_result *routing_result = &scratch->route.result;
+	__u8 l4proto = pkt->l4proto;
+	bool is_wan = direct_meta & DIRECT_META_IS_WAN;
+	bool exempt = direct_meta & DIRECT_META_EXEMPT;
+	bool new_decision = direct_meta & DIRECT_META_NEW_DECISION;
+	__u8 traffic_origin = (direct_meta >> DIRECT_META_TRAFFIC_ORIGIN_SHIFT) & 0xff;
+	__u8 original_outbound = (direct_meta >> DIRECT_META_ORIGINAL_OUTBOUND_SHIFT) & 0xff;
+	enum route_debug_reason debug_reason =
+		(direct_meta >> DIRECT_META_DEBUG_REASON_SHIFT) & 0xff;
+	__be16 protocol = (__be16)(direct_meta >> DIRECT_META_PROTOCOL_SHIFT);
+	struct udp_conn_state *udp = NULL;
+
+	if (l4proto == IPPROTO_UDP) {
+		udp = track_udp_conn_state(routing_tuples_key, false);
+		if (!udp)
+			return TCX_DROP;
+	}
+	skb->mark = routing_result->mark;
+	__u32 payload_bytes = traffic_origin ?
+		direct_payload_size(skb, &pkt->l4h, l4proto, pkt->offset, pkt->packet_end) : 0;
+
+	bool want_flow = (observe_flags & OBSERVE_FLOW_EVENTS) && traffic_origin &&
+			 (!udp || !udp->flow_id);
+	bool want_log = new_decision && (observe_flags & OBSERVE_ROUTE_LOG);
+	struct kernel_flow_event *event = NULL;
+	__u64 now = 0;
+	__u64 flow_id = 0;
+	__u8 flags = (is_wan ? FLOW_EVENT_FLAG_WAN : 0) |
+		     (protocol == bpf_htons(ETH_P_IPV6) ? FLOW_EVENT_FLAG_IPV6 : 0) |
+		     (new_decision && debug_reason != ROUTE_DEBUG_POLICY ?
+		      FLOW_EVENT_FLAG_FALLBACK : 0);
+
+	if (want_log || want_flow) {
+		now = bpf_ktime_get_ns();
+		event = reserve_route_event(now);
+	}
+	if (udp) {
+		if (udp->traffic_origin != traffic_origin)
+			udp->traffic_origin = traffic_origin;
+		if (event && want_flow)
+			flow_id = start_udp_flow(udp, now, flags, traffic_origin,
+						 routing_result->mark, routing_result->rule_id);
+		if (traffic_origin)
+			account_udp_payload(udp, traffic_origin, payload_bytes, false);
+	} else {
+		if (event && want_flow)
+			flow_id = next_flow_id();
+		if (save_tcp_flow_with_scratch(scratch, routing_tuples_key, routing_result,
+					       fallback, &pkt->l4h.tcph, traffic_origin,
+					       flow_id, now & TCP_FLOW_START_NS_MASK, flags,
+					       flow_id ? payload_bytes : 0)) {
+			if (event)
+				bpf_ringbuf_discard(event, 0);
+			return TCX_DROP;
+		}
+		bpf_map_delete_elem(&routing_tuples_map, routing_tuples_key);
+	}
+	if (event && !flow_id && !want_log) {
+		bpf_ringbuf_discard(event, 0);
+		event = NULL;
+	}
+	if (event) {
+		if (!new_decision) {
+			fill_route_params(skb, scratch, NULL, is_wan);
+			scratch->params.profile_id = routing_result->profile_id;
+			original_outbound = routing_result->outbound;
+			debug_reason = ROUTE_DEBUG_POLICY;
+		}
+		if (!is_wan)
+			scratch->params.egress_ifindex =
+				lookup_wan_egress_ifindex(skb, &scratch->params,
+							  routing_result->mark);
+		__u32 meta = pack_flow_event_meta(OUTBOUND_DIRECT, original_outbound,
+						  debug_reason, FLOW_EVENT_OPEN);
+
+		event->flow_id = flow_id;
+		submit_route_event(event, &scratch->params, routing_result->mark, meta,
+				   routing_result->rule_id);
+		if (flow_id && !udp && routing_tuples_key->dport == bpf_htons(443) &&
+		    !payload_bytes)
+			arm_direct_sni(routing_tuples_key, pkt->l4h.tcph.seq, flow_id);
+	}
+	if (traffic_origin)
+		record_direct_traffic(protocol, l4proto, false, payload_bytes);
+	if (!exempt && (routing_result->flow_flags & FLOW_OBSERVABLE_DIRECT))
+		observe_direct_domain(&routing_tuples_key->dip);
+	return TCX_NEXT;
+}
+
+enum tproxy_dispatch_flags {
+	TPROXY_FLAG_IS_WAN = 1U << 0,
+	TPROXY_FLAG_MAC_IN_HEADROOM = 1U << 1,
+	TPROXY_FLAG_PARSE_RET_SHIFT = 2,
+	TPROXY_FLAG_PARSE_RET_MASK = 0x3U,
+	TPROXY_FLAG_LINK_H_LEN_SHIFT = 8,
+};
+
+// Routing and redirect the packet back.
+__noinline int do_tproxy_unfragmented(struct __sk_buff *skb __arg_ctx,
+				      struct ingress_scratch *scratch,
+				      __u32 flags)
+{
+	if (!scratch)
+		return TCX_DROP;
+	bool is_wan = flags & TPROXY_FLAG_IS_WAN;
+	bool mac_in_headroom = flags & TPROXY_FLAG_MAC_IN_HEADROOM;
+	int parse_ret = (flags >> TPROXY_FLAG_PARSE_RET_SHIFT) & TPROXY_FLAG_PARSE_RET_MASK;
+	u32 link_h_len = flags >> TPROXY_FLAG_LINK_H_LEN_SHIFT;
 	struct parsed_pkt *pkt = scratch_pkt(scratch);
 	__u8 l4proto = pkt->l4proto;
 
@@ -3292,7 +3421,8 @@ static __always_inline int do_tproxy_unfragmented(
 		if (action == TCP_PACKET_NATIVE) {
 			if (observe_flags & (OBSERVE_FLOW_EVENTS | OBSERVE_DRAIN_FLOWS))
 				observe_inbound_tcp_egress(skb, pkt, routing_tuples_key,
-							   pid_pname, is_wan);
+							   is_wan ? socket_owner(skb) : NULL,
+							   is_wan);
 			return TCX_NEXT;
 		}
 		if (action == TCP_PACKET_PROXY)
@@ -3346,7 +3476,7 @@ static __always_inline int do_tproxy_unfragmented(
 	struct route_params *params = &scratch->params;
 
 	__builtin_memset(routing_result, 0, sizeof(*routing_result));
-	fill_route_params(skb, scratch, pid_pname, is_wan);
+	fill_route_params(skb, scratch, NULL, is_wan);
 
 	if (crashed) {
 		if (unexpected_exit_behavior != OUTBOUND_DIRECT)
@@ -3445,13 +3575,16 @@ selected:
 	if (daemon_offline())
 		return TCX_DROP;
 	if (l4proto == IPPROTO_UDP && isdns) {
+		struct pid_pname *pid_pname = is_wan ? socket_owner(skb) : NULL;
+
 		dns = &scratch->dns;
 		__builtin_memset(dns, 0, sizeof(*dns));
 		dns->reply.tuple = tuples->five;
 		dns->result = *routing_result;
 		if (pid_pname)
 			__builtin_memcpy(dns->pname, pid_pname->pname, sizeof(dns->pname));
-	} else if (publish_handoff(routing_tuples_key, routing_result, pid_pname,
+	} else if (publish_handoff(routing_tuples_key, routing_result,
+				   is_wan ? socket_owner(skb) : NULL,
 				   l4proto == IPPROTO_TCP ? pkt->l4h.tcph.seq : 0)) {
 		return TCX_DROP;
 	}
@@ -3472,81 +3605,15 @@ control_plane:
 	return bpf_redirect(PARAM.kaguya0_ifindex, 0);
 
 direct:
-	if (l4proto == IPPROTO_UDP) {
-		udp = track_udp_conn_state(&tuples->five, false);
-		if (!udp)
-			return TCX_DROP;
-	}
-	skb->mark = routing_result->mark;
-	__u32 payload_bytes = traffic_origin ?
-		direct_payload_size(skb, &pkt->l4h, l4proto, pkt->offset, pkt->packet_end) : 0;
-
-	bool want_flow = (observe_flags & OBSERVE_FLOW_EVENTS) && traffic_origin &&
-			 (!udp || !udp->flow_id);
-	bool want_log = new_decision && (observe_flags & OBSERVE_ROUTE_LOG);
-	struct kernel_flow_event *event = NULL;
-	__u64 now = 0;
-	__u64 flow_id = 0;
-	__u8 flags = (is_wan ? FLOW_EVENT_FLAG_WAN : 0) |
-		     (protocol == bpf_htons(ETH_P_IPV6) ? FLOW_EVENT_FLAG_IPV6 : 0) |
-		     (new_decision && debug_reason != ROUTE_DEBUG_POLICY ?
-		      FLOW_EVENT_FLAG_FALLBACK : 0);
-
-	if (want_log || want_flow) {
-		now = bpf_ktime_get_ns();
-		event = reserve_route_event(now);
-	}
-	if (udp) {
-		if (udp->traffic_origin != traffic_origin)
-			udp->traffic_origin = traffic_origin;
-		if (event && want_flow)
-			flow_id = start_udp_flow(udp, now, flags, traffic_origin,
-						 routing_result->mark, routing_result->rule_id);
-		if (traffic_origin)
-			account_udp_payload(udp, traffic_origin, payload_bytes, false);
-	} else {
-		if (event && want_flow)
-			flow_id = next_flow_id();
-		if (save_tcp_flow_with_scratch(scratch, routing_tuples_key, routing_result,
-					       fallback, &pkt->l4h.tcph, traffic_origin,
-					       flow_id, now & TCP_FLOW_START_NS_MASK, flags,
-					       flow_id ? payload_bytes : 0)) {
-			if (event)
-				bpf_ringbuf_discard(event, 0);
-			return TCX_DROP;
-		}
-		bpf_map_delete_elem(&routing_tuples_map, routing_tuples_key);
-	}
-	if (event && !flow_id && !want_log) {
-		bpf_ringbuf_discard(event, 0);
-		event = NULL;
-	}
-	if (event) {
-		if (!new_decision) {
-			fill_route_params(skb, scratch, pid_pname, is_wan);
-			scratch->params.profile_id = routing_result->profile_id;
-			original_outbound = routing_result->outbound;
-			debug_reason = ROUTE_DEBUG_POLICY;
-		}
-		if (!is_wan)
-			scratch->params.egress_ifindex =
-				lookup_wan_egress_ifindex(skb, &scratch->params,
-							  routing_result->mark);
-		__u32 meta = pack_flow_event_meta(OUTBOUND_DIRECT, original_outbound,
-						  debug_reason, FLOW_EVENT_OPEN);
-
-		event->flow_id = flow_id;
-		submit_route_event(event, &scratch->params, routing_result->mark, meta,
-				   routing_result->rule_id);
-		if (flow_id && !udp && routing_tuples_key->dport == bpf_htons(443) &&
-		    !payload_bytes)
-			arm_direct_sni(routing_tuples_key, pkt->l4h.tcph.seq, flow_id);
-	}
-	if (traffic_origin)
-		record_direct_traffic(protocol, l4proto, false, payload_bytes);
-	if (!exempt && (routing_result->flow_flags & FLOW_OBSERVABLE_DIRECT))
-		observe_direct_domain(&tuples->five.dip);
-	return TCX_NEXT;
+	return finish_direct_tproxy(
+		skb, scratch, fallback,
+		(is_wan ? DIRECT_META_IS_WAN : 0) |
+		(exempt ? DIRECT_META_EXEMPT : 0) |
+		(new_decision ? DIRECT_META_NEW_DECISION : 0) |
+		((__u64)traffic_origin << DIRECT_META_TRAFFIC_ORIGIN_SHIFT) |
+		((__u64)original_outbound << DIRECT_META_ORIGINAL_OUTBOUND_SHIFT) |
+		((__u64)debug_reason << DIRECT_META_DEBUG_REASON_SHIFT) |
+		((__u64)protocol << DIRECT_META_PROTOCOL_SHIFT));
 }
 
 struct sk_buff___kaguya_mac_header {
@@ -3616,10 +3683,15 @@ static __always_inline int do_tproxy(struct __sk_buff *skb, bool is_wan,
 			return TCX_DROP;
 	}
 	if (pkt->fragment_state == FRAGMENT_FIRST)
-		ret = do_tproxy_first_fragment(skb, scratch, is_wan, ret, pid_pname);
+		ret = do_tproxy_first_fragment(skb, scratch, ((__u32)ret << 1) | is_wan);
 	else
-		ret = do_tproxy_unfragmented(skb, scratch, is_wan, link_h_len,
-					     mac_in_headroom, ret, pid_pname);
+		ret = do_tproxy_unfragmented(
+			skb, scratch,
+			(is_wan ? TPROXY_FLAG_IS_WAN : 0) |
+			(mac_in_headroom ? TPROXY_FLAG_MAC_IN_HEADROOM : 0) |
+			(((__u32)ret & TPROXY_FLAG_PARSE_RET_MASK) <<
+			 TPROXY_FLAG_PARSE_RET_SHIFT) |
+			(link_h_len << TPROXY_FLAG_LINK_H_LEN_SHIFT));
 	if (gate)
 		tcp_handshake_release(gate);
 	return ret;
