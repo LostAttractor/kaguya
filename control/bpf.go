@@ -14,6 +14,8 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"time"
+	"weak"
 
 	"github.com/cilium/ebpf"
 	"github.com/cilium/ebpf/asm"
@@ -22,10 +24,80 @@ import (
 	log "github.com/sirupsen/logrus"
 )
 
+const bpfCacheIdleTTL = 10 * time.Second
+
 // The embedded ELF is immutable. Callers rewrite constants and map definitions
-// on private copies; kernel BTF is shared across startup and reload generations.
-var parsedBPFSpec = sync.OnceValues(loadBpf)
-var kernelBTFCache = btf.NewCache()
+// on private copies; both the parsed ELF and kernel BTF cache are retained only
+// across back-to-back startup/reload operations and released when idle so they
+// do not pin ~10+ MiB of heap during steady-state forwarding.
+var (
+	bpfSpecCacheMu sync.Mutex
+	bpfSpecCache   weak.Pointer[ebpf.CollectionSpec]
+
+	btfCacheMu    sync.Mutex
+	btfCache      *btf.Cache
+	btfCacheTimer *time.Timer
+	btfCacheGen   uint64
+)
+
+func parsedBPFSpec() (*ebpf.CollectionSpec, error) {
+	bpfSpecCacheMu.Lock()
+	defer bpfSpecCacheMu.Unlock()
+	if spec := bpfSpecCache.Value(); spec != nil {
+		return spec, nil
+	}
+	spec, err := loadBpf()
+	if err != nil {
+		return nil, err
+	}
+	bpfSpecCache = weak.Make(spec)
+	return spec, nil
+}
+
+func acquireBTFCache() *btf.Cache {
+	btfCacheMu.Lock()
+	defer btfCacheMu.Unlock()
+	if btfCache == nil {
+		btfCache = btf.NewCache()
+	}
+	btfCacheGen++
+	gen := btfCacheGen
+	if btfCacheTimer != nil {
+		btfCacheTimer.Stop()
+	}
+	btfCacheTimer = time.AfterFunc(bpfCacheIdleTTL, func() {
+		releaseIdleBTFCache(gen)
+	})
+	return btfCache
+}
+
+func releaseIdleBTFCache(gen uint64) {
+	btfCacheMu.Lock()
+	if btfCacheGen != gen {
+		btfCacheMu.Unlock()
+		return
+	}
+	btfCache = nil
+	btfCacheTimer = nil
+	btfCacheMu.Unlock()
+}
+
+// ReleaseBPFCaches drops transient parsed ELF and kernel BTF caches once a
+// startup or reload completes so steady-state memory stays minimal.
+func ReleaseBPFCaches() {
+	bpfSpecCacheMu.Lock()
+	bpfSpecCache = weak.Pointer[ebpf.CollectionSpec]{}
+	bpfSpecCacheMu.Unlock()
+
+	btfCacheMu.Lock()
+	btfCacheGen++
+	if btfCacheTimer != nil {
+		btfCacheTimer.Stop()
+		btfCacheTimer = nil
+	}
+	btfCache = nil
+	btfCacheMu.Unlock()
+}
 
 func loadBPFSpec() (*ebpf.CollectionSpec, error) {
 	spec, err := parsedBPFSpec()

@@ -250,6 +250,7 @@ func (a *application) apply(ctx context.Context, next *config.Config, suspend, a
 	if !suspend {
 		refresh.Commit()
 	}
+	releaseTransientRuntimeMemory()
 	logStartupNodeStatus(a.plane.GroupsStatus())
 	if suspend {
 		return "Suspended traffic interception", nil

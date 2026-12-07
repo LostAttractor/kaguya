@@ -121,7 +121,7 @@ func prepareBPF(ctx context.Context, runtime *Runtime, soMarkFromKaguya uint32, 
 	}
 	collectionOpts := &ebpf.CollectionOptions{
 		MapReplacements: mapReplacements,
-		Cache:           kernelBTFCache,
+		Cache:           acquireBTFCache(),
 		Programs:        programOptions,
 	}
 	if !runtime.kernelLinks.privatePins {

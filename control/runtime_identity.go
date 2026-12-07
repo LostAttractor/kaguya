@@ -77,7 +77,7 @@ func (r *Runtime) PrepareUserspace(ctx context.Context, soMarkFromKaguya uint32,
 			if err := spec.Variables["PARAM"].Set(bpfKaguyaParam{HasBpfGetCurrentTask: hasCurrentTask}); err != nil {
 				return UserspaceResources{}, err
 			}
-			opts := &ebpf.CollectionOptions{Cache: kernelBTFCache}
+			opts := &ebpf.CollectionOptions{Cache: acquireBTFCache()}
 			if owner := r.shared["socket_owner_map"]; owner != nil {
 				opts.MapReplacements = map[string]*ebpf.Map{"socket_owner_map": owner}
 			}

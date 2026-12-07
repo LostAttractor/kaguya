@@ -12,6 +12,7 @@ import (
 	"sync"
 
 	"github.com/cilium/ebpf"
+	"github.com/cilium/ebpf/btf"
 	"github.com/cilium/ebpf/link"
 )
 
@@ -60,7 +61,7 @@ func (r *kernelTableReader) read(ids []ebpf.MapID) (map[ebpf.MapID]int, error) {
 	}
 	if r.objects == nil {
 		objects := new(bpfusageObjects)
-		if err := loadBpfusageObjects(objects, &ebpf.CollectionOptions{Cache: kernelBTFCache}); err != nil {
+		if err := loadBpfusageObjects(objects, &ebpf.CollectionOptions{Cache: btf.NewCache()}); err != nil {
 			return nil, err
 		}
 		r.objects = objects

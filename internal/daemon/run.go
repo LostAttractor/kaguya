@@ -51,6 +51,7 @@ func Run(conf *config.Config, geoDirs []string, definitions map[string]plugin.De
 	if options.Startup == nil || options.Startup.lock == nil {
 		return errors.New("daemon requires startup resources and the instance lock")
 	}
+	configureMemoryLimit()
 	startup := options.Startup
 	ctx := startup.ctx
 	defer startup.cancel(context.Canceled)
@@ -283,6 +284,7 @@ func Run(conf *config.Config, geoDirs []string, definitions map[string]plugin.De
 	if err := app.finishStartup(ctx); err != nil {
 		return err
 	}
+	releaseTransientRuntimeMemory()
 	log.WithFields(log.Fields{"duration": time.Since(started), "targets": len(plane.GroupsStatus()), "plugins": len(plane.PluginStatus().Plugins)}).Info("Startup completed")
 	if incoming != nil {
 		startup.closeLogPipe()

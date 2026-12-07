@@ -93,7 +93,7 @@ func checkKernelFeatures(ctx context.Context, addLink func(netlink.Link) error) 
 		kernelCheck{"kernel version", kernel.CheckVersion},
 		kernelCheck{"BPF memory limit", rlimit.RemoveMemlock},
 		kernelCheck{"kernel BTF (CONFIG_DEBUG_INFO_BTF)", func() error {
-			_, err := kernelBTFCache.Kernel()
+			_, err := acquireBTFCache().Kernel()
 			return err
 		}},
 	); err != nil {

@@ -565,6 +565,7 @@ func (h *ObserveHub) syncCollectionLocked() {
 	setSessionDemand(&h.l7Session, l7)
 	if flows && h.flowSession.Load() == nil {
 		h.startFlowSession()
+		h.Geo.SetActive(true, false)
 	} else if !flows && h.flowSession.Swap(nil) != nil {
 		h.flowsMu.Lock()
 		for endpoint := range h.udpEndpoints {
@@ -581,6 +582,8 @@ func (h *ObserveHub) syncCollectionLocked() {
 		h.flowsMu.Unlock()
 		h.Aggregator.clearFlowSamples()
 		h.L7Store.clearLiveEvidence()
+		h.topologySticky.Clear()
+		h.Geo.SetActive(false, false)
 	}
 	h.clearIdleClientIdentity()
 	h.syncFlowPollerLocked()

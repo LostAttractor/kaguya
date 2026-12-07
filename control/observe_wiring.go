@@ -251,6 +251,7 @@ func (p *PreparedObservability) Commit() {
 			log.WithError(err).Warn("Reload GeoIP engine; keeping previous geolocation")
 		}
 	}
+	h.Geo.SetActive(h.FlowCollectionActive(), false)
 }
 
 // MITMObserver returns a mitm.FlowObserver adapter that records intercepted

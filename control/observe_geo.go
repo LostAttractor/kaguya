@@ -6,10 +6,12 @@ package control
 import (
 	"cmp"
 	"context"
+	"errors"
 	"math"
 	"net"
 	"net/netip"
 	"net/url"
+	"os"
 	"slices"
 	"strings"
 	"sync"
@@ -26,6 +28,7 @@ const (
 	defaultNodeGeoTTL          = 30 * time.Minute
 	defaultNodeGeoErrorBackoff = 2 * time.Minute
 	defaultNodeGeoMinInterval  = 100 * time.Millisecond
+	defaultGeoIdleReleaseDelay = 30 * time.Second
 )
 
 // ObserveNodeEndpoint describes an outbound proxy node whose server address
@@ -78,8 +81,28 @@ type nodeGeoCacheEntry struct {
 
 // ObserveGeoManager wraps pkg/geoip.Engine and provides a non-blocking,
 // rate-limited background resolver for outbound proxy node hostnames.
+// When idle, it can release the underlying MMDB mmap handles while keeping
+// cached capability metadata and lazily reopening them on demand.
 type ObserveGeoManager struct {
-	engine      *geoip.Engine
+	openMu           sync.Mutex // serializes engine Open/Reload I/O outside engineMu
+	engineMu         sync.RWMutex
+	engine           *geoip.Engine
+	geoCfg           geoip.Config
+	cfgGen           uint64
+	cachedCap        api.ObserveGeoIPCapability
+	active           bool
+	idleReleaseDelay time.Duration
+	idleTimer        *time.Timer
+	idleArmedAt      time.Time
+	idleGen          uint64
+	engineClosed     bool
+
+	originMu         sync.Mutex
+	originCacheValid bool
+	originCacheGen   uint64
+	originCacheIPs   []netip.Addr
+	originCacheLoc   *api.GeoLocation
+
 	lookupIP    func(ctx context.Context, host string) ([]netip.Addr, error)
 	ttl         time.Duration
 	errBackoff  time.Duration
@@ -108,16 +131,20 @@ func NewObserveGeoManager(cfg config.ObservabilityGeoIP, finder *assets.Location
 
 	ctx, cancel := context.WithCancel(context.Background())
 	m := &ObserveGeoManager{
-		engine:      engine,
-		lookupIP:    defaultLookupNetIP,
-		ttl:         defaultNodeGeoTTL,
-		errBackoff:  defaultNodeGeoErrorBackoff,
-		minInterval: defaultNodeGeoMinInterval,
-		nodes:       make(map[string]*nodeGeoCacheEntry),
-		wake:        make(chan struct{}, 1),
-		ctx:         ctx,
-		cancel:      cancel,
-		done:        make(chan struct{}),
+		engine:           engine,
+		geoCfg:           geoCfg,
+		cachedCap:        capabilityFromGeoEngine(engine),
+		active:           true,
+		idleReleaseDelay: defaultGeoIdleReleaseDelay,
+		lookupIP:         defaultLookupNetIP,
+		ttl:              defaultNodeGeoTTL,
+		errBackoff:       defaultNodeGeoErrorBackoff,
+		minInterval:      defaultNodeGeoMinInterval,
+		nodes:            make(map[string]*nodeGeoCacheEntry),
+		wake:             make(chan struct{}, 1),
+		ctx:              ctx,
+		cancel:           cancel,
+		done:             make(chan struct{}),
 	}
 	for _, opt := range opts {
 		opt(m)
@@ -126,65 +153,11 @@ func NewObserveGeoManager(cfg config.ObservabilityGeoIP, finder *assets.Location
 	return m, err
 }
 
-func defaultLookupNetIP(ctx context.Context, host string) ([]netip.Addr, error) {
-	return net.DefaultResolver.LookupNetIP(ctx, "ip", host)
-}
-
-func buildGeoIPConfig(cfg config.ObservabilityGeoIP, finder *assets.LocationFinder) geoip.Config {
-	return geoip.Config{
-		PrimaryMMDB: cfg.MMDB, ASNMMDB: cfg.ASNMMDB,
-		LocationFinder: finder, IncludeLocation: true,
-		DisableDiscovery: !cfg.AutoDiscover, DisableFallback: !cfg.AutoDiscover,
-	}
-}
-
-// Reload hot-reloads the underlying MMDB / geoip.dat handles atomically.
-func (m *ObserveGeoManager) Reload(cfg config.ObservabilityGeoIP, finder *assets.LocationFinder) error {
-	if m == nil || m.engine == nil {
-		return nil
-	}
-	next := buildGeoIPConfig(cfg, finder)
-	// Reload keeps geolocation projections on one snapshot. Initial fallback stays asynchronous.
-	next.SyncFallback = true
-	return m.engine.Reload(next)
-}
-
-// WaitGeoReady waits until any background geoip.dat fallback load finishes.
-func (m *ObserveGeoManager) WaitGeoReady(ctx context.Context) error {
-	if m == nil || m.engine == nil {
-		return nil
-	}
-	return m.engine.WaitReady(ctx)
-}
-
-// LookupIP resolves ip using the active GeoIP databases.
-func (m *ObserveGeoManager) LookupIP(ip netip.Addr) *api.GeoLocation {
-	if m == nil || m.engine == nil || !ip.IsValid() {
-		return nil
-	}
-	info := m.engine.Lookup(ip)
-	if !info.Found() {
-		return nil
-	}
-	loc := geoInfoToAPI(info)
-	return &loc
-}
-
-// LookupIPString parses raw and resolves its geolocation.
-func (m *ObserveGeoManager) LookupIPString(raw string) *api.GeoLocation {
-	addr, err := netip.ParseAddr(strings.TrimSpace(raw))
-	if err != nil {
-		return nil
-	}
-	return m.LookupIP(addr)
-}
-
-// Capability converts pkg/geoip.Capabilities into the public API capability DTO.
-func (m *ObserveGeoManager) Capability() api.ObserveGeoIPCapability {
-	if m == nil || m.engine == nil {
+func capabilityFromGeoEngine(engine *geoip.Engine) api.ObserveGeoIPCapability {
+	if engine == nil {
 		return api.ObserveGeoIPCapability{Source: "none"}
 	}
-	caps := m.engine.Capabilities()
+	caps := engine.Capabilities()
 	out := api.ObserveGeoIPCapability{
 		Available: caps.Available,
 		Source:    "none",
@@ -206,6 +179,313 @@ func (m *ObserveGeoManager) Capability() api.ObserveGeoIPCapability {
 		out.DatabaseType = "geoip.dat"
 	}
 	return out
+}
+
+func (m *ObserveGeoManager) isActive() bool {
+	if m == nil {
+		return false
+	}
+	m.engineMu.RLock()
+	active := m.active
+	m.engineMu.RUnlock()
+	return active
+}
+
+// SetActive toggles whether observability is actively consuming GeoIP data.
+// When inactive, background node DNS refreshes pause and MMDB handles are
+// closed either immediately (immediateRelease) or after an idle grace period.
+func (m *ObserveGeoManager) SetActive(active, immediateRelease bool) {
+	if m == nil {
+		return
+	}
+	var toClose *geoip.Engine
+	wakeWorker := false
+
+	m.engineMu.Lock()
+	if m.engineClosed {
+		m.engineMu.Unlock()
+		return
+	}
+	wasActive := m.active
+	m.active = active
+	m.idleGen++
+	if m.idleTimer != nil {
+		m.idleTimer.Stop()
+		m.idleTimer = nil
+	}
+	if active {
+		wakeWorker = !wasActive
+	} else if m.engine != nil {
+		if immediateRelease || m.idleReleaseDelay <= 0 {
+			m.cachedCap = capabilityFromGeoEngine(m.engine)
+			toClose = m.engine
+			m.engine = nil
+		} else {
+			m.scheduleIdleReleaseLocked()
+		}
+	}
+	m.engineMu.Unlock()
+
+	if toClose != nil {
+		_ = toClose.Close()
+	}
+	if wakeWorker {
+		select {
+		case m.wake <- struct{}{}:
+		default:
+		}
+	}
+}
+
+func (m *ObserveGeoManager) scheduleIdleReleaseLocked() {
+	if m.engineClosed || m.active || m.engine == nil || m.idleReleaseDelay <= 0 {
+		return
+	}
+	m.idleGen++
+	gen := m.idleGen
+	m.idleArmedAt = time.Now()
+	if m.idleTimer != nil {
+		m.idleTimer.Stop()
+	}
+	m.idleTimer = time.AfterFunc(m.idleReleaseDelay, func() {
+		m.releaseIdleEngine(gen)
+	})
+}
+
+func (m *ObserveGeoManager) releaseIdleEngine(gen uint64) {
+	m.engineMu.Lock()
+	if m.engineClosed || m.active || m.idleGen != gen || m.engine == nil {
+		m.engineMu.Unlock()
+		return
+	}
+	m.cachedCap = capabilityFromGeoEngine(m.engine)
+	toClose := m.engine
+	m.engine = nil
+	m.idleTimer = nil
+	m.engineMu.Unlock()
+	_ = toClose.Close()
+}
+
+func (m *ObserveGeoManager) ensureEngine() *geoip.Engine {
+	if m == nil {
+		return nil
+	}
+	m.engineMu.RLock()
+	eng := m.engine
+	active := m.active
+	closed := m.engineClosed
+	needRearm := eng != nil && !active && m.idleReleaseDelay > 0 && time.Since(m.idleArmedAt) >= m.idleReleaseDelay/2
+	m.engineMu.RUnlock()
+	if closed {
+		return nil
+	}
+	if eng != nil {
+		if needRearm {
+			m.engineMu.Lock()
+			if m.engine == eng && !m.active && !m.engineClosed {
+				m.scheduleIdleReleaseLocked()
+			}
+			m.engineMu.Unlock()
+		}
+		return eng
+	}
+
+	m.openMu.Lock()
+	defer m.openMu.Unlock()
+
+	m.engineMu.RLock()
+	eng = m.engine
+	closed = m.engineClosed
+	cfg := m.geoCfg
+	if m.cachedCap.Source == "geoip_dat" {
+		cfg.SyncFallback = true
+	}
+	m.engineMu.RUnlock()
+	if eng != nil || closed {
+		return eng
+	}
+
+	opened, _ := geoip.Open(cfg)
+	openedCap := capabilityFromGeoEngine(opened)
+
+	var toClose *geoip.Engine
+	m.engineMu.Lock()
+	switch {
+	case m.engineClosed:
+		toClose = opened
+		eng = nil
+	case m.engine != nil:
+		toClose = opened
+		eng = m.engine
+	default:
+		m.engine = opened
+		if openedCap.Available || !m.cachedCap.Available {
+			m.cachedCap = openedCap
+		}
+		if !m.active {
+			m.scheduleIdleReleaseLocked()
+		}
+		eng = opened
+	}
+	m.engineMu.Unlock()
+
+	if toClose != nil {
+		_ = toClose.Close()
+	}
+	return eng
+}
+
+func (m *ObserveGeoManager) EngineLoaded() bool {
+	if m == nil {
+		return false
+	}
+	m.engineMu.RLock()
+	loaded := m.engine != nil
+	m.engineMu.RUnlock()
+	return loaded
+}
+
+func defaultLookupNetIP(ctx context.Context, host string) ([]netip.Addr, error) {
+	return net.DefaultResolver.LookupNetIP(ctx, "ip", host)
+}
+
+func buildGeoIPConfig(cfg config.ObservabilityGeoIP, finder *assets.LocationFinder) geoip.Config {
+	return geoip.Config{
+		PrimaryMMDB: cfg.MMDB, ASNMMDB: cfg.ASNMMDB,
+		LocationFinder: finder, IncludeLocation: true,
+		DisableDiscovery: !cfg.AutoDiscover, DisableFallback: !cfg.AutoDiscover,
+	}
+}
+
+// Reload hot-reloads the underlying MMDB / geoip.dat handles atomically.
+func (m *ObserveGeoManager) Reload(cfg config.ObservabilityGeoIP, finder *assets.LocationFinder) error {
+	if m == nil {
+		return nil
+	}
+	baseCfg := buildGeoIPConfig(cfg, finder)
+	// Reload keeps geolocation projections on one snapshot. Stored geoCfg keeps
+	// initial fallback asynchronous for MMDB-backed lazy reopens.
+	reloadCfg := baseCfg
+	reloadCfg.SyncFallback = true
+
+	m.openMu.Lock()
+	defer m.openMu.Unlock()
+
+	m.engineMu.RLock()
+	if m.engineClosed {
+		m.engineMu.RUnlock()
+		return nil
+	}
+	cur := m.engine
+	m.engineMu.RUnlock()
+
+	if cur != nil {
+		err := cur.Reload(reloadCfg)
+		if err == nil {
+			capSnap := capabilityFromGeoEngine(cur)
+			m.engineMu.Lock()
+			if m.engineClosed {
+				m.engineMu.Unlock()
+				return nil
+			}
+			if m.engine == cur {
+				m.geoCfg = baseCfg
+				m.cfgGen++
+				m.cachedCap = capSnap
+				m.engineMu.Unlock()
+				return nil
+			}
+			m.engineMu.Unlock()
+			// cur was concurrently released while reloading; fall through to probe.
+		} else if !errors.Is(err, os.ErrClosed) {
+			return err
+		}
+	}
+
+	probe, err := geoip.Open(reloadCfg)
+	capSnap := capabilityFromGeoEngine(probe)
+	var toClose *geoip.Engine
+
+	m.engineMu.Lock()
+	if m.engineClosed || err != nil {
+		toClose = probe
+	} else {
+		m.geoCfg = baseCfg
+		m.cfgGen++
+		m.cachedCap = capSnap
+		switch {
+		case m.active:
+			toClose = m.engine
+			m.engine = probe
+		case m.engine != nil:
+			toClose = m.engine
+			m.engine = probe
+			m.scheduleIdleReleaseLocked()
+		default:
+			toClose = probe
+		}
+	}
+	m.engineMu.Unlock()
+
+	if toClose != nil {
+		_ = toClose.Close()
+	}
+	return err
+}
+
+// WaitGeoReady waits until any background geoip.dat fallback load finishes.
+func (m *ObserveGeoManager) WaitGeoReady(ctx context.Context) error {
+	if m == nil {
+		return nil
+	}
+	m.engineMu.RLock()
+	eng := m.engine
+	m.engineMu.RUnlock()
+	if eng == nil {
+		return nil
+	}
+	return eng.WaitReady(ctx)
+}
+
+// LookupIP resolves ip using the active GeoIP databases.
+func (m *ObserveGeoManager) LookupIP(ip netip.Addr) *api.GeoLocation {
+	if m == nil || !ip.IsValid() {
+		return nil
+	}
+	eng := m.ensureEngine()
+	if eng == nil {
+		return nil
+	}
+	info := eng.Lookup(ip)
+	if !info.Found() {
+		return nil
+	}
+	loc := geoInfoToAPI(info)
+	return &loc
+}
+
+// LookupIPString parses raw and resolves its geolocation.
+func (m *ObserveGeoManager) LookupIPString(raw string) *api.GeoLocation {
+	addr, err := netip.ParseAddr(strings.TrimSpace(raw))
+	if err != nil {
+		return nil
+	}
+	return m.LookupIP(addr)
+}
+
+// Capability converts pkg/geoip.Capabilities into the public API capability DTO.
+func (m *ObserveGeoManager) Capability() api.ObserveGeoIPCapability {
+	if m == nil {
+		return api.ObserveGeoIPCapability{Source: "none"}
+	}
+	m.engineMu.RLock()
+	eng := m.engine
+	cached := m.cachedCap
+	m.engineMu.RUnlock()
+	if eng != nil {
+		return capabilityFromGeoEngine(eng)
+	}
+	return cached
 }
 
 // SyncNodes updates the active outbound node set. Hostname nodes are queued for async resolution
@@ -247,7 +527,7 @@ func (m *ObserveGeoManager) SyncNodes(endpoints []ObserveNodeEndpoint) {
 		if host == "" {
 			continue
 		}
-		if !entry.pending && (entry.expiresAt.IsZero() || now.After(entry.expiresAt)) {
+		if m.isActive() && !entry.pending && (entry.expiresAt.IsZero() || now.After(entry.expiresAt)) {
 			entry.pending = true
 			m.inFlight++
 			m.pendingQueue = append(m.pendingQueue, ep.NodeID)
@@ -291,8 +571,12 @@ func (m *ObserveGeoManager) NodeLocations() []api.NodeGeo {
 	if m == nil {
 		return nil
 	}
+	type nodeSnap struct {
+		ng api.NodeGeo
+		ip netip.Addr
+	}
 	m.mu.RLock()
-	out := make([]api.NodeGeo, 0, len(m.nodes))
+	snaps := make([]nodeSnap, 0, len(m.nodes))
 	for _, entry := range m.nodes {
 		ng := api.NodeGeo{
 			NodeID:   entry.endpoint.NodeID,
@@ -302,13 +586,21 @@ func (m *ObserveGeoManager) NodeLocations() []api.NodeGeo {
 		}
 		if entry.resolvedIP.IsValid() {
 			ng.ResolvedIP = entry.resolvedIP.String()
-			if loc := m.LookupIP(entry.resolvedIP); loc != nil {
+		}
+		snaps = append(snaps, nodeSnap{ng: ng, ip: entry.resolvedIP})
+	}
+	m.mu.RUnlock()
+
+	out := make([]api.NodeGeo, len(snaps))
+	for i, s := range snaps {
+		ng := s.ng
+		if s.ip.IsValid() {
+			if loc := m.LookupIP(s.ip); loc != nil {
 				ng.Location = *loc
 			}
 		}
-		out = append(out, ng)
+		out[i] = ng
 	}
-	m.mu.RUnlock()
 	slices.SortFunc(out, func(a, b api.NodeGeo) int {
 		return cmp.Or(cmp.Compare(a.Outbound, b.Outbound), cmp.Compare(a.NodeName, b.NodeName), cmp.Compare(a.NodeID, b.NodeID))
 	})
@@ -360,8 +652,19 @@ func (m *ObserveGeoManager) Close() error {
 
 	m.cancel()
 	<-m.done
-	if m.engine != nil {
-		return m.engine.Close()
+
+	m.engineMu.Lock()
+	m.engineClosed = true
+	m.idleGen++
+	if m.idleTimer != nil {
+		m.idleTimer.Stop()
+		m.idleTimer = nil
+	}
+	eng := m.engine
+	m.engine = nil
+	m.engineMu.Unlock()
+	if eng != nil {
+		return eng.Close()
 	}
 	return nil
 }
@@ -428,11 +731,24 @@ func (m *ObserveGeoManager) worker() {
 }
 
 func (m *ObserveGeoManager) scheduleNodeRefresh(now time.Time) time.Time {
+	if !m.isActive() {
+		return time.Time{}
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	var next time.Time
 	for id, entry := range m.nodes {
-		if entry.pending || entry.expiresAt.IsZero() {
+		if entry.pending {
+			continue
+		}
+		if entry.expiresAt.IsZero() {
+			if entry.host == "" || entry.resolvedIP.IsValid() {
+				continue
+			}
+			entry.pending = true
+			m.inFlight++
+			m.pendingQueue = append(m.pendingQueue, id)
+			next = now
 			continue
 		}
 		if !entry.expiresAt.After(now) {
@@ -665,7 +981,24 @@ func (m *ObserveGeoManager) ResolveRouterOriginFromSnapshot(snapshot network.Hos
 		}
 	}
 
+	m.engineMu.RLock()
+	cfgGen := m.cfgGen
+	m.engineMu.RUnlock()
+
+	m.originMu.Lock()
+	if m.originCacheValid && m.originCacheGen == cfgGen && slices.Equal(m.originCacheIPs, candidates) {
+		var cached *api.GeoLocation
+		if m.originCacheLoc != nil {
+			cp := *m.originCacheLoc
+			cached = &cp
+		}
+		m.originMu.Unlock()
+		return cached
+	}
+	m.originMu.Unlock()
+
 	var fallback *api.GeoLocation
+	var resolved *api.GeoLocation
 	for _, ip := range candidates {
 		loc := m.LookupIP(ip)
 		if loc == nil {
@@ -677,11 +1010,28 @@ func (m *ObserveGeoManager) ResolveRouterOriginFromSnapshot(snapshot network.Hos
 			continue
 		}
 		if hasSpecificLocation {
-			return loc
+			resolved = loc
+			break
 		}
 		if fallback == nil {
 			fallback = loc
 		}
 	}
-	return fallback
+	if resolved == nil {
+		resolved = fallback
+	}
+	if resolved != nil || len(candidates) == 0 {
+		var cp *api.GeoLocation
+		if resolved != nil {
+			v := *resolved
+			cp = &v
+		}
+		m.originMu.Lock()
+		m.originCacheValid = true
+		m.originCacheGen = cfgGen
+		m.originCacheIPs = slices.Clone(candidates)
+		m.originCacheLoc = cp
+		m.originMu.Unlock()
+	}
+	return resolved
 }
