@@ -1020,7 +1020,7 @@ export default function TopologyView({
           scale = liveZoomScale;
         }
       }
-      const shouldResizeRefit = resized && (explicitResize || (!locked && substantialResize));
+      const shouldResizeRefit = resized && (explicitResize || (!locked && !zoomedByUserRef.current && substantialResize));
       if (scale !== layoutBaseline.zoomScale || shouldResizeRefit) {
         setLayoutBaseline({ width, height, zoomScale: scale });
         if (shouldResizeRefit) {

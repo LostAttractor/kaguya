@@ -754,9 +754,21 @@ try {
   socket = new WebSocket(target.webSocketDebuggerUrl);
   await once(socket, "open");
   const { call, js, exceptions, browserLogs } = cdp(socket);
+  const transientNavigationError = /Inspected target navigated or closed|Execution context was destroyed/;
   const until = async (expression: string, evaluate = js, timeoutMs = 10000) => {
     const end = Date.now() + timeoutMs;
-    while (!await evaluate(expression)) {
+    while (true) {
+      try {
+        if (await evaluate(expression)) return;
+      } catch (err) {
+        if (
+          !(err instanceof Error && transientNavigationError.test(err.message)) ||
+          socket?.readyState !== WebSocket.OPEN ||
+          Date.now() > end
+        ) {
+          throw err;
+        }
+      }
       if (Date.now() > end) throw Error(`Timed out: ${expression}`);
       await delay(15);
     }
@@ -2359,7 +2371,9 @@ try {
       assert.equal(await js('document.querySelector("#diagnostic-form").checkVisibility()'), true);
       await visit("overview");
       chunkResponse = null;
+      await js("window.__beforeChartReload = true");
       await js('document.querySelector(".traffic-empty a").click()');
+      await until("!window.__beforeChartReload");
       await ready();
       await until('document.querySelector("#device-traffic .recharts-surface") !== null');
     } finally { response.release.resolve(); chunkResponse = null; }
