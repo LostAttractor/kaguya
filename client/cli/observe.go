@@ -369,7 +369,7 @@ func (f *observeFlowFlags) toFilter() (api.FlowFilter, error) {
 // shared by kaguya and kaguya-client.
 func NewObserveCommand() *cobra.Command {
 	var connection Connection
-	var raw bool
+	var raw, nonInteractive bool
 	var colorMode string
 	var flowFlags observeFlowFlags
 
@@ -383,6 +383,9 @@ func NewObserveCommand() *cobra.Command {
 			return err
 		}
 		if flowFlags.interactive {
+			if nonInteractive || isNonInteractiveEnv() {
+				return fmt.Errorf("--interactive cannot be used in non-interactive mode; use `observe flows --json` or `observe flows -f -o jsonl` for automation")
+			}
 			return runObserveTUI(cmd, &connection, theme.Color, tui.ViewFlows, filter, &flowFlags)
 		}
 		outMode, err := resolveObserveOutput(flowFlags.output, raw, flowFlags.wide, flowFlags.follow)
@@ -419,13 +422,14 @@ func NewObserveCommand() *cobra.Command {
 		Aliases:      []string{"moon"},
 		Short:        "Observe live flows, DNS queries, traffic statistics, topology, L7 exchanges, and TLS keylogs.",
 		Long:         "Query, stream, or interactively explore observations from Moon (alias: moon). Administrator access is required.",
-		Example:      "  observe ui\n  observe flows -f --verdict proxy --dport 443\n  observe flows --since 5m -o dict\n  observe flow 42 --explain\n  observe l7 -f --host example.com --status 4xx\n  observe dns -f --qname example.com\n  observe stats -f --window 15m\n  observe keylog pull -o sslkeylog.log --auto-enable\n  observe export flows --format jsonl -o flows.jsonl",
+		Example:      "  observe flows -f --verdict proxy --dport 443\n  observe flows --since 5m -o dict\n  observe flow 42 --explain\n  observe l7 -f --host example.com --status 4xx\n  observe dns -f --qname example.com\n  observe stats -f --window 15m\n  observe keylog pull -o sslkeylog.log --auto-enable\n  observe export flows --format jsonl -o flows.jsonl",
 		Args:         cobra.NoArgs,
 		SilenceUsage: true,
 		RunE:         runFlows,
 	}
 	connection.Bind(root.PersistentFlags())
 	root.PersistentFlags().BoolVar(&raw, "json", false, "Print the API response as JSON")
+	root.PersistentFlags().BoolVar(&nonInteractive, "non-interactive", false, "Disable interactive prompts, TUI, and terminal animations for automation")
 	bindPersistentColorFlag(root, &colorMode)
 	flowFlags.bind(root.Flags())
 
@@ -440,7 +444,6 @@ func NewObserveCommand() *cobra.Command {
 	flowFlags.bind(flowsCmd.Flags())
 
 	root.AddCommand(
-		newObserveTUICommand(&connection, &colorMode),
 		flowsCmd,
 		newObserveFlowCommand(&connection, &raw, &colorMode),
 		newObserveL7QueryCommand("l7", nil, &connection, &raw, &colorMode),

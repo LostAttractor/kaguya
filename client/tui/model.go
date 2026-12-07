@@ -147,12 +147,16 @@ func NewApp(cfg Config) *App {
 	win := cmp.Or(cfg.Window, "15m")
 	sortBy := cmp.Or(cfg.SortBy, "updated_at")
 	order := cmp.Or(cfg.Order, "desc")
+	initialStreamState := StreamConnecting
+	if !cfg.InitialView.RequiresObserve() {
+		initialStreamState = StreamIdle
+	}
 	a := &App{
 		cfg:            cfg,
 		view:           cfg.InitialView,
 		split:          SplitNone,
 		focus:          FocusList,
-		streamState:    StreamConnecting,
+		streamState:    initialStreamState,
 		filterGen:      1,
 		flowIndex:      make(map[string]int),
 		liveFlowAt:     make(map[string]time.Time),
@@ -233,21 +237,44 @@ func (a *App) EffectiveDNSFilter() api.DNSFilter {
 	return ParseDNSQuickFilter(a.dnsQuickFilter, base)
 }
 
-// StreamRequest builds the multiplexed SSE ObserveStreamRequest for all TUI panels.
+// StreamRequest builds the view-scoped SSE ObserveStreamRequest so inactive
+// views (especially Control/Overview) never activate unused daemon pipelines
+// such as topology rebuilding, kernel flow telemetry, or L7/DNS capture.
 func (a *App) StreamRequest() api.ObserveStreamRequest {
 	l7f := a.EffectiveL7Filter()
 	dnsf := a.EffectiveDNSFilter()
-	return api.ObserveStreamRequest{
-		Channels:        []string{"flows", "topology", "l7", "dns", "stats", "keylog_status"},
-		Filter:          a.EffectiveFlowFilter(),
-		L7Filter:        &l7f,
-		DNSFilter:       &dnsf,
-		Window:          a.window,
-		ThrottleMS:      150,
-		BatchMS:         150,
-		Snapshot:        true,
-		IncludeL7Detail: true,
+	req := api.ObserveStreamRequest{
+		Filter:     a.EffectiveFlowFilter(),
+		L7Filter:   &l7f,
+		DNSFilter:  &dnsf,
+		Window:     a.window,
+		ThrottleMS: 1000,
+		BatchMS:    150,
 	}
+	switch a.view {
+	case ViewControl:
+		// Control/Overview uses lightweight /status, /selectors, and /client-groups
+		// endpoints without opening an Observe SSE stream.
+		return req
+	case ViewFlows:
+		req.Channels = []string{"flows", "keylog_status"}
+		req.Snapshot = true
+	case ViewL7:
+		req.Channels = []string{"l7"}
+		req.IncludeL7Detail = true
+	case ViewDNS:
+		req.Channels = []string{"dns"}
+	case ViewStats:
+		req.Channels = []string{"stats"}
+		req.Snapshot = true
+	case ViewTopology:
+		req.Channels = []string{"topology"}
+		req.Snapshot = true
+	default:
+		req.Channels = []string{"flows", "keylog_status"}
+		req.Snapshot = true
+	}
+	return req
 }
 
 // SetToast displays a transient status message in the bottom bar.

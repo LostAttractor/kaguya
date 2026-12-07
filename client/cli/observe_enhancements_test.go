@@ -511,11 +511,11 @@ func TestObserveCLIL7FollowAndUIValidation(t *testing.T) {
 		t.Fatalf("unexpected l7 -f output:\n%s", out.String())
 	}
 
-	// observe ui rejects invalid --view and non-TTY stdin/stdout cleanly.
-	cmd = NewObserveCommand()
+	// ui rejects invalid --view cleanly.
+	cmd = NewUICommand()
 	cmd.SetOut(&bytes.Buffer{})
 	cmd.SetErr(&bytes.Buffer{})
-	cmd.SetArgs([]string{"ui", "--view", "bogus"})
+	cmd.SetArgs([]string{"--view", "bogus"})
 	if err := cmd.Execute(); err == nil {
 		t.Fatal("expected error for invalid --view")
 	}

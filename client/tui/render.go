@@ -83,6 +83,9 @@ func (a *App) renderHeader(s *Screen, w int) {
 	case StreamLive:
 		stLabel = " ● LIVE "
 		stStyle = DefaultStyle().WithBG(ColorGreen).WithFG(ColorBlack).WithBold()
+	case StreamIdle:
+		stLabel = " ● CONTROL "
+		stStyle = DefaultStyle().WithBG(ColorBlue).WithFG(ColorHiWhite).WithBold()
 	case StreamPaused:
 		if a.pausedDropped > 0 {
 			stLabel = fmt.Sprintf(" ⏸ PAUSED(+%d, !%d) ", len(a.pausedEvents), a.pausedDropped)
@@ -133,12 +136,18 @@ func (a *App) renderHeader(s *Screen, w int) {
 
 	// Right-aligned live throughput & flow counts
 	var rightParts []string
-	if a.stats != nil {
+	if a.stats != nil && a.view.RequiresObserve() {
 		sm := a.stats.Summary
 		rightParts = append(rightParts, fmt.Sprintf("↑%s/s ↓%s/s", fmtBytes(sm.UploadRateBPS), fmtBytes(sm.DownloadRateBPS)))
 		rightParts = append(rightParts, fmt.Sprintf("active:%d", sm.ActiveConnections))
+	} else if a.status != nil {
+		rightParts = append(rightParts, fmt.Sprintf("up:%s", a.status.Uptime.Truncate(time.Second)))
+		rightParts = append(rightParts, fmt.Sprintf("conns:%d", a.status.Stats.ActiveConnections))
+		rightParts = append(rightParts, fmt.Sprintf("↑%s ↓%s", fmtBytes(a.status.Stats.UploadBytes), fmtBytes(a.status.Stats.DownloadBytes)))
 	}
-	rightParts = append(rightParts, fmt.Sprintf("flows:%d", len(a.flows)))
+	if a.view.RequiresObserve() || len(a.flows) > 0 {
+		rightParts = append(rightParts, fmt.Sprintf("flows:%d", len(a.flows)))
+	}
 	rightStr := strings.Join(rightParts, " · ") + " "
 	rw := DisplayWidth(rightStr)
 	if x+rw+1 <= w {

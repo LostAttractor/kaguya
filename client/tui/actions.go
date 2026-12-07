@@ -465,7 +465,7 @@ func (a *App) switchView(v ViewMode) Action {
 	if a.split != SplitNone {
 		return a.loadSelectedForInspector()
 	}
-	return Action{}
+	return Action{Kind: ActionResubscribe}
 }
 
 func (a *App) togglePause() Action {

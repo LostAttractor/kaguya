@@ -23,6 +23,10 @@ const (
 	ViewControl
 )
 
+func (v ViewMode) RequiresObserve() bool {
+	return v != ViewControl
+}
+
 func (v ViewMode) Name() string {
 	switch v {
 	case ViewFlows:
@@ -81,6 +85,7 @@ const (
 	StreamPaused
 	StreamReconnecting
 	StreamFailed
+	StreamIdle
 )
 
 // Config configures a Moon interactive TUI session.

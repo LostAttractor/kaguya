@@ -267,7 +267,9 @@ func newObserveCapabilitiesCommand(connection *Connection, raw *bool, colorMode 
 	var setHistorySize int
 	cmd := &cobra.Command{
 		Use:          "capabilities",
+		Aliases:      []string{"settings", "caps"},
 		Short:        "Show active observability capabilities or update runtime kernel/ring-buffer settings.",
+		Example:      "  observe capabilities\n  observe settings --kernel-flow-events true\n  observe settings --flow-history-size 0 --json",
 		Args:         cobra.NoArgs,
 		SilenceUsage: true,
 		RunE: func(cmd *cobra.Command, _ []string) error {

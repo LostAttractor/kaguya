@@ -12,6 +12,9 @@ func startProgress(cmd *cobra.Command, message string) *progress.Spinner {
 	if raw, _ := cmd.Flags().GetBool("json"); raw {
 		return new(progress.Spinner)
 	}
+	if nonInt, _ := cmd.Flags().GetBool("non-interactive"); nonInt || isNonInteractiveEnv() {
+		return new(progress.Spinner)
+	}
 	return progress.Start(cmd.ErrOrStderr(), message)
 }
 

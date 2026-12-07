@@ -13,33 +13,33 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// NewUICommand builds the top-level interactive Moon console command (`ui`)
-// aligned across kaguya, kaguya-client, and `observe ui`.
+// NewUICommand builds the unified top-level interactive console command (`ui`).
+// It defaults to the lightweight Control/Overview workspace (status, selectors,
+// clients, plugins, route explain) without activating the Observe pipeline
+// until the user selects an observability view (`--view flows|l7|dns|stats|topology`
+// or keys 1-5 inside the console).
 func NewUICommand() *cobra.Command {
 	var connection Connection
-	colorMode := "auto"
-	cmd := newObserveTUICommand(&connection, &colorMode)
-	connection.Bind(cmd.Flags())
-	cmd.Flags().StringVar(&colorMode, "color", "auto", "Color output: auto, always, or never")
-	return cmd
-}
-
-func newObserveTUICommand(connection *Connection, colorMode *string) *cobra.Command {
 	var flowFlags observeFlowFlags
 	var viewName string
+	var nonInteractive bool
+	colorMode := "auto"
 	cmd := &cobra.Command{
 		Use:          "ui",
 		Aliases:      []string{"tui", "live", "top", "console"},
-		Short:        "Launch the interactive Moon terminal console (Flows, L7, DNS, Stats, Topology, Control).",
-		Example:      "  ui\n  observe ui --view l7\n  observe ui --view topology\n  observe ui --view control\n  observe ui --verdict proxy --window 15m",
+		Short:        "Launch the unified interactive console (defaults to lightweight Control/Overview; loads Observe on demand).",
+		Example:      "  ui\n  ui --view stats\n  ui --view flows --verdict proxy\n  ui --view topology\n  ui --view l7\n  ui --view dns",
 		Args:         cobra.NoArgs,
 		SilenceUsage: true,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			theme, err := clitable.NewTheme(cmd.OutOrStdout(), *colorMode)
+			if nonInteractive || isNonInteractiveEnv() {
+				return fmt.Errorf("interactive terminal UI is disabled in non-interactive mode; use `status --json`, `selector --json`, or `observe flows --json` for automation")
+			}
+			theme, err := clitable.NewTheme(cmd.OutOrStdout(), colorMode)
 			if err != nil {
 				return err
 			}
-			view, err := parseTUIView(viewName)
+			view, err := parseTUIView(viewName, "control")
 			if err != nil {
 				return err
 			}
@@ -47,17 +47,24 @@ func newObserveTUICommand(connection *Connection, colorMode *string) *cobra.Comm
 			if err != nil {
 				return err
 			}
-			return runObserveTUI(cmd, connection, theme.Color, view, filter, &flowFlags)
+			return runObserveTUI(cmd, &connection, theme.Color, view, filter, &flowFlags)
 		},
 	}
+	connection.Bind(cmd.Flags())
+	BindColorFlag(cmd, &colorMode)
+	cmd.Flags().BoolVar(&nonInteractive, "non-interactive", false, "Fail fast instead of attempting to open an interactive terminal UI")
 	flowFlags.bindFilters(cmd.Flags(), 50)
-	cmd.Flags().StringVar(&viewName, "view", "flows", "Initial workspace tab: flows, l7, dns, stats, topology, or control")
+	cmd.Flags().StringVar(&viewName, "view", "control", "Initial workspace tab: control (overview), flows, l7, dns, stats, or topology")
 	return cmd
 }
 
-func parseTUIView(raw string) (tui.ViewMode, error) {
-	switch strings.ToLower(strings.TrimSpace(raw)) {
-	case "", "flows", "flow":
+func parseTUIView(raw, defaultView string) (tui.ViewMode, error) {
+	v := strings.ToLower(strings.TrimSpace(raw))
+	if v == "" {
+		v = defaultView
+	}
+	switch v {
+	case "flows", "flow":
 		return tui.ViewFlows, nil
 	case "l7", "http":
 		return tui.ViewL7, nil
@@ -67,14 +74,17 @@ func parseTUIView(raw string) (tui.ViewMode, error) {
 		return tui.ViewStats, nil
 	case "topology", "topo":
 		return tui.ViewTopology, nil
-	case "control", "ctrl", "status", "selectors":
+	case "control", "ctrl", "overview", "status", "selectors":
 		return tui.ViewControl, nil
 	default:
-		return tui.ViewFlows, fmt.Errorf("invalid --view %q (expected flows, l7, dns, stats, topology, or control)", raw)
+		return tui.ViewControl, fmt.Errorf("invalid --view %q (expected control, flows, l7, dns, stats, or topology)", raw)
 	}
 }
 
 func runObserveTUI(cmd *cobra.Command, connection *Connection, color bool, view tui.ViewMode, filter api.FlowFilter, flags *observeFlowFlags) error {
+	if isNonInteractiveEnv() {
+		return fmt.Errorf("interactive terminal UI is disabled in non-interactive mode; use `status --json`, `selector --json`, or `observe flows --json` for automation")
+	}
 	remote, err := connection.Open()
 	if err != nil {
 		return err

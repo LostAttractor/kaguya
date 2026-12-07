@@ -93,14 +93,29 @@ func Run(ctx context.Context, in io.Reader, out io.Writer, backend Backend, cfg 
 	var streamMu sync.Mutex
 	var streamCancel context.CancelFunc
 
+	stopStream := func() {
+		streamMu.Lock()
+		if streamCancel != nil {
+			streamCancel()
+			streamCancel = nil
+		}
+		streamMu.Unlock()
+	}
+
 	startStream := func(gen uint64) {
 		streamMu.Lock()
 		if streamCancel != nil {
 			streamCancel()
+			streamCancel = nil
+		}
+		req := app.StreamRequest()
+		if len(req.Channels) == 0 {
+			streamMu.Unlock()
+			app.SetStreamStateForGen(gen, StreamIdle)
+			return
 		}
 		subCtx, subCancel := context.WithCancel(runCtx)
 		streamCancel = subCancel
-		req := app.StreamRequest()
 		streamMu.Unlock()
 
 		go runStreamLoop(subCtx, gen, backend, req, streamCh, stateCh)
@@ -134,17 +149,24 @@ func Run(ctx context.Context, in io.Reader, out io.Writer, backend Backend, cfg 
 		if historyPending {
 			return
 		}
+		if app.view != ViewL7 && app.view != ViewDNS {
+			return
+		}
 		historyCtx, cancelHistory = context.WithCancel(runCtx)
-		l7Req := api.L7QueryRequest{Filter: app.EffectiveL7Filter(), Limit: 200}
-		dnsReq := api.DNSQueryRequest{Filter: app.EffectiveDNSFilter(), Limit: 200}
-		dispatchContext(historyCtx, gen, func(c context.Context) func(*App) {
-			resp, err := backend.QueryL7(c, l7Req)
-			return refreshResult(resp, err, (*App).ApplyL7Query)
-		})
-		dispatchContext(historyCtx, gen, func(c context.Context) func(*App) {
-			resp, err := backend.QueryDNS(c, dnsReq)
-			return refreshResult(resp, err, (*App).ApplyDNSQuery)
-		})
+		if app.view == ViewL7 {
+			l7Req := api.L7QueryRequest{Filter: app.EffectiveL7Filter(), Limit: 200}
+			dispatchContext(historyCtx, gen, func(c context.Context) func(*App) {
+				resp, err := backend.QueryL7(c, l7Req)
+				return refreshResult(resp, err, (*App).ApplyL7Query)
+			})
+		}
+		if app.view == ViewDNS {
+			dnsReq := api.DNSQueryRequest{Filter: app.EffectiveDNSFilter(), Limit: 200}
+			dispatchContext(historyCtx, gen, func(c context.Context) func(*App) {
+				resp, err := backend.QueryDNS(c, dnsReq)
+				return refreshResult(resp, err, (*App).ApplyDNSQuery)
+			})
+		}
 	}
 
 	ctrlBackend, hasControl := backend.(ControlBackend)
@@ -167,45 +189,68 @@ func Run(ctx context.Context, in io.Reader, out io.Writer, backend Backend, cfg 
 		})
 	}
 
-	refreshAll := func(gen uint64) {
-		flowReq := api.FlowQueryRequest{
-			Filter: app.EffectiveFlowFilter(),
-			SortBy: app.sortBy,
-			Order:  app.order,
-			Limit:  cmp.Or(cfg.FlowQueryLimit, 200),
-		}
-		statsReq := api.ObserveStatsRequest{Window: app.window, TopK: 10, Filter: app.EffectiveFlowFilter()}
-
-		dispatch(gen, func(c context.Context) func(*App) {
-			resp, err := backend.QueryFlows(c, flowReq)
-			return refreshResult(resp, err, (*App).ApplyFlowQuery)
-		})
-		dispatch(gen, func(c context.Context) func(*App) {
-			resp, err := backend.ObserveStats(c, statsReq)
-			return refreshResult(resp, err, (*App).ApplyStats)
-		})
-		if hasControl {
-			topoReq := api.TopologyRequest{Window: app.window, Filter: app.EffectiveFlowFilter()}
-			dispatch(gen, func(c context.Context) func(*App) {
-				resp, err := ctrlBackend.ObserveTopology(c, topoReq)
-				return refreshResult(resp, err, (*App).ApplyTopology)
-			})
-			if app.view == ViewControl {
-				refreshControl(gen)
+	// Best-effort read-only observe status metadata (does not trigger flow collection).
+	refreshObserveMeta := func(gen uint64, silent bool) {
+		ignoreOrApply := func(apply func(*App), err error) func(*App) {
+			if err != nil && silent {
+				return nil
 			}
+			return apply
 		}
 		dispatch(gen, func(c context.Context) func(*App) {
 			st, err := backend.InspectStatus(c)
-			return refreshResult(st, err, (*App).ApplyInspectStatus)
+			return ignoreOrApply(refreshResult(st, err, (*App).ApplyInspectStatus), err)
 		})
 		dispatch(gen, func(c context.Context) func(*App) {
 			st, err := backend.KeylogStatus(c)
-			return refreshResult(st, err, (*App).ApplyKeylogStatus)
+			return ignoreOrApply(refreshResult(st, err, (*App).ApplyKeylogStatus), err)
 		})
 		dispatch(gen, func(c context.Context) func(*App) {
 			caps, err := backend.ObserveCapabilities(c)
-			return refreshResult(caps, err, (*App).ApplyCapabilities)
+			return ignoreOrApply(refreshResult(caps, err, (*App).ApplyCapabilities), err)
 		})
+	}
+
+	// refreshView fetches only the endpoints required by the active workspace tab,
+	// avoiding loading Observe flows/topology/stats/L7/DNS when viewing Control.
+	refreshView := func(gen uint64) {
+		switch app.view {
+		case ViewControl:
+			refreshControl(gen)
+			refreshObserveMeta(gen, true)
+		case ViewFlows:
+			flowReq := api.FlowQueryRequest{
+				Filter: app.EffectiveFlowFilter(),
+				SortBy: app.sortBy,
+				Order:  app.order,
+				Limit:  cmp.Or(cfg.FlowQueryLimit, 200),
+			}
+			dispatch(gen, func(c context.Context) func(*App) {
+				resp, err := backend.QueryFlows(c, flowReq)
+				return refreshResult(resp, err, (*App).ApplyFlowQuery)
+			})
+			refreshObserveMeta(gen, false)
+		case ViewL7, ViewDNS:
+			// SSE only replays flows; history is loaded by stateCh once subscribed
+			// (or if stream startup fails) so live events are not missed in between.
+			refreshObserveMeta(gen, false)
+		case ViewStats:
+			statsReq := api.ObserveStatsRequest{Window: app.window, TopK: 10, Filter: app.EffectiveFlowFilter()}
+			dispatch(gen, func(c context.Context) func(*App) {
+				resp, err := backend.ObserveStats(c, statsReq)
+				return refreshResult(resp, err, (*App).ApplyStats)
+			})
+			refreshObserveMeta(gen, false)
+		case ViewTopology:
+			if hasControl {
+				topoReq := api.TopologyRequest{Window: app.window, Filter: app.EffectiveFlowFilter()}
+				dispatch(gen, func(c context.Context) func(*App) {
+					resp, err := ctrlBackend.ObserveTopology(c, topoReq)
+					return refreshResult(resp, err, (*App).ApplyTopology)
+				})
+			}
+			refreshObserveMeta(gen, false)
+		}
 	}
 
 	reloadGeneration := func() {
@@ -214,8 +259,12 @@ func Run(ctx context.Context, in io.Reader, out io.Writer, backend Backend, cfg 
 			cancelHistory()
 		}
 		historyPending = false
-		app.SetStreamStateForGen(gen, StreamConnecting)
-		refreshAll(gen)
+		if app.view.RequiresObserve() {
+			app.SetStreamStateForGen(gen, StreamConnecting)
+		} else {
+			app.SetStreamStateForGen(gen, StreamIdle)
+		}
+		refreshView(gen)
 		startStream(gen)
 	}
 
@@ -439,7 +488,17 @@ func Run(ctx context.Context, in io.Reader, out io.Writer, backend Backend, cfg 
 				}
 			})
 		case ActionRefreshControl:
+			if !app.view.RequiresObserve() {
+				stopStream()
+				if cancelHistory != nil {
+					cancelHistory()
+				}
+				historyPending = false
+				gen := app.NextFilterGen()
+				app.SetStreamStateForGen(gen, StreamIdle)
+			}
 			refreshControl(0)
+			refreshObserveMeta(0, true)
 		case ActionSelectNode:
 			if !hasControl {
 				return false
@@ -515,12 +574,15 @@ func Run(ctx context.Context, in io.Reader, out io.Writer, backend Backend, cfg 
 	}
 
 	initGen := app.FilterGen()
-	refreshAll(initGen)
+	refreshView(initGen)
 	startStream(initGen)
 
-	// Coalesce high-rate traffic frames to ~30fps.
+	// Coalesce high-rate traffic frames to ~30fps, and refresh lightweight status
+	// every 2s while on the Control view without opening an Observe stream.
 	renderTicker := time.NewTicker(33 * time.Millisecond)
 	defer renderTicker.Stop()
+	controlTicker := time.NewTicker(2 * time.Second)
+	defer controlTicker.Stop()
 
 	app.Render(screen)
 	if err := screen.Flush(out); err != nil {
@@ -540,7 +602,12 @@ func Run(ctx context.Context, in io.Reader, out io.Writer, backend Backend, cfg 
 			if !ok {
 				return nil
 			}
-			if executeAction(app.HandleKey(ev)) {
+			prevView := app.view
+			act := app.HandleKey(ev)
+			if app.view != prevView && act.Kind != ActionResubscribe && act.Kind != ActionRefreshAll && act.Kind != ActionRefreshControl {
+				reloadGeneration()
+			}
+			if executeAction(act) {
 				return nil
 			}
 			if historyPending && !app.paused {
@@ -593,6 +660,13 @@ func Run(ctx context.Context, in io.Reader, out io.Writer, backend Backend, cfg 
 			}
 			if dirty {
 				app.finishStreamBatch(flowsDirty)
+			}
+		case <-controlTicker.C:
+			if app.view == ViewControl && hasControl && !app.paused {
+				dispatch(0, func(c context.Context) func(*App) {
+					st, err := ctrlBackend.Status(c)
+					return refreshResult(st, err, (*App).ApplyStatus)
+				})
 			}
 		case now := <-renderTicker.C:
 			if app.ExpireToast(now) {
