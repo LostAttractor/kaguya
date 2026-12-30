@@ -5,7 +5,7 @@ go 1.27.2
 require (
 	github.com/LostAttractor/quic-go v0.0.0-20250210145620-2083199a7851
 	github.com/adrg/xdg v0.5.3
-	github.com/andybalholm/brotli v1.2.4
+	github.com/andybalholm/brotli v1.2.7
 	github.com/antlr4-go/antlr/v4 v4.13.1
 	github.com/buke/quickjs-go v0.7.8
 	github.com/cilium/ebpf v0.22.0
@@ -61,7 +61,7 @@ require (
 	github.com/godbus/dbus/v5 v5.1.0 // indirect
 	github.com/inconshreveable/mousetrap v1.1.0 // indirect
 	github.com/itchyny/timefmt-go v0.1.8 // indirect
-	github.com/klauspost/compress v1.20.0 // indirect
+	github.com/klauspost/compress v1.20.2 // indirect
 	github.com/klauspost/cpuid/v2 v2.4.0 // indirect
 	github.com/libp2p/go-buffer-pool v0.0.2 // indirect
 	github.com/mattn/go-runewidth v0.0.30 // indirect
